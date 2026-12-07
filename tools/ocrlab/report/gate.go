@@ -5,7 +5,7 @@ package report
 // The measurement packages stay threshold-free on purpose. `metrics` answers "what happened",
 // this file answers "is that acceptable", and keeping the two apart is what lets a scoring change
 // be re-applied to yesterday's evidence and compared - the only way to tell "the app got better"
-// from "the bar moved". Every bound arrives from DEV/ocrlab/thresholds.json and carries the
+// from "the bar moved". Every bound arrives from tests/testdata/ocrlab/thresholds.json and carries the
 // baseline value it was derived from, so a bound that was quietly retrofitted to make a preferred
 // change pass is visible in the diff rather than only in the verdict.
 
@@ -52,7 +52,7 @@ type Dimension struct {
 	Tolerance  *float64         `json:"regressionTolerance,omitempty"`
 }
 
-// Thresholds is DEV/ocrlab/thresholds.json.
+// Thresholds is tests/testdata/ocrlab/thresholds.json.
 type Thresholds struct {
 	Procedure     string `json:"procedure,omitempty"`
 	SchemaVersion int    `json:"schemaVersion"`

@@ -3,9 +3,51 @@ temp/
 *.test
 coverage.out
 *.exe
-# The machine's own Claude Code settings (the owner's choice, ticket E0111 F4); .claude/commands, agents and
-# settings.json stay versioned and public.
-.claude/settings.local.json
+# Local-only agent instructions, config, memory, workflows and portfolio glue (REPO-LAYOUT 0.12 rule 8, RELEASE-LEDGER 0.3 rule 1).
+/CLAUDE.md
+/AGENTS.md
+/GEMINI.md
+/.claude/
+/.agents/
+/.codex/
+/.gemini/
+/memory/
+/.sza-canon.json
+/.sza-profile.json
+/docs/contracts/
+/docs/DOCUMENT_REGISTRY.jsonl
+/docs/releases/
+/DEV/
+/dev/
+/PLAN/
+/tasks/
+/docs/specifications/
+/logs/
+/DOWNLOADS/
+/.secrets/
+/test_media/
+/tools/harness.ps1
+/DOCUMENT_REGISTRY.jsonl
+spec-catalog.jsonl
+spec-catalog-archive.jsonl
+spec-catalog-burned-ids.jsonl
+RELEASE_QUEUE.md
+RELEASE_QUEUE_DONE.md
+RELEASE_READY.md
+/r0.ps1
+/r1.ps1
+/r2.ps1
+/r3.ps1
+/rs.ps1
+/rm.ps1
+/rw.ps1
+/r0.cmd
+/r1.cmd
+/r2.cmd
+/r3.cmd
+/rs.cmd
+/rm.cmd
+/rw.cmd
 # pdftotext and its three MinGW runtime DLLs are a vendored upstream binary (Xpdf 4.00 via Git for Windows, see internal/bundledtools/PROVENANCE.txt), not build
 # output - the converter shells out to them and they ship inside every package. The exe is tracked too:
 # the CI release build embeds only what a clean checkout holds (ticket 35).
@@ -20,17 +62,13 @@ test_txt/
 test_doc/
 # The OCR visual-fidelity corpus lives under test_doc/ and is therefore already ignored - this
 # line is here so the rule is findable from the lab's own docs. Only the metadata is committed
-# (DEV/ocrlab/corpus.json + annotations); the media is third-party work and ships in nothing.
+# (tests/testdata/ocrlab/corpus.json + annotations); the media is third-party work and ships in nothing.
 test_doc/ocrlab/
 # tesseract.js caches language data next to the process that asked for it, so running the
 # extension's lab (npm run ocrlab) drops a 4 MB eng.traineddata in extension/. The bundled copy is
 # the one under extension/vendor, written by build.mjs; this stray sibling is a run artefact and
 # must never reach a commit or the packaged extension.
 extension/*.traineddata
-DEV/private/
-# Local planning tickets and release queue.
-DEV/plan/
-DEV/DOCUMENT_REGISTRY.jsonl
 # Secrets and signing material - pre-empt the leak, never catch it afterwards.
 *.pfx
 *.snk
@@ -43,6 +81,3 @@ DEV/DOCUMENT_REGISTRY.jsonl
 !cmd/doc-html-ui/help/*/secret-file-password*
 !help/*/secret-file-password*
 !tools/helpgen/copy/secret-file-password.json
-
-# Local specification workspace and archive.
-/PLAN/

@@ -1,10 +1,10 @@
 # auditstand - the deep dynamic audit's measuring stand
 
-The instrument of ticket [113](../../DEV/plan/D2HTML-0113_dynamic-behaviour-audit.md): it
+The instrument of ticket 113 (`DEV/plan/D2HTML-0113_dynamic-behaviour-audit.md` locally): it
 measures what the built desktop program *does* to the user, the UI thread and the rest of Windows
 while a person uses it - responsiveness, wrapped errors, no system blocking, leaks,
 understandability. The strategic spec owns the why and the budgets; the tactical folder
-([INDEX.md](../../DEV/plan/113_2026-10-11_dynamic-behaviour-audit/INDEX.md)) owns the phases and
+(`DEV/plan/113_2026-10-11_dynamic-behaviour-audit/INDEX.md`) owns the phases and
 the step lists; this tool is the only way a scene runs.
 
 Like the ocrlab precedent: a developer tool. No build script compiles it, it ships in no package,
@@ -75,7 +75,7 @@ The keyboard-hook probe (its full implementation lands with S14) injects keys on
 ## Records
 
 `temp/auditstand/artifacts/<run-id>/record.json` - the format is
-[RUN_RECORD.md](../../DEV/plan/113_2026-10-11_dynamic-behaviour-audit/RUN_RECORD.md) (field
+`DEV/plan/113_2026-10-11_dynamic-behaviour-audit/RUN_RECORD.md` (field
 names are a contract; bump `format` together with it). Every run records the SHA-256 of the
 binaries it started, the isolation it used, the per-probe distributions, the P4 samples, the P7
 outcome checks and the cell results with their two-form budget verdicts (absolute hypothesis

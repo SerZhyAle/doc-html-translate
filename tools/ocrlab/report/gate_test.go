@@ -84,10 +84,10 @@ func TestGatePositionIoU(t *testing.T) {
 // systematically off their annotated groups due to the pre-fix navbar aspect guard defect,
 // where plates drifted 0 px across viewports but IoU collapsed.
 func TestGateFailsPreFixNavbarDefect(t *testing.T) {
-	th, err := LoadThresholds("../../DEV/ocrlab/thresholds.json")
+	th, err := LoadThresholds("../../tests/testdata/ocrlab/thresholds.json")
 	if err != nil {
 		// Try root-relative path if running from package directory
-		th, err = LoadThresholds("../../../DEV/ocrlab/thresholds.json")
+		th, err = LoadThresholds("../../../tests/testdata/ocrlab/thresholds.json")
 		if err != nil {
 			t.Fatalf("failed to load thresholds.json: %v", err)
 		}

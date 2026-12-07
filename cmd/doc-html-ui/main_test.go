@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/translator"
+	"doc-html-translate/internal/windowsreg"
 )
 
 func TestAssembleArgsPassesExplicitSplitZero(t *testing.T) {
@@ -621,5 +623,113 @@ func TestHandleDropRejectsMissingName(t *testing.T) {
 	handleDrop(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestAssembleArgsForwardsMultiOCRLangForImagesAndComicsWithoutOCRToggle(t *testing.T) {
+	for _, path := range []string{`C:\pics\scan.png`, `C:\comics\issue.cbz`, `C:\pics\photo.JPG`} {
+		args := assembleArgs(runRequest{
+			Input:   path,
+			OCR:     false,
+			OCRLang: "eng+rus",
+			SrcLang: "en",
+			DstLang: "ru",
+		})
+		if slices.Contains(args, "-ocr") {
+			t.Errorf("%s: unexpected -ocr flag when toggle is off: %v", path, args)
+		}
+		assertFlagValue(t, args, "-ocr-lang", "eng+rus")
+	}
+	// Non-image, non-comic inputs still omit -ocr-lang when OCR toggle is off.
+	args := assembleArgs(runRequest{Input: `C:\books\book.pdf`, OCR: false, OCRLang: "eng+rus"})
+	if slices.Contains(args, "-ocr-lang") {
+		t.Fatalf("expected -ocr-lang omitted for .pdf when OCR is off, got %v", args)
+	}
+}
+
+func TestHandleShellEntriesGranularLegacyPackagedAndFailure(t *testing.T) {
+	origApply, origRead := applyShellConfig, readShellStatus
+	origPkg, origCLIAvail := checkPackaged, checkCLIAvail
+	origResolveCLI, origFindGUI := resolveCLI, findGUI
+	t.Cleanup(func() {
+		applyShellConfig, readShellStatus = origApply, origRead
+		checkPackaged, checkCLIAvail = origPkg, origCLIAvail
+		resolveCLI, findGUI = origResolveCLI, origFindGUI
+	})
+
+	checkPackaged = func() bool { return false }
+	checkCLIAvail = func() bool { return true }
+	resolveCLI = func() string { return `D:\app\doc-html-translate.exe` }
+	findGUI = func() string { return `D:\app\doc-html-ui.exe` }
+
+	var gotCfg windowsreg.ShellConfig
+	var currentStatus windowsreg.ShellStatus
+	readShellStatus = func() windowsreg.ShellStatus { return currentStatus }
+	applyShellConfig = func(cfg windowsreg.ShellConfig, cliExe, guiExe string) (windowsreg.ShellStatus, error) {
+		gotCfg = cfg
+		currentStatus = windowsreg.ShellStatus{
+			Enabled:           cfg.Effective().AnySelected(),
+			ConvertDocuments:  cfg.Effective().ConvertDocuments,
+			ConvertImages:     cfg.Effective().ConvertImages,
+			ConvertInWindow:   cfg.ConvertInWindow,
+			OpenWithDocuments: cfg.Effective().OpenWithDocuments,
+			OpenWithImages:    cfg.Effective().OpenWithImages,
+		}
+		return currentStatus, nil
+	}
+
+	// 1. Legacy {"on":true} applies DefaultShellConfig.
+	rec := httptest.NewRecorder()
+	handleShellEntries(rec, httptest.NewRequest(http.MethodPost, "/api/shell-entries", strings.NewReader(`{"on":true}`)))
+	if rec.Code != http.StatusOK || gotCfg != windowsreg.DefaultShellConfig() {
+		t.Fatalf("legacy on: code=%d cfg=%+v", rec.Code, gotCfg)
+	}
+
+	// 2. Granular payload enables only image convert + image open-with.
+	body := `{"enabled":true,"convertDocuments":false,"convertImages":true,"convertInWindow":true,"openWithDocuments":false,"openWithImages":true}`
+	rec = httptest.NewRecorder()
+	handleShellEntries(rec, httptest.NewRequest(http.MethodPost, "/api/shell-entries", strings.NewReader(body)))
+	var resp struct {
+		OK          bool                   `json:"ok"`
+		Shell       bool                   `json:"shell"`
+		ShellConfig windowsreg.ShellStatus `json:"shellConfig"`
+		Error       string                 `json:"error"`
+		Failed      []string               `json:"failed"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.OK || !resp.Shell || !resp.ShellConfig.ConvertImages || resp.ShellConfig.ConvertDocuments || !resp.ShellConfig.OpenWithImages {
+		t.Fatalf("granular response unexpected: %+v", resp)
+	}
+
+	// 3. Failure reports ok=false, error, and failed list.
+	applyShellConfig = func(_ windowsreg.ShellConfig, _, _ string) (windowsreg.ShellStatus, error) {
+		return windowsreg.ShellStatus{Enabled: true, ConvertDocuments: true, Failed: []string{".png"}}, errors.New("access denied")
+	}
+	readShellStatus = func() windowsreg.ShellStatus { return windowsreg.ShellStatus{Enabled: true, ConvertDocuments: true} }
+	rec = httptest.NewRecorder()
+	handleShellEntries(rec, httptest.NewRequest(http.MethodPost, "/api/shell-entries", strings.NewReader(body)))
+	resp = struct {
+		OK          bool                   `json:"ok"`
+		Shell       bool                   `json:"shell"`
+		ShellConfig windowsreg.ShellStatus `json:"shellConfig"`
+		Error       string                 `json:"error"`
+		Failed      []string               `json:"failed"`
+	}{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp.OK || resp.Error == "" || !slices.Equal(resp.Failed, []string{".png"}) {
+		t.Fatalf("failure response unexpected: %+v", resp)
+	}
+
+	// 4. Packaged edition refuses cleanly.
+	checkPackaged = func() bool { return true }
+	rec = httptest.NewRecorder()
+	handleShellEntries(rec, httptest.NewRequest(http.MethodPost, "/api/shell-entries", strings.NewReader(`{"on":true}`)))
+	resp.OK = true
+	resp.Error = ""
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp.OK || resp.Error == "" {
+		t.Fatalf("packaged refusal unexpected: %+v", resp)
 	}
 }

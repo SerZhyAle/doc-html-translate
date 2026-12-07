@@ -731,8 +731,12 @@ function Invoke-Summary {
     if ($untriaged.Count) { $open.Add("$($untriaged.Count) crit/high untriaged") }
 
     foreach ($n in $tickets) {
-        $pat = '{0:D2}_*.md' -f $n
-        $file = @(Get-ChildItem -Path (Join-Path $root 'DEV/plan'), (Join-Path $root 'DEV/plan/done') -Filter $pat -File -ErrorAction SilentlyContinue) | Select-Object -First 1
+        # A numbered ticket keeps its number through the id migrations: NN_*.md, then E<NNNN>_*.md, then D2HTML-<NNNN>_*.md.
+        $file = $null
+        foreach ($pat in @(('{0:D2}_*.md' -f $n), ('E{0:D4}_*.md' -f $n), ('D2HTML-{0:D4}_*.md' -f $n))) {
+            $file = @(Get-ChildItem -Path (Join-Path $root 'DEV/plan'), (Join-Path $root 'DEV/plan/done') -Filter $pat -File -ErrorAction SilentlyContinue) | Select-Object -First 1
+            if ($file) { break }
+        }
         if (-not $file) { Write-Host "  ticket #$n - no file" -ForegroundColor Red; $open.Add("ticket #$n missing"); continue }
         $st = (Select-String -Path $file.FullName -Pattern '^\*\*Status:\*\*\s*(.*)$' | Select-Object -First 1)
         $where = if ($file.DirectoryName -like '*done') { 'done/' } else { '' }

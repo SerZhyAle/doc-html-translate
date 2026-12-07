@@ -254,6 +254,27 @@
       }
     },
     {
+      "id": "family-type-streamsplayer-android",
+      "concept": "Footer family-map Type label for StreamsPlayer (Android and Wear OS) (SITE-FAMILY-MAP 1.20).",
+      "glossary": false,
+      "scope": "footer",
+      "forms": {
+        "en": { "use": "Android and Wear OS stream player" },
+        "ru": { "use": "Проигрыватель потоков для Android и Wear OS" },
+        "uk": { "use": "Програвач потоків для Android і Wear OS" },
+        "de": { "use": "Stream-Player für Android und Wear OS" },
+        "it": { "use": "Lettore di stream per Android e Wear OS" },
+        "es": { "use": "Reproductor de streams para Android y Wear OS" },
+        "fr": { "use": "Lecteur de flux pour Android et Wear OS" },
+        "pt": { "use": "Leitor de streams para Android e Wear OS" },
+        "ar": { "use": "مشغّل بثّ لنظامي Android وWear OS" },
+        "hi": { "use": "Android और Wear OS के लिए स्ट्रीम प्लेयर" },
+        "bn": { "use": "Android ও Wear OS-এর জন্য স্ট্রিম প্লেয়ার" },
+        "ur": { "use": "Android اور Wear OS کے لیے اسٹریم پلیئر" },
+        "zh": { "use": "适用于 Android 和 Wear OS 的流媒体播放器" }
+      }
+    },
+    {
       "id": "family-type-oneclickrunner",
       "concept": "Footer family-map Type label for OneClickRunner (SITE-FAMILY-MAP 1.12).",
       "glossary": false,
@@ -335,6 +356,27 @@
         "bn": { "use": "Android ও Wear OS-এর জন্য হাইকিং কিট" },
         "ur": { "use": "Android اور Wear OS کے لیے ہائیکنگ کٹ" },
         "zh": { "use": "适用于 Android 和 Wear OS 的徒步工具包" }
+      }
+    },
+    {
+      "id": "family-type-filler",
+      "concept": "Footer family-map Type label for Filler (SITE-FAMILY-MAP 1.18).",
+      "glossary": false,
+      "scope": "footer",
+      "forms": {
+        "en": { "use": "Android and Wear OS storage filler" },
+        "ru": { "use": "Заполнитель хранилища для Android и Wear OS" },
+        "uk": { "use": "Заповнювач сховища для Android і Wear OS" },
+        "de": { "use": "Speicherfüller für Android und Wear OS" },
+        "it": { "use": "Riempitore di spazio per Android e Wear OS" },
+        "es": { "use": "Rellenador de almacenamiento para Android y Wear OS" },
+        "fr": { "use": "Remplisseur de stockage pour Android et Wear OS" },
+        "pt": { "use": "Preenchedor de armazenamento para Android e Wear OS" },
+        "ar": { "use": "أداة ملء التخزين لنظامي Android وWear OS" },
+        "hi": { "use": "Android और Wear OS के लिए स्टोरेज फ़िलर" },
+        "bn": { "use": "Android ও Wear OS-এর জন্য স্টোরেজ ফিলার" },
+        "ur": { "use": "Android اور Wear OS کے لیے اسٹوریج فلر" },
+        "zh": { "use": "适用于 Android 和 Wear OS 的存储填充工具" }
       }
     },
     {

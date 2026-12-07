@@ -17,7 +17,7 @@ import (
 	"strings"
 )
 
-// The identity manifest of PRODUCT-IDENTITY 0.1 (section 5): the master and every file that
+// The identity manifest of PRODUCT-IDENTITY 0.8 (section 5): the master and every file that
 // shows the product's picture, with its surface, size and SHA-256. It is written by the
 // generator after every rendition, never by hand; the catalog's reference checker reads it.
 const (
@@ -46,7 +46,7 @@ func msixSurface(name string) string {
 		{"StoreLogo.", "msix.storelogo"},
 		{"Square150x150Logo.", "msix.square150"},
 		{"Wide310x150Logo.", "msix.wide310"},
-		{"Square71x71Logo.", "other.msix-square71"},
+		{"Square71x71Logo.", "msix.square71"},
 	} {
 		if strings.HasPrefix(name, p.prefix) {
 			return p.surface
@@ -101,11 +101,7 @@ func identitySurfaces(root string) ([]surfaceFile, error) {
 		return nil, err
 	}
 	for _, o := range msix {
-		s := surfaceFile{surface: msixSurface(path.Base(o.Path)), path: o.Path}
-		if strings.HasPrefix(s.surface, "other.") {
-			s.source, s.licence = "generated from the master by "+Generator+" (the MSIX small tile, a size the surface list has no id for)", ownWork
-		}
-		rows = append(rows, s)
+		rows = append(rows, surfaceFile{surface: msixSurface(path.Base(o.Path)), path: o.Path})
 	}
 	// Section 3.2 rule 16: every other image the product ships, with its origin.
 	demo := "tools/store/make-demo.ps1 - a recording of the real build in headless Chrome"
@@ -125,11 +121,20 @@ var screenshotDirs = []struct{ dir, surface, source string }{
 }
 
 type manifestMaster struct {
-	SVG        string `json:"svg"`
-	Small      string `json:"small"`
-	Medium     string `json:"medium"`
-	Background string `json:"background"`
-	SHA256     string `json:"sha256"`
+	SVG        string            `json:"svg"`
+	Small      string            `json:"small"`
+	Reduced    []manifestReduced `json:"reduced"`
+	Background string            `json:"background"`
+	SHA256     string            `json:"sha256"`
+}
+
+// manifestReduced is one further reduced form of the mark (PRODUCT-IDENTITY rule 34), with the
+// size range in pixels its drawing is for.
+type manifestReduced struct {
+	Name  string `json:"name"`
+	Path  string `json:"path"`
+	MinPx int    `json:"minPx"`
+	MaxPx int    `json:"maxPx"`
 }
 
 type manifestRendition struct {
@@ -164,7 +169,8 @@ func Manifest(root string) ([]byte, error) {
 		SchemaVersion: 1,
 		Product:       "doc-html-translate",
 		Master: manifestMaster{
-			SVG: MasterSVGPath, Small: SmallSVGPath, Medium: MediumSVGPath,
+			SVG: MasterSVGPath, Small: SmallSVGPath,
+			Reduced:    []manifestReduced{{Name: "medium", Path: MediumSVGPath, MinPx: 24, MaxPx: 95}},
 			Background: fmt.Sprintf("#%02X%02X%02X", Navy.R, Navy.G, Navy.B),
 			SHA256:     hash(master),
 		},

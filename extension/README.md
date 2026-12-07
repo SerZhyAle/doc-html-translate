@@ -19,7 +19,7 @@ languages download on demand.
 
 **Available now on the [Chrome Web Store](https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic) and on [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/document-page-translator/anokfnnfiboaccbbpfkdaphejnkkhajh)**. You can also load it unpacked from this folder (see below). This extension is one of several forms of the same project - the desktop CLI/GUI, the Microsoft Store app, and this extension; see [Editions](../README.md#editions).
 
-The make-or-break decision for PDF (see [the spec](../DEV/research/pdf_translate_extension_spec.md)):
+The make-or-break decision for PDF (per the PDF extension design notes):
 reflow to flowing `<p>` / `<h2>` text, **not** the PDF.js canvas + text-layer overlay. The overlay
 leaves the original glyphs under transform-scaled spans, which native translate doubles/garbles. Clean
 reflow loses exact layout but yields a DOM the browser translates perfectly.

@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// SchemaVersion is the version of DEV/doccorpus/cases.json and of every expectation file. The Node
+// SchemaVersion is the version of tests/testdata/doccorpus/cases.json and of every expectation file. The Node
 // runner (run.mjs) refuses any other value, so a reshape is a bump on both sides or neither.
 const SchemaVersion = 1
 
@@ -25,7 +25,7 @@ var (
 )
 
 // Manifest is the document-level corpus record. It is a layer beside the OCR lab's scene manifest
-// (DEV/ocrlab/corpus.json), not a second account of the same asset: a case that is also an OCR
+// (tests/testdata/ocrlab/corpus.json), not a second account of the same asset: a case that is also an OCR
 // scene names the scene, and the lab stays the owner of its annotations.
 type Manifest struct {
 	SchemaVersion int    `json:"schemaVersion"`

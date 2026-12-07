@@ -31,11 +31,26 @@ Usage:
 Runs are made by: node tools/doccorpus/run.mjs --edition windows|extension (see tools/doccorpus/README.md)
 
 Flags:
-  -manifest <path>   default DEV/doccorpus/cases.json
+  -manifest <path>   default tests/testdata/doccorpus/cases.json
 `
 
 // errCouldNotVerify marks "the input was not there", exit 2 - never confused with a judged failure.
 var errCouldNotVerify = errors.New("COULD NOT VERIFY")
+
+func repoRootFromManifest(base string) string {
+	if abs, err := filepath.Abs(base); err == nil {
+		for d := abs; ; d = filepath.Dir(d) {
+			if _, serr := os.Stat(filepath.Join(d, "go.mod")); serr == nil {
+				return d
+			}
+			parent := filepath.Dir(d)
+			if parent == d {
+				break
+			}
+		}
+	}
+	return filepath.Dir(filepath.Dir(filepath.Dir(base)))
+}
 
 func main() {
 	if len(os.Args) < 2 {
@@ -43,7 +58,7 @@ func main() {
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
-	manifestPath := fs.String("manifest", filepath.Join("DEV", "doccorpus", "cases.json"), "manifest")
+	manifestPath := fs.String("manifest", filepath.Join("tests", "testdata", "doccorpus", "cases.json"), "manifest")
 	force := fs.Bool("force", false, "draft: overwrite existing drafts (never a reviewed expectation)")
 	_ = fs.Parse(os.Args[2:])
 
@@ -53,7 +68,10 @@ func main() {
 		os.Exit(2)
 	}
 	base := filepath.Dir(*manifestPath)
-	root := filepath.Join(filepath.Dir(filepath.Dir(base)), m.Root) // DEV/doccorpus -> repo root
+	root := m.Root
+	if !filepath.IsAbs(root) {
+		root = filepath.Join(repoRootFromManifest(base), m.Root)
+	}
 	expectDir := filepath.Join(base, "expect")
 
 	switch os.Args[1] {

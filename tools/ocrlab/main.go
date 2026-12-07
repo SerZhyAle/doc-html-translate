@@ -59,14 +59,14 @@ Commands:
   declare       freeze a new run's selected inputs before an external producer executes
   reuse         copy one scene from an earlier identical complete run into a declared run and
                 print its record (null when none qualifies); used by the extension producer
-  gate <dir>    judge a scored run against DEV/ocrlab/thresholds.json
+  gate <dir>    judge a scored run against tests/testdata/ocrlab/thresholds.json
                 (exit 1 on FAIL, 2 when a bound had nothing to judge or an input is missing)
   exchange <dir> write the OCR-OVERLAY section 7 record per scene from the run's diagnostics
 
 Common flags:
-  -manifest <path>      default DEV/ocrlab/corpus.json
+  -manifest <path>      default tests/testdata/ocrlab/corpus.json
   -root <path>          corpus media root, default test_doc/ocrlab
-  -annotations <path>   default DEV/ocrlab/annotations
+  -annotations <path>   default tests/testdata/ocrlab/annotations
 `
 
 func main() {
@@ -165,9 +165,9 @@ type paths struct {
 
 func addCommonFlags(fs *flag.FlagSet) *paths {
 	p := &paths{}
-	fs.StringVar(&p.manifest, "manifest", filepath.Join("DEV", "ocrlab", "corpus.json"), "path to the corpus manifest")
+	fs.StringVar(&p.manifest, "manifest", filepath.Join("tests", "testdata", "ocrlab", "corpus.json"), "path to the corpus manifest")
 	fs.StringVar(&p.root, "root", filepath.Join("test_doc", "ocrlab"), "corpus media root (gitignored)")
-	fs.StringVar(&p.annotations, "annotations", filepath.Join("DEV", "ocrlab", "annotations"), "ground-truth directory")
+	fs.StringVar(&p.annotations, "annotations", filepath.Join("tests", "testdata", "ocrlab", "annotations"), "ground-truth directory")
 	return p
 }
 

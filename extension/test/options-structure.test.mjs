@@ -48,9 +48,15 @@ test("the first page holds the language and the themes; About holds the whole se
   const general = options.getElementById("page-general");
   for (const id of ["ui-lang", "chrome-theme", "theme", "lang", "enabled"]) assert.ok(general.querySelector(`#${id}`), id);
   const about = options.getElementById("page-about");
-  for (const id of ["about-ver", "about-links", "about-updates", "about-support", "copy-diag", "save-diag", "res-table", "rel-table"]) {
+  for (const id of ["about-ver", "about-author", "about-author-link", "about-links", "about-updates", "about-support", "copy-diag", "save-diag", "res-table", "rel-table"]) {
     assert.ok(about.querySelector(`#${id}`), `About lacks #${id}`);
   }
+  const aboutHtml = about.innerHTML;
+  const authorIdx = aboutHtml.indexOf('id="about-author"');
+  assert.ok(aboutHtml.includes("Serhii Zhyhunenko"), "ABOUT-PAGE rule 3: author name");
+  assert.ok(authorIdx < aboutHtml.indexOf('data-i18n="aboutLicence"'), "ABOUT-PAGE rule 3: author above licence");
+  assert.ok(authorIdx < aboutHtml.indexOf('id="aboutResources"'), "ABOUT-PAGE rule 3: author above resources");
+  assert.ok(authorIdx < aboutHtml.indexOf('id="aboutRelated"'), "ABOUT-PAGE rule 3: author above related");
 });
 
 test("groups appear only on About and the popup, with stable ids and a summary", () => {

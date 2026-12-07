@@ -9,15 +9,18 @@ import { execFileSync } from 'node:child_process';
 
 export const REPO = path.resolve(import.meta.dirname, '..', '..');
 export const LIVE_BASE = 'https://serzhyale.github.io/doc-html-translate/';
-// The shared contracts catalog: SZA_CONTRACTS_ROOT, else the path AGENTS.md states (the one file that names it),
+// The shared contracts catalog: SZA_CONTRACTS_ROOT, else the path CLAUDE.md (or AGENTS.md) states,
 // the way scripts/test.ps1 resolves it. Null when neither gives one; the callers then cannot read the catalog.
 export const CATALOG = (() => {
   const env = process.env.SZA_CONTRACTS_ROOT || process.env.SZA_CONTRACTS_CATALOG;
   if (env) return env;
-  try {
-    const m = /The shared contracts catalog is at `([^`]+)`/.exec(fs.readFileSync(path.join(REPO, 'AGENTS.md'), 'utf8'));
-    return m ? m[1] : null;
-  } catch { return null; }
+  for (const name of ['CLAUDE.md', 'AGENTS.md']) {
+    try {
+      const m = /The shared contracts catalog is at `([^`]+)`/.exec(fs.readFileSync(path.join(REPO, name), 'utf8'));
+      if (m) return m[1];
+    } catch { /* try next */ }
+  }
+  return null;
 })();
 
 export const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');

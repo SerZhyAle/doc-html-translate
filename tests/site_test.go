@@ -23,11 +23,11 @@ import (
 )
 
 // kitSHA256 is the SHA-256 of the PAGE-STYLE reference kit (contracts catalog,
-// product-web-pages/reference/sza-kit.css, 1.3, 14521 bytes, LF) measured 2026-10-06. The catalog is the
-// source, this constant only follows it: assets/sza-kit.css must stay a byte copy; page-local rules go
-// into assets/site.css. Re-vendor the file and update this constant only together with a catalog change
-// of the reference (tools/sitecheck B4a compares the served kit with the catalog copy directly).
-const kitSHA256 = "aea958f805249d300b7417373e4cad18b44d7eed9765954df19ed710276c4c9e"
+// product-web-pages/reference/sza-kit.css, 3.14, 31992 bytes, LF) measured 2026-12-03. The catalog is the
+// source, this constant only follows it: assets/sza-kit.css and both help copies must stay byte copies;
+// page-local rules go into assets/site.css. Re-vendor the file and update this constant only together with
+// a catalog change of the reference (tools/sitecheck B4a compares the served kit with the catalog copy directly).
+const kitSHA256 = "b784a1b0237a86aa554757abd249b12dba62773704f4e14e061864e281c550da"
 
 // pageResolverText is the pre-paint resolver of PAGE-STYLE section 7, whitespace removed. Every page
 // carries exactly this text in its <head> (SITE-EXPERIENCE rule 7); a foreign stored sza-theme or
@@ -59,10 +59,12 @@ var familyURLs = []string{
 	"https://serzhyale.github.io/CyrFlip/",
 	"https://serzhyale.github.io/FileDO/",
 	"https://serzhyale.github.io/StreamsPlayer/",
+	"https://serzhyale.github.io/StreamsPlayer_Android/",
 	"https://serzhyale.github.io/OneClickRunner/",
 	"https://serzhyale.github.io/universal-agent-kit/",
 	"https://serzhyale.github.io/DeviceInfo_Android/",
 	"https://serzhyale.github.io/Tourist_Android/",
+	"https://serzhyale.github.io/Filler_Android/",
 	"https://sza.od.ua",
 }
 
@@ -75,25 +77,49 @@ var familyLabels = map[string]string{
 	"https://serzhyale.github.io/CyrFlip/":                "CyrFlip",
 	"https://serzhyale.github.io/FileDO/":                 "FileDO",
 	"https://serzhyale.github.io/StreamsPlayer/":          "STREAMS Player",
+	"https://serzhyale.github.io/StreamsPlayer_Android/":  "StreamsPlayer",
 	"https://serzhyale.github.io/OneClickRunner/":         "OneClickRunner",
 	"https://serzhyale.github.io/universal-agent-kit/":    "Universal Agent Kit",
 	"https://serzhyale.github.io/DeviceInfo_Android/":     "DeviceInfo",
 	"https://serzhyale.github.io/Tourist_Android/":        "Tourist",
+	"https://serzhyale.github.io/Filler_Android/":         "Filler",
 }
 
 func TestSiteKitIsReferenceCopy(t *testing.T) {
-	// Raw bytes on purpose: .gitattributes keeps this file -text, so a CRLF checkout is a failure.
-	b, err := os.ReadFile(filepath.Join("..", "assets", "sza-kit.css"))
-	if err != nil {
-		t.Fatal(err)
+	// Raw bytes on purpose: .gitattributes keeps these files -text, so a CRLF checkout is a failure.
+	for _, rel := range []string{
+		filepath.Join("assets", "sza-kit.css"),
+		filepath.Join("help", "sza-kit.css"),
+		filepath.Join("cmd", "doc-html-ui", "help", "sza-kit.css"),
+	} {
+		b, err := os.ReadFile(filepath.Join("..", rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(b)
+		if got := hex.EncodeToString(sum[:]); got != kitSHA256 {
+			t.Errorf("%s is not the PAGE-STYLE reference kit\n got  %s\n want %s\nmove page-local rules to assets/site.css", rel, got, kitSHA256)
+		}
 	}
-	sum := sha256.Sum256(b)
-	if got := hex.EncodeToString(sum[:]); got != kitSHA256 {
-		t.Errorf("assets/sza-kit.css is not the PAGE-STYLE reference kit\n got  %s\n want %s\nmove page-local rules to assets/site.css", got, kitSHA256)
+}
+
+func TestSitePagesLoadCyrillicFontPair(t *testing.T) {
+	const wantLink = `https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap`
+	for _, p := range append(sitePages(), "404.html") {
+		raw := readRepoFile(t, strings.Split(p, "/")...)
+		if !strings.Contains(raw, wantLink) {
+			t.Errorf("%s does not load the PAGE-STYLE 3.13 Cyrillic font pair (%s)", p, wantLink)
+		}
+		if strings.Contains(raw, "family=Outfit") || strings.Contains(raw, "Plus+Jakarta+Sans") {
+			t.Errorf("%s still references Outfit / Plus Jakarta Sans (no basic Cyrillic subset)", p)
+		}
 	}
 }
 
 func TestSitePagesListedInCanonStamp(t *testing.T) {
+	if _, err := os.Stat(filepath.Join("..", ".sza-canon.json")); os.IsNotExist(err) {
+		t.Skip("local-only .sza-canon.json not present")
+	}
 	var stamp struct {
 		Site struct {
 			Pages []string `json:"pages"`
@@ -234,6 +260,26 @@ func TestSiteFooterCarriesTheFamilyMap(t *testing.T) {
 				t.Errorf("%s: Tourist card lacks the SITE-FAMILY-MAP 1.15 English Type cell", p)
 			}
 		}
+		const fillerURL = "https://serzhyale.github.io/Filler_Android/"
+		if n := strings.Count(grid, `href="`+fillerURL+`"`); n != 1 {
+			t.Errorf("%s: Filler card appears %d times in the grid, want 1", p, n)
+		}
+		if _, landing := landingWindowsType[strings.TrimSuffix(p, "/index.html")]; !landing {
+			const fillerCard = `<a href="https://serzhyale.github.io/Filler_Android/" target="_blank" rel="noopener"><b>Filler</b><span>Android and Wear OS storage filler</span></a>`
+			if !strings.Contains(grid, fillerCard) {
+				t.Errorf("%s: Filler card lacks the SITE-FAMILY-MAP 1.18 English Type cell", p)
+			}
+		}
+		const streamsPlayerAndroidURL = "https://serzhyale.github.io/StreamsPlayer_Android/"
+		if n := strings.Count(grid, `href="`+streamsPlayerAndroidURL+`"`); n != 1 {
+			t.Errorf("%s: StreamsPlayer (Android) card appears %d times in the grid, want 1", p, n)
+		}
+		if _, landing := landingWindowsType[strings.TrimSuffix(p, "/index.html")]; !landing {
+			const streamsPlayerAndroidCard = `<a href="https://serzhyale.github.io/StreamsPlayer_Android/" target="_blank" rel="noopener"><b>StreamsPlayer</b><span>Android and Wear OS stream player</span></a>`
+			if !strings.Contains(grid, streamsPlayerAndroidCard) {
+				t.Errorf("%s: StreamsPlayer (Android) card lacks the SITE-FAMILY-MAP 1.20 English Type cell", p)
+			}
+		}
 		if strings.Contains(footer, `<a href="https://github.com/SerZhyAle">GitHub</a>`) {
 			t.Errorf("%s: the footer's link to the author's profile is labelled bare GitHub, the word the page uses for the repository (site audit F29)", p)
 		}
@@ -266,10 +312,10 @@ func TestSiteLandingFooterTypesAreInThePageLanguage(t *testing.T) {
 			footerTerms = append(footerTerms, e)
 		}
 	}
-	if len(footerTerms) < 10 {
-		t.Fatalf("configs/termbase.json has only %d footer family-map terms, want 10", len(footerTerms))
+	if len(footerTerms) < 13 {
+		t.Fatalf("configs/termbase.json has only %d footer family-map terms, want 13", len(footerTerms))
 	}
-	english := []string{"Android media sorter", "Windows media and file manager", "Windows layout fixer", "Windows storage CLI", "Windows stream player", "Windows tray launcher", "AI-dev methodology", "Android and Wear OS device information", "Android and Wear OS hiking kit", "Browser media sorter"}
+	english := []string{"Android media sorter", "Windows media and file manager", "Windows layout fixer", "Windows storage CLI", "Windows stream player", "Android and Wear OS stream player", "Windows tray launcher", "AI-dev methodology", "Android and Wear OS device information", "Android and Wear OS hiking kit", "Android and Wear OS storage filler", "Browser media sorter"}
 	for _, c := range localeLandings {
 		grid := regexp.MustCompile(`(?s)<div class="tools-grid">.*?</div>`).FindString(readRepoFile(t, c, "index.html"))
 		for _, cell := range english {
@@ -281,6 +327,12 @@ func TestSiteLandingFooterTypesAreInThePageLanguage(t *testing.T) {
 			want := term.Forms[c].Use
 			if term.ID == "family-type-tourist" && !strings.Contains(grid, `<b>Tourist</b><span>`+want+`</span>`) {
 				t.Errorf("%s/index.html: Tourist card lacks localized Type %q", c, want)
+			}
+			if term.ID == "family-type-filler" && !strings.Contains(grid, `<b>Filler</b><span>`+want+`</span>`) {
+				t.Errorf("%s/index.html: Filler card lacks localized Type %q", c, want)
+			}
+			if term.ID == "family-type-streamsplayer-android" && !strings.Contains(grid, `<b>StreamsPlayer</b><span>`+want+`</span>`) {
+				t.Errorf("%s/index.html: StreamsPlayer card lacks localized Type %q", c, want)
 			}
 			if !strings.Contains(grid, "<span>"+want+"</span>") {
 				t.Errorf("%s/index.html: footer grid lacks termbase Type %q (%s)", c, want, term.ID)

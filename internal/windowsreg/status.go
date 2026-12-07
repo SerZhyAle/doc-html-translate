@@ -44,3 +44,49 @@ func (s Status) Summary() string {
 	}
 	return "none"
 }
+
+// ShellConfig selects which Windows Explorer context-menu and "Open with" operations are registered.
+type ShellConfig struct {
+	Enabled           bool `json:"enabled"`
+	ConvertDocuments  bool `json:"convertDocuments"`
+	ConvertImages     bool `json:"convertImages"`
+	ConvertInWindow   bool `json:"convertInWindow"`
+	OpenWithDocuments bool `json:"openWithDocuments"`
+	OpenWithImages    bool `json:"openWithImages"`
+}
+
+// DefaultShellConfig returns the default Explorer integration configuration when enabled.
+func DefaultShellConfig() ShellConfig {
+	return ShellConfig{
+		Enabled:           true,
+		ConvertDocuments:  true,
+		ConvertImages:     true,
+		ConvertInWindow:   true,
+		OpenWithDocuments: true,
+		OpenWithImages:    true,
+	}
+}
+
+// AnySelected reports whether at least one Explorer operation is enabled.
+func (c ShellConfig) AnySelected() bool {
+	return c.ConvertDocuments || c.ConvertImages || c.OpenWithDocuments || c.OpenWithImages
+}
+
+// Effective resolves the per-operation flags after applying the master Enabled switch.
+func (c ShellConfig) Effective() ShellConfig {
+	if !c.Enabled {
+		return ShellConfig{ConvertInWindow: c.ConvertInWindow}
+	}
+	return c
+}
+
+// ShellStatus reports the actual Windows Explorer integration state read back from HKCU.
+type ShellStatus struct {
+	Enabled           bool     `json:"enabled"`
+	ConvertDocuments  bool     `json:"convertDocuments"`
+	ConvertImages     bool     `json:"convertImages"`
+	ConvertInWindow   bool     `json:"convertInWindow"`
+	OpenWithDocuments bool     `json:"openWithDocuments"`
+	OpenWithImages    bool     `json:"openWithImages"`
+	Failed            []string `json:"failed,omitempty"`
+}

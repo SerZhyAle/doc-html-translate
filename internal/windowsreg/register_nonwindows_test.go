@@ -35,4 +35,10 @@ func TestRegistrationUnsupportedOffWindows(t *testing.T) {
 	if IsDefaultHandler() {
 		t.Error("IsDefaultHandler = true off Windows")
 	}
+	if _, err := ApplyShellConfig(DefaultShellConfig(), "/usr/bin/cli", "/usr/bin/ui"); err == nil {
+		t.Error("ApplyShellConfig succeeded off Windows")
+	}
+	if st := ReadShellStatus(); st.Enabled {
+		t.Errorf("ReadShellStatus = %+v, want Enabled=false off Windows", st)
+	}
 }

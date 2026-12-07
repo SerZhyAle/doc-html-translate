@@ -35,6 +35,11 @@ type Book struct {
 	// set once, before translation rewrites Title, and never recomputed.
 	ReaderKey string
 
+	// GuessedHeadings marks pages whose h1-h6 come from a layout heuristic (PDF), not from the
+	// author. Such a heading may be a running header repeated on every page, so the synthesized
+	// contents never names a page by it (htmlgen.BuildFallbackTOC).
+	GuessedHeadings bool
+
 	// hrefRewrites maps an original content href to its final href after
 	// normalization (e.g. "chapter1.xhtml" -> "chapter1.html", or an
 	// index.* -> "_content_index.html" reserved-name rename). It lets TOC

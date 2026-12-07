@@ -199,6 +199,14 @@
     "message": "Contatti",
     "description": "Link to the author."
   },
+  "guideLink": {
+    "message": "Sezione della guida",
+    "description": "Link to the section of the online manual that covers the function of this screen (SITE-STRUCTURE 0.5 section 10)."
+  },
+  "guideLinkTitle": {
+    "message": "Apre in una nuova scheda la parte del manuale online su questo argomento (in inglese)",
+    "description": "Tooltip of the guide link; for a language the site does not publish it says the page is in English."
+  },
   "linkProductSite": {
     "message": "Sito del prodotto",
     "description": "Link to the product page."
@@ -796,6 +804,7 @@
   "hintInputProfile": {"message": "Il tocco ingrandisce ogni area di clic. Automatico sceglie una volta all'apertura della finestra e non cambia mentre lavori. Su un dispositivo con entrambi scegli qui."},
   "helpOptLabel": {"message": "Aiuto: {1}"},
   "aboutVersion": {"message": "Versione"},
+  "aboutAuthor": {"message": "Autore"},
   "aboutLicence": {"message": "Licenza"},
   "grpSupport": {"message": "Assistenza e diagnostica"},
   "grpResources": {"message": "Risorse"},

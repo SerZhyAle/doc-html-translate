@@ -13,10 +13,14 @@ import (
 )
 
 // BuildFallbackTOC builds a synthetic multi-level TOC for books that ship no
-// authored navigation (PDF without bookmarks, TXT/MD/FB2/RTF/HTML/MOBI). Each
-// spine page becomes a top-level entry (label = translated snippet or filename),
-// and the page's own h1–h6 headings become nested children, each anchored to a
-// stable injected id. Page files are rewritten in place when an id is injected.
+// authored navigation (PDF without bookmarks, TXT/MD/FB2/RTF/HTML/MOBI). A page
+// that opens with a heading is listed under that heading alone, with the page's
+// deeper headings nested below and any later heading of the same or a higher
+// level following at the page's level. Every other page - and every page of a
+// book with GuessedHeadings - is a top-level entry labelled by its translated
+// snippet or filename, with all its h1–h6 headings nested below. Headings are
+// anchored to stable injected ids; page files are rewritten in place when an id
+// is injected.
 //
 // It should run after translation so heading labels are already translated and
 // the anchors land in the files the reader opens. Returns nil if no spine.
@@ -30,24 +34,26 @@ func BuildFallbackTOC(book *epub.Book, outputDir string, snippets map[string]str
 	for i, href := range spineHrefs {
 		pagePath := bookPath(outputDir, book.BasePath, href)
 
-		label := ""
-		if snippets != nil {
-			label = snippets[href]
+		headings, opensWithHeading := scanAndAnchorHeadings(pagePath)
+		link := epub.URLPath(href)
+		nested := nestHeadings(headings, link)
+
+		if opensWithHeading && !book.GuessedHeadings {
+			// The page link, not the heading's anchor: it keeps the saved reading position
+			// and the sticky bar does not cover the heading.
+			nested[0].Href = link
+			top = append(top, nested...)
+			continue
 		}
+
+		label := snippets[href]
 		if label == "" {
 			label = extractSnippet(pagePath)
 		}
 		if label == "" {
 			label = chapterLabel(href, i+1)
 		}
-
-		headings := scanAndAnchorHeadings(pagePath)
-		link := epub.URLPath(href)
-		top = append(top, epub.TOCEntry{
-			Title:    label,
-			Href:     link,
-			Children: nestHeadings(headings, link),
-		})
+		top = append(top, epub.TOCEntry{Title: label, Href: link, Children: nested})
 	}
 	return top
 }
@@ -63,33 +69,37 @@ type flatHeading struct {
 // scanAndAnchorHeadings parses an HTML page, collects its content headings
 // (skipping injected navbar/header chrome), ensures each has a stable id
 // (injecting one when missing), rewrites the file if anything changed, and
-// returns the headings in document order. Best-effort: returns nil on any I/O
+// returns the headings in document order. opensWithHeading reports that no
+// content text precedes the first of them. Best-effort: returns nil on any I/O
 // or parse error.
-func scanAndAnchorHeadings(pagePath string) []flatHeading {
+func scanAndAnchorHeadings(pagePath string) (headings []flatHeading, opensWithHeading bool) {
 	data, err := os.ReadFile(pagePath)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	doc, err := gohtml.Parse(bytes.NewReader(data))
 	if err != nil {
-		return nil
+		return nil, false
 	}
 
 	body := findBodyNode(doc)
 	if body == nil {
-		return nil
+		return nil, false
 	}
 
 	// Pre-collect every existing id so injected ids never collide.
 	used := make(map[string]bool)
 	collectIDs(doc, used)
 
-	var headings []flatHeading
 	counter := 0
 	injected := false
+	textSeen := false
 
 	var walk func(*gohtml.Node)
 	walk = func(n *gohtml.Node) {
+		if n.Type == gohtml.TextNode && strings.TrimSpace(n.Data) != "" {
+			textSeen = true
+		}
 		if n.Type == gohtml.ElementNode {
 			if isStructuralSkip(n) {
 				return // do not descend into navbar / page-header / image chrome
@@ -102,6 +112,9 @@ func scanAndAnchorHeadings(pagePath string) []flatHeading {
 						id = uniqueID(slugify(title), used, &counter)
 						setAttr(n, "id", id)
 						injected = true
+					}
+					if len(headings) == 0 {
+						opensWithHeading = !textSeen
 					}
 					headings = append(headings, flatHeading{level: lvl, title: title, id: id})
 				}
@@ -121,7 +134,7 @@ func scanAndAnchorHeadings(pagePath string) []flatHeading {
 		}
 	}
 
-	return headings
+	return headings, opensWithHeading
 }
 
 // nestHeadings turns a flat, in-order heading list into a tree by heading level,

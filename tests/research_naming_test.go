@@ -52,6 +52,9 @@ func TestResearchNoteNaming(t *testing.T) {
 	dir := filepath.Join("..", "DEV", "research")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		if os.IsNotExist(err) {
+			t.Skip("local-only DEV/research not present")
+		}
 		t.Fatal(err)
 	}
 	present := map[string]bool{}

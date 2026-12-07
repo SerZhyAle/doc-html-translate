@@ -2,7 +2,7 @@
 // tuning, how every acceptance use is recorded, and how a later replacement stays visible
 // instead of quietly becoming "a fresh holdout".
 //
-// The freeze record is DEV/ocrlab/holdout.json, versioned beside the corpus and the thresholds.
+// The freeze record is tests/testdata/ocrlab/holdout.json, versioned beside the corpus and the thresholds.
 // It is created by `ocrlab holdout freeze` from the corpus as it stands, never by editing, and
 // the audit command is what confronts the record with the corpus and the run history.
 package holdout
@@ -58,7 +58,7 @@ type Replacement struct {
 	Added   bool   `json:"added"`
 }
 
-// Freeze is DEV/ocrlab/holdout.json.
+// Freeze is tests/testdata/ocrlab/holdout.json.
 type Freeze struct {
 	SchemaVersion int                    `json:"schemaVersion"`
 	FrozenOn      string                 `json:"frozenOn"`

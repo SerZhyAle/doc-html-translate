@@ -1,6 +1,7 @@
 package htmlgen
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,13 +111,9 @@ func TestBuildFallbackTOC_HeadingScanAndAnchors(t *testing.T) {
 	if len(toc) != 1 {
 		t.Fatalf("expected 1 top-level page entry, got %d", len(toc))
 	}
-	page1 := toc[0]
-	if len(page1.Children) != 1 {
-		t.Fatalf("expected 1 heading child (Alpha) under page, got %d: %+v", len(page1.Children), page1.Children)
-	}
-	alpha := page1.Children[0]
-	if alpha.Title != "Alpha" {
-		t.Errorf("first heading = %q, want Alpha", alpha.Title)
+	alpha := toc[0]
+	if alpha.Title != "Alpha" || alpha.Href != "page_001.html" {
+		t.Errorf("page entry = %+v, want Alpha linking to the page", alpha)
 	}
 	if len(alpha.Children) != 2 {
 		t.Fatalf("expected Beta+Gamma under Alpha, got %d", len(alpha.Children))
@@ -143,6 +140,63 @@ func TestBuildFallbackTOC_HeadingScanAndAnchors(t *testing.T) {
 	toc2 := BuildFallbackTOC(book, dir, nil)
 	if tocString(toc) != tocString(toc2) {
 		t.Errorf("fallback TOC not idempotent:\n first: %s\nsecond: %s", tocString(toc), tocString(toc2))
+	}
+}
+
+// openingHeadingBook writes three pages: one opens with a heading, one reaches its heading
+// after text, one opens with a heading and holds a second heading of the same level.
+func openingHeadingBook(t *testing.T, dir string) *epub.Book {
+	t.Helper()
+	pages := []string{
+		`<html><body><div class="page-header">Page 1 / 3</div><h2>One</h2><p>Hello world.</p><h3>Deeper</h3></body></html>`,
+		`<html><body><p>Lead text.</p><h2>Two</h2></body></html>`,
+		`<html><body><h2>Three</h2><p>More.</p><h2>Four</h2></body></html>`,
+	}
+	book := &epub.Book{Title: "Opening"}
+	for i, page := range pages {
+		href := fmt.Sprintf("page_%03d.html", i+1)
+		if err := os.WriteFile(filepath.Join(dir, href), []byte(page), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		book.Manifest = append(book.Manifest, epub.ManifestItem{ID: href, Href: href, MediaType: "text/html"})
+		book.Spine = append(book.Spine, epub.SpineItem{IDRef: href})
+	}
+	return book
+}
+
+// A page that opens with a heading is that heading's entry: not a second entry above it made of
+// the heading glued to the page's first words (D2HTML-0172).
+func TestBuildFallbackTOC_PageNamedByOpeningHeading(t *testing.T) {
+	dir := t.TempDir()
+	book := openingHeadingBook(t, dir)
+	// The translation stage hands over the same glued snippet; the heading still names the page.
+	snippets := map[string]string{"page_001.html": "One Hello world."}
+
+	got := tocString(BuildFallbackTOC(book, dir, snippets))
+	want := "One|page_001.html\n" +
+		" Deeper|page_001.html#deeper\n" +
+		"Lead text. Two|page_002.html\n" +
+		" Two|page_002.html#two\n" +
+		"Three|page_003.html\n" +
+		"Four|page_003.html#four\n"
+	if got != want {
+		t.Errorf("fallback TOC:\n got:\n%s want:\n%s", got, want)
+	}
+}
+
+// Guessed headings (PDF layout) may be a running header, so they never name a page.
+func TestBuildFallbackTOC_GuessedHeadingsKeepSnippet(t *testing.T) {
+	dir := t.TempDir()
+	book := openingHeadingBook(t, dir)
+	book.GuessedHeadings = true
+
+	toc := BuildFallbackTOC(book, dir, nil)
+
+	if len(toc) != 3 {
+		t.Fatalf("expected one entry per page, got %d: %+v", len(toc), toc)
+	}
+	if toc[0].Title != "One Hello world. Deeper" || len(toc[0].Children) != 1 || toc[0].Children[0].Title != "One" {
+		t.Errorf("page 1 = %+v, want the snippet with One below it", toc[0])
 	}
 }
 

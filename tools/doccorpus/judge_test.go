@@ -167,15 +167,15 @@ func TestManifestValidate(t *testing.T) {
 
 // The committed manifest must stay valid - the one check that needs no media.
 func TestCommittedManifestIsValid(t *testing.T) {
-	m, err := LoadManifest(filepath.Join("..", "..", "DEV", "doccorpus", "cases.json"))
+	m, err := LoadManifest(filepath.Join("..", "..", "tests", "testdata", "doccorpus", "cases.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bad := m.Validate(); len(bad) > 0 {
-		t.Fatalf("DEV/doccorpus/cases.json: %v", bad)
+		t.Fatalf("tests/testdata/doccorpus/cases.json: %v", bad)
 	}
 	for _, c := range m.Cases {
-		e, err := LoadExpectation(filepath.Join("..", "..", "DEV", "doccorpus", c.Expect))
+		e, err := LoadExpectation(filepath.Join("..", "..", "tests", "testdata", "doccorpus", c.Expect))
 		if err != nil {
 			t.Errorf("%s: %v", c.ID, err)
 			continue

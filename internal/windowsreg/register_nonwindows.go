@@ -7,8 +7,11 @@ import "errors"
 // SupportedExtensions mirrors the Windows implementation.
 var SupportedExtensions = []string{".epub", ".pdf", ".txt", ".md", ".fb2", ".rtf", ".html", ".htm", ".mobi", ".azw3", ".cbz", ".cbr", ".cb7", ".cbt"}
 
+// ImageExtensions mirrors the Windows implementation.
+var ImageExtensions = []string{".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".jxl"}
+
 // ShellOnlyExtensions mirrors the Windows implementation.
-var ShellOnlyExtensions = []string{".fd-sec", ".jxl"}
+var ShellOnlyExtensions = []string{".fd-sec", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".jxl"}
 
 var errUnsupported = errors.New("windows registry registration is supported only on Windows")
 
@@ -54,4 +57,12 @@ func IsDefaultHandler() bool {
 
 func OpenDefaultAppsSettings() error {
 	return errUnsupported
+}
+
+func ApplyShellConfig(ShellConfig, string, string) (ShellStatus, error) {
+	return ShellStatus{}, errUnsupported
+}
+
+func ReadShellStatus() ShellStatus {
+	return ShellStatus{ConvertInWindow: true}
 }

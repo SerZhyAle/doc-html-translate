@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 #   3. tools/store/make-chrome-promo.ps1 - the Chrome tile from the mark and extension screenshot;
 #   4. go run ./tools/icongen -manifest - assets/identity/identity-manifest.json, every picture with its SHA-256.
 # All are render targets - tests/icons_test.go fails when an icon drifts from this output, and the catalog's
-# reference checker (P:/Contracts/product-identity/reference/Test-ProductIdentity.ps1) fails when a file drifts from
+# reference checker (PRODUCT-IDENTITY reference Test-ProductIdentity.ps1 in the shared contracts catalog) fails when a file drifts from
 # the manifest. Rerun this after a store screenshot or the demo is regenerated: the manifest records their hashes too.
 # The MSIX logos are drawn into the package by msix/build-msix.ps1 (icongen -msix). The help pages inline the head
 # picture: run node tools/helpgen/repage.mjs after a change of the mark.

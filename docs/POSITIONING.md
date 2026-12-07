@@ -3,8 +3,7 @@
 The one document every external surface of doc-html-translate is written from: the landing and its ten
 language pages, the README trio, the documentation trio, the extension page, the store listings and the
 extension listings. No surface is written from another surface; where two disagree this file decides
-which one is wrong. Contract: `SITE-REPRESENTATION` rules 1 to 4 (pointer in
-[contracts/SITE-REPRESENTATION.md](contracts/SITE-REPRESENTATION.md)).
+which one is wrong. Contract: `SITE-REPRESENTATION` rules 1 to 4.
 
 The facts that are typed once - the public editions and their display names, the channels, the number of
 interface languages, the device classes - are in [`positioning.json`](positioning.json). This file holds

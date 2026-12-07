@@ -171,15 +171,25 @@ func TestStoreListingFixtureHasEmptyCopyCells(t *testing.T) {
 
 // Rule 12: a product with more than one listing file names the authoritative one in its agent-rules file.
 func TestAgentsNamesTheAuthoritativeListingFile(t *testing.T) {
-	agents := readRepoFile(t, "AGENTS.md")
+	rulesFile := ""
+	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
+		if _, err := os.Stat(filepath.Join("..", name)); err == nil {
+			rulesFile = name
+			break
+		}
+	}
+	if rulesFile == "" {
+		t.Skip("local-only agent-rules file not present")
+	}
+	rules := readRepoFile(t, rulesFile)
 	ok := false
-	for _, line := range strings.Split(agents, "\n") {
+	for _, line := range strings.Split(rules, "\n") {
 		if strings.Contains(line, "tools/store/listingData.csv") && strings.Contains(line, "authoritative") &&
 			strings.Contains(line, "msix/out/store-import/") && strings.Contains(line, "gitignored") {
 			ok = true
 		}
 	}
 	if !ok {
-		t.Error("AGENTS.md has no line naming tools/store/listingData.csv as the authoritative listing file and msix/out/store-import/ as its gitignored copy (WINDOWS-STORE rule 12)")
+		t.Errorf("%s has no line naming tools/store/listingData.csv as the authoritative listing file and msix/out/store-import/ as its gitignored copy (WINDOWS-STORE rule 12)", rulesFile)
 	}
 }

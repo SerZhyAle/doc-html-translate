@@ -166,7 +166,7 @@ func imageOnlyFallback(ctx context.Context, textless bool, pdfPath, outputDir st
 // page is a picture.
 func pagesFromText(ctx context.Context, pdfPath, outputDir string, pageTexts []string) (*epub.Book, error) {
 	title := pdfTitle(pdfPath)
-	book := &epub.Book{Title: title}
+	book := &epub.Book{Title: title, GuessedHeadings: true}
 
 	images := extractImages(ctx, pdfPath, outputDir)
 	pageImages := images.byPage
@@ -633,8 +633,9 @@ func extractWithPDFLib(ctx context.Context, pdfPath, outputDir string) (book *ep
 	title := pdfTitle(pdfPath)
 
 	book = &epub.Book{
-		Title:    title,
-		BasePath: "", // pages at root of output dir
+		Title:           title,
+		BasePath:        "", // pages at root of output dir
+		GuessedHeadings: true,
 	}
 
 	// Extract embedded images (non-fatal if PDF has none).

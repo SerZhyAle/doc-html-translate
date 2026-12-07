@@ -234,6 +234,14 @@ func TestCommandsReadableBeginsWithTheFrozenUsage(t *testing.T) {
 	if strings.Contains(u.out.String(), "Usage:") || !strings.HasPrefix(u.out.String(), "Commands of ") {
 		t.Errorf("without a usage block the list should start at the commands:\n%s", u.out.String())
 	}
+	// ABOUT-PAGE rule 6: both CLI and launcher readable help/commands output carry the author line once.
+	const wantAuthor = "Author: Serhii Zhyhunenko - https://sza.od.ua"
+	if strings.Count(got, wantAuthor) != 1 {
+		t.Errorf("CLI commands output has %d occurrences of %q, want 1", strings.Count(got, wantAuthor), wantAuthor)
+	}
+	if strings.Count(u.out.String(), wantAuthor) != 1 {
+		t.Errorf("launcher commands output has %d occurrences of %q, want 1", strings.Count(u.out.String(), wantAuthor), wantAuthor)
+	}
 }
 
 // C2 (the version half): one line, the frozen one.

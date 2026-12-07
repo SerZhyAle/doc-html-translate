@@ -127,6 +127,8 @@ func ParseArgs(args []string) (Config, error) {
 			"Flags may be written before or after the file; both orders mean the same thing.\n"+
 			"A path that contains spaces needs quotes.\n\n")
 		fs.PrintDefaults()
+		// ABOUT-PAGE rule 6: CLI help prints the author line; version output stays frozen.
+		fmt.Fprint(fs.Output(), "\nAuthor: Serhii Zhyhunenko - https://sza.od.ua\n")
 	}
 
 	if err := fs.Parse(permuteArgs(fs, args)); err != nil {

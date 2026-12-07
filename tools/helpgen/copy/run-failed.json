@@ -4,9 +4,9 @@
   "kind": "dialog",
   "titleKey": "runFailedTitle",
   "lead": {
-    "en": "When a conversion stops before the end, the window names the cause in plain words and offers three ways on: send the logs, try again, or close.",
-    "ru": "Когда конвертация останавливается, не дойдя до конца, окно называет причину простыми словами и предлагает три пути: отправить журналы, попробовать снова или закрыть.",
-    "uk": "Коли конвертація зупиняється, не дійшовши до кінця, вікно називає причину простими словами й пропонує три шляхи: надіслати журнали, спробувати знову або закрити."
+    "en": "When a conversion stops before the end, the window names the cause in plain words and offers three ways on: send the logs, try again, or close. The {k:guideLink} link under the cause opens the manual section on sending the logs.",
+    "ru": "Когда конвертация останавливается, не дойдя до конца, окно называет причину простыми словами и предлагает три пути: отправить журналы, попробовать снова или закрыть. Ссылка {k:guideLink} под причиной открывает раздел руководства об отправке журналов.",
+    "uk": "Коли конвертація зупиняється, не дійшовши до кінця, вікно називає причину простими словами й пропонує три шляхи: надіслати журнали, спробувати знову або закрити. Посилання {k:guideLink} під причиною відкриває розділ посібника про надсилання журналів."
   },
   "shots": [
     {

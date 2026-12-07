@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   The release-notes check (SITE-STRUCTURE rules 2 and 14): docs/release-notes.json against the release
   tags, and release-notes.html against docs/release-notes.json. Ends in one CHECK-VERDICT line.
@@ -229,8 +229,18 @@ function Get-ReleaseFacts([string]$Text, [string]$V, [string]$Ext) {
     return [regex]::Replace($t, '<code data-rf="(setup|cli|gui|zip)">[^<]*</code>', { param($m) "<code data-rf=`"$($m.Groups[1].Value)`">$($names[$m.Groups[1].Value])</code>" })
 }
 $sitePages = @()
-try { $sitePages = @(([IO.File]::ReadAllText((Join-Path $root '.sza-canon.json')) | ConvertFrom-Json).site.pages) } catch { }
-if (-not $sitePages.Count) { Add-Finding ".sza-canon.json: no site.pages, so the release facts of the pages cannot be held" }
+$stampPath = Join-Path $root '.sza-canon.json'
+if (Test-Path -LiteralPath $stampPath) {
+    try { $sitePages = @(([IO.File]::ReadAllText($stampPath) | ConvertFrom-Json).site.pages) } catch { }
+    if (-not $sitePages.Count) { Add-Finding ".sza-canon.json: no site.pages, so the release facts of the pages cannot be held" }
+} else {
+    $trackedHtml = @(& git ls-files '*.html' 2>$null | ForEach-Object { ([string]$_).Trim().Replace('\', '/') })
+    $sitePages = @($trackedHtml | Where-Object {
+        ($_ -match '^[^/]+\.html$' -and $_ -ne '404.html' -and $_ -notmatch '^google[0-9a-f]+\.html$') -or
+        ($_ -match '^[a-z]{2}/index\.html$')
+    })
+    if (-not $sitePages.Count) { Add-Finding "no tracked site HTML pages found (and .sza-canon.json absent)" }
+}
 $factPages = 0
 $extensionVersion = [string]$data.extension.version
 if ($extensionVersion -and $extensionVersion -notmatch '^\d{2}\.[1-9]\d{2,3}\.(0|[1-9]\d{0,3})$') {

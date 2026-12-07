@@ -64,7 +64,7 @@ const canonical = (v) => {
 };
 
 export function expectationSha(repo, caseId) {
-  const p = join(repo, "DEV", "doccorpus", "expect", `${caseId}.json`);
+  const p = join(repo, "tests", "testdata", "doccorpus", "expect", `${caseId}.json`);
   return existsSync(p) ? sha256(readFileSync(p)) : "none";
 }
 

@@ -5,12 +5,12 @@
 // and the diagnostics leave the page only when the reader presses a button: the clipboard summary is a
 // local write, the file is a local download. No document text is ever in either (diagnostics.js).
 
-import { LINKS, UPDATE_SOURCES, RESOURCES, RELATED } from "./product-inventory.js";
+import { AUTHOR, LINKS, UPDATE_SOURCES, RESOURCES, RELATED, guideHref } from "./product-inventory.js";
 import { reportEnvelope } from "./diagnostics.js";
 import { glyph } from "./glyphs.js";
 import { getOptions } from "./options-store.js";
 import { saveTextFile } from "./save-file.js";
-import { t } from "./i18n.js";
+import { t, uiLang } from "./i18n.js";
 
 const el = (id) => document.getElementById(id);
 const msg = (key, fallback, ...args) => t(key, fallback, ...args);
@@ -44,13 +44,18 @@ function listItem(child) {
 }
 
 function renderLinks() {
+  el("about-author-link").replaceChildren(link(AUTHOR, AUTHOR.href));
   el("about-links").replaceChildren(...["licence", "notices", "privacy", "help", "site", "repository"]
     .map((id) => listItem(link(LINKS[id], labelOf(LINKS[id])))));
   const note = document.createElement("li");
   note.className = "label";
   note.textContent = msg("optUpdatesNote", "Updates arrive through your browser's extension store; the extension never checks by itself:");
   el("about-updates").replaceChildren(note, ...UPDATE_SOURCES.map((s) => listItem(link(s, labelOf(s)))));
-  el("about-support").replaceChildren(listItem(link(LINKS.support, labelOf(LINKS.support))));
+  // The manual section of the diagnostics below (SITE-STRUCTURE 0.5 section 10), in the interface language when the
+  // site publishes it, else English.
+  const guide = link({ href: guideHref("logs", uiLang()) }, msg("guideLink", "Guide section"));
+  guide.title = msg("guideLinkTitle", "Opens the part of the online manual about this in a new tab");
+  el("about-support").replaceChildren(listItem(link(LINKS.support, labelOf(LINKS.support))), listItem(guide));
 }
 
 function cell(className, child) {

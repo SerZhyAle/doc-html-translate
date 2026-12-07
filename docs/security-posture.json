@@ -619,7 +619,7 @@
       "leaves": "what any web request carries - the visitor's IP address, the browser's user agent and the address of the page; the site itself sets no cookie and adds nothing",
       "origins": ["fonts.googleapis.com", "fonts.gstatic.com"],
       "evidence": [
-        { "file": "privacy.html", "contains": "https://fonts.googleapis.com/css2?family=Outfit" },
+        { "file": "privacy.html", "contains": "https://fonts.googleapis.com/css2?family=Manrope" },
         { "file": "privacy.html", "contains": "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>" }
       ],
       "public": {

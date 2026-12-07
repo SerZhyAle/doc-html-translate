@@ -305,8 +305,8 @@ func reportDir(dir string) error {
 // earlier run directory, whose summary becomes the non-regression reference.
 func cmdGate(args []string) error {
 	fs := flag.NewFlagSet("gate", flag.ExitOnError)
-	thresholds := fs.String("thresholds", filepath.Join("DEV", "ocrlab", "thresholds.json"), "acceptance bounds")
-	holdout := fs.String("holdout", filepath.Join("DEV", "ocrlab", "holdout.json"), "holdout freeze record required by a full-benchmark verdict")
+	thresholds := fs.String("thresholds", filepath.Join("tests", "testdata", "ocrlab", "thresholds.json"), "acceptance bounds")
+	holdout := fs.String("holdout", filepath.Join("tests", "testdata", "ocrlab", "holdout.json"), "holdout freeze record required by a full-benchmark verdict")
 	against := fs.String("against", "", "run directory of the last accepted run, for the holdout non-regression check")
 	if err := fs.Parse(args); err != nil {
 		return err

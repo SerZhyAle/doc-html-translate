@@ -415,6 +415,13 @@ input[type="number"] { font-size: calc(16px * var(--s) * var(--t)); }
 .opt-expl.warn { color: var(--warning); }
 .opt-expl.fail { color: var(--danger); }
 .opt-extra { margin-top: calc(4px * var(--s)); }
+.shell-ops { margin-inline-start: calc(var(--box) + var(--gap)); margin-top: var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
+.img-ocr-box { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--gap) var(--pad); background: var(--surface-sunken); }
+.img-ocr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap); }
+.img-ocr-head .stitle { margin: 0; }
+.img-ocr-list { display: flex; flex-wrap: wrap; gap: 0 var(--gap-group); margin-top: var(--gap); }
+.img-ocr-item { display: flex; align-items: center; gap: var(--gap); min-height: var(--tgt); font-size: var(--fs); cursor: pointer; }
+.img-ocr-item input { accent-color: var(--accent); width: var(--box); height: var(--box); cursor: pointer; flex: none; }
 /* Option-local help: the app.help button follows the name by one gap; a short non-modal summary
    shows on hover or focus and stays open while the pointer is inside it; a click or Enter opens the
    full explanation, which closes with its Close button, Escape or a click outside. Both come from
@@ -608,6 +615,13 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .about-links a, .about-row a { color: var(--link); text-decoration: none; min-height: var(--tgt); display: inline-flex; align-items: center; gap: calc(4px * var(--s)); }
 .about-links a:hover, .about-row a:hover { text-decoration: underline; }
 .about-links a .glyph { width: var(--glyph); height: var(--glyph); }
+/* SITE-STRUCTURE 0.5 section 10: the link to the manual section that covers the function of this screen. Its address
+   comes from GUIDE_SECTIONS through guideUrl() only; the markup holds the section id, never the address. */
+.guide-link { color: var(--link); text-decoration: none; min-height: var(--tgt); display: inline-flex; align-items: center; gap: calc(4px * var(--s)); font-size: var(--fs-note); }
+.guide-link:hover { text-decoration: underline; }
+.guide-link .glyph { width: var(--glyph); height: var(--glyph); flex: none; }
+.guide-row { margin-top: calc(4px * var(--s)); }
+.page-head > .guide-link { align-self: center; }
 .res-table, .rel-table { display: grid; gap: calc(4px * var(--s)) var(--gap-group); font-size: var(--fs-note); align-items: baseline; }
 .res-table { grid-template-columns: max-content minmax(0, 1fr) max-content max-content; }
 .rel-table { grid-template-columns: max-content minmax(0, 1fr) max-content; }
@@ -771,6 +785,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
         <input type="checkbox" class="opt-box" id="chkCloseAfter">
         <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkCloseAfter"><span data-i18n="chkCloseAfter">And close this window</span></label></div></div>
     </div>
+    <a class="guide-link" data-guide="workflow" target="_blank" rel="noopener"></a>
 </div>
 <input type="hidden" id="inputFile">
 <div class="hint" id="readiness" role="status" aria-live="polite" data-help="main.status" style="display:none"></div>
@@ -845,6 +860,15 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
      set; the hint keeps saying it. -->
 <div class="hint" data-i18n="hintOutput">The folder that receives the results; each document gets its own subfolder named after it. Empty = next to the document itself (a dropped file is copied into the app's own folder first, so its result lands there).</div>
 
+<div class="card img-ocr-box" id="imageOcrBox" data-help="main.languages" style="display:none">
+    <div class="img-ocr-head">
+        <span class="stitle" data-i18n="lblImgOcrLangs">Recognition languages:</span>
+        <button type="button" class="secondary" id="btnManageOcrLangs" onclick="showPage('ocr')" data-i18n="btnManageOcrLangs">Manage languages..</button>
+    </div>
+    <div class="img-ocr-list" id="imgOcrLangList" role="group" data-i18n-aria="lblImgOcrLangs"></div>
+    <div class="hint" id="imgOcrHint" role="status"></div>
+</div>
+
 <div class="stitle" data-i18n="secTranslation">Translation</div>
 <div class="engine" id="engine" data-help="main.translation" role="radiogroup" aria-label="Translation" data-i18n-aria="secTranslation">
     <label><input type="radio" name="engine" value="chrome" checked> <span data-i18n="engChrome">Chrome (free)</span></label>
@@ -853,6 +877,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
     <label><input type="radio" name="engine" value="none"> <span data-i18n="engNone">Don't translate</span></label>
 </div>
 <div class="hint" data-i18n="hintEngine">Chrome (free): convert only, then translate in the browser - no API key. Google/Ollama translate during conversion.</div>
+<div class="guide-row" data-help="main.translation"><a class="guide-link" data-guide="quick-start" target="_blank" rel="noopener"></a></div>
 
 <div class="field langs" id="langsRow" data-help="main.languages" style="margin-top:8px">
     <label for="srcLang" data-i18n="lblLanguages">Languages:</label>
@@ -930,7 +955,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 <!-- ═══ page: Ollama - the local translation engine ═══ -->
 <section class="page" id="page-ollama" role="tabpanel" aria-labelledby="tab-ollama" data-help="settings.ollama" hidden>
-<div class="page-head"><div class="page-title"><h2 data-i18n="pageOllama">Ollama</h2><p class="hint purpose" data-i18n="purposeOllama">Settings of the local Ollama translation engine.</p></div></div>
+<div class="page-head"><div class="page-title"><h2 data-i18n="pageOllama">Ollama</h2><p class="hint purpose" data-i18n="purposeOllama">Settings of the local Ollama translation engine.</p></div><a class="guide-link" data-guide="quick-start" target="_blank" rel="noopener"></a></div>
 <div class="field"><label for="ollamaModel" data-i18n="lblModel">Model:</label><input type="text" id="ollamaModel" dir="ltr" value="gemma3:12b"></div>
 <div class="hint" data-i18n-html="hintOllamaModel">A model already pulled into your local Ollama; <code>gemma3:12b</code> is the default. A larger model translates better but needs more memory and runs slower.</div>
 <div class="field num"><label for="ollamaParallel" data-i18n="lblParallel">Parallel:</label><input type="number" id="ollamaParallel" value="1" min="1"></div>
@@ -941,7 +966,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 <!-- ═══ page: Image OCR ═══ -->
 <section class="page" id="page-ocr" role="tabpanel" aria-labelledby="tab-ocr" data-help="settings.ocr" hidden>
-<div class="page-head"><div class="page-title"><h2 data-i18n="pageOcr">Image OCR</h2><p class="hint purpose" data-i18n="purposeOcr">Recognize text in pictures so that translation reaches it too.</p></div></div>
+<div class="page-head"><div class="page-title"><h2 data-i18n="pageOcr">Image OCR</h2><p class="hint purpose" data-i18n="purposeOcr">Recognize text in pictures so that translation reaches it too.</p></div><a class="guide-link" data-guide="flags" target="_blank" rel="noopener"></a></div>
 <div class="opt">
     <input type="checkbox" class="opt-box" id="chkOCR" aria-describedby="chkOCRD">
     <div class="opt-cell">
@@ -960,12 +985,39 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 <!-- ═══ page: Windows integration ═══ -->
 <section class="page" id="page-windows" role="tabpanel" aria-labelledby="tab-windows" data-help="settings.integration" hidden>
-<div class="page-head"><div class="page-title"><h2 data-i18n="pageWindows">Windows</h2><p class="hint purpose" data-i18n="purposeWindows">Optional entries in Windows. Nothing changes unless you choose it here.</p></div></div>
+<div class="page-head"><div class="page-title"><h2 data-i18n="pageWindows">Windows</h2><p class="hint purpose" data-i18n="purposeWindows">Optional entries in Windows. Nothing changes unless you choose it here.</p></div><a class="guide-link" data-guide="flags" target="_blank" rel="noopener"></a></div>
 <div id="integrationSection">
 <div class="opt">
     <input type="checkbox" class="opt-box" id="chkShellEntries" onchange="toggleShellEntries()" aria-describedby="shellStatus">
-    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellEntries"><span data-i18n="chkShellEntries">Right-click "Convert to HTML" and "Open with"</span></label></div>
-    <p class="opt-expl" id="shellStatus" role="status" data-i18n="shellHint">Optional. Adds a "Convert to HTML" command to the right-click menu of supported files and lists this app under "Open with". Your default apps stay as they are.</p></div>
+    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellEntries"><span data-i18n="chkShellEntries">Windows Explorer integration</span></label></div>
+    <p class="opt-expl" id="shellStatus" role="status" data-i18n="shellHint">Optional. Adds selected file operations to the Windows right-click menu and "Open with". Your default apps stay as they are.</p></div>
+</div>
+<div class="shell-ops" id="shellOpsGroup">
+<div class="opt">
+    <input type="checkbox" class="opt-box" id="chkShellConvertDocs" onchange="applyShellOptions()" aria-describedby="chkShellConvertDocsD">
+    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellConvertDocs"><span data-i18n="chkShellConvertDocs">Right-click "Convert to HTML" for documents and comics</span></label></div>
+    <p class="opt-expl" id="chkShellConvertDocsD" data-i18n="hintShellConvertDocs">Adds "Convert to HTML" to the context menu of supported books, documents and comics.</p></div>
+</div>
+<div class="opt">
+    <input type="checkbox" class="opt-box" id="chkShellAskParams" onchange="applyShellOptions()" aria-describedby="chkShellAskParamsD">
+    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellAskParams"><span data-i18n="chkShellAskParams">Choose parameters in the app window before converting documents</span></label></div>
+    <p class="opt-expl" id="chkShellAskParamsD" data-i18n="hintShellAskParams">Opens the app window with the file selected so you can pick the output folder, translation or OCR options; untick to convert immediately.</p></div>
+</div>
+<div class="opt">
+    <input type="checkbox" class="opt-box" id="chkShellConvertImages" onchange="applyShellOptions()" aria-describedby="chkShellConvertImagesD">
+    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellConvertImages"><span data-i18n="chkShellConvertImages">Right-click "Convert to HTML" for images</span></label></div>
+    <p class="opt-expl" id="chkShellConvertImagesD" data-i18n="hintShellConvertImages">Adds "Convert to HTML" for PNG, JPEG, WebP, GIF, BMP, TIFF and JPEG XL files and opens the app window so you can choose recognition languages and the output folder.</p></div>
+</div>
+<div class="opt">
+    <input type="checkbox" class="opt-box" id="chkShellOpenWithDocs" onchange="applyShellOptions()" aria-describedby="chkShellOpenWithDocsD">
+    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellOpenWithDocs"><span data-i18n="chkShellOpenWithDocs">Include in "Open with" for documents and comics</span></label></div>
+    <p class="opt-expl" id="chkShellOpenWithDocsD" data-i18n="hintShellOpenWithDocs">Lists this app under Windows "Open with" for supported documents and comics without taking over default apps.</p></div>
+</div>
+<div class="opt">
+    <input type="checkbox" class="opt-box" id="chkShellOpenWithImages" onchange="applyShellOptions()" aria-describedby="chkShellOpenWithImagesD">
+    <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellOpenWithImages"><span data-i18n="chkShellOpenWithImages">Include in "Open with" for images</span></label></div>
+    <p class="opt-expl" id="chkShellOpenWithImagesD" data-i18n="hintShellOpenWithImages">Lists this app under Windows "Open with" for supported images without changing your image viewer.</p></div>
+</div>
 </div>
 <div class="opt" style="margin-top:8px">
     <input type="checkbox" class="opt-box" id="chkDefaultHandler" onchange="toggleDefaultHandler()" aria-describedby="registerStatus">
@@ -1006,7 +1058,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 <!-- ═══ page: Advanced ═══ -->
 <section class="page" id="page-advanced" role="tabpanel" aria-labelledby="tab-advanced" data-help="settings.advanced" hidden>
-<div class="page-head"><div class="page-title"><h2 data-i18n="pageAdvanced">Advanced</h2><p class="hint purpose" data-i18n="purposeAdvanced">Rarely needed conversion limits.</p></div></div>
+<div class="page-head"><div class="page-title"><h2 data-i18n="pageAdvanced">Advanced</h2><p class="hint purpose" data-i18n="purposeAdvanced">Rarely needed conversion limits.</p></div><a class="guide-link" data-guide="flags" target="_blank" rel="noopener"></a></div>
 <div class="field num"><label for="splitSize" data-i18n="lblSplitSize">Split size:</label><input type="number" id="splitSize" value="0" min="0"><span class="unit" data-i18n="unitChars">chars</span></div>
 <div class="hint" data-i18n-html="hintSplit">Characters per chunk; <code>0</code> disables splitting. When in doubt, <code>0</code>.</div>
 <div class="field num"><label for="tocDepth" data-i18n="lblTocDepth">TOC depth:</label><input type="number" id="tocDepth" value="0" min="0"></div>
@@ -1020,6 +1072,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 <div class="about-row"><span data-i18n="appPurpose">Converts e-books and documents into a local HTML book you can read and translate in the browser.</span></div>
 <div class="about-row"><span data-i18n="aboutVersion">Version:</span> <code id="aboutVer"></code></div>
 <div class="about-row"><span data-i18n="aboutEdition">Edition:</span> <span id="aboutEd"></span></div>
+<div class="about-row" id="aboutAuthorRow"><span data-i18n="aboutAuthor">Author:</span> <span dir="ltr">Serhii Zhyhunenko</span> <span aria-hidden="true">&#183;</span> <a href="https://sza.od.ua" target="_blank" rel="noopener" dir="ltr">https://sza.od.ua</a></div>
 <div class="about-row"><span data-i18n="aboutLicence">Licence:</span> <span>MIT</span></div>
 <div class="about-links">
     <!-- CONTEXT-HELP rule 11: the About page links to the help index (ticket 118). -->
@@ -1055,6 +1108,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
     <summary data-i18n="grpSupport">Support and diagnostics</summary>
     <div class="body">
         <div class="about-row"><a id="aboutMail" href="#" data-i18n="aboutFeedback">Feedback</a></div>
+        <div class="about-row"><a class="guide-link" data-guide="logs" target="_blank" rel="noopener"></a></div>
         <div class="about-row"><span id="aboutLogs"></span></div>
         <div class="btn-row" style="margin-top:8px">
             <button type="button" id="btnSendLogs"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M20,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5V6l8,5 8,-5v2z"/></svg><span data-i18n="btnSendLogs">Send logs to the author</span></button>
@@ -1069,6 +1123,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
     <summary data-i18n="grpResources">Resources</summary>
     <div class="body">
         <p class="hint" data-i18n="resIntro" style="margin:0 0 8px">What the program needs in order to run, and where to get it. Nothing is installed for you.</p>
+        <div class="about-row" style="margin:0 0 8px"><a class="guide-link" data-guide="external-tools" target="_blank" rel="noopener"></a></div>
         <div class="about-row" style="margin:0 0 8px"><span data-i18n="aboutEngine">Converter engine:</span> <span id="aboutEng"></span></div>
         <div class="res-table" id="resTable">
             <span class="res-name">Tesseract</span><span class="res-what" data-i18n="resTesseract">Recognizes text in pictures</span><span class="res-state" id="resSt-tesseract"></span>
@@ -1106,6 +1161,9 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
     <form method="dialog">
         <h2 id="dlgTitle"></h2>
         <p id="dlgMsg"></p>
+        <!-- SITE-STRUCTURE 0.5 section 10: the manual section of this question's function (GUIDE_BY_SURFACE); hidden
+             for a dialog whose function no section covers. -->
+        <p class="guide-row" id="dlgGuideRow" hidden><a class="guide-link" id="dlgGuide" target="_blank" rel="noopener"></a></p>
         <div class="dlg-actions" id="dlgActions"></div>
         <!-- CONTEXT-HELP rule 2: shown only for a dialog whose surface has help (openDialog decides); it sits
              last in the tab order and in the top corner of the box. -->
@@ -1175,6 +1233,61 @@ function renderStatus(elId) {
     node.className = base + (s.cls ? ' ' + s.cls : '');
 }
 
+// ── guide links ─────────────────────────────────────────
+// SITE-STRUCTURE 0.5 section 10 (section 8 items C and E at the guide tier): the screen where a function is set up,
+// started or repaired links the section of the manual that covers it. GUIDE_SECTIONS is the one table of those
+// addresses - each listed in configs/site-held-addresses.jsonl and resolved against the site by
+// scripts/site-addresses.ps1 - and guideUrl() the one resolver: the site publishes the manual in en, ru and uk, so
+// every other interface language opens the English page (item C), never a translated one by similarity.
+// TestGuideLinksResolve (guide_test.go) holds every data-guide id and surface of this file to the table, and the table
+// to the anchors of the three manual pages.
+const GUIDE_SECTIONS = {
+    'workflow': {
+        en: 'https://serzhyale.github.io/doc-html-translate/docs.html#workflow',
+        ru: 'https://serzhyale.github.io/doc-html-translate/docs.ru.html#workflow',
+        uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#workflow'},
+    'quick-start': {
+        en: 'https://serzhyale.github.io/doc-html-translate/docs.html#quick-start',
+        ru: 'https://serzhyale.github.io/doc-html-translate/docs.ru.html#quick-start',
+        uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#quick-start'},
+    'external-tools': {
+        en: 'https://serzhyale.github.io/doc-html-translate/docs.html#external-tools',
+        ru: 'https://serzhyale.github.io/doc-html-translate/docs.ru.html#external-tools',
+        uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#external-tools'},
+    'flags': {
+        en: 'https://serzhyale.github.io/doc-html-translate/docs.html#flags',
+        ru: 'https://serzhyale.github.io/doc-html-translate/docs.ru.html#flags',
+        uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#flags'},
+    'logs': {
+        en: 'https://serzhyale.github.io/doc-html-translate/docs.html#logs',
+        ru: 'https://serzhyale.github.io/doc-html-translate/docs.ru.html#logs',
+        uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#logs'},
+    'secret-files': {
+        en: 'https://serzhyale.github.io/doc-html-translate/docs.html#secret-files',
+        ru: 'https://serzhyale.github.io/doc-html-translate/docs.ru.html#secret-files',
+        uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#secret-files'},
+};
+// The dialogs whose function a manual section covers; the others (a confirmation, a notice) show no link.
+const GUIDE_BY_SURFACE = {'dlg-run-failed': 'logs', 'dlg-secret': 'secret-files', 'dlg-cost': 'flags'};
+// The readiness issues a person repairs with the help of a section (the input issue has none).
+const GUIDE_BY_ISSUE = {calibre: 'external-tools', sevenzip: 'external-tools', tesseract: 'flags', ocrData: 'flags',
+    googleKey: 'quick-start', ollamaService: 'quick-start', ollamaModel: 'quick-start', filedo: 'secret-files',
+    fdsecScreen: 'secret-files'};
+function guideUrl(id, lang) {
+    const row = GUIDE_SECTIONS[id];
+    if (!row) return '';
+    return row[lang] || row.en;
+}
+// guideFill words one link and points it at its section in the interface language.
+function guideFill(a, id) {
+    a.href = guideUrl(id, currentLang);
+    a.innerHTML = btnFace('nav.open-external', t('guideLink'));
+    a.title = t('guideLinkTitle');
+}
+function applyGuideLinks() {
+    document.querySelectorAll('a.guide-link[data-guide]').forEach(a => guideFill(a, a.dataset.guide));
+}
+
 function applyLang(lang) {
     if (!I18N[lang]) lang = 'en';
     currentLang = lang;
@@ -1185,6 +1298,7 @@ function applyLang(lang) {
     document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = t(e.dataset.i18nTitle); });
     // A glyph-only control's accessible name follows the language (APP-BEHAVIOUR rule 9).
     document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
+    applyGuideLinks();
     for (const id in liveStatus) renderStatus(id);
     if (typeof lastReadiness !== 'undefined' && lastReadiness) renderReadiness(lastReadiness);
     renderProgressCount();
@@ -1200,6 +1314,7 @@ function applyLang(lang) {
     updateQueueProgress();
     if (queue.length) renderQueue();
     renderRecent();
+    syncImageOcrVisibility();
     document.documentElement.dir = RTL_LANGS.includes(lang) ? 'rtl' : 'ltr';
     document.body.style.fontFamily = FONT_STACKS[lang] || '';
     const sw = document.getElementById('langSwitch');
@@ -1351,6 +1466,9 @@ function openDialog(opts) {
             // same help while the modal stays open; a surface without help (a confirmation) shows no button.
             dlg.dataset.surface = opts.surface;
             el('dlgHelp').hidden = !(typeof DHTHelp !== 'undefined' && DHTHelp.has(opts.surface));
+            const guide = GUIDE_BY_SURFACE[opts.surface];
+            el('dlgGuideRow').hidden = !guide;
+            if (guide) guideFill(el('dlgGuide'), guide);
             dlg.addEventListener('close', () => {
                 dlgOpen = null;
                 const choice = dlg.returnValue || opts.cancel;
@@ -1488,6 +1606,7 @@ function setInputPath(p) {
     document.getElementById('dropEmpty').style.display = 'none';
     document.getElementById('dropFilled').style.display = '';
     document.getElementById('dropZone').classList.add('has-file');
+    syncImageOcrVisibility();
     updateCmdPreview();
     scheduleOutputStatus();
     renderQueue();
@@ -1629,8 +1748,10 @@ api('/api/version').then(r=>r.json()).then(d=>{
     document.getElementById('aboutVer').textContent = d.version;
 }).catch(()=>{});
 
+let openedFromLaunch = false;
 api('/api/initial').then(r=>r.json()).then(d=>{
     const files = (Array.isArray(d.files) && d.files.length) ? d.files : (d.file ? [d.file] : []);
+    if (files.length) openedFromLaunch = true;
     if (files.length) receiveOpenPaths(files);
 }).catch(()=>{});
 
@@ -1750,7 +1871,7 @@ async function loadAssocStatus() {
 // states. action is 'register', 'unregister' or null for the load-time read.
 function applyAssocState(d, action) {
     const list = a => (a || []).join(', ');
-    el('chkShellEntries').checked = !!d.shell;
+    applyShellState(d);
     // The toggle means "the app is registered or chosen", so a blocked registration stays on.
     el('chkDefaultHandler').checked = d.state !== 'none';
     let msg = null, needSettings = false;
@@ -1795,17 +1916,92 @@ async function toggleDefaultHandler() {
     }
 }
 
-async function toggleShellEntries() {
+function syncShellControlDisabled() {
     const on = el('chkShellEntries').checked;
+    for (const id of ['chkShellConvertDocs', 'chkShellConvertImages', 'chkShellOpenWithDocs', 'chkShellOpenWithImages']) {
+        el(id).disabled = !on;
+    }
+    el('chkShellAskParams').disabled = !on || !el('chkShellConvertDocs').checked;
+}
+
+function applyShellState(d) {
+    const sc = d && d.shellConfig;
+    const enabled = sc && sc.enabled != null ? !!sc.enabled : !!(d && d.shell);
+    el('chkShellEntries').checked = enabled;
+    if (sc) {
+        el('chkShellConvertDocs').checked = !!sc.convertDocuments;
+        el('chkShellConvertImages').checked = !!sc.convertImages;
+        el('chkShellAskParams').checked = sc.convertInWindow !== false;
+        el('chkShellOpenWithDocs').checked = !!sc.openWithDocuments;
+        el('chkShellOpenWithImages').checked = !!sc.openWithImages;
+    } else {
+        el('chkShellConvertDocs').checked = enabled;
+        el('chkShellConvertImages').checked = enabled;
+        el('chkShellAskParams').checked = true;
+        el('chkShellOpenWithDocs').checked = enabled;
+        el('chkShellOpenWithImages').checked = enabled;
+    }
+    syncShellControlDisabled();
+}
+
+function collectShellPayload() {
+    return {
+        enabled: el('chkShellEntries').checked,
+        convertDocuments: el('chkShellConvertDocs').checked,
+        convertImages: el('chkShellConvertImages').checked,
+        convertInWindow: el('chkShellAskParams').checked,
+        openWithDocuments: el('chkShellOpenWithDocs').checked,
+        openWithImages: el('chkShellOpenWithImages').checked,
+    };
+}
+
+async function sendShellConfig(snap) {
     try {
-        const d = await (await api('/api/shell-entries', {method: 'POST', body: JSON.stringify({on})})).json();
-        el('chkShellEntries').checked = !!d.shell;
-        if (d.ok) setStatus('shellStatus', on ? 'shellAdded' : 'shellRemoved', null, 'ok');
-        else setStatus('shellStatus', 'shellFail', null, 'fail');
+        const d = await (await api('/api/shell-entries', {method: 'POST', body: JSON.stringify(collectShellPayload())})).json();
+        applyShellState(d);
+        if (d.ok) setStatus('shellStatus', d.shell ? 'shellAdded' : 'shellRemoved', null, 'ok');
+        else setStatus('shellStatus', 'shellFail', {error: d.error || ''}, 'fail');
     } catch(e) {
-        el('chkShellEntries').checked = !on;
+        for (const [id, v] of Object.entries(snap)) el(id).checked = v;
+        syncShellControlDisabled();
         serviceGone(e);
     }
+}
+
+function snapshotShellChecks() {
+    return {
+        chkShellEntries: el('chkShellEntries').checked,
+        chkShellConvertDocs: el('chkShellConvertDocs').checked,
+        chkShellConvertImages: el('chkShellConvertImages').checked,
+        chkShellAskParams: el('chkShellAskParams').checked,
+        chkShellOpenWithDocs: el('chkShellOpenWithDocs').checked,
+        chkShellOpenWithImages: el('chkShellOpenWithImages').checked,
+    };
+}
+
+async function toggleShellEntries() {
+    const snap = snapshotShellChecks();
+    snap.chkShellEntries = !snap.chkShellEntries;
+    const on = el('chkShellEntries').checked;
+    if (on && !el('chkShellConvertDocs').checked && !el('chkShellConvertImages').checked &&
+        !el('chkShellOpenWithDocs').checked && !el('chkShellOpenWithImages').checked) {
+        el('chkShellConvertDocs').checked = true;
+        el('chkShellConvertImages').checked = true;
+        el('chkShellAskParams').checked = true;
+        el('chkShellOpenWithDocs').checked = true;
+        el('chkShellOpenWithImages').checked = true;
+    }
+    syncShellControlDisabled();
+    await sendShellConfig(snap);
+}
+
+async function applyShellOptions() {
+    const snap = snapshotShellChecks();
+    const any = el('chkShellConvertDocs').checked || el('chkShellConvertImages').checked ||
+        el('chkShellOpenWithDocs').checked || el('chkShellOpenWithImages').checked;
+    if (!any) el('chkShellEntries').checked = false;
+    syncShellControlDisabled();
+    await sendShellConfig(snap);
 }
 
 async function openDefaultApps() {
@@ -1988,6 +2184,7 @@ api('/api/settings').then(r => {
     restoreWindow(); // the saved size and position, clamped to the screen it opens on
     // SETTINGS-NAVIGATION 4.3 / 5.1: the remembered page and its viewport, then the one complete frame.
     showPage(urlParam('page') || savedPage || 'convert', {force: true});
+    if (openedFromLaunch && !urlParam('page')) showPage('convert', {force: true});
     document.documentElement.removeAttribute('data-boot');
     // Toggle events run as tasks queued above and the scroll event in the next rendering
     // step, ahead of that frame's callbacks; two frames on, every restore-induced event has
@@ -2037,7 +2234,85 @@ function applyOcrWant() {
         sel.dataset.want = (legacy === 'eng' || (src && src.code === legacy)) ? '' : legacy;
     }
     const want = sel.dataset.want || '';
+    if (want.includes('+')) ensureMultiOcrOption(want);
     sel.value = [...sel.options].some(o => o.value === want) ? want : '';
+    syncImageOcrVisibility();
+}
+
+const IMAGE_COMIC_EXTS = new Set(['.png','.jpg','.jpeg','.webp','.gif','.bmp','.tif','.tiff','.jxl','.cbz','.cbr','.cb7','.cbt']);
+function isImageOrComicPath(p) {
+    const m = String(p || '').trim().match(/(\.[^.\\/]+)$/);
+    return !!(m && IMAGE_COMIC_EXTS.has(m[1].toLowerCase()));
+}
+function hasImageOrComicInput() {
+    if (isImageOrComicPath(el('inputFile').value)) return true;
+    return queue.some(it => isImageOrComicPath(it.input));
+}
+function currentOcrLangValue() {
+    const sel = el('ocrLang');
+    return sel.value || sel.dataset.want || '';
+}
+function ensureMultiOcrOption(code) {
+    const sel = el('ocrLang');
+    [...sel.querySelectorAll('option[data-multi="1"]')].forEach(o => o.remove());
+    if (!code || !code.includes('+') || !ocrCatalog.length) return false;
+    const parts = code.split('+').filter(Boolean);
+    const installed = new Map(ocrCatalog.filter(l => l.installed).map(l => [l.code, l.name]));
+    if (!parts.length || parts.some(p => !installed.has(p))) return false;
+    const o = document.createElement('option');
+    o.value = parts.join('+');
+    o.dataset.multi = '1';
+    o.textContent = parts.map(p => installed.get(p)).join(' + ');
+    sel.appendChild(o);
+    return true;
+}
+function syncImageOcrVisibility() {
+    const box = el('imageOcrBox');
+    if (!box) return;
+    const show = hasImageOrComicInput();
+    box.style.display = show ? '' : 'none';
+    if (show) renderImageOcrBox();
+}
+function renderImageOcrHint() {
+    const cur = currentOcrLangValue();
+    if (!cur) {
+        setStatus('imgOcrHint', 'hintImgOcrAuto');
+        return;
+    }
+    const byCode = new Map(ocrCatalog.map(l => [l.code, l.name]));
+    const names = cur.split('+').filter(Boolean).map(c => byCode.get(c) || c).join(' + ');
+    setStatus('imgOcrHint', 'hintImgOcrSelected', {langs: names});
+}
+function renderImageOcrBox() {
+    const list = el('imgOcrLangList'), hint = el('imgOcrHint');
+    if (!list || !hint) return;
+    list.replaceChildren();
+    const selected = new Set(currentOcrLangValue().split('+').filter(Boolean));
+    for (const l of ocrCatalog.filter(x => x.installed)) {
+        const lab = document.createElement('label');
+        lab.className = 'img-ocr-item';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = l.code;
+        cb.checked = selected.has(l.code);
+        cb.addEventListener('change', () => {
+            const picked = [...list.querySelectorAll('input:checked')].map(x => x.value).slice(0, 8).join('+');
+            const sel = el('ocrLang');
+            if (picked.includes('+')) ensureMultiOcrOption(picked);
+            else [...sel.querySelectorAll('option[data-multi="1"]')].forEach(o => o.remove());
+            sel.dataset.want = picked;
+            sel.value = picked;
+            syncOcrLangToSource();
+            renderImageOcrHint();
+            saveSettings();
+            updateCmdPreview();
+        });
+        const span = document.createElement('span');
+        span.textContent = l.name;
+        lab.append(cb, span);
+        list.appendChild(lab);
+    }
+    renderImageOcrHint();
 }
 
 // The automatic choice follows -src in the CLI itself, so nothing is copied into the select; this
@@ -2057,6 +2332,7 @@ function syncOcrLangToSource() {
 el('ocrLang').addEventListener('change', () => {
     el('ocrLang').dataset.want = el('ocrLang').value;
     syncOcrLangToSource();
+    syncImageOcrVisibility();
 });
 // The download reports real progress and can be cancelled (APP-BEHAVIOUR rule 3): while it runs
 // the button is its Cancel, and the language list is locked so it cannot be started twice. The
@@ -2252,6 +2528,12 @@ function renderReadiness(result) {
             button.type = 'button'; button.className = 'secondary';
             button.innerHTML = btnFace('nav.go-to', t(action[0]));
             button.addEventListener('click', action[1]); row.append(' ', button);
+        }
+        const guide = GUIDE_BY_ISSUE[issue.code];
+        if (guide) {
+            const a = document.createElement('a');
+            a.className = 'guide-link'; a.target = '_blank'; a.rel = 'noopener';
+            guideFill(a, guide); row.append(' ', a);
         }
         box.appendChild(row);
     }
@@ -2867,13 +3149,15 @@ function receiveOpenPaths(paths) {
                 const k = p.toLowerCase();
                 if (!seen.has(k)) { seen.add(k); novel.push(p); }
             }
-            if (!novel.length) return 0;
+            if (!novel.length) { if (!restoring) showPage('convert'); return 0; }
             rememberRecent(novel);
             const added = addFilesToQueue([cur, ...novel]);
             if (added.length) { setInputPath(added[0].input); setStatus('dropStatus', ''); }
+            if (!restoring) showPage('convert');
             return novel.length;
         }
         addPickedPaths(clean);
+        if (!restoring) showPage('convert');
         return clean.length;
     }
     const existingKeys = new Set(queue.map(it => it.input.toLowerCase()));
@@ -2883,9 +3167,10 @@ function receiveOpenPaths(paths) {
         existingKeys.add(k);
         return true;
     });
-    if (!novel.length) return 0;
+    if (!novel.length) { if (!restoring) showPage('convert'); return 0; }
     rememberRecent(novel);
     const added = addFilesToQueue(novel);
+    if (!restoring) showPage('convert');
     return added.length;
 }
 
@@ -2929,6 +3214,7 @@ function renderQueue() {
     }
     updateQueueProgress();
     setQueueControls();
+    syncImageOcrVisibility();
 }
 
 function queueRow(it, sel) {

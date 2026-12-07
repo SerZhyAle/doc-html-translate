@@ -1,6 +1,6 @@
 # doccorpus - the cross-edition document corpus
 
-The instrument of [ticket 68](../../DEV/plan/done/D2HTML-0068_multilingual-comic-book-verification.md):
+The instrument of ticket 68 (`DEV/plan/done/D2HTML-0068_multilingual-comic-book-verification.md` locally):
 six languages (en, fr, ru, ja, zh, ko) times six input classes (comic image, EPUB, text PDF, scanned
 PDF, illustrated PDF, comic archive), each document run through **both** editions from the same
 hashed bytes and graded against an expectation that neither edition wrote.
@@ -13,8 +13,8 @@ Run from the repository root, in PowerShell (Node and Go are on PATH there).
 
 | Command | What it does |
 |---|---|
-| `go run ./tools/doccorpus verify` | Validate `DEV/doccorpus/cases.json`, hash every source, print the coverage matrix and the human-review counts. Exit 1 on a manifest problem or changed bytes, 2 (COULD NOT VERIFY) when media is missing. |
-| `go run ./tools/doccorpus draft [-force] [id..]` | Write draft expectations into `DEV/doccorpus/expect/` from the sources' own bytes. Never overwrites a reviewed one. |
+| `go run ./tools/doccorpus verify` | Validate `tests/testdata/doccorpus/cases.json`, hash every source, print the coverage matrix and the human-review counts. Exit 1 on a manifest problem or changed bytes, 2 (COULD NOT VERIFY) when media is missing. |
+| `go run ./tools/doccorpus draft [-force] [id..]` | Write draft expectations into `tests/testdata/doccorpus/expect/` from the sources' own bytes. Never overwrites a reviewed one. |
 | `node tools/doccorpus/run.mjs --edition windows` | Convert each case with the desktop CLI, open the generated page in headless Chrome, record the probe, text, DOM, log and screenshots. |
 | `node tools/doccorpus/run.mjs --edition extension` | Load the unpacked extension and open the same bytes in its viewer; same probe, same records. |
 | `go run ./tools/doccorpus report <run-dir>` | Grade every result and write `report.md` + `report.json` into the run. |
@@ -42,7 +42,7 @@ newest earlier case folder with the same key instead of rendering it again.
 | edition and OCR mode | `windows` / `extension`, `default` / `on` - the two editions' keys cannot collide |
 | producer digest | every non-test byte of `internal`, `cmd/doc-html-translate`, `extension/src` and `tools/doccorpus` (test files and `testdata` excluded) |
 | browser and tools | the browser build; for `windows` the CLI's version and **exe bytes**, Tesseract, the installed pack's hash and the bundled helper; for `extension` its version and tesseract.js |
-| expectation | the hash of the case's `DEV/doccorpus/expect/<id>.json` |
+| expectation | the hash of the case's `tests/testdata/doccorpus/expect/<id>.json` |
 | platform | `process.platform/arch` |
 
 Reuse also needs `result.collection.outcome === "settled"`, no error, the case folder still holding
@@ -60,13 +60,13 @@ of runs; the default is `temp/doccorpus`.
 ## Layout
 
 ```text
-DEV/doccorpus/cases.json        versioned case records - metadata, rights, hashes, split
-DEV/doccorpus/expect/<id>.json  versioned expectations (drafts until a person reviews them)
-test_doc/                       the media - gitignored; test_doc/INVENTORY.json holds the measured facts
-temp/doccorpus/<run>/           result.json, convert.log, text.txt, plates.txt, dom.html, *.png, report.md
+tests/testdata/doccorpus/cases.json        versioned case records - metadata, rights, hashes, split
+tests/testdata/doccorpus/expect/<id>.json  versioned expectations (drafts until a person reviews them)
+test_doc/                                  the media - gitignored; test_doc/INVENTORY.json holds the measured facts
+temp/doccorpus/<run>/                      result.json, convert.log, text.txt, plates.txt, dom.html, *.png, report.md
 ```
 
-The case record is a layer beside the OCR lab's scene manifest (`DEV/ocrlab/corpus.json`), not a
+The case record is a layer beside the OCR lab's scene manifest (`tests/testdata/ocrlab/corpus.json`), not a
 second account of the same asset: a case that is also an OCR scene names it in `ocrScene`, and the
 lab keeps its own annotations and scoring.
 

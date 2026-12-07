@@ -15,7 +15,7 @@ import (
 )
 
 // The holdout lifecycle: freeze its membership before tuning, record every acceptance use, and
-// make any later replacement a visible decision. The record is DEV/ocrlab/holdout.json, and it
+// make any later replacement a visible decision. The record is tests/testdata/ocrlab/holdout.json, and it
 // is written by these commands only - never by editing, never by a run.
 
 func cmdHoldout(args []string) error {
@@ -38,7 +38,7 @@ func cmdHoldout(args []string) error {
 
 func holdoutFlags(fs *flag.FlagSet, p **paths) {
 	*p = addCommonFlags(fs)
-	fs.StringVar(&(*p).holdout, "record", filepath.Join("DEV", "ocrlab", "holdout.json"), "holdout freeze record")
+	fs.StringVar(&(*p).holdout, "record", filepath.Join("tests", "testdata", "ocrlab", "holdout.json"), "holdout freeze record")
 }
 
 // cmdHoldoutFreeze writes the record from the corpus as it stands. It refuses on any ineligible

@@ -8,6 +8,14 @@
 // this file is fetched: About is drawn from it without a single request, and a link is followed only
 // when the reader chooses it.
 
+// Author credit (ABOUT-PAGE rule 3): Latin name and site address readable as text, no email or profile links.
+export const AUTHOR = {
+  name: "Serhii Zhyhunenko",
+  key: "aboutAuthor",
+  fallback: "Author",
+  href: "https://sza.od.ua",
+};
+
 // Links the reader may follow. `local` ones are files inside the extension package, so they open
 // without leaving the browser's own extension origin.
 export const LINKS = {
@@ -19,6 +27,25 @@ export const LINKS = {
   notices: { href: "THIRD-PARTY-NOTICES.txt", key: "aboutNotices", fallback: "Third-party notices", local: true },
   support: { href: "mailto:sza@ukr.net", key: "linkFeedback", fallback: "Feedback" },
 };
+
+// SITE-STRUCTURE 0.5 section 10 (section 8 items C and E at the guide tier): the screen where a function is set up,
+// started or repaired links the section of the online manual that covers it. Of this edition's functions the manual
+// covers one by its own section - the diagnostics of the About page, in the logs section - so the table has one row.
+// The site publishes the manual in en, ru and uk; guideHref() gives every other interface language the English page
+// (item C). The desktop window holds the same rows in GUIDE_SECTIONS of cmd/doc-html-ui/ui.html (docs/PARITY.md).
+export const GUIDE_SECTIONS = {
+  logs: {
+    en: "https://serzhyale.github.io/doc-html-translate/docs.html#logs",
+    ru: "https://serzhyale.github.io/doc-html-translate/docs.ru.html#logs",
+    uk: "https://serzhyale.github.io/doc-html-translate/docs.uk.html#logs",
+  },
+};
+
+export function guideHref(id, lang) {
+  const row = GUIDE_SECTIONS[id];
+  if (!row) return "";
+  return row[lang] || row.en;
+}
 
 // Where updates come from. The extension never checks by itself: the browser's store delivers them.
 export const UPDATE_SOURCES = [

@@ -669,11 +669,11 @@ func TestNoThresholdsInMetrics(t *testing.T) {
 			switch v := n.(type) {
 			case *ast.Ident:
 				if strings.Contains(strings.ToLower(v.Name), "threshold") {
-					t.Errorf("%s declares %s; bounds belong in DEV/ocrlab/thresholds.json", f, v.Name)
+					t.Errorf("%s declares %s; bounds belong in tests/testdata/ocrlab/thresholds.json", f, v.Name)
 				}
 			case *ast.BasicLit:
 				if v.Kind == token.STRING && strings.Contains(strings.ToLower(v.Value), "threshold") {
-					t.Errorf("%s has the string %s; bounds belong in DEV/ocrlab/thresholds.json", f, v.Value)
+					t.Errorf("%s has the string %s; bounds belong in tests/testdata/ocrlab/thresholds.json", f, v.Value)
 				}
 			}
 			return true

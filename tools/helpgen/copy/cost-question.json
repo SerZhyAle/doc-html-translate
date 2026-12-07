@@ -4,9 +4,9 @@
   "kind": "dialog",
   "title": { "en": "Google Translate - cost", "ru": "Google Translate - стоимость", "uk": "Google Translate - вартість" },
   "lead": {
-    "en": "Before anything is sent to Google, the converter says how many characters it would send and what Google would charge, and waits for your answer.",
-    "ru": "Прежде чем что-либо уйдёт в Google, конвертер сообщает, сколько символов он отправил бы и сколько возьмёт Google, и ждёт вашего ответа.",
-    "uk": "Перш ніж щось піде до Google, конвертер повідомляє, скільки символів він надіслав би і скільки візьме Google, і чекає на вашу відповідь."
+    "en": "Before anything is sent to Google, the converter says how many characters it would send and what Google would charge, and waits for your answer. The {k:guideLink} link under the question opens the manual section on the flags, the spending limit among them.",
+    "ru": "Прежде чем что-либо уйдёт в Google, конвертер сообщает, сколько символов он отправил бы и сколько возьмёт Google, и ждёт вашего ответа. Ссылка {k:guideLink} под вопросом открывает раздел руководства о флагах, среди них о пределе расходов.",
+    "uk": "Перш ніж щось піде до Google, конвертер повідомляє, скільки символів він надіслав би і скільки візьме Google, і чекає на вашу відповідь. Посилання {k:guideLink} під питанням відкриває розділ посібника про прапорці, серед них про межу витрат."
   },
   "shots": [
     {

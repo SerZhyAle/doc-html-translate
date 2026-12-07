@@ -5,17 +5,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { LINKS, UPDATE_SOURCES, RESOURCES, RELATED } from "../src/product-inventory.js";
+import { AUTHOR, LINKS, UPDATE_SOURCES, RESOURCES, RELATED, GUIDE_SECTIONS, guideHref } from "../src/product-inventory.js";
 
 const ext = path.join(import.meta.dirname, "..");
 const repo = path.join(ext, "..");
 const en = JSON.parse(fs.readFileSync(path.join(ext, "_locales", "en", "messages.json"), "utf8"));
 const read = (...p) => fs.readFileSync(path.join(repo, ...p), "utf8");
 
-const every = () => [...Object.values(LINKS), ...UPDATE_SOURCES, ...RELATED];
+const every = () => [AUTHOR, ...Object.values(LINKS), ...UPDATE_SOURCES, ...RELATED];
 
 test("every label of the inventory is a message in every locale", () => {
-  const keys = [...Object.values(LINKS), ...UPDATE_SOURCES, ...RESOURCES, ...RELATED].map((e) => e.key).filter(Boolean);
+  const keys = [AUTHOR, ...Object.values(LINKS), ...UPDATE_SOURCES, ...RESOURCES, ...RELATED].map((e) => e.key).filter(Boolean);
   assert.ok(keys.length >= 10);
   for (const dir of fs.readdirSync(path.join(ext, "_locales"))) {
     const messages = JSON.parse(fs.readFileSync(path.join(ext, "_locales", dir, "messages.json"), "utf8"));
@@ -55,6 +55,29 @@ test("the files the About page links inside the package exist", () => {
     if (r.licence.startsWith("../vendor/") && !built) continue;
     assert.ok(fs.existsSync(path.join(src, r.licence)), `${r.id}: ${r.licence} is missing from the package`);
   }
+});
+
+// SITE-STRUCTURE 0.5 section 10 (D2HTML-0170): the guide link names a section of the manual page of its language,
+// that section exists on the page, and a language the site does not publish gets the English page.
+test("the guide links name a section of the manual and fall back to English", () => {
+  const pages = { en: "docs.html", ru: "docs.ru.html", uk: "docs.uk.html" };
+  const site = "https://serzhyale.github.io/doc-html-translate/";
+  assert.ok(Object.keys(GUIDE_SECTIONS).length >= 1);
+  for (const [id, row] of Object.entries(GUIDE_SECTIONS)) {
+    assert.deepEqual(Object.keys(row).sort(), ["en", "ru", "uk"], `${id}: exactly the three published languages`);
+    for (const [lang, page] of Object.entries(pages)) {
+      assert.equal(row[lang], `${site}${page}#${id}`, `${id}.${lang}`);
+      assert.ok(read(page).includes(`id="${id}"`), `${page} has no section id ${id}`);
+      assert.equal(guideHref(id, lang), row[lang]);
+    }
+    for (const lang of ["de", "ar", "zh", "ur", ""]) assert.equal(guideHref(id, lang), row.en, `${id}: ${lang || "(none)"} -> English`);
+  }
+  assert.equal(guideHref("no-such-section", "ru"), "");
+  for (const dir of fs.readdirSync(path.join(ext, "_locales"))) {
+    const messages = JSON.parse(fs.readFileSync(path.join(ext, "_locales", dir, "messages.json"), "utf8"));
+    for (const key of ["guideLink", "guideLinkTitle"]) assert.ok(messages[key]?.message.trim(), `${dir}: no message for ${key}`);
+  }
+  assert.ok(read("extension", "src", "options-about.js").includes('guideHref("logs", uiLang())'), "the About page draws the logs guide link");
 });
 
 test("ids are unique, names are present, and no entry is a placeholder", () => {

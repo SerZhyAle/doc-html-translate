@@ -5,7 +5,14 @@
   "master": {
     "svg": "assets/identity/master/mark.svg",
     "small": "assets/identity/master/mark-small.svg",
-    "medium": "assets/identity/master/mark-medium.svg",
+    "reduced": [
+      {
+        "name": "medium",
+        "path": "assets/identity/master/mark-medium.svg",
+        "minPx": 24,
+        "maxPx": 95
+      }
+    ],
     "background": "#1E3A8A",
     "sha256": "7bd016757608735b81f10da057dfb1d51720b2a02327fa372a7569eb544fd867"
   },
@@ -342,14 +349,12 @@
       "sha256": "89fcbd65804a7406a34807d4c79c401ce15bb9e886b69968f3e849ebd1eebab3"
     },
     {
-      "surface": "other.msix-square71",
+      "surface": "msix.square71",
       "path": "assets/identity/out/msix/Square71x71Logo.scale-100.png",
       "format": "png",
       "width": 71,
       "height": 71,
-      "sha256": "96fcf6ec15d1e2bb3812199f429f5db75194886db80e570d5b946bae18acb8a7",
-      "source": "generated from the master by pwsh -NoProfile -File scripts/generate-icon.ps1 (the MSIX small tile, a size the surface list has no id for)",
-      "licence": "own work of the product, under the repository's licence"
+      "sha256": "96fcf6ec15d1e2bb3812199f429f5db75194886db80e570d5b946bae18acb8a7"
     },
     {
       "surface": "msix.square150",
@@ -384,14 +389,12 @@
       "sha256": "ce3f4be1d18a663e095194fd7460fe4df45cab4db1c95582b66b1c0bfea3b8d9"
     },
     {
-      "surface": "other.msix-square71",
+      "surface": "msix.square71",
       "path": "assets/identity/out/msix/Square71x71Logo.scale-200.png",
       "format": "png",
       "width": 142,
       "height": 142,
-      "sha256": "ae52291682fc8e05d3af298224de183597ce4380f6d420b7755ad7d91ddea68a",
-      "source": "generated from the master by pwsh -NoProfile -File scripts/generate-icon.ps1 (the MSIX small tile, a size the surface list has no id for)",
-      "licence": "own work of the product, under the repository's licence"
+      "sha256": "ae52291682fc8e05d3af298224de183597ce4380f6d420b7755ad7d91ddea68a"
     },
     {
       "surface": "msix.square150",
@@ -763,7 +766,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "0d13a06c5edb92dae0dc98e8a59da2009b752ae03ac801287ef8cfc517b25953",
+      "sha256": "458eae4d12b7cb2d700b8b844a2ef39a8a6c2ae952d603a8fe0fa78b62ac5868",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -773,7 +776,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "1e198a29583164b827c0e396be91ddbdb33e0020d3ef2c255a10c99e8f0b23e3",
+      "sha256": "75c5f545e3d9437e9a39207d1fdf718f64989c7e1b9a50b80c05ebf31a9b6738",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -783,7 +786,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "d58f1c0d581916e3efab6dc83af7ab115a3b03b5d56b2d79c29d1f38210783b9",
+      "sha256": "559c474029735b7d9f599dd040b545825211cdca623383887e72ee454b76c555",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -793,7 +796,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "186d6b430e4dc61ac05af6d7ccc868213e080f6a03edf86652617939351c9b22",
+      "sha256": "3964a0faf924abbf8a71b8276d73ad4151090fb8bfb8293e7559a3e64b79695b",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -803,7 +806,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "f3b2bc4fd3a155b1b4ac8710cff82746bd2f8e9755eb2860dcd1b04296bc68f5",
+      "sha256": "553b5752d39b691b49f7ea00f4c735e6b0e2b6345f76110639711a6bb5fffb27",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -813,7 +816,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "96ca550fc8bd17865b29a6dc33429c565c00450e2b1ec1264d8bdadda0a32091",
+      "sha256": "f990fc711126ef3cfec6bef4a62dc2acac527f9b1708f158d425219a8eaea22d",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -823,7 +826,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "5852cb7d3db5e799350f36554ebcd8ac0fd427d1944d80192d5ec83bfd78b679",
+      "sha256": "991eca9c82a397af46352648db48f958ab51daf7a29639388afa3e91d0ed8d64",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -833,7 +836,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "d6e8793ed8bfb604e2868959142070787451996385576891f3eb287557098732",
+      "sha256": "2a962b81d579c97aff48dd65af266e8cf161781bceda598e156b8a7f9f1040e2",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -843,7 +846,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "41e56f7516cf1ee3d7d5bd53ecc2df0c72857aa09c107cb7b00b75b7e69e47fc",
+      "sha256": "c53daccce9aec6e5e092cc179e856b82949d35bd9749ed99aaee55c664559e66",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -853,7 +856,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "2b343220d88169ef51b4c0b3b8913607a1046bee3fbccde6c90f57f76e1c4ea2",
+      "sha256": "97b5ce65f3a3d07e032938387aa13556bcb71e4d453407a6633c8a9a9f19e8c2",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -863,7 +866,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "ee501f3519c5daa5f01c479528dbfe883a28a2e27d2f4a5217fc86c4601b90d4",
+      "sha256": "eb8d5188b74cba4d3a693703409d5ee02bad789463a3d72d3bc9acad5f4e737e",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -873,7 +876,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "0da50c9d1f833f512dffbbb917e8cf2463e02d3a5348419f18b8e7b7a5e21e8e",
+      "sha256": "097b6b040c70ed7e16e251c06c5001f9604d7d8e6b5801f5507e522b92680dd7",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
@@ -883,7 +886,7 @@
       "format": "png",
       "width": 1366,
       "height": 768,
-      "sha256": "e0b60c32bb6e501b4c32b75da7bf95bc69366ac2a49811956bb05b22b19dad0a",
+      "sha256": "f38dfce73fd853ea8d76d96314a3869c8e7beb0eeee4e471db221db2dff61e8e",
       "source": "tools/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },

@@ -33,7 +33,7 @@ const EXT_DIR = resolve(HERE, "..");
 const REPO_ROOT = resolve(EXT_DIR, "..");
 
 // Defaults mirror tools/ocrlab/main.go addCommonFlags, so both editions read one corpus.
-const DEFAULT_MANIFEST = join(REPO_ROOT, "DEV", "ocrlab", "corpus.json");
+const DEFAULT_MANIFEST = join(REPO_ROOT, "tests", "testdata", "ocrlab", "corpus.json");
 const DEFAULT_ROOT = join(REPO_ROOT, "test_doc", "ocrlab");
 const MANIFEST_SCHEMA_VERSION = 1;
 
@@ -81,7 +81,7 @@ const MIME = {
 // Local rather than _lib.parseFlags because --scene is repeatable, exactly as the Go runner's
 // -scene is, and parseFlags keeps only the last value of a repeated flag.
 function parseArgs(argv) {
-  const out = { split: "dev", lang: "", scene: [], manifest: DEFAULT_MANIFEST, root: DEFAULT_ROOT, out: "", purpose: "exploratory", annotations: join(REPO_ROOT, "DEV", "ocrlab", "annotations"), fresh: false, reuseFrom: "" };
+  const out = { split: "dev", lang: "", scene: [], manifest: DEFAULT_MANIFEST, root: DEFAULT_ROOT, out: "", purpose: "exploratory", annotations: join(REPO_ROOT, "tests", "testdata", "ocrlab", "annotations"), fresh: false, reuseFrom: "" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") return { help: true };
@@ -108,7 +108,7 @@ Flags:
   --scene <id>                run only this scene (repeatable)
   --lang <code>               tesseract language for every scene (default: each scene's declared
                               language, else eng; a language that is not vendored is unmeasured)
-  --manifest <path>           default ../DEV/ocrlab/corpus.json
+  --manifest <path>           default ../tests/testdata/ocrlab/corpus.json
   --root <path>               corpus media root, default ../test_doc/ocrlab
   --purpose <purpose>        exploratory, selected-dev or full-benchmark
   --annotations <path>       ground-truth directory

@@ -191,7 +191,11 @@ func (s *instanceState) pushOpenPaths(ctx context.Context, paths []string) (queu
 		default:
 		}
 	}
+	raiseFn := s.raiseWindow
 	s.mu.Unlock()
+	if raiseFn != nil {
+		_, _ = raiseFn()
+	}
 
 	defer func() {
 		s.mu.Lock()

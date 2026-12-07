@@ -55,6 +55,14 @@ func localCorpusFiles(t *testing.T) map[string]bool {
 	return out
 }
 
+func localLinkProblem(root *os.Root, file string, l docLink, anchorsOf func(string) map[string]bool) string {
+	targetExists := func(target string) bool {
+		info, err := root.Stat(filepath.FromSlash(target))
+		return err == nil && (info.Mode().IsRegular() || info.IsDir())
+	}
+	return linkProblemIn(file, l, targetExists, anchorsOf, func(string) bool { return false })
+}
+
 func TestLocalDocLinks(t *testing.T) {
 	if os.Getenv("DOCHT_LOCAL_CORPUS") != "1" {
 		t.Skip("opt-in: scripts/doc-registry-local.ps1 judges the local corpus (DOCHT_LOCAL_CORPUS=1)")
@@ -63,11 +71,11 @@ func TestLocalDocLinks(t *testing.T) {
 	if len(local) == 0 {
 		t.Skip("the local corpus (DEV/plan, DEV/private) is not on this machine")
 	}
-	files := repoFiles(t)
-	for f := range local {
-		files[f] = true
+	root, err := os.OpenRoot("..")
+	if err != nil {
+		t.Fatal(err)
 	}
-	dirs := repoDirs(files)
+	defer root.Close()
 	cache := map[string]map[string]bool{}
 	anchorsOf := func(f string) map[string]bool {
 		if a, ok := cache[f]; ok {
@@ -77,8 +85,6 @@ func TestLocalDocLinks(t *testing.T) {
 		cache[f] = a
 		return a
 	}
-	judgeEverything := func(string) bool { return false }
-
 	var docs []string
 	for f := range local {
 		if strings.HasSuffix(strings.ToLower(f), ".md") {
@@ -92,7 +98,7 @@ func TestLocalDocLinks(t *testing.T) {
 	problems := 0
 	for _, f := range docs {
 		for _, l := range docLinks(readRepoFile(t, f)) {
-			if p := linkProblemIn(f, l, files, dirs, anchorsOf, judgeEverything); p != "" {
+			if p := localLinkProblem(root, f, l, anchorsOf); p != "" {
 				t.Errorf("%s:%d: %s (%s)", f, l.line, p, l.dest)
 				problems++
 			}
@@ -104,28 +110,49 @@ func TestLocalDocLinks(t *testing.T) {
 // TestLocalCorpusScanPins the judgement on fixed inputs: a link into the local tree is judged here (the committed
 // corpus skips it), so a regression cannot pass silently by finding nothing.
 func TestLocalCorpusScanPins(t *testing.T) {
-	files := map[string]bool{"DEV/plan/a.md": true, "DEV/plan/b/INDEX.md": true, "README.md": true}
-	dirs := repoDirs(files)
-	anchorsOf := func(string) map[string]bool { return map[string]bool{} }
-	judge := func(string) bool { return false }
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := root.MkdirAll("DEV/plan/b", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"DEV/plan/a.md", "DEV/plan/b/INDEX.md", "DEV/README.md", "AGENTS.md", "README.md"} {
+		if err := root.WriteFile(filepath.FromSlash(file), []byte("# Heading\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	anchorsOf := func(file string) map[string]bool {
+		text, err := root.ReadFile(filepath.FromSlash(file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return headingAnchors(string(text))
+	}
 	cases := []struct {
 		from, dest string
 		bad        bool
 	}{
 		{"DEV/plan/a.md", "b/INDEX.md", false},
+		{"DEV/plan/a.md", "b/", false},
 		{"DEV/plan/a.md", "b/MISSING.md", true},
 		{"DEV/plan/b/INDEX.md", "../a.md", false},
 		{"DEV/plan/b/INDEX.md", "../../../README.md", false},
+		{"DEV/plan/a.md", "../README.md#heading", false},
+		{"DEV/plan/a.md", "../README.md#missing", true},
+		{"DEV/plan/a.md", "../../AGENTS.md", false},
 		{"DEV/plan/a.md", "../../nope.md", true},
+		{"DEV/plan/a.md", "../../../", true},
 	}
 	for _, c := range cases {
-		got := linkProblemIn(c.from, docLink{line: 1, dest: c.dest}, files, dirs, anchorsOf, judge) != ""
+		got := localLinkProblem(root, c.from, docLink{line: 1, dest: c.dest}, anchorsOf) != ""
 		if got != c.bad {
 			t.Errorf("%s -> %s: problem=%v, want %v", c.from, c.dest, got, c.bad)
 		}
 	}
 	// the committed corpus does not judge the same link, on purpose
-	if linkProblem("docs/x.md", docLink{line: 1, dest: "../DEV/plan/gone.md"}, files, dirs, anchorsOf) != "" {
+	if linkProblem("docs/x.md", docLink{line: 1, dest: "../DEV/plan/gone.md"}, nil, nil, anchorsOf) != "" {
 		t.Error("a committed document's link into DEV/plan must stay unjudged")
 	}
 }

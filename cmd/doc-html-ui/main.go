@@ -687,36 +687,98 @@ func handleRegister(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// handleShellEntries adds or removes the right-click "Convert to HTML" entry and the "Open
-// with" advertisement - the first-run question's yes, and the toggle under "Windows
-// integration". Both point at the CLI, so the right-click entry converts and opens the
-// result, like a double-click on an associated file. Hidden under MSIX, where the package
-// manifest declares the associations and HKCU is virtualized.
+var (
+	findGUI          = defaultFindGUI
+	applyShellConfig = windowsreg.ApplyShellConfig
+	readShellStatus  = windowsreg.ReadShellStatus
+	checkPackaged    = isPackaged
+	checkCLIAvail    = cliAvailable
+)
+
+func defaultFindGUI() string {
+	if exe, err := os.Executable(); err == nil {
+		return exe
+	}
+	return "doc-html-ui.exe"
+}
+
+// handleShellEntries configures the Windows Explorer context-menu operations and "Open with"
+// advertisement under "Windows integration" (and the first-run prompt). Hidden under MSIX,
+// where the package manifest declares the associations and HKCU is virtualized.
 //
-//	POST {"on":bool} → assocStatus() + {"ok":bool}
+//	POST {"on":bool} or ShellConfig fields -> assocStatus() + {"ok":bool, "error"?:string, "failed"?:[]string}
 func handleShellEntries(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		On bool `json:"on"`
+		On                *bool `json:"on"`
+		Enabled           *bool `json:"enabled"`
+		ConvertDocuments  *bool `json:"convertDocuments"`
+		ConvertImages     *bool `json:"convertImages"`
+		ConvertInWindow   *bool `json:"convertInWindow"`
+		OpenWithDocuments *bool `json:"openWithDocuments"`
+		OpenWithImages    *bool `json:"openWithImages"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+
+	var st windowsreg.ShellStatus
 	var err error
-	switch {
-	case !req.On:
-		_, err = windowsreg.RemoveShellEntries()
-	case !cliAvailable():
-		err = errors.New("the converter is not next to the app or on PATH")
-	default:
-		cli := findCLI()
-		_, openWithErr := windowsreg.RegisterOpenWithFor(cli)
-		_, menuErr := windowsreg.RegisterContextMenuFor(cli)
-		err = errors.Join(openWithErr, menuErr)
+	if checkPackaged() {
+		err = errors.New("packaged edition manages file associations through its package manifest")
+	} else {
+		cfg := windowsreg.ShellConfig{ConvertInWindow: true}
+		hasGranular := req.Enabled != nil || req.ConvertDocuments != nil || req.ConvertImages != nil ||
+			req.ConvertInWindow != nil || req.OpenWithDocuments != nil || req.OpenWithImages != nil
+		switch {
+		case hasGranular:
+			if req.Enabled != nil {
+				cfg.Enabled = *req.Enabled
+			}
+			if req.ConvertDocuments != nil {
+				cfg.ConvertDocuments = *req.ConvertDocuments
+			}
+			if req.ConvertImages != nil {
+				cfg.ConvertImages = *req.ConvertImages
+			}
+			if req.ConvertInWindow != nil {
+				cfg.ConvertInWindow = *req.ConvertInWindow
+			}
+			if req.OpenWithDocuments != nil {
+				cfg.OpenWithDocuments = *req.OpenWithDocuments
+			}
+			if req.OpenWithImages != nil {
+				cfg.OpenWithImages = *req.OpenWithImages
+			}
+			if req.Enabled == nil {
+				cfg.Enabled = cfg.AnySelected()
+			}
+		case req.On != nil && *req.On:
+			cfg = windowsreg.DefaultShellConfig()
+		}
+
+		eff := cfg.Effective()
+		cliAvail := checkCLIAvail()
+		if eff.ConvertDocuments && !eff.ConvertInWindow && !cliAvail {
+			err = errors.New("the converter is not next to the app or on PATH")
+		} else {
+			cliExe := ""
+			if cliAvail {
+				cliExe = resolveCLI()
+			}
+			st, err = applyShellConfig(cfg, cliExe, findGUI())
+		}
 	}
+
 	logFailure("shell entries", err)
 	resp := assocStatus()
 	resp["ok"] = err == nil
+	if err != nil {
+		resp["error"] = err.Error()
+	}
+	if len(st.Failed) > 0 {
+		resp["failed"] = st.Failed
+	}
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
@@ -769,14 +831,16 @@ func handleAssocStatus(w http.ResponseWriter, _ *http.Request) {
 //	shell   → the right-click "Convert to HTML" entry is registered
 func assocStatus() map[string]any {
 	st := windowsreg.HandlerStatus()
+	sh := readShellStatus()
 	return map[string]any{
-		"shell":    windowsreg.HasShellEntries(),
-		"default":  st.IsDefault(),
-		"state":    st.Summary(),
-		"defaults": nonNil(st.Default),
-		"blocked":  nonNil(st.Blocked),
-		"unknown":  nonNil(st.Unknown),
-		"other":    nonNil(st.Other),
+		"shell":       sh.Enabled,
+		"shellConfig": sh,
+		"default":     st.IsDefault(),
+		"state":       st.Summary(),
+		"defaults":    nonNil(st.Default),
+		"blocked":     nonNil(st.Blocked),
+		"unknown":     nonNil(st.Unknown),
+		"other":       nonNil(st.Other),
 	}
 }
 
@@ -993,11 +1057,12 @@ func assembleArgs(req runRequest) []string {
 	if isLangCode(req.DstLang) {
 		a = append(a, "-dst", req.DstLang)
 	}
+	forcedOCR := readiness.ForcesOCR(strings.ToLower(filepath.Ext(req.Input)))
 	if req.OCR {
 		a = append(a, "-ocr")
-		if ocrLangPattern.MatchString(req.OCRLang) {
-			a = append(a, "-ocr-lang", req.OCRLang)
-		}
+	}
+	if (req.OCR || forcedOCR) && ocrLangPattern.MatchString(req.OCRLang) {
+		a = append(a, "-ocr-lang", req.OCRLang)
 	}
 	if req.Force {
 		a = append(a, "-force")

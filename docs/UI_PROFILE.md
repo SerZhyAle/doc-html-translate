@@ -266,11 +266,6 @@ instead of showing them), a real installed extension in Chrome or Edge, and the 
 from the reader chrome (R1) the owner's decision on the Ctrl+wheel page zoom (Q8, resolved: custom zoom removed in slice Z), the touch naming route for glyph-only buttons (Q9, route D1 implemented in ticket E0150; `tools/uicheck` runtime proof owed at the next release), the reader's help route (Q10, confirmed none; version link opens documentation on site), and the viewer's toolbar measured
 on PDF, EPUB and comic loads (only an FB2 document and a stubbed `chrome.*` were measured; the notices were opened on a CBZ,
 a Markdown book and a broken PDF); the site's
-remaining items (the re-vendor of the catalog's current kit `d490abf3` of `PAGE-STYLE` 3.8, superseding `4aba1dee` of 3.3, which answered the kit-owned gaps of
-`product-web-pages/PROPOSAL-2026-10-20-doc-html-translate-kit-ui-contract-gaps.md` on 2026-10-29 as `PAGE-STYLE` 3.3, with
-the overrides it makes unnecessary dropped from `assets/site.css`, and the theme control's visible label and its
-vocabulary glyph; the header button below 480 px follows the kit's recorded header policy - by the owner's decision of
-2026-10-30 the re-vendor rides the next release's pre-flight together with `node tools/helpgen/generate.mjs` and
-`node tools/uicheck/run.mjs --only site`), the owner's physical pass, the
+remaining items (in-tree 2026-12-03 under ticket D2HTML-0177: vendored `b784a1b0` of `PAGE-STYLE` 3.14 into `assets/sza-kit.css` and both `help/` copies, switched all 26 site pages to `Manrope` + `Golos Text` per `PAGE-STYLE` 3.13, adapted `assets/site.css` for 3.12 header alignment, collapsible groups and block-scrolling copybox, and updated `tools/sitecheck` header `I0b` measurement; `#themeBtn` icon-only conversion of `PAGE-STYLE` 3.14 is tracked by ticket D2HTML-0181; release pre-flight still owes `node tools/helpgen/generate.mjs`, `node tools/sitecheck/run.mjs --tree` and `node tools/uicheck/run.mjs --only site`), the owner's physical pass, the
 ten machine-translated locales' review of the new strings, and the closing proof of the catalog's adoption rows, which
 already describe all four surfaces as `partial`. The final date of the plan is 2026-12-31.

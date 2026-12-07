@@ -60,6 +60,11 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 		t.Error("the render does not keep the source order, newest first")
 	}
 	run("a clean second run", 0, "release-notes: PASS", "")
+	if err := os.Remove(filepath.Join(dir, ".sza-canon.json")); err != nil {
+		t.Fatal(err)
+	}
+	run("a clone without local-only .sza-canon.json discovers tracked pages", 0, "release-notes: PASS", "")
+	w(".sza-canon.json", `{"site":{"pages":["release-notes.html"]}}`)
 	w("release-notes.html", strings.ReplaceAll(page, "\n", "\r\n"))
 	run("a Windows CRLF checkout is the same render", 0, "release-notes: PASS", "")
 	w("release-notes.html", strings.ReplaceAll(strings.Replace(page, "<li>Newer.</li>", "<li>Changed on Windows.</li>", 1), "\n", "\r\n"))

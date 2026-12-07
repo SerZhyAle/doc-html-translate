@@ -375,7 +375,7 @@ func TestDesktopTargetsAndMotionFollowSystem(t *testing.T) {
 // of that label, never inside it, so help can never toggle the option; the explanation sits below the
 // heading and is the checkbox's description. No checkbox is styled or exposed as a command button.
 func TestBooleanRowsFollowTheCheckboxConvention(t *testing.T) {
-	for _, id := range []string{"chkSingle", "chkNoOpen", "chkForce", "chkVerbose", "chkOCR", "chkShellEntries", "chkDefaultHandler", "chkAutoUpdates", "chkRevealKey"} {
+	for _, id := range []string{"chkSingle", "chkNoOpen", "chkForce", "chkVerbose", "chkOCR", "chkShellEntries", "chkShellConvertDocs", "chkShellAskParams", "chkShellConvertImages", "chkShellOpenWithDocs", "chkShellOpenWithImages", "chkDefaultHandler", "chkAutoUpdates", "chkRevealKey"} {
 		input := regexp.MustCompile(`<input type="checkbox" class="opt-box" id="` + id + `"[^>]*>`).FindString(uiHTML)
 		if input == "" {
 			t.Errorf("boolean %s is gone from the markup or is not an .opt-box", id)
@@ -574,6 +574,10 @@ func TestAboutCarriesLicenceAndPrivacy(t *testing.T) {
 	}
 	for _, want := range []string{
 		`data-i18n="appPurpose"`,
+		`id="aboutAuthorRow"`,
+		`data-i18n="aboutAuthor"`,
+		`Serhii Zhyhunenko`,
+		`>https://sza.od.ua</a>`,
 		`data-i18n="aboutLicence"`,
 		`data-i18n="aboutLicenceLink"`,
 		`data-i18n="aboutPrivacy"`,
@@ -591,6 +595,23 @@ func TestAboutCarriesLicenceAndPrivacy(t *testing.T) {
 	} {
 		if !strings.Contains(about, want) {
 			t.Errorf("About lacks %q", want)
+		}
+	}
+	// ABOUT-PAGE rule 3: the author block stands above licence, resource and related-product lists,
+	// with no e-mail or GitHub link inside it.
+	authorPos := strings.Index(about, `id="aboutAuthorRow"`)
+	for _, after := range []string{`data-i18n="aboutLicence"`, `id="grpResources"`, `id="grpRelated"`} {
+		if pos := strings.Index(about, after); pos < 0 || authorPos > pos {
+			t.Errorf("ABOUT-PAGE rule 3: author block must appear before %s", after)
+		}
+	}
+	authorRowEnd := strings.Index(about[authorPos:], "</div>")
+	if authorRowEnd > 0 {
+		row := about[authorPos : authorPos+authorRowEnd]
+		for _, forbidden := range []string{"mailto:", "@", "github.com"} {
+			if strings.Contains(row, forbidden) {
+				t.Errorf("ABOUT-PAGE rule 3: author block must not contain %q", forbidden)
+			}
 		}
 	}
 }

@@ -53,29 +53,29 @@ var capabilityInventory = []capabilityRow{
 		id:     "cap-comics",
 		text:   "Comic archives CBZ/CBR/CB7/CBT, one page per spine entry, forced OCR",
 		scenes: []string{"S06", "S15"},
-		pins:   []pin{{agentsmd, "comic archives (CBZ/CBR/CB7/CBT)"}},
+		pins:   []pin{{claudemd, "comic archives (CBZ/CBR/CB7/CBT)"}},
 		covers: []string{"comic"},
 	},
 	{
 		id:     "cap-image",
 		text:   "Standalone image input wrapped in a one-page doc, forced OCR",
 		scenes: []string{"S05"},
-		pins:   []pin{{agentsmd, "standalone image input"}},
+		pins:   []pin{{claudemd, "standalone image input"}},
 		covers: []string{"internal/img"},
 	},
 	{
 		id:     "cap-ocr",
 		text:   "Optional OCR overlay, tessdata download on demand, best-effort",
 		scenes: []string{"S05", "S16"},
-		pins:   []pin{{agentsmd, "Optional OCR overlay"}},
-		covers: []string{"internal/ocr"},
+		pins:   []pin{{claudemd, "Optional OCR overlay"}},
+		covers: []string{"internal/ocr", "Optional OCR overlay"},
 	},
 	{
 		id:     "cap-translation",
 		text:   "Optional translation, Google Cloud or local Ollama, cost guard",
 		scenes: []string{"S08"},
 		pins:   []pin{{claudemd, "Google Cloud or local Ollama"}},
-		covers: []string{"Translation", "internal/translator"},
+		covers: []string{"Translation", "internal/translator", "Paid engines respect"},
 	},
 	{
 		id:     "cap-cli",
@@ -88,7 +88,7 @@ var capabilityInventory = []capabilityRow{
 		id:     "cap-gui",
 		text:   "GUI binary: queue, dialogs, readiness, stages, final status",
 		scenes: []string{"S01", "S09", "S10"},
-		pins:   []pin{{claudemd, "doc-html-ui"}, {agentsmd, "doc-html-ui (GUI wrapper for CLI)"}},
+		pins:   []pin{{claudemd, "doc-html-ui"}, {claudemd, "(GUI: a loopback HTTP server"}},
 		covers: []string{"cmd/doc-html-ui", "App wiring", "internal/app", "internal/config",
 			// Claimed under the GUI row when tickets 118 and 119 added them to AGENTS.md. No scene
 			// drives the page rail or F1 help yet: the claim records ownership, not measured coverage.
@@ -101,42 +101,42 @@ var capabilityInventory = []capabilityRow{
 		id:     "cap-registration",
 		text:   "Windows integration ask-first, register/unregister, user choice wins",
 		scenes: []string{"S11"},
-		pins:   []pin{{agentsmd, "internal/windowsreg"}},
-		covers: nil, // windowsreg is named outside the scoped derivation sources; the pin guards it
+		pins:   []pin{{claudemd, "internal/windowsreg"}},
+		covers: nil, // windowsreg is named outside the scoped derivation sections; the pin guards it
 	},
 	{
 		id:     "cap-reuse",
 		text:   "Output reuse via the completion record; -force rebuilds",
 		scenes: []string{"S03"},
 		pins:   []pin{{claudemd, "completion record says it finished"}},
-		covers: []string{"Existing output is reused"},
+		covers: []string{"Existing output is reused", "internal/fsutil"},
 	},
 	{
 		id:     "cap-report",
 		text:   "Send-logs report, clipboard path, nothing automatic",
 		scenes: []string{"S18"},
-		pins:   []pin{{agentsmd, "DIAGNOSTIC-REPORT"}},
+		pins:   []pin{{claudemd, "DIAGNOSTIC-REPORT"}},
 		covers: nil, // internal/report is named by no scoped derivation source
 	},
 	{
 		id:     "cap-i18n",
 		text:   "13 interface languages, resolve order, document language preserved",
 		scenes: []string{"S01", "S04"},
-		pins:   []pin{{agentsmd, "Interface language (13 languages"}},
-		covers: []string{"Interface language", "internal/i18n"},
+		pins:   []pin{{claudemd, "Interface language (13 languages"}},
+		covers: []string{"Interface language", "internal/i18n", "The interface language dresses the"},
 	},
 	{
 		id:     "cap-fdsec",
 		text:   "FileDO .fd-sec secret files, password once per queue, private copy removed",
 		scenes: []string{"S07"},
-		pins:   []pin{{agentsmd, "FileDO secret files"}},
+		pins:   []pin{{claudemd, "FileDO secret files"}},
 		covers: []string{"internal/fdsec"},
 	},
 	{
 		id:     "cap-procrun",
 		text:   "External helpers through the one runner: deadlines, tree kill, one error type",
 		scenes: []string{"S06", "S10", "S16"},
-		pins:   []pin{{agentsmd, "one way to run a helper"}},
+		pins:   []pin{{claudemd, "one way to run a helper"}},
 		covers: []string{"External helpers", "internal/procrun"},
 	},
 	{
@@ -157,15 +157,15 @@ var capabilityInventory = []capabilityRow{
 		id:     "cap-reader",
 		text:   "Reader themes and position remembered across sessions",
 		scenes: []string{"S04", "S12"},
-		pins:   []pin{{agentsmd, "reading themes and reading position use localStorage"}},
+		pins:   []pin{{claudemd, "reading themes and reading position use `localStorage`"}},
 		covers: []string{"HTML processing/generation", "internal/htmlproc", "internal/htmlsplit",
-			"internal/htmlgen", "internal/assets"},
+			"internal/htmlgen", "internal/assets", "Reader layer"},
 	},
 	{
 		id:     "cap-bundled",
 		text:   "Bundled pdftotext unpacked into a content-hash cache, nothing installed",
 		scenes: []string{"S04", "S15"},
-		pins:   []pin{{agentsmd, "internal/bundledtools"}},
+		pins:   []pin{{claudemd, "internal/bundledtools"}},
 		covers: []string{"internal/bundledtools"},
 	},
 }
@@ -178,6 +178,9 @@ var outOfScopeBullets = map[string]string{
 	"Don't change public CLI flag semantics": "an editing constraint, not a runtime capability - strategic section 2 excludes a static re-read",
 	"tools/ocrlab":                           "the ocrlab precedent is developer tooling (same exclusion)",
 	"internal/helpcheck":                     "the help gate (scripts/help-check.ps1) is developer tooling, not behaviour of the shipped program",
+	"Platform-specific code is split":        "an editing constraint on the source layout, not a runtime capability",
+	"House text style binds":                 "an editing constraint held by tests/typography_test.go, not a runtime capability",
+	"A user-visible change in the GUI":       "an editing constraint (help changes with the launcher), not a runtime capability",
 }
 
 // deriveBullets extracts the capability list exactly where the spec names it: AGENTS.md's
@@ -186,7 +189,10 @@ var outOfScopeBullets = map[string]string{
 // plus CLAUDE.md's "What this is" paragraph. Everything outside those regions is dev flow and
 // documentation, not capability of the shipped program.
 func deriveBullets(claude, agents string) []string {
-	archMap := sectionBetween(agents, "## Architecture Map", "\n## ")
+	archMap := sectionBetween(claude, "## Architecture Map", "\n## ")
+	if archMap == "" {
+		archMap = sectionBetween(agents, "## Architecture Map", "\n## ")
+	}
 	invariants := sectionBetween(claude, "## High-value invariants", "\n## ")
 	whatIs := sectionBetween(claude, "## What this is", "\n## ")
 

@@ -199,6 +199,14 @@
     "message": "Rückmeldung",
     "description": "Link to the author."
   },
+  "guideLink": {
+    "message": "Abschnitt im Handbuch",
+    "description": "Link to the section of the online manual that covers the function of this screen (SITE-STRUCTURE 0.5 section 10)."
+  },
+  "guideLinkTitle": {
+    "message": "Öffnet den Teil des Online-Handbuchs dazu in einem neuen Tab (auf Englisch)",
+    "description": "Tooltip of the guide link; for a language the site does not publish it says the page is in English."
+  },
   "linkProductSite": {
     "message": "Produktseite",
     "description": "Link to the product page."
@@ -796,6 +804,7 @@
   "hintInputProfile": {"message": "Touch macht jede Klickfläche größer. Automatisch wählt einmal beim Öffnen des Fensters und ändert sich während der Arbeit nie. Auf einem Gerät mit beidem hier wählen."},
   "helpOptLabel": {"message": "Hilfe: {1}"},
   "aboutVersion": {"message": "Version"},
+  "aboutAuthor": {"message": "Autor"},
   "aboutLicence": {"message": "Lizenz"},
   "grpSupport": {"message": "Support und Diagnose"},
   "grpResources": {"message": "Ressourcen"},

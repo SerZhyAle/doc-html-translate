@@ -10,6 +10,9 @@ function section(start, end) {
     return page.slice(a, b);
 }
 
+// The guide link table and resolver (SITE-STRUCTURE 0.5 section 10) that openDialog reads for a dialog's section.
+const guideSection = 'let currentLang = "en";\n' + section('const GUIDE_SECTIONS', 'function applyLang(lang)');
+
 function deferred() {
     let resolve;
     const promise = new Promise(r => { resolve = r; });
@@ -31,7 +34,8 @@ function harness() {
     const title = {textContent: ''};
     const message = {textContent: ''};
     const actions = {innerHTML: '', lastChild: null, appendChild(btn) { this.lastChild = btn; }};
-    const elements = {dlg, dlgTitle: title, dlgMsg: message, dlgActions: actions, dlgHelp: {hidden: true}};
+    const elements = {dlg, dlgTitle: title, dlgMsg: message, dlgActions: actions, dlgHelp: {hidden: true},
+        dlgGuideRow: {hidden: true}, dlgGuide: {}};
     const context = vm.createContext({
         Promise, AbortController, TextDecoder, console,
         el: id => elements[id],
@@ -44,6 +48,7 @@ function harness() {
             return {ok: true, body: {getReader: () => ({read: () => streams.get(cfg.input).promise})}};
         },
     });
+    vm.runInContext(guideSection, context);
     vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), context);
     vm.runInContext('const MARK = "\\x1edht:";\n' +
         section('async function streamRun(cfg, hooks)', 'async function runConvert()') +
@@ -188,7 +193,9 @@ function secretHarness() {
     const actions = {innerHTML: '', lastChild: null, buttons: [],
         appendChild(b) { this.lastChild = b; this.buttons.push(b); },
         before(box) { lastBox = box; lastInput = box.children[1]; }};
-    const elements = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true}};
+    const guideRow = {hidden: true}, guide = {};
+    const elements = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
+        dlgGuideRow: guideRow, dlgGuide: guide};
     const context = vm.createContext({
         Promise, console,
         el: id => elements[id],
@@ -196,6 +203,7 @@ function secretHarness() {
         t: key => key,
         api: async (path, opts) => { secrets.push({path, body: JSON.parse(opts.body)}); return {}; },
     });
+    vm.runInContext(guideSection, context);
     vm.runInContext('let queueBusy = false;', context);
     vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows') +
         section('let queueSecret = null;', '// APP-BEHAVIOUR rule 6'), context);
@@ -203,10 +211,28 @@ function secretHarness() {
         ask: (q) => vm.runInContext('askSecretForTheRun', context)({input: 'A.fd-sec', output: ''}, q, {active: true}),
         setQueue: (busy) => vm.runInContext(`queueBusy = ${busy}`, context),
         queueSecret: () => vm.runInContext('queueSecret', context),
-        secrets, opened, dlg, actions,
+        secrets, opened, dlg, actions, guideRow, guide,
+        setLang: (lang) => vm.runInContext(`currentLang = ${JSON.stringify(lang)}`, context),
         box: () => lastBox, input: () => lastInput,
     };
 }
+
+// SITE-STRUCTURE 0.5 section 10 (D2HTML-0170): the secret-file question links the manual section on secret files, in the
+// interface language when the site publishes it and in English otherwise.
+test('the password dialog links the secret-files section of the manual in the right language', async () => {
+    for (const [lang, page] of [['en', 'docs.html'], ['uk', 'docs.uk.html'], ['de', 'docs.html']]) {
+        const h = secretHarness();
+        h.setLang(lang);
+        const done = h.ask({title: 'FileDO secret file', message: 'Enter it', retry: false});
+        await tick();
+        assert.equal(h.guideRow.hidden, false, `${lang}: the guide row is shown`);
+        // The address itself is held by ui.html's table (configs/site-held-addresses.jsonl); this test names only its tail.
+        assert.ok(h.guide.href.startsWith('https://') && h.guide.href.endsWith(`/${page}#secret-files`), `${lang}: ${h.guide.href}`);
+        h.dlg.returnValue = 'cancel';
+        h.dlg.close();
+        await done;
+    }
+});
 
 test('the password dialog sends the typed value to /api/secret and wipes its field', async () => {
     const h = secretHarness();

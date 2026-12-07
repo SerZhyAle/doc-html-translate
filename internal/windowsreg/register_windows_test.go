@@ -561,3 +561,141 @@ func TestSecretFilesGetShellEntriesButNoDefaultHandler(t *testing.T) {
 		t.Error("RemoveShellEntries left .fd-sec under Open with")
 	}
 }
+
+func TestApplyShellConfigGranularAndPreservation(t *testing.T) {
+	h := useFakeHKCU(t)
+	cliExe := `D:\portable\doc-html-translate.exe`
+	guiExe := `D:\portable\doc-html-ui.exe`
+
+	// Pre-existing unrelated registrations and user choices that must survive every change.
+	h.set(`Software\Classes\.png`, "", "Photos.Png")
+	h.set(`Software\Classes\SystemFileAssociations\.png\shell\other.verb`, "MUIVerb", "Other App")
+	h.set(`Software\Classes\SystemFileAssociations\.png\shell\other.verb\command`, "", `"C:\other.exe" "%1"`)
+	h.set(`Software\Classes\Applications\`+cliExeName+`\shell\open\command`, "", `"`+cliExe+`" "%1"`)
+	h.set(`Software\Classes\Applications\`+cliExeName+`\SupportedTypes`, ".epub", "")
+	h.set(`Software\Classes\Applications\`+uiExeName+`\SupportedTypes`, ".xyz", "")
+
+	// 1. Enable only ConvertDocuments (in window) and OpenWithImages.
+	cfg := ShellConfig{
+		Enabled:           true,
+		ConvertDocuments:  true,
+		ConvertImages:     false,
+		ConvertInWindow:   true,
+		OpenWithDocuments: false,
+		OpenWithImages:    true,
+	}
+	st, err := ApplyShellConfig(cfg, cliExe, guiExe)
+	if err != nil {
+		t.Fatalf("ApplyShellConfig: %v", err)
+	}
+	if !st.Enabled || !st.ConvertDocuments || st.ConvertImages || !st.ConvertInWindow || st.OpenWithDocuments || !st.OpenWithImages {
+		t.Fatalf("unexpected status: %+v", st)
+	}
+	if v, _ := h.value(contextMenuVerbPath(".epub")+`\command`, ""); v != `"`+guiExe+`" "%1"` {
+		t.Errorf(".epub verb command = %q, want GUI exe", v)
+	}
+	if _, ok := h.value(contextMenuVerbPath(".png")+`\command`, ""); ok {
+		t.Error(".png verb was written when ConvertImages=false")
+	}
+	if _, ok := h.value(`Software\Classes\Applications\`+uiExeName+`\SupportedTypes`, ".png"); !ok {
+		t.Error(".png missing from GUI SupportedTypes")
+	}
+	if _, ok := h.value(`Software\Classes\Applications\`+uiExeName+`\SupportedTypes`, ".epub"); ok {
+		t.Error(".epub should not be in SupportedTypes when OpenWithDocuments=false")
+	}
+	// Legacy CLI SupportedTypes for .epub was cleared so Explorer shows no duplicate Open with entry.
+	if _, ok := h.value(`Software\Classes\Applications\`+cliExeName+`\SupportedTypes`, ".epub"); ok {
+		t.Error("duplicate CLI SupportedTypes .epub was not cleared")
+	}
+	// Existing CLI Always command and unrelated keys survived.
+	if v, _ := h.value(`Software\Classes\Applications\`+cliExeName+`\shell\open\command`, ""); v == "" {
+		t.Error("CLI Applications open command was deleted")
+	}
+	if v, _ := h.value(`Software\Classes\.png`, ""); v != "Photos.Png" {
+		t.Errorf(".png default = %q, want Photos.Png", v)
+	}
+	if v, _ := h.value(`Software\Classes\SystemFileAssociations\.png\shell\other.verb\command`, ""); v == "" {
+		t.Error("unrelated .png shell verb was deleted")
+	}
+	if _, ok := h.value(`Software\Classes\Applications\`+uiExeName+`\SupportedTypes`, ".xyz"); !ok {
+		t.Error("unrelated SupportedTypes .xyz was deleted")
+	}
+	if IsDefaultHandler() {
+		t.Error("IsDefaultHandler became true after ApplyShellConfig")
+	}
+
+	// 2. Switch documents to direct CLI conversion and enable image context menu (which stays GUI).
+	cfg = ShellConfig{
+		Enabled:           true,
+		ConvertDocuments:  true,
+		ConvertImages:     true,
+		ConvertInWindow:   false,
+		OpenWithDocuments: true,
+		OpenWithImages:    true,
+	}
+	st, err = ApplyShellConfig(cfg, cliExe, guiExe)
+	if err != nil {
+		t.Fatalf("ApplyShellConfig 2: %v", err)
+	}
+	if st.ConvertInWindow || !st.ConvertImages || !st.OpenWithDocuments || !st.OpenWithImages {
+		t.Fatalf("unexpected status 2: %+v", st)
+	}
+	if v, _ := h.value(contextMenuVerbPath(".epub")+`\command`, ""); v != `"`+cliExe+`" "%1"` {
+		t.Errorf(".epub verb command = %q, want CLI exe", v)
+	}
+	if v, _ := h.value(contextMenuVerbPath(".png")+`\command`, ""); v != `"`+guiExe+`" "%1"` {
+		t.Errorf(".png verb command = %q, want GUI exe so user can set OCR languages", v)
+	}
+	if _, ok := h.value(`Software\Classes\Applications\`+uiExeName+`\SupportedTypes`, ".epub"); !ok {
+		t.Error(".epub missing from SupportedTypes")
+	}
+	// Image types are never part of default-handler SupportedExtensions.
+	for _, imgExt := range ImageExtensions {
+		if slices.Contains(SupportedExtensions, imgExt) {
+			t.Errorf("%s leaked into SupportedExtensions", imgExt)
+		}
+	}
+
+	// 3. Re-applying identical config notifies Explorer zero times.
+	h.notified = 0
+	if _, err := ApplyShellConfig(cfg, cliExe, guiExe); err != nil {
+		t.Fatal(err)
+	}
+	if h.notified != 0 {
+		t.Errorf("idempotent ApplyShellConfig notified %d times, want 0", h.notified)
+	}
+
+	// 4. Master disable removes all our entries while keeping unrelated keys intact.
+	cfg.Enabled = false
+	st, err = ApplyShellConfig(cfg, cliExe, guiExe)
+	if err != nil {
+		t.Fatalf("ApplyShellConfig disable: %v", err)
+	}
+	if st.Enabled || st.ConvertDocuments || st.ConvertImages || st.OpenWithDocuments || st.OpenWithImages {
+		t.Fatalf("expected all shell entries off after disable, got %+v", st)
+	}
+	if HasShellEntries() {
+		t.Error("HasShellEntries = true after disable")
+	}
+	if v, _ := h.value(`Software\Classes\SystemFileAssociations\.png\shell\other.verb\command`, ""); v == "" {
+		t.Error("unrelated .png shell verb was deleted on disable")
+	}
+	if _, ok := h.value(`Software\Classes\Applications\`+uiExeName+`\SupportedTypes`, ".xyz"); !ok {
+		t.Error("unrelated SupportedTypes .xyz was deleted on disable")
+	}
+}
+
+func TestApplyShellConfigReportsFailuresAccurately(t *testing.T) {
+	h := useFakeHKCU(t)
+	h.failCreate = func(p string) bool { return strings.Contains(p, `\.png\`) }
+	st, err := ApplyShellConfig(DefaultShellConfig(), `D:\cli.exe`, `D:\doc-html-ui.exe`)
+	if err == nil {
+		t.Fatal("expected error when .png verb fails")
+	}
+	if !slices.Contains(st.Failed, ".png") {
+		t.Errorf("failed = %v, want .png", st.Failed)
+	}
+	if !st.ConvertDocuments {
+		t.Errorf("expected ConvertDocuments readback true for remaining extensions, got %+v", st)
+	}
+}

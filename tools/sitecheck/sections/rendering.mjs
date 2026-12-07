@@ -18,9 +18,9 @@ export async function layout(env) {
         const q = (s) => document.querySelector(s);
         const vw = document.documentElement.clientWidth;
         const rect = (e) => e ? e.getBoundingClientRect() : null;
-        // the footer's left edge is its content edge: the 1.3 kit's .container spans the viewport and pads the content by the gutter
-        const contentBox = (e) => { if (!e) return null; const r = e.getBoundingClientRect(), pl = parseFloat(getComputedStyle(e).paddingLeft) || 0, pr = parseFloat(getComputedStyle(e).paddingRight) || 0; return { left: r.left + pl, width: r.width - pl - pr }; };
-        const main = rect(q('main')), hdr = rect(q('header')), h1 = rect([...document.querySelectorAll('h1')].find((h) => h.checkVisibility())), ft = contentBox(q('footer .container') || q('footer'));
+        // the footer's and 3.12 header's left edge is their content edge: border + padding offset to the gutter
+        const contentBox = (e) => { if (!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e), bl = parseFloat(cs.borderLeftWidth) || 0, br = parseFloat(cs.borderRightWidth) || 0, pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0; return { left: r.left + bl + pl, width: r.width - bl - br - pl - pr }; };
+        const main = rect(q('main')), hdr = contentBox(q('header')), h1 = rect([...document.querySelectorAll('h1')].find((h) => h.checkVisibility())), ft = contentBox(q('footer .container') || q('footer'));
         const over = [];
         for (const e of document.querySelectorAll('body *')) {
           if (!e.checkVisibility()) continue; const r = e.getBoundingClientRect();

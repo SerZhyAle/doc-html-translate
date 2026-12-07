@@ -1,3 +1,5 @@
+version: "2"
+
 run:
   timeout: 3m
   # Ticket 115: without it github.com/gen2brain/jpegxl loads libjxl.dll from the DLL search path, and
@@ -6,23 +8,33 @@ run:
     - nodynamic
 
 linters:
-  disable-all: true
+  default: none
   enable:
     - govet
     - staticcheck
     - errcheck
     - ineffassign
-    - gosimple
     - unused
-    - typecheck
-    - gofmt
+  exclusions:
+    generated: lax
+    paths:
+      - temp
+      - third_party$
+      - builtin$
+      - examples$
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
 
-issues:
-  # temp/ holds untracked scratch/diagnostic programs, not shippable code - don't lint it.
-  exclude-dirs:
-    - temp
-  # Use golangci's built-in default exclusions: the conventional, widely-accepted
-  # set that ignores unchecked Close/Flush/print/os.Remove/os.Setenv returns. Genuine
-  # unchecked errors outside that set are still reported (and handled explicitly with
-  # `_ =` at the call site).
-  exclude-use-default: true
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax
+    paths:
+      - temp
+      - third_party$
+      - builtin$
+      - examples$

@@ -1,6 +1,6 @@
 # ocrlab - the OCR visual-fidelity lab
 
-The instrument required by [`DEV/plan/16_2026-08-11_ocr-visual-fidelity-lab.md`](../../DEV/plan/done/16_2026-08-11_ocr-visual-fidelity-lab.md)
+The instrument required by ticket 16 (`DEV/plan/done/16_2026-08-11_ocr-visual-fidelity-lab.md` locally)
 before any OCR or redraw change is accepted. It measures the shipped program: plate geometry comes
 from the DOM the app produced and from the app's own diagnostics sidecar, never from a
 reimplementation.
@@ -23,16 +23,16 @@ Run from the repository root. The lab links the app's pipeline, so every command
 | `go run ./tools/ocrlab reuse -run <dir> -edition extension -scene <id> -tesseract .. -tessdata .. -browser-name .. -browser-version ..` | The extension producer's lookup-and-copy of one reusable scene into a declared run; prints the scene record as one JSON line, or `null` and the reason on stderr. Not for hand use. |
 | `go run ./tools/ocrlab score <run-dir>` | Grade a saved run offline - no browser, no recognizer. |
 | `go run ./tools/ocrlab report <run-dir>` | Render `report.md` and a self-contained `report.html`. |
-| `go run ./tools/ocrlab gate [-against <run-dir>] <run-dir>` | Judge a scored run against `DEV/ocrlab/thresholds.json`. Exits 1 on FAIL. |
+| `go run ./tools/ocrlab gate [-against <run-dir>] <run-dir>` | Judge a scored run against `tests/testdata/ocrlab/thresholds.json`. Exits 1 on FAIL. |
 | `go run ./tools/ocrlab exchange <run-dir>` | Write the `OCR-OVERLAY` section 7 comparison record, one `exchange/<scene>.json` per scene, from the run's diagnostics. Offline; works on either edition's run. |
 | `go run ./tools/ocrlab compare <before-dir> <after-dir>` | Write per-scene `comparison.json`, `comparison.md` and an offline `comparison.html` with embedded aligned renders. Changed inputs, removed scenes and missing observations cannot certify regression safety. |
-| `go run ./tools/ocrlab holdout freeze\|used\|replace\|audit` | Govern the holdout split's lifecycle. `freeze` writes `DEV/ocrlab/holdout.json` from the corpus as it stands and refuses any scene that is not independent, rights-reviewed, independently checked truth, or that any earlier `selected-dev` / `full-benchmark` run already judged (exploratory diagnosis is allowed and recorded as `priorUse`). `used` records one scored full-benchmark run in the use ledger. `replace -add/-remove` records a membership change with a reason. `audit` confronts the record with the corpus and the local run history: membership drift, unrecorded acceptance use, holdout scenes used in development selections, and replacement bookkeeping (exit 1 on any problem). |
+| `go run ./tools/ocrlab holdout freeze\|used\|replace\|audit` | Govern the holdout split's lifecycle. `freeze` writes `tests/testdata/ocrlab/holdout.json` from the corpus as it stands and refuses any scene that is not independent, rights-reviewed, independently checked truth, or that any earlier `selected-dev` / `full-benchmark` run already judged (exploratory diagnosis is allowed and recorded as `priorUse`). `used` records one scored full-benchmark run in the use ledger. `replace -add/-remove` records a membership change with a reason. `audit` confronts the record with the corpus and the local run history: membership drift, unrecorded acceptance use, holdout scenes used in development selections, and replacement bookkeeping (exit 1 on any problem). |
 | `go run ./tools/ocrlab review export [-out <html>]` | Export an offline annotation workspace with rights, annotation and independent-review queues, geometry preview, JSON editing, undo and local draft storage. |
 | `go run ./tools/ocrlab review import <draft.json>` | Validate geometry and write a draft beside reviewed truth. Both signatures are cleared; disagreements survive. Never approves or replaces reviewed truth. |
 | `go run ./tools/ocrlab cost [-condition cold\|warm\|unclassified] [-conditions <file.json>] [-out <json>] <run-dir..>` | Summarize compatible repeated per-scene conversion and rendering wall times: sample count, median, nearest-rank p95, range and population standard deviation, grouped per scene **and per condition**. `-conditions` maps a run id to its condition so one cold first repetition and its warm repeats land in one report without mixing their samples. Memory keeps its actual snapshot semantics. No budget is inferred. |
 
-Flags shared by most commands: `-manifest` (default `DEV/ocrlab/corpus.json`), `-root` (default
-`test_doc/ocrlab`), `-annotations` (default `DEV/ocrlab/annotations`).
+Flags shared by most commands: `-manifest` (default `tests/testdata/ocrlab/corpus.json`), `-root` (default
+`test_doc/ocrlab`), `-annotations` (default `tests/testdata/ocrlab/annotations`).
 
 ## Declared scope, portable evidence and compatibility
 
@@ -124,7 +124,7 @@ reuse by one implementation and write one field.
 The strategic spec (109 section 5.5) requires the holdout to be frozen before algorithm tuning,
 used for acceptance rather than parameter selection, and to keep a visible record of repeated
 use and any later replacement. `ocrlab holdout` is that record; the file is
-`DEV/ocrlab/holdout.json` and only these commands write it.
+`tests/testdata/ocrlab/holdout.json` and only these commands write it.
 
 - **`holdout freeze -by <operator>`** refuses to freeze a corpus that has no holdout scenes, and
   refuses every candidate that is not eligible: a derived or synthetic scene (tunable by
@@ -316,11 +316,11 @@ A missing dependency is a hard error, never a quietly smaller run.
 ## Layout
 
 ```text
-DEV/ocrlab/corpus.json          versioned manifest - metadata only, no media
-DEV/ocrlab/annotations/*.json   versioned ground truth
-DEV/ocrlab/thresholds.json      acceptance bounds (written by the baseline phase only)
-test_doc/ocrlab/                the media - gitignored, ships in nothing
-temp/ocrlab/<run-id>/           evidence.json, scores.json, summary.json, shots/, report.html
+tests/testdata/ocrlab/corpus.json          versioned manifest - metadata only, no media
+tests/testdata/ocrlab/annotations/*.json   versioned ground truth
+tests/testdata/ocrlab/thresholds.json      acceptance bounds (written by the baseline phase only)
+test_doc/ocrlab/                           the media - gitignored, ships in nothing
+temp/ocrlab/<run-id>/                      evidence.json, scores.json, summary.json, shots/, report.html
 ```
 
 ## The three rules a contributor must not break

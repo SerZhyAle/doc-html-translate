@@ -1,7 +1,7 @@
 # Glyph map
 
 This product's inventory against the shared icon vocabulary (`ICON-SET` 0.36, `ICON-RENDER` 0.24,
-`ICON-EXTERNAL` 0.12 - pointers in [`contracts/`](contracts/)). It is the product's rung-2 record
+`ICON-EXTERNAL` 0.12 - local contract pointers under `docs/contracts/`). It is the product's rung-2 record
 (`ICON-SET` section 6: every glyph it shows maps to an id, or is declared artwork). Mapped on
 2026-09-25 by ticket 24 (`DEV/plan/done/24_2026-09-23_contract-iconography-sync.md`).
 

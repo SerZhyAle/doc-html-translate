@@ -92,6 +92,11 @@ var Probes = struct {
 	Packaged:   Packaged,
 }
 
+// ForcesOCR reports whether ext (lower-case, with leading dot) always runs the OCR overlay.
+func ForcesOCR(ext string) bool {
+	return img.IsImage(ext) || comic.IsComic(ext)
+}
+
 // Check says whether one document is ready to convert with the chosen engine and OCR. An empty input is "ready" with no
 // issues: there is nothing to check yet.
 func Check(ctx context.Context, req Request) Result {
@@ -133,7 +138,7 @@ func Check(ctx context.Context, req Request) Result {
 	if (ext == ".cbr" || ext == ".cb7") && !Probes.SevenZip() {
 		add("sevenzip", "action", "")
 	}
-	forcedOCR := img.IsImage(ext) || comic.IsComic(ext)
+	forcedOCR := ForcesOCR(ext)
 	if (req.OCR && pipeline.SupportsImageOCR(ext)) || forcedOCR {
 		bin, err := Probes.OCRLocate()
 		if err != nil {

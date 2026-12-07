@@ -144,6 +144,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Edge\Extensions\anokfnnfiboaccbbpfkdaphe
 ; Sweep the HKCU entries written by -register-openwith / -register-contextmenu on uninstall.
 ; dontcreatekey = never created by the installer (the app writes them); uninsdeletekey = remove on uninstall.
 Root: HKCU; Subkey: "Software\Classes\Applications\{#CliExe}"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\{#AppExe}"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\doc-html-translate"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.epub\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
@@ -160,6 +161,15 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.cbr\shell\dochtmlt
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.cb7\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.cbt\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.fd-sec\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.jxl\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.png\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.jpg\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.jpeg\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.webp\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.gif\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.bmp\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.tif\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.tiff\shell\dochtmltranslate.convert"; Flags: dontcreatekey uninsdeletekey
 
 [Code]
 { Browser detection - the extension tasks are offered only when the matching browser is present.

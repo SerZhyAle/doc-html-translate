@@ -280,5 +280,9 @@ func ReadableList(m *Manifest, usageText string) string {
 		}
 	}
 	b.WriteString("\n\"commands --json\" prints the manifest as data.\n")
+	if usageText == "" {
+		// ABOUT-PAGE rule 6: executables without a flag usage block (the launcher) carry the author line here.
+		b.WriteString("\nAuthor: Serhii Zhyhunenko - https://sza.od.ua\n")
+	}
 	return b.String()
 }

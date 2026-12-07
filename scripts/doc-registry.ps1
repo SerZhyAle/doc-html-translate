@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   The documentation registry check (canon DOCUMENTATION_CONCEPT section 6): the registry against the
   tree, the tree against the registry, and the sitemap against the registry. Ends in one
@@ -34,8 +34,8 @@
     - sitemap.xml equals the sitemap rendered from the records. Item 8, notifying search engines,
       is a release step in DEV/RELEASE.md, once per release.
 
-  Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS, 1 FAIL, 2 COULD NOT VERIFY
-  (no git checkout, no registry).
+  Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS or NOT APPLICABLE (local-only
+  registry absent on public clone), 1 FAIL, 2 COULD NOT VERIFY (no git checkout).
 
 .PARAMETER Generate
   Rewrite sitemap.xml from the registry first, then run the check.
@@ -63,8 +63,9 @@ Set-Location $root
 Write-Subject 'doc-registry' "$DocRegistryPath against $(Get-TreeLabel)"
 
 if (-not (Test-Path -LiteralPath $DocRegistryPath)) {
-    Write-Host "doc-registry: $DocRegistryPath is missing."
-    Exit-Verdict 'doc-registry' 2 'no registry'
+    Write-Host "doc-registry: $DocRegistryPath is not present (local-only file excluded from public clones)."
+    Write-Host "doc-registry: NOT APPLICABLE (no local registry)" -ForegroundColor Yellow
+    exit 0
 }
 $files = Get-RepoFiles $root
 if ($null -eq $files) { Exit-Verdict 'doc-registry' 2 'git ls-files failed' }
@@ -73,16 +74,18 @@ $errors = [System.Collections.Generic.List[string]]::new()
 function Add-Finding([string]$Message) { $script:errors.Add($Message) }
 
 # ── the stamp declares the shape (item 5) ─────────────────────
-try {
-    $stamp = Get-Content -LiteralPath '.sza-canon.json' -Raw | ConvertFrom-Json
-    if ($stamp.docRegistryShape -ne $DocRegistryShape) {
-        Add-Finding ".sza-canon.json: docRegistryShape is '$($stamp.docRegistryShape)', this check reads shape $DocRegistryShape"
+if (Test-Path -LiteralPath '.sza-canon.json') {
+    try {
+        $stamp = Get-Content -LiteralPath '.sza-canon.json' -Raw | ConvertFrom-Json
+        if ($stamp.docRegistryShape -ne $DocRegistryShape) {
+            Add-Finding ".sza-canon.json: docRegistryShape is '$($stamp.docRegistryShape)', this check reads shape $DocRegistryShape"
+        }
+        if ($stamp.docRegistryFile -ne $DocRegistryPath) {
+            Add-Finding ".sza-canon.json: docRegistryFile is '$($stamp.docRegistryFile)', the registry is $DocRegistryPath"
+        }
+    } catch {
+        Add-Finding ".sza-canon.json: unreadable - $($_.Exception.Message)"
     }
-    if ($stamp.docRegistryFile -ne $DocRegistryPath) {
-        Add-Finding ".sza-canon.json: docRegistryFile is '$($stamp.docRegistryFile)', the registry is $DocRegistryPath"
-    }
-} catch {
-    Add-Finding ".sza-canon.json: unreadable - $($_.Exception.Message)"
 }
 
 # ── read the registry ────────────────────────────────────────

@@ -66,7 +66,8 @@
       "one": { "en": "Splitting the book into chunks, the depth of the contents and a cost limit.", "ru": "Разбивка книги на блоки, глубина оглавления и предел стоимости.", "uk": "Розбивка книги на блоки, глибина змісту й межа вартості." },
       "items": [
         { "nameKey": "lblSplitSize", "oneKey": "hintSplit" },
-        { "nameKeys": ["lblTocDepth", "lblMaxCost"], "oneKey": "hintTocCost" }
+        { "nameKeys": ["lblTocDepth", "lblMaxCost"], "oneKey": "hintTocCost" },
+        { "nameKey": "guideLink", "oneKey": "guideLinkTitle" }
       ],
       "why": { "en": "The defaults suit almost every book; change them only when a book is huge, its contents are too deep, or you want a ceiling on a paid translation.", "ru": "Значения по умолчанию подходят почти любой книге; меняйте их, только если книга огромна, оглавление слишком глубокое или нужен потолок для платного перевода.", "uk": "Значення за замовчуванням підходять майже будь-якій книзі; змінюйте їх, лише якщо книга величезна, зміст надто глибокий або потрібна стеля для платного перекладу." },
       "next": { "en": "A value is used by the next conversion and shows in the command line.", "ru": "Значение используется со следующей конвертации и видно в командной строке.", "uk": "Значення використовується з наступної конвертації й видно в командному рядку." },
@@ -79,7 +80,8 @@
       "items": [
         { "nameKey": "lblModel", "oneKey": "hintOllamaModel" },
         { "nameKey": "lblParallel", "oneKey": "hintOllamaParallel" },
-        { "nameKey": "lblContext", "oneKey": "hintOllamaCtx" }
+        { "nameKey": "lblContext", "oneKey": "hintOllamaCtx" },
+        { "nameKey": "guideLink", "oneKey": "guideLinkTitle" }
       ],
       "why": { "en": "These only matter with the Ollama engine; with any other engine they are ignored.", "ru": "Это важно только с движком Ollama; с любым другим они игнорируются.", "uk": "Це важливо лише з рушієм Ollama; з будь-яким іншим вони ігноруються." },
       "next": { "en": "The values go into the command line only when Ollama is chosen and differ from the defaults.", "ru": "Значения попадают в командную строку, только если выбран Ollama и они отличаются от значений по умолчанию.", "uk": "Значення потрапляють до командного рядка, лише якщо вибрано Ollama і вони відрізняються від значень за замовчуванням." },
@@ -92,7 +94,8 @@
       "items": [
         { "nameKey": "chkOCRLabel", "oneKey": "hintOCR" },
         { "nameKey": "lblOcrLang", "one": { "en": "Which language the recognizer reads. Automatic follows the source language.", "ru": "На каком языке распознаватель читает текст. «Автоматически» следует исходному языку.", "uk": "Якою мовою розпізнавач читає текст. «Автоматично» слідує мові джерела." } },
-        { "nameKeys": ["lblAddLang", "btnDownload"], "oneKey": "ocrStatusDefault" }
+        { "nameKeys": ["lblAddLang", "btnDownload"], "oneKey": "ocrStatusDefault" },
+        { "nameKey": "guideLink", "oneKey": "guideLinkTitle" }
       ],
       "why": { "en": "Scanned pages, comics and pictures have no text to translate until it is recognized.", "ru": "У отсканированных страниц, комиксов и картинок нет текста для перевода, пока его не распознали.", "uk": "У відсканованих сторінок, коміксів і картинок немає тексту для перекладу, доки його не розпізнали." },
       "next": { "en": "The recognized text is laid over each picture as real text. The question-mark button beside the option explains both states in full. Downloading a language data file is the one thing on this page that needs the internet; the file is checked against its published checksum before it is kept.", "ru": "Распознанный текст накладывается на каждую картинку как настоящий текст. Кнопка со знаком вопроса рядом с параметром полностью объясняет оба состояния. Загрузка языковых данных - единственное на этой странице, что требует интернета; перед сохранением файл сверяется с опубликованной контрольной суммой.", "uk": "Розпізнаний текст накладається на кожну картинку як справжній текст. Кнопка зі знаком питання біля параметра повністю пояснює обидва стани. Завантаження мовних даних - єдине на цій сторінці, що потребує інтернету; перед збереженням файл звіряється з опублікованою контрольною сумою." },
@@ -105,12 +108,18 @@
       "one": { "en": "Optional links between the app and Windows; both are off until you switch them on.", "ru": "Необязательные связи программы с Windows; обе выключены, пока вы их не включите.", "uk": "Необов'язкові зв'язки програми з Windows; обидва вимкнені, доки ви їх не ввімкнете." },
       "items": [
         { "nameKey": "chkShellEntries", "oneKey": "shellHint" },
+        { "nameKey": "chkShellConvertDocs", "oneKey": "hintShellConvertDocs" },
+        { "nameKey": "chkShellAskParams", "oneKey": "hintShellAskParams" },
+        { "nameKey": "chkShellConvertImages", "oneKey": "hintShellConvertImages" },
+        { "nameKey": "chkShellOpenWithDocs", "oneKey": "hintShellOpenWithDocs" },
+        { "nameKey": "chkShellOpenWithImages", "oneKey": "hintShellOpenWithImages" },
         { "nameKey": "chkDefaultHandler", "oneKey": "registerHint" },
-        { "nameKey": "btnOpenDefaultApps", "one": { "en": "Opens the Windows page where the final say on default apps belongs to you.", "ru": "Открывает страницу Windows, где последнее слово о приложениях по умолчанию - за вами.", "uk": "Відкриває сторінку Windows, де останнє слово про програми за замовчуванням - за вами." } }
+        { "nameKey": "btnOpenDefaultApps", "one": { "en": "Opens the Windows page where the final say on default apps belongs to you.", "ru": "Открывает страницу Windows, где последнее слово о приложениях по умолчанию - за вами.", "uk": "Відкриває сторінку Windows, де останнє слово про програми за замовчуванням - за вами." } },
+        { "nameKey": "guideLink", "oneKey": "guideLinkTitle" }
       ],
-      "why": { "en": "They save a step: right-click a book and convert it, or double-click it to open it here.", "ru": "Они экономят шаг: щёлкните книгу правой кнопкой и конвертируйте её или дважды щёлкните, чтобы открыть здесь.", "uk": "Вони заощаджують крок: клацніть книгу правою кнопкою й конвертуйте її або двічі клацніть, щоб відкрити тут." },
-      "next": { "en": "Windows may keep opening a file type with an app you chose earlier; this page then says so, and only you can change it. This page is not shown in the Microsoft Store edition, which registers nothing in Windows itself.", "ru": "Windows может и дальше открывать тип файла программой, выбранной ранее; тогда эта страница сообщает об этом, и изменить это можете только вы. В издании из Microsoft Store этой страницы нет: оно само ничего не регистрирует в Windows.", "uk": "Windows може й далі відкривати тип файла програмою, обраною раніше; тоді ця сторінка повідомляє про це, і змінити це можете лише ви. У виданні зі Store цієї сторінки немає: воно саме нічого не реєструє у Windows." },
-      "undo": { "en": "Switch the same entry off again; the app removes what it added.", "ru": "Выключите тот же пункт снова; программа убирает то, что добавила.", "uk": "Вимкніть той самий пункт знову; програма прибирає те, що додала." }
+      "why": { "en": "They save a step: right-click a book or picture to convert it, choose recognition languages or output folder when needed, or double-click documents to open them here.", "ru": "Они экономят шаг: щёлкните книгу или картинку правой кнопкой для конвертации, при необходимости выберите языки распознавания и папку вывода или открывайте документы двойным кликом.", "uk": "Вони заощаджують крок: клацніть книгу чи картинку правою кнопкою для конвертації, за потреби виберіть мови розпізнавання й теку виводу або відкривайте документи подвійним клацанням." },
+      "next": { "en": "Windows may keep opening a file type with an app you chose earlier; this page then says so, and only you can change it. This page is not shown in the Microsoft Store edition, whose package manifest declares Open with for documents and images and which registers nothing in Windows itself.", "ru": "Windows может и дальше открывать тип файла программой, выбранной ранее; тогда эта страница сообщает об этом, и изменить это можете только вы. В издании из Microsoft Store этой страницы нет: его манифест сам объявляет «Открыть с помощью» для документов и картинок, а само приложение ничего не регистрирует в Windows.", "uk": "Windows може й далі відкривати тип файла програмою, обраною раніше; тоді ця сторінка повідомляє про це, і змінити це можете лише ви. У виданні з Microsoft Store цієї сторінки немає: його маніфест сам оголошує «Відкрити за допомогою» для документів і картинок, а сама програма нічого не реєструє у Windows." },
+      "undo": { "en": "Switch the same entry or operation off again; the app removes only what it added and leaves unrelated choices untouched.", "ru": "Выключите тот же пункт или операцию снова; программа убирает только то, что добавила, не трогая сторонние настройки.", "uk": "Вимкніть той самий пункт або операцію знову; програма прибирає лише те, що додала, не чіпаючи сторонні налаштування." }
     },
     {
       "id": "interface", "glyph": "action.text-settings", "shot": "interface", "sel": "#page-interface", "pin": "gt",
@@ -132,13 +141,14 @@
       "nameKey": "pageAbout",
       "one": { "en": "What is installed, updates, the helper programs, related products and the way to ask for help with a problem.", "ru": "Что установлено, обновления, вспомогательные программы, связанные продукты и способ попросить помощи с проблемой.", "uk": "Що встановлено, оновлення, допоміжні програми, пов'язані продукти та спосіб попросити допомоги з проблемою." },
       "items": [
-        { "nameKeys": ["aboutVersion", "aboutEdition", "aboutLicence"], "one": { "en": "The version, whether this is the portable or the Store edition, and the licence (MIT).", "ru": "Версия, портативное это издание или из Microsoft Store, и лицензия (MIT).", "uk": "Версія, портативне це видання чи зі Store, і ліцензія (MIT)." } },
+        { "nameKeys": ["aboutVersion", "aboutEdition", "aboutAuthor", "aboutLicence"], "one": { "en": "The version, whether this is the portable or the Store edition, the author and site, and the licence (MIT).", "ru": "Версия, портативное это издание или из Microsoft Store, автор и сайт, а также лицензия (MIT).", "uk": "Версія, портативне це видання чи зі Store, автор і сайт, а також ліцензія (MIT)." } },
         { "nameKeys": ["aboutHelp", "aboutSite", "aboutPrivacy", "aboutLicenceLink", "aboutRepo"], "one": { "en": "The help index, the product site, the privacy page, the licence text and the source code.", "ru": "Содержание справки, сайт программы, страница о конфиденциальности, текст лицензии и исходный код.", "uk": "Зміст довідки, сайт програми, сторінка про конфіденційність, текст ліцензії та вихідний код." } },
         { "nameKeys": ["grpUpdates", "btnUpdateCheck", "autoUpdateCheck"], "oneKey": "hintAutoUpdate" },
         { "nameKeys": ["grpSupport", "btnSendLogs"], "oneKey": "sendLogsAttachHint" },
         { "nameKey": "btnClearLogs", "one": { "en": "Deletes the stored run logs, after asking. The count of stored logs is shown above the buttons.", "ru": "Удаляет сохранённые журналы запусков, предварительно спросив. Число сохранённых журналов показано над кнопками.", "uk": "Видаляє збережені журнали запусків, попередньо спитавши. Кількість збережених журналів показано над кнопками." } },
         { "nameKeys": ["grpResources", "aboutEngine"], "oneKey": "resIntro" },
-        { "nameKey": "grpRelated", "oneKey": "relPortal" }
+        { "nameKey": "grpRelated", "oneKey": "relPortal" },
+        { "nameKey": "guideLink", "oneKey": "guideLinkTitle" }
       ],
       "why": { "en": "When a conversion fails, the logs are what let the author find the cause. Nothing is sent by itself: you attach the archive to a message. Opening this page contacts nothing on the internet.", "ru": "Когда конвертация не удалась, журналы помогают автору найти причину. Само ничего не отправляется: вы прикладываете архив к письму. Открытие этой страницы ни к чему в интернете не обращается.", "uk": "Коли конвертація не вдалася, журнали допомагають авторові знайти причину. Саме нічого не надсилається: ви додаєте архів до листа. Відкриття цієї сторінки ні до чого в інтернеті не звертається." },
       "next": { "en": "The update check only reports a newer version; nothing is downloaded or installed without you. In the Microsoft Store edition the Store handles updates, and the check is not shown. The Resources group says which helper programs were found on this computer; its Get links open the helpers' own sites.", "ru": "Проверка обновлений только сообщает о новой версии; без вас ничего не скачивается и не устанавливается. В издании из Microsoft Store обновляет Store, и проверка не показывается. Группа «Ресурсы» говорит, какие вспомогательные программы найдены на этом компьютере; её ссылки «Скачать» открывают сайты самих программ.", "uk": "Перевірка оновлень лише повідомляє про нову версію; без вас нічого не завантажується й не встановлюється. У виданні зі Store оновлює Store, і перевірка не показується. Група «Ресурси» каже, які допоміжні програми знайдено на цьому комп'ютері; її посилання «Завантажити» відкривають сайти самих програм." },

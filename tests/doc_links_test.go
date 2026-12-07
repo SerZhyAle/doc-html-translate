@@ -65,12 +65,11 @@ func docLinks(src string) []docLink {
 
 // linkProblem judges one destination found in file; files and dirs are the repository's content.
 func linkProblem(file string, l docLink, files, dirs map[string]bool, anchorsOf func(string) map[string]bool) string {
-	return linkProblemIn(file, l, files, dirs, anchorsOf, inUnpublishedTree)
+	return linkProblemIn(file, l, func(target string) bool { return files[target] || dirs[target] }, anchorsOf, inUnpublishedTree)
 }
 
-// linkProblemIn is linkProblem with the set of targets it does not judge named by the caller: a committed document
-// does not judge a link into the unpublished trees, while the local corpus (doc_links_local_test.go) judges them.
-func linkProblemIn(file string, l docLink, files, dirs map[string]bool, anchorsOf func(string) map[string]bool, notJudged func(string) bool) string {
+// linkProblemIn applies the same link rules to the public file set and the local checkout.
+func linkProblemIn(file string, l docLink, targetExists func(string) bool, anchorsOf func(string) map[string]bool, notJudged func(string) bool) string {
 	dest := strings.TrimSpace(l.dest)
 	lower := strings.ToLower(dest)
 	switch {
@@ -102,7 +101,7 @@ func linkProblemIn(file string, l docLink, files, dirs map[string]bool, anchorsO
 		if notJudged(resolved) {
 			return ""
 		}
-		if !files[resolved] && !dirs[resolved] {
+		if !targetExists(resolved) {
 			kind := "link"
 			if l.tag == "img" || l.tag == "source" {
 				kind = "image"

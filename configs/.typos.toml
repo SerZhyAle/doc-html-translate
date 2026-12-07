@@ -62,7 +62,7 @@ extend-exclude = [
   "manifests",                      # generated winget community-repo manifests
   "internal/bundledtools",          # vendored third-party binaries (e.g. libgcc_s_seh-1.dll)
   "extension/test/reflow.test.mjs", # multilingual reflow fixtures (German "ist ein", hyphenation)
-  "DEV/doccorpus/expect",           # verbatim reference text of the multilingual corpus (ticket 68), OCR spellings kept
+  "tests/testdata/doccorpus/expect", # verbatim reference text of the multilingual corpus (ticket 68), OCR spellings kept
   "tests/testdata/pdf_lang_cases.json", # multilingual language-detection samples (fr, de, ..)
   "DEV/research/RESEARCH_site-checklist-browser-run_2026-10-06/report-*.txt", # raw captured page text of the live site run, cut mid-word by the capture
 

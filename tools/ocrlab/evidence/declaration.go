@@ -135,7 +135,7 @@ func Freeze(dir, purpose, root, annotations, lang string, scenes []*corpus.Scene
 	if err != nil {
 		return nil, err
 	}
-	if data, err := os.ReadFile("DEV/ocrlab/thresholds.json"); err == nil {
+	if data, err := os.ReadFile(filepath.Join("tests", "testdata", "ocrlab", "thresholds.json")); err == nil {
 		d.ThresholdDigest = Digest(data)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "truth"), 0755); err != nil {

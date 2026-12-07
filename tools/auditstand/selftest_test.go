@@ -78,7 +78,7 @@ func TestCapabilitiesAgainstRealRepoDocs(t *testing.T) {
 	t.Chdir(filepath.Join("..", ".."))
 	claude, agents, roster, err := loadCapabilitySources()
 	if err != nil {
-		t.Skip("input absent:", err)
+		t.Skip("local-only repo docs absent:", err)
 	}
 	defects, _ := checkCapabilities(claude, agents, roster)
 	if len(defects) > 0 {

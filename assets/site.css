@@ -17,7 +17,7 @@ html[data-lang="ua"] [data-l]:not([data-l="ua"]){display:none}
    instead of landing behind it (SITE-EXPERIENCE 17, ticket 106) */
 html{scroll-padding-top:96px}
 @media(max-width:760px){html{scroll-padding-top:80px}}
-.site-header{top:14px;padding:10px 12px 10px 16px}
+.site-header{top:14px}
 
 /* ---------- KEYBOARD: skip link, landmarks, targets (SITE-EXPERIENCE 15-17, ticket 100) ---------- */
 .skip-link{position:absolute;inset-inline-start:12px;top:-120px;z-index:100;padding:.7rem 1.2rem;
@@ -86,8 +86,10 @@ html[data-theme="light"] .copybox,html[data-theme="light"] .demo{--acc:#56d364;-
 .get .install-grid{margin-top:0}
 .install-grid{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(360px,1.2fr);gap:1.25rem;margin-top:1rem}
 .commands{display:grid;gap:.65rem;align-content:start;min-width:0}
-/* the copy button sits over a scrolling command: keep it opaque so the text never shows through */
-.copybox .copy{background:var(--code-bg)}
+/* The site's copyboxes hold inline command text and trailing comments without the 3.3 .cb-text wrapper:
+   keep a block-scrolling container with the button anchored at the inline end and the kit's opaque control face. */
+.copybox{display:block;position:relative;min-height:calc(var(--ui-tgt) + .75rem);padding:.85rem 1rem;padding-inline-end:8.25rem;overflow-x:auto;white-space:nowrap}
+.copybox .copy{position:absolute;top:50%;inset-inline-end:.35rem;transform:translateY(-50%);background:var(--code-ctl)}
 /* a trailing comment would run under the copy button and past the box: give it its own line (ticket 100) */
 .copybox .cmt-end{display:block}
 /* the kit raises only .btn, .seg button and .theme-btn to 44 px, and only under pointer:coarse;
@@ -175,29 +177,26 @@ details.sec ul,details.sec ol{padding-left:1.3rem}
 
 /* ---------- RESPONSIVE ---------- */
 @media(max-width:760px){
-  .site-header{top:8px;margin:8px var(--gutter)}.brand>span:last-child{display:none}
+  .site-header{top:8px;margin-block:8px}.brand>span:last-child{display:none}
   .install-grid{grid-template-columns:1fr}
   .workflow{align-items:flex-start}
 }
 @media(max-width:480px){.seg button{padding:5px 7px}}
 
-/* ---------- UI CONTRACTS (ticket 119): BUTTONS 2.0, COLLAPSIBLE-GROUP 1.1, UI-SIZING 1.1 ----------
-   The kit is a byte copy of the catalog reference and is never edited, so what contradicts the mandatory rules is
-   corrected here, in the page layer (PAGE-STYLE 3.1 section 5). The profile is stable: a fine pointer gets 44 CSS px
-   targets (above the 32 baseline, SITE-EXPERIENCE 17) and a coarse pointer 48 (the touch baseline); nothing changes
-   on a pointer or touch event. Buttons are rectangles with the baseline radius 4, no glow and no lift; command rows
-   flow from the reading start with an 8 px gap; a disclosure header is a distinct face with a vector state triangle
-   at the reading start (right folded, down open), the whole header toggles, and the body opens in flow. The
-   external-link marker is the vendored nav.open-external drawing, drawn as a mask so it follows the text colour. */
+/* ---------- UI CONTRACTS (ticket 119, adapted for kit b784a1b0 / PAGE-STYLE 3.14 in D2HTML-0177) ----------
+   The kit is a byte copy of the catalog reference and is never edited; page-local rules live here
+   (PAGE-STYLE 3.1 section 5). The profile is stable: a fine pointer gets 44 CSS px targets (above the 32
+   baseline, SITE-EXPERIENCE 17) and a coarse pointer 48 (the touch baseline); nothing changes on a pointer
+   or touch event. Link segments (.seg a) match button segments, .copybox keeps block scrolling without
+   .cb-text, and the external-link marker uses the vendored nav.open-external drawing as a mask. */
 :root{--ui-tgt:44px;--ui-gap:8px;--ui-radius:4px}
 @media(pointer:coarse){:root{--ui-tgt:48px}}
 @media(pointer:coarse){
   .site-header{flex-wrap:wrap}
-  .theme-btn,.to-top{width:auto;height:auto;min-width:var(--ui-tgt);min-height:var(--ui-tgt);max-width:calc(100vw - 36px);
+  .to-top{width:auto;height:auto;min-width:var(--ui-tgt);min-height:var(--ui-tgt);max-width:calc(100vw - 36px);
     padding:.35rem .75rem;gap:.45rem;font-family:var(--font-body);font-size:.82rem;font-weight:600;line-height:1.25}
-  .theme-btn{display:inline-flex;align-items:center;justify-content:center}
   .to-top.show{display:inline-flex;align-items:center;justify-content:center}
-  .theme-btn::after,.to-top::after{content:attr(title);content:attr(title) / ""}
+  .to-top::after{content:attr(title);content:attr(title) / ""}
 }
 .btn,.btn-sm,.seg,.seg button,.seg a,.theme-btn,.copybox .copy,.to-top{border-radius:var(--ui-radius)}
 .btn:hover{transform:none}
@@ -206,25 +205,19 @@ details.sec ul,details.sec ol{padding-left:1.3rem}
 @media(pointer:coarse){.copybox .copy{min-height:var(--ui-tgt)}}
 /* the language switch is an exclusive choice (equal parts are allowed); its selected part is bold and underlined as well as filled */
 .seg a{display:inline-flex;align-items:center;justify-content:center;font-family:var(--font-heading);font-size:11px;font-weight:700;
-  letter-spacing:.04em;padding:5px 10px;text-decoration:none;color:var(--muted);background:transparent}
-.seg a:hover{color:var(--text)}
+  letter-spacing:.04em;padding:5px 10px;text-decoration:none;color:var(--text);background:transparent}
+.seg a+a{border-inline-start:1px solid var(--ctl-border)}
+.seg a:hover{color:var(--text);background:var(--ctl-face-hover)}
 .seg a[aria-current="true"],.seg button[aria-pressed="true"],.seg button.on{background:var(--acc);color:var(--acc-ink);text-decoration:underline;text-underline-offset:3px}
 .btn[target="_blank"]::after{content:"";flex:none;width:1em;height:1em;background-color:currentColor;
   -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M19%2C19H5V5h7V3H5c-1.11%2C0%20-2%2C0.9%20-2%2C2v14c0%2C1.1%200.89%2C2%202%2C2h14c1.1%2C0%202%2C-0.9%202%2C-2v-7h-2v7zM14%2C3v2h3.59l-9.83%2C9.83%201.41%2C1.41L19%2C6.41V10h2V3h-7z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
   mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M19%2C19H5V5h7V3H5c-1.11%2C0%20-2%2C0.9%20-2%2C2v14c0%2C1.1%200.89%2C2%202%2C2h14c1.1%2C0%202%2C-0.9%202%2C-2v-7h-2v7zM14%2C3v2h3.59l-9.83%2C9.83%201.41%2C1.41L19%2C6.41V10h2V3h-7z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat}
 :root[dir="rtl"] .btn[target="_blank"]::after{transform:scaleX(-1)}
 details.sec{padding:0}
-details.sec>summary{min-height:var(--ui-tgt);padding:.35rem 1.3rem;gap:.6rem;align-items:center;background:var(--bg-3);border-radius:var(--ui-radius)}
+details.sec>summary{min-height:var(--ui-tgt);padding:.35rem 1.3rem;gap:.6rem;align-items:center}
 /* the section title is a real heading for the outline, drawn as the summary text it replaced */
 details.sec>summary>h3{margin:0;font:inherit;color:inherit;letter-spacing:inherit}
 details.sec[open]>summary{border-bottom:1px solid var(--border);border-end-start-radius:0;border-end-end-radius:0}
-details.sec>summary::after{content:none}
-details.sec>summary::before{content:"";flex:none;width:16px;height:16px;background-color:currentColor;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M8%205v14l11-7z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M8%205v14l11-7z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat}
-details.sec[open]>summary::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%208h14l-7%2011z%27%2F%3E%3C%2Fsvg%3E");mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%208h14l-7%2011z%27%2F%3E%3C%2Fsvg%3E")}
-:root[dir="rtl"] details.sec>summary::before{transform:scaleX(-1)}
-:root[dir="rtl"] details.sec[open]>summary::before{transform:none}
 details.sec>*:not(summary){margin-inline:1.3rem;margin-top:.9rem}
 @media(forced-colors:active){
   details.sec>summary::before,.btn[target="_blank"]::after{forced-color-adjust:none;background-color:CanvasText}

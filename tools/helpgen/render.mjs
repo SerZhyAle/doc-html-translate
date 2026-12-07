@@ -7,12 +7,16 @@ import { word } from './dict.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 // PRODUCT-IDENTITY rule 8 (CONTEXT-HELP 0.6 item Q): the product's picture beside every page title - the help.head
-// rendition of the identity manifest, inlined so the page makes no request for it. It stands beside the title text,
-// so it is hidden from assistive technology (rule 11).
+// rendition of the identity manifest, inlined so the page makes no request for it. CONTEXT-HELP 0.7: it renders
+// between the title's cap height and twice it (1.3em against a cap height near 0.7em), and where the title does not
+// name the product - every page but one whose title is the product's name - it carries that name (PRODUCT-IDENTITY
+// rule 11); beside the name it is hidden from assistive technology.
 export const HEAD_SVG = path.join(ROOT, 'assets', 'identity', 'out', 'help-head.svg');
-function productMark() {
+export const PRODUCT_NAME = 'Doc-HTML-Translate';
+export function productMark(title) {
   const svg = fs.readFileSync(HEAD_SVG, 'utf8').trim().replace(/\r?\n/g, '');
-  return svg.replace('<svg ', '<svg class="product" width="40" height="40" aria-hidden="true" focusable="false" style="vertical-align:middle;margin-inline-end:.45em" ');
+  const name = title === PRODUCT_NAME ? 'aria-hidden="true"' : `role="img" aria-label="${esc(PRODUCT_NAME)}"`;
+  return svg.replace('<svg ', `<svg class="product" width="1.3em" height="1.3em" ${name} focusable="false" style="vertical-align:middle;margin-inline-end:.45em" `);
 }
 // CONTEXT-HELP 0.6 item R: an entry that names a control drawn with an ICON-SET glyph shows that glyph - the same
 // vendored SVG the window draws (assets/glyphs/<id>.svg), in the page's text colour.
@@ -201,7 +205,7 @@ ${body.join('\n')}
   </nav>
   <header class="hero">
     <p class="kicker">${esc(c.kicker[page.kind])}</p>
-    <h1>${productMark()}${esc(title)}</h1>
+    <h1>${productMark(title)}${esc(title)}</h1>
     <p class="lead">${pg.expand(pg.pick(page.lead), numbers)}</p>
   </header>
 
@@ -240,7 +244,7 @@ export function renderIndex({ index, pg, pages, version, date, pageTitles }) {
 
   <header class="hero">
     <p class="kicker">${esc(c.kicker.index)}</p>
-    <h1>${productMark()}${esc(title)}</h1>
+    <h1>${productMark(title)}${esc(title)}</h1>
     <p class="lead">${esc(c.indexLead)}</p>
   </header>
 

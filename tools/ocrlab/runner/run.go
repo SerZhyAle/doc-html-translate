@@ -80,7 +80,7 @@ func Run(opt Options) (*evidence.Run, error) {
 	}
 
 	if opt.Annotations == "" {
-		opt.Annotations = "DEV/ocrlab/annotations"
+		opt.Annotations = filepath.Join("tests", "testdata", "ocrlab", "annotations")
 	}
 	if opt.Purpose == "" {
 		opt.Purpose = "exploratory"

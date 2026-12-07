@@ -4,8 +4,7 @@ The product site is served by GitHub Pages from the repository root. Other thing
 GUI, the CLI splash, the converted-page navbar, the extension, READMEs, listing sources, winget manifests and
 the tests. A reader who follows one of them lands on a page of this site, so the address is a promise the
 site keeps. This note is the policy; `configs/site-held-addresses.jsonl` is the list;
-`scripts/site-addresses.ps1` is the gate. Contract: `SITE-STRUCTURE` rule 8 (pointer in
-[contracts/SITE-STRUCTURE.md](contracts/SITE-STRUCTURE.md)).
+`scripts/site-addresses.ps1` is the gate. Contract: `SITE-STRUCTURE` rule 8.
 
 ## The list
 

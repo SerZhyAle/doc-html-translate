@@ -197,8 +197,12 @@ func TestInstanceCommandStatusShowQuitOpenAndEvents(t *testing.T) {
 	}
 
 	outBuf.Reset()
+	raisedBefore := raisedWindow.Load()
 	if handled, code := commands.Front([]string{"open", "--in", f3, "--json"}, env); !handled || code != commands.ExitDone {
 		t.Fatalf("open live: handled=%v code=%d err=%q", handled, code, errBuf.String())
+	}
+	if raisedWindow.Load() <= raisedBefore {
+		t.Errorf("open live did not raise the open window (before=%d, after=%d)", raisedBefore, raisedWindow.Load())
 	}
 	select {
 	case got := <-evCh:

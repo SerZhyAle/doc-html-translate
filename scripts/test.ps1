@@ -51,9 +51,13 @@ $goVersion = (& go env GOVERSION).Trim()
 $catalogNote = 'catalog probes skip'
 if (-not $env:SZA_CONTRACTS_ROOT) {
     if ($env:SZA_CONTRACTS_CATALOG) { $env:SZA_CONTRACTS_ROOT = $env:SZA_CONTRACTS_CATALOG }
-    elseif (Test-Path -LiteralPath 'AGENTS.md') {
-        $m = [regex]::Match((Get-Content -LiteralPath 'AGENTS.md' -Raw -Encoding utf8), 'The shared contracts catalog is at `([^`]+)`')
-        if ($m.Success) { $env:SZA_CONTRACTS_ROOT = $m.Groups[1].Value }
+    else {
+        foreach ($rulesFile in @('CLAUDE.md', 'AGENTS.md')) {
+            if (Test-Path -LiteralPath $rulesFile) {
+                $m = [regex]::Match((Get-Content -LiteralPath $rulesFile -Raw -Encoding utf8), 'The shared contracts catalog is at `([^`]+)`')
+                if ($m.Success) { $env:SZA_CONTRACTS_ROOT = $m.Groups[1].Value; break }
+            }
+        }
     }
 }
 if ($env:SZA_CONTRACTS_ROOT -and (Test-Path -LiteralPath $env:SZA_CONTRACTS_ROOT -PathType Container)) {

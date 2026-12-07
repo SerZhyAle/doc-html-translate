@@ -916,6 +916,14 @@ blockquote across two pages with unbalanced markup (audit finding E26). Go: `md`
 (depth-tracking tokenizer over goldmark's output). JS: `md.js` `parseMarkdown` (the fragment's top-level
 nodes of marked's output).
 
+A contents entry of a section is named by its heading only, never by the heading glued to the section's
+first words (D2HTML-0172). Go: `htmlgen` `BuildFallbackTOC` (multi-page output; the rule holds for every
+format without authored contents - a page that does not open with a heading, and every PDF page, keeps its
+text snippet), pinned by `TestBuildFallbackTOC_PageNamedByOpeningHeading` and
+`TestBuildFallbackTOC_GuessedHeadingsKeepSnippet`. JS: `md.js` `parseMarkdown` (the section's `toc` entry).
+Intentional difference: the desktop also lists a page's deeper headings below it, and a page without an
+opening heading under its first words; the extension's Markdown contents hold the `h1`/`h2` sections only.
+
 ### Single-page merge and the reader layer (2026-09-25)
 
 **Guard:** Prose only on the cross-edition side. The desktop behaviour is pinned by
@@ -1052,9 +1060,9 @@ their own test where one exists.
 | Plate granularity | one plate per **proximity cluster of confident text lines** (not per paragraph - the engine folds imagery into text paragraphs and splits uniform prose arbitrarily). Flatten the recognition to lines, drop noise (below), then grow a plate while the next line keeps the **line pitch** - top of one line to top of the next - within `OCR_CLUSTER_PITCH_FACTOR (1.2) x` the page's reference pitch and the lines share an x-extent; a bigger step - a figure, a section break, a new column - starts a new plate. The reference is the **median pitch over the image**, taken over successive kept lines that share a column and sit no further apart than `OCR_MAX_LEADING_RATIO (3) x` the median ink height (beyond that it is a section break, not leading); a page that yields no pitch at all falls back to the ink-box gap. The factor multiplies the pitch and **never the height of the recognized ink box** - all-caps lettering boxes far shorter than its own line, and measuring against the ink split one balloon into three plates. Proximity is not the whole test: a line also has to be the **same type size** as the cluster it would join - its ink height within `OCR_TYPE_SIZE_RATIO (1.6)` of the cluster's own median, either way round - because a page with separated regions gives the page-wide pitch estimate steps that belong to no single text, and a headline can then sit closer to the body than the body's own missing lines do. A fourth rule then looks at the page instead of at the neighbours: a finished cluster that covers more than `OCR_MAX_PLATE_COVERAGE (0.52)` of the image **and** whose own line boxes fill less than `OCR_MIN_PLATE_LINE_FILL (0.72)` of its height is **released into one plate per line** - a form, a list or an application window carries one type at one pitch, so nothing in its typography separates its regions, and the whole page arrives as one plate. Released, not refused: every recognized word still reaches a plate | [`tesseract.go`](../internal/ocr/tesseract.go) `clusterLines` / `medianLinePitch` / `sameTypeSize` | [`ocr-cluster.js`](../extension/src/ocr-cluster.js) `clusterLines` / `medianLinePitch` / `sameTypeSize` |
 | Line integrity (before clustering) | A recognizer "line" is not always one line: PSM 3's layout analysis can walk across a picture and return a phrase from the left of the page and a phrase from the right as **one line box**. Every grouping rule below then reads them as one text and none can recover - the stitched box genuinely spans both columns, so the column test sees a real overlap, and the coverage release does not fire either because the plate is wide but short. So before anything else, a line is **cut between two consecutive words whose boxes stand more than `OCR_MAX_WORD_GAP_RATIO (3.5) x` the line's median word height apart**, each run boxed to its own words and carrying its own mean confidence - and **also at any narrower gap a stroke crosses**: a path of ink through the strip between the two boxes from `OCR_BOUNDARY_REACH (0.14) x` the median word height above the words' band to the same distance below it, ink being `PLATE_MIN_CONTRAST` (55) from a paper read in the rows just outside the word boxes. That is a balloon outline or a panel rule; a letter the recognizer left out of its box stays inside the band. And where two balloons stand close enough to touch, the outlines may never appear **between** the words at all: the recognizer reads their touching arcs as tokens of the stitched line, so the stroke runs *inside* the boundary token's box (2026-09-29, a public-service Superman page). The third piece of evidence is the outlier trim's own comparison applied at the cut: a line is **also cut before any word whose own box stands more than `OCR_TYPE_SIZE_RATIO (1.6) x` the line's median word height tall** - a box that tall reaches into a neighbouring row, which no lettering of one line does - the token leading the next region's run, where the orphan rule answers for it. Pinned by the shared split fixture [`tests/testdata/ocr_balloon_stitch_cases.json`](../tests/testdata/ocr_balloon_stitch_cases.json) and the engine's own captured page TSV (`internal/ocr/testdata/superman_stitch.tsv`). A run a stroke cut off that cannot be a plate on its own (`isTranslatable`) is an **orphan** - the outline or artwork read as text - and is parked with the lines the confidence floor drops. The gap is measured **between the boxes**, not left-to-right, so a right-to-left line is judged the same way round. Cutting alone is not enough: the runs then interleave left, right, left, right down the page, and the clustering closes a plate on the first line that does not belong to it - so the runs of a **page** that was cut are **regrouped into columns** (x-overlap, the clustering's own test) and handed over column by column, top to bottom. The scope is the page and not the paragraph, because the clustering deliberately merges across the paragraph boundaries the engine invents and the engine invents them mid-column. A page nothing was cut on keeps the engine's order untouched. Columns are formed from the lines the **pass's own** confidence floor keeps - `OCR_RESCUE_LINE_CONF` on a rescue or screen pass, `OCR_MIN_LINE_CONF` on the ordinary one - in both editions (the extension ordered every pass by the ordinary floor, audit finding B64; pinned by `TestParityOCRColumnOrderFloor` and the shared case [`tests/testdata/ocr_column_order_cases.json`](../tests/testdata/ocr_column_order_cases.json)) | [`tesseract.go`](../internal/ocr/tesseract.go) `(*ocrLine).splitWideGaps` / `lineFromWords` / `orderColumns`, [`boundary.go`](../internal/ocr/boundary.go) `strokeBetween` / `paperLuma` | [`ocr-cluster.js`](../extension/src/ocr-cluster.js) `splitWideGaps` / `strokeBetween` / `paperLuma` / `orderColumns`, [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `collectLines` / `strokePlane` |
 | Plate geometry | percent of natural image size; plate bbox = **union of the cluster's line boxes**; font-size in `cqw` from the cluster's median line height x `0.92` fit factor (the starting size); block-level container `display:block; width:100%; aspect-ratio:W/H; container-type:inline-size; line-height:1.1` with the image at `width:100%; margin:0; max-height:none` on the image role itself, on both editions (a page-level `img` reset must not offset or shrink the overlay image, or the percent-positioned plates drift vertically - up above the image centre, down below it); the container and image CSS come from [`internal/appearance`](../internal/appearance/appearance.json); plates **centre their text** (`align-items:center`) inside their source region (`min-height`) with `overflow:hidden` | [`overlay.go`](../internal/ocr/overlay.go), [`tesseract.go`](../internal/ocr/tesseract.go) | [`ocr-plates.js`](../extension/src/ocr-plates.js) `plateSpecs` / `buildOverlay` |
-| Plate runtime re-fit | The compile-time font size is computed from the **source** geometry and cannot know the reflowed - or later translator-swapped - text length, so a fixed size clips a third of plates. After layout each plate's font is shrunk (down to `0.5 x` the starting `cqw`) until the text fits its source-region box; if it still overflows at that floor the box is allowed to grow (`height:auto`) so **nothing is ever clipped**. A released plate follows the written overflow rule (OCR-OVERLAY rule 9, OCR-PIPELINE amendment 1.4 A, since 2026-09-26): it grows down while its bottom stays inside the picture, and once it would pass the picture's bottom edge it is lifted - bottom pinned to that edge, growing upward, never above the picture's top; plates are in reading order in the document, so where two overlap the later one is on top; every fit restores the source top first, so a lift is undone when the text shrinks back (`lift` / `liftPlate`, pinned by `TestParityOCRFontFit`). The fit reads the box's `min-height` as a share of the picture's height, never as pixels: Chrome reports the computed value of the percentage `min-height` as the string `34.29%`, and reading it as 34.29 px pinned the box to 34 px and pushed it past the bottom of any picture under 100 css px tall (the phone court-caption case, ticket 110; both editions, `TestPlateStaysInsideAShortPhoneFigure`). Re-runs on window resize and whenever a `MutationObserver` sees the page translator swap a plate's text. If the script does not run nothing is clipped either - the plate sets only `min-height`, so `overflow:hidden` never engages and the box grows at the unfitted size, measured 244 px for a 39 px source region with JS disabled in Chromium ([`DEV/research/page_ocr_placement_2026-09-25`](../DEV/research/page_ocr_placement_2026-09-25/README.md)) | [`overlay.go`](../internal/ocr/overlay.go) `ocrScript` / `ensureScript` | [`ocr-plates.js`](../extension/src/ocr-plates.js) `fitPlate` / `scheduleFit` |
+| Plate runtime re-fit | The compile-time font size is computed from the **source** geometry and cannot know the reflowed - or later translator-swapped - text length, so a fixed size clips a third of plates. After layout each plate's font is shrunk (down to `0.5 x` the starting `cqw`) until the text fits its source-region box; if it still overflows at that floor the box is allowed to grow (`height:auto`) so **nothing is ever clipped**. A released plate follows the written overflow rule (OCR-OVERLAY rule 9, OCR-PIPELINE amendment 1.4 A, since 2026-09-26): it grows down while its bottom stays inside the picture, and once it would pass the picture's bottom edge it is lifted - bottom pinned to that edge, growing upward, never above the picture's top; plates are in reading order in the document, so where two overlap the later one is on top; every fit restores the source top first, so a lift is undone when the text shrinks back (`lift` / `liftPlate`, pinned by `TestParityOCRFontFit`). The fit reads the box's `min-height` as a share of the picture's height, never as pixels: Chrome reports the computed value of the percentage `min-height` as the string `34.29%`, and reading it as 34.29 px pinned the box to 34 px and pushed it past the bottom of any picture under 100 css px tall (the phone court-caption case, ticket 110; both editions, `TestPlateStaysInsideAShortPhoneFigure`). Re-runs on window resize and whenever a `MutationObserver` sees the page translator swap a plate's text. If the script does not run nothing is clipped either - the plate sets only `min-height`, so `overflow:hidden` never engages and the box grows at the unfitted size, measured 244 px for a 39 px source region with JS disabled in Chromium (`DEV/research/page_ocr_placement_2026-09-25`) | [`overlay.go`](../internal/ocr/overlay.go) `ocrScript` / `ensureScript` | [`ocr-plates.js`](../extension/src/ocr-plates.js) `fitPlate` / `scheduleFit` |
 | Plate colours | adaptive, sampled from the source image (best-effort; falls back to white `#fff` / dark `#111`): background = median colour over the whole block ("paper"); text = **median** of pixels standing out from bg (L1 dist > `90`) within the first line (`1.3 x` line height), else near-black/near-white; contrast floor `55` luma; `15` per mille / `6`-px min-ink threshold. Median and not mean on both counts: a glyph's edge is a ramp of antialiased pixels running from the ink to the paper and the deviation test admits most of that ramp, so averaging lands between the two by construction - measured on a caption of rgb(17,17,17) on rgb(253,253,253), mean rgb(61,61,61) against median rgb(7,7,7). **Which of the two is the paper is then decided by the band just outside the block** (`1/3` of a **line height** - not of the 1.3-line ink strip - on each side, floor 2 px, deciding only on `>= RING_MIN_SAMPLES (40)` sampled pixels), and the pair is swapped when that band sits nearer the ink: the median assumes the text is the minority of its own box, which holds for body text in a balloon and fails for heavy display capitals, whose strokes fill more of a tight box than the paper between them - measured, a poster's word came out as cream lettering on a near-black ground, the exact inverse of the poster. **Integer arithmetic on both** (2026-09-25): the ring band, the ink strip and the min-ink count are floored and luma is truncated, as the desktop's integer division does; before that the extension rounded the band and the strip and compared a fractional luma against `140` and `55`, so a block near a threshold got a different ink per edition. The numbers are named constants on both sides (`inkDeviationMin` .. `fallbackLightInk` == `INK_DEVIATION_MIN` .. `FALLBACK_LIGHT_INK`), pinned by `TestParityOCRPlateColourNumbers` | [`overlay.go`](../internal/ocr/overlay.go) `blockColors` | [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `blockColors` |
-| Plate concealment mode (2026-09-26) | Each plate records how it hides the source as `data-ocr-mode` = `fill` / `reconstruct` / `mask` and `data-ocr-mode-conf` (two decimals), decided from the **ring just outside the block only** - the band `ringNearerInk` reads (`lh / RING_PAD_DIVISOR`, at least `RING_MIN_PAD`), in four sides with the corners on top and bottom - never from the whole paragraph. Per side: the median colour, and how many pixels stand further than `INK_DEVIATION_MIN` (90) from it. A ring of fewer than `RING_MIN_SAMPLES` pixels is **`mask` at 0**; a ring whose busy share exceeds `MODE_BUSY_MAX` (0.06) is **`mask`**, confidence `(busy - max) / max`; otherwise the confidence is `1 - busy / max` and the mode is **`reconstruct`** when the two sides on the axis of larger spread differ by more than `MODE_FLAT_SPREAD` (40, L1 over RGB) **and** both sides across that axis sit within a sixth of that spread of its midpoint (a ramp shows its middle halfway along; an edge beside the block does not - a panel rule next to a white caption measured 515), else **`fill`**. Painting: `fill` is the sampled paper as before; `reconstruct` is `linear-gradient(to bottom|to right, <from side median>, <to side median>)`; `mask` is one paper-coloured `linear-gradient(p,p) Xcqw Ycqw/Wcqw Hcqw no-repeat` layer per line box, grown by `max(RING_MIN_PAD, lh / MODE_MASK_PAD_DIVISOR (6))` each side, positioned in `cqw` from the plate's corner so the stripes stay on the source lines when the fit grows the plate; the rest of the plate is transparent. Without a sampled paper the plate keeps the default CSS. The source `<img>` is never modified in any mode. A mask on a one-line block paints what the fill paints (its stripe is clipped to the plate). Bounds and the corpus measurement: [`RESEARCH_ocr-concealment-modes_2026-09-26`](../DEV/research/RESEARCH_ocr-concealment-modes_2026-09-26.md). Guarded by `TestParityOCRConcealment` | [`conceal.go`](../internal/ocr/conceal.go) `measureRing` / `decideMode` / `gradientAxis` / `plateBackground`, [`overlay.go`](../internal/ocr/overlay.go) `wrapImage` | [`ocr-conceal.js`](../extension/src/ocr-conceal.js) `measureRing` / `decideMode` / `gradientAxis` / `plateBackground`, [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `sampleColors` (`RING`), [`ocr-plates.js`](../extension/src/ocr-plates.js) `plateSpecs` / `renderPlates` |
+| Plate concealment mode (2026-09-26) | Each plate records how it hides the source as `data-ocr-mode` = `fill` / `reconstruct` / `mask` and `data-ocr-mode-conf` (two decimals), decided from the **ring just outside the block only** - the band `ringNearerInk` reads (`lh / RING_PAD_DIVISOR`, at least `RING_MIN_PAD`), in four sides with the corners on top and bottom - never from the whole paragraph. Per side: the median colour, and how many pixels stand further than `INK_DEVIATION_MIN` (90) from it. A ring of fewer than `RING_MIN_SAMPLES` pixels is **`mask` at 0**; a ring whose busy share exceeds `MODE_BUSY_MAX` (0.06) is **`mask`**, confidence `(busy - max) / max`; otherwise the confidence is `1 - busy / max` and the mode is **`reconstruct`** when the two sides on the axis of larger spread differ by more than `MODE_FLAT_SPREAD` (40, L1 over RGB) **and** both sides across that axis sit within a sixth of that spread of its midpoint (a ramp shows its middle halfway along; an edge beside the block does not - a panel rule next to a white caption measured 515), else **`fill`**. Painting: `fill` is the sampled paper as before; `reconstruct` is `linear-gradient(to bottom|to right, <from side median>, <to side median>)`; `mask` is one paper-coloured `linear-gradient(p,p) Xcqw Ycqw/Wcqw Hcqw no-repeat` layer per line box, grown by `max(RING_MIN_PAD, lh / MODE_MASK_PAD_DIVISOR (6))` each side, positioned in `cqw` from the plate's corner so the stripes stay on the source lines when the fit grows the plate; the rest of the plate is transparent. Without a sampled paper the plate keeps the default CSS. The source `<img>` is never modified in any mode. A mask on a one-line block paints what the fill paints (its stripe is clipped to the plate). Bounds and the corpus measurement: `DEV/research/RESEARCH_ocr-concealment-modes_2026-09-26.md`. Guarded by `TestParityOCRConcealment` | [`conceal.go`](../internal/ocr/conceal.go) `measureRing` / `decideMode` / `gradientAxis` / `plateBackground`, [`overlay.go`](../internal/ocr/overlay.go) `wrapImage` | [`ocr-conceal.js`](../extension/src/ocr-conceal.js) `measureRing` / `decideMode` / `gradientAxis` / `plateBackground`, [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `sampleColors` (`RING`), [`ocr-plates.js`](../extension/src/ocr-plates.js) `plateSpecs` / `renderPlates` |
 | Noise filter | two gates. **Line confidence:** before clustering, drop a recognized line whose mean word confidence is `< OCR_MIN_LINE_CONF (50)` - real text scores ~80-97, "text" hallucinated from a drawing scores ~0-50, so this keeps plates off imagery and keeps oversized noise boxes from inflating the font. **Text (`isTranslatable`)** on the assembled plate text: drop when `< 5` letters (also kills numbers/symbols); letters but no vowels; the whole text is an address (URL/email/domain/path); or "mishmash" - among letter-bearing tokens, `< 0.5` are word-like (`>= 2` letters + a vowel), needs `>= 3` such tokens. Short CJK (`>= 2` ideographs) is kept; "CJK" is a character of the Han, Hiragana, Katakana or Hangul **script**, astral planes included - Go's script tables, the extension's `\p{Script=..}` classes, pinned by the shared cases in [`tests/testdata/ocr_translatable_cases.json`](../tests/testdata/ocr_translatable_cases.json) (the extension used BMP block ranges, so halfwidth katakana, compatibility jamo and astral Han were rejected there and kept on the desktop, audit finding B38) | [`tesseract.go`](../internal/ocr/tesseract.go), [`text.go`](../internal/ocr/text.go) `isTranslatable` | [`ocr-cluster.js`](../extension/src/ocr-cluster.js), [`ocr-text.js`](../extension/src/ocr-text.js) `isTranslatable` |
 | Pipe misread repair (2026-09-28) | A serif capital I is a bare vertical stroke and the recognizer reads it as the pipe token `|` - on the 2026-09-28 field repro every one of a photographed school page's 15 standalone "I" tokens came back as `|`, and the translation kept each bar while losing the subject ("I get up at seven o'clock" arrived as the imperative "Вставай в семь"). So in the cluster **flush, after the translatability gate passes on the raw text**, every member line's bare `|` token is rewritten to `I` - the ordinary plate and every line the coverage release splits the cluster into alike; the gate never sees the repaired text, so pipe garbage (balloon outlines, table rules - no letters) can never be resurrected as plates. Two guards, both reading the token's own word box, spare a bar: a pipe **taller than the text's own type** (its box over `OCR_TYPE_SIZE_RATIO (1.6) x` the cluster's median ink height - the trim's own test) is the outline the outlier trim handles; and a pipe inside the cluster's **pipe grid** - centres grouped within the median ink height, a column repeating on two or more lines, a grid being at least two columns each on at least half the pipe-carrying lines (every row of a real table carries the rule; a page of misreads sprinkles its bars, and even a margin of line-initial ones is one column, not a grid). A token with no word box behind it is repaired. The discard record keeps the raw text. Residual, accepted: a lone genuine pipe in prose ("roses \| violets") becomes "roses I violets", and a one-rule table loses its bar. Pinned by the shared cases in [`tests/testdata/ocr_pipe_repair_cases.json`](../tests/testdata/ocr_pipe_repair_cases.json), the gate-order / table-grid / token-height tests in both cluster suites and the corpus balloon scene (`TestClusterLinesSurvivesAnOutlineArtefact` / "an outline artefact does not split a balloon"). Contract: `OCR-PIPELINE` amendment 1.5 | [`text.go`](../internal/ocr/text.go) `repairPipeMisreads`, [`tesseract.go`](../internal/ocr/tesseract.go) `repairLinePipes` / `pipeGrid` / `(*ocrLine) pipeCenters` (flush) | [`ocr-text.js`](../extension/src/ocr-text.js) `repairPipeMisreads`, [`ocr-cluster.js`](../extension/src/ocr-cluster.js) `repairLinePipes` / `pipeGrid` (flush), [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `collectLines` (pipe boxes) |
 | Pre-OCR resolution handling | Gate on **estimated DPI**, not raw pixel count (a page scan clears 1000 px even at ~100 DPI, so a pixel gate upscales clean renders for nothing or misses the scans that need it). Estimate DPI from the long side over an assumed `OCR_ASSUMED_PAGE_INCHES (11)`-tall page; below `OCR_UPSCALE_DPI_FLOOR (120)` enlarge `OCR_UPSCALE_FACTOR (2 x)` (high-quality) before recognition and divide recognized coordinates back; **always declare the resolution** to Tesseract (`user_defined_dpi`, clamped `>= OCR_MIN_DECLARED_DPI (70)`, doubled when upscaled) so layout analysis separates regions - adjacent balloons - it otherwise merges. Measured: a ~90-DPI newsprint scan gains hugely from the upscale, a ~150-DPI scan only needs the DPI declared (upscaling over-segments it) | [`tesseract.go`](../internal/ocr/tesseract.go) `prepareForOCR` / `estimateDPI` / `scaleDown` | [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `upscaleForOcr` / `estimateDpi` |
@@ -1124,7 +1132,7 @@ their own test where one exists.
   Releasing and not refusing is part of the invariant: every recognized word still reaches a plate,
   and the released lines skip `isTranslatable` (the assembled text already passed it). Both bounds are
   bracketed from opposite directions in
-  [`DEV/research/ocr_plate_coverage_2026-08-13.md`](../DEV/research/ocr_plate_coverage_2026-08-13.md);
+  `DEV/research/ocr_plate_coverage_2026-08-13.md`;
   the *area* version of the fill was measured on the same run and separates nothing, which is why the
   rule is stated on the vertical axis.
 - **The word-gap split** is the only rule that runs *before* the clustering, because it repairs the
@@ -1139,7 +1147,7 @@ their own test where one exists.
   companion rule `orderColumns` is pinned on both sides too - without it the split trades one
   oversized plate for three fragments. The ratio is bracketed over the 46 lab scenes plus
   `test_doc/1.png`, on the 199 multi-word lines that clear the confidence floor
-  ([`DEV/research/ocr_word_gap_2026-09-12.md`](../DEV/research/ocr_word_gap_2026-09-12.md)): the
+  (`DEV/research/ocr_word_gap_2026-09-12.md`): the
   widest gap inside a line that really is one line is 2.57x, the narrowest cross-region stitch above
   it is 4.80x, and 3.5 is the geometric middle. The band under it **overlaps** - comic balloons drawn
   side by side stitch at 1.00-3.46x while real lines reach 3.07x - so no ratio separates it, and it is
@@ -1153,7 +1161,7 @@ their own test where one exists.
   own box); every pass reads the plane of the picture itself, not the grey or low-passed copy it hands
   the recognizer; and an untranslatable run a stroke cut off is an orphan that `orderColumns` parks.
   The reach is bracketed on all 1043 word gaps of the corpus with the desktop engine
-  ([`DEV/research/ocr_balloon_boundary_2026-09-25.md`](../DEV/research/ocr_balloon_boundary_2026-09-25.md)):
+  (`DEV/research/ocr_balloon_boundary_2026-09-25.md`):
   at 0.07 and below a real line is cut (a masthead's J, left out of its box), at 0.30 the first stitch is
   lost, and 0.14 is the geometric middle. The luminance differs by construction and not by a rule: the
   desktop reads `frame.grey()` (Go's JFIF weights), the extension `luma()` of the prepared canvas (the
@@ -1165,7 +1173,7 @@ their own test where one exists.
   or digit** - `hasLetterOrDigit` == `/[\p{L}\p{N}]/u`, the outlier trim's own predicate, pinned on both
   sides by the same `TestParityOCRClustering` row as the stroke cut. Height alone cut every honest labelled
   line it acted on (33 of 33 on the desktop engine, 23 of 23 on the extension's) and no ratio separated them
-  from the stitches ([`DEV/research/RESEARCH_ocr-tall-word-letter-direction_2026-10-30.md`](../DEV/research/RESEARCH_ocr-tall-word-letter-direction_2026-10-30.md));
+  from the stitches (`DEV/research/RESEARCH_ocr-tall-word-letter-direction_2026-10-30.md`);
   with the letter rule 2 of 33 and 1 of 23 are still cut and 11 of 13 and 8 of 8 stitches keep their cut.
   The shared fixture `tests/testdata/ocr_balloon_stitch_cases.json` is read by `internal/ocr`
   (`TestSplitWideGapsCutsWhereTheOutlineIsTheToken`) and `extension/test/ocr-cluster.test.mjs` alike.
@@ -1203,7 +1211,7 @@ their own test where one exists.
   re-measurement is the reason the number is now trustworthy rather than inherited, and because it
   says what the next attempt must not repeat. Over the 46 lab scenes and the 13 annotated ones
   (2026-08-15,
-  [`DEV/research/ocr_rescue_floor_2026-08-15.md`](../DEV/research/ocr_rescue_floor_2026-08-15.md)),
+  `DEV/research/ocr_rescue_floor_2026-08-15.md`),
   genuine rescued lettering runs 32.8-69.2 and invented lettering 8.4-73.9 - they **overlap**, so no
   single floor separates them and moving the number only trades one scene's loss for another's. The
   rule the distribution did support - a lower gate for a line carrying a run of four letters, at the
@@ -1289,7 +1297,7 @@ their own test where one exists.
   fact that the sigma is derived from the measured pitch on both sides). The kernel is derived
   rather than fixed because a screen's pitch depends on the press and on the scan resolution; the
   measurements behind the divisor are in
-  [`DEV/research/ocr_halftone_2026-08-12.md`](../DEV/research/ocr_halftone_2026-08-12.md).
+  `DEV/research/ocr_halftone_2026-08-12.md`.
   **Intentional implementation difference:** the desktop app convolves the 8-bit grey copy itself,
   the extension applies CSS `blur(<sigma>px)` in the same canvas draw as `grayscale(1)`. CSS blur is
   a Gaussian whose length *is* the standard deviation, so both build the same kernel.
@@ -1314,7 +1322,7 @@ their own test where one exists.
   The pass is additive because it is not better as a replacement - measured, it gains on screened
   material (+47% and +18% confident words) and loses badly where there is no screen (16 confident
   words to 0 on one cover), see
-  [`DEV/research/ocr_halftone_2026-08-12.md`](../DEV/research/ocr_halftone_2026-08-12.md) §5.
+  `DEV/research/ocr_halftone_2026-08-12.md` §5.
   **Intentional implementation difference:** the extension multiplies its covered rectangles back up
   by the upscale factor before the detector sees them, because `collectLines` has already divided its
   blocks by it while the prepared image has not been downscaled. The Go app downscales after the
@@ -1355,7 +1363,7 @@ their own test where one exists.
   page translator changes its length again, so paper cut to the source lines comes apart from the
   words on it. The box's over-cover is bounded from the other side now, by the plate-coverage rule
   and the type-size rule in the grouping row above. Evidence:
-  [`DEV/research/ocr_plate_coverage_2026-08-13.md`](../DEV/research/ocr_plate_coverage_2026-08-13.md).
+  `DEV/research/ocr_plate_coverage_2026-08-13.md`.
 - **The plate prints its own colours** - `print-color-adjust:exact` (plus the `-webkit-` prefix
   Chromium still reads) on the plate role in `internal/appearance/appearance.json`, which both
   editions derive from; `TestParityOCRPrintPlate` pins that the source keeps it. Scoped
@@ -1363,7 +1371,7 @@ their own test where one exists.
   was measured rather than assumed, and the measurement corrected the expectation.** Printing an
   overlaid page with "Background graphics" unchecked - the default - does not leave the plate
   transparent over legible source lettering, which is what
-  [`DEV/plan/2026-08-12_ocr-exchange-followups.md`](../DEV/plan/done/2026-08-12_ocr-exchange-followups.md)
+  `DEV/plan/done/2026-08-12_ocr-exchange-followups.md`
   item 2 predicted: Chromium repaints the plate **white** and darkens its text to keep contrast
   against it. So the printed page stays readable and stops matching the artwork - every sampled
   balloon, panel and paper tone becomes a stark white patch. Measured 2026-08-15 on
@@ -1452,7 +1460,7 @@ their own test where one exists.
   (`TestCJKJoinSharedCases`, `ocr-text.test.mjs`), `TestParityOCRCJKJoin` (value and call sites) and
   the constant status markers. Measured in `DEV/research/RESEARCH_cjk-word-join_2026-09-29.md`.
 
-- **Positioning acceptance gates absolute IoU floor, not drift alone** - `DEV/ocrlab/thresholds.json`
+- **Positioning acceptance gates absolute IoU floor, not drift alone** - `tests/testdata/ocrlab/thresholds.json`
   and `tools/ocrlab/report/gate.go` gate the `position` dimension on mean IoU against ground truth
   (overall floor `0.77`, category floors for comic `0.75` and texture `0.74`) rather than on drift alone.
   A systematic offset (such as a mis-sized container) drifts 0 px across viewports because it is equally
@@ -1505,7 +1513,7 @@ their own test where one exists.
   a Cyrillic page that the desktop no longer produces. Measured 2026-10-30 (ticket E0121): with the
   default `eng` the extension draws debris plates on 3 of the 5 Cyrillic corpus images, the desktop on 2,
   and the discard record's refused share does not separate them from honest pages
-  ([`RESEARCH_ocr-rule10-extension-cyrillic_2026-10-30.md`](../DEV/research/RESEARCH_ocr-rule10-extension-cyrillic_2026-10-30.md));
+  (`DEV/research/RESEARCH_ocr-rule10-extension-cyrillic_2026-10-30.md`);
   a dated exception in the catalog registry.
   The desktop also **records** the check (OCR-OVERLAY 1.3 A, ticket 121 phase B): on every OCR run the
   run log says where the language came from (chosen with `-ocr-lang` or assumed) and what the check made
@@ -1526,7 +1534,7 @@ Canonical defaults (from [`flags.go`](../internal/config/flags.go)): `-split 500
 (unlimited), `-src en`, `-dst ru`, `-max-cost 0` (no limit), `-ocr false`, `-ocr-lang ""` (falls back
 to `-src`, else `eng`), `-ollama-model gemma3:12b`, `-ollama-parallel 1`, `-ollama-ctx 8192`.
 
-Invariant: **the GUI must expose every CLI flag** (see [`ui-cli-parity`](../CLAUDE.md) memory). Known
+Invariant: **the GUI must expose every CLI flag** (see `ui-cli-parity`). Known
 default mismatches (GUI split=0, extension source-lang=auto, extension OCR-lang fixed `eng`) are tracked
 in the parity ticket.
 
@@ -1535,17 +1543,28 @@ turn splitting on), forwards the Ollama fields only with `-ollama` and `-max-cos
 and treats an empty or malformed box as its own default. `TestAssembledArgsSurviveGarbageFields`
 ([`hardening_test.go`](../cmd/doc-html-ui/hardening_test.go)) feeds such values through the real CLI parser.
 
-**File-type association is opt-in, off by default, on every edition** (2026-07-15). No edition makes
+**File-type association is opt-in, off by default, on every edition** (2026-07-15; expanded 2026-12-04). No edition makes
 itself the default handler / auto-interceptor without an explicit user action; instead each offers a
 right-click "convert" entry. Desktop: nothing is registered without a yes (APP-BEHAVIOUR rules 4 and 11,
 2026-09-25) - the no-arg first run and the GUI's first-run question offer the non-destructive "Convert to
 HTML" verb + "Open with" ([`windowsreg`](../internal/windowsreg/register_windows.go)
-`RegisterContextMenu`/`RegisterOpenWith`, removable from the GUI via `RemoveShellEntries`), and the
-GUI no longer re-adds them on every launch; becoming the default handler is a separate opt-in (CLI
-`-register`, GUI association toggle, one-time first-run prompt) and `-unregister` reverses it. Both report what Windows actually uses (the user's own `UserChoice` wins over the class key) and `-unregister` restores the handler saved at registration (2026-09-25, desktop-only). Extension:
+`RegisterContextMenu`/`RegisterOpenWith`/`ApplyShellConfig`, removable from the GUI via `ApplyShellConfig` or `RemoveShellEntries`), and the
+GUI no longer re-adds them on every launch. On the Windows settings page, the unpackaged GUI exposes
+independent per-operation toggles: master Explorer integration, "Convert to HTML" for documents & comics
+(defaulting to opening the app window for parameters, with an option to run immediately via CLI),
+"Convert to HTML" for standalone images (opening the app window so recognition languages and output folder
+can be chosen), and "Open with" separately for documents & comics and for images. The CLI keeps its
+existing non-destructive flags (`-register-openwith` / `integration add`) covering documents, comics,
+`.fd-sec` and images. Becoming the default handler is a separate opt-in for documents and comics only
+(CLI `-register`, GUI association toggle, one-time first-run prompt) and `-unregister` reverses it; images
+and `.fd-sec` never enter `SupportedExtensions`. Both report what Windows actually uses (the user's own
+`UserChoice` wins over the class key) and `-unregister` restores the handler saved at registration
+(2026-09-25, desktop-only). Extension:
 [`defaults.js`](../extension/src/defaults.js) `enabledByDefault` is **`false`** (no DNR interception until
 the popup toggle is on); the "Convert with doc-html-translate" right-click item
-([`background.js`](../extension/src/background.js)) is the always-available on-demand path. See
+([`background.js`](../extension/src/background.js)) is the always-available on-demand path, and Windows
+Explorer registry integration is intentionally declined for the browser extension (no registry access;
+keeps its own browser context menu). See
 [Intentional divergences](#intentional-divergences-do-not-fix) for the MSIX exception.
 
 The extension alone has a site mode for automatic interception: all sites except the disable list
@@ -1570,6 +1589,26 @@ constants - changing either is a cross-edition change; update all rows together.
 |---|---|---|
 | Product site | `https://serzhyale.github.io/doc-html-translate/` | CLI splash [`app.go`](../internal/app/app.go) (`internal/app/splash/*.txt`), navbar [`projectURL`](../internal/htmlgen/navbar.go#L17), GUI [`ui.html`](../cmd/doc-html-ui/ui.html) byline, extension [`popup.html`](../extension/src/popup.html) / [`viewer.html`](../extension/src/viewer.html) / [`options.html`](../extension/src/options.html) |
 | Feedback | `mailto:sza@ukr.net` | CLI splash [`app.go`](../internal/app/app.go), GUI [`ui.html`](../cmd/doc-html-ui/ui.html) byline, extension [`popup.html`](../extension/src/popup.html) / [`viewer.html`](../extension/src/viewer.html) / [`options.html`](../extension/src/options.html) |
+
+### Guide links from the screens (D2HTML-0170, 2026-12-01)
+
+**Guard:** `TestGuideLinksResolve` and `TestGuideResolverFallsBackToEnglish` (`cmd/doc-html-ui/guide_test.go`), the guide
+test of [`extension/test/product-inventory.test.mjs`](../extension/test/product-inventory.test.mjs), and
+`scripts/site-addresses.ps1` over `configs/site-held-addresses.jsonl`.
+
+`SITE-STRUCTURE` 0.5 section 10: the screen where a function is set up, started or repaired links the section of the
+online manual (`docs.html`, `docs.ru.html`, `docs.uk.html`) that covers it. Both editions hold the addresses in one
+literal table - section id to the three published languages - and resolve them through one function that gives every
+other interface language the English page; the link's tooltip says "(in English)" in those ten languages.
+
+| Edition | Table and resolver | Screens linked |
+|---|---|---|
+| Desktop | `GUIDE_SECTIONS`, `guideUrl()` in [`ui.html`](../cmd/doc-html-ui/ui.html) | Convert run row (`workflow`), translation engines and the Ollama page (`quick-start`), the readiness line per missing tool, key or service, the Image OCR, Windows and Advanced pages (`flags`), About: Support and diagnostics (`logs`) and Resources (`external-tools`), the run-failed, secret-file and cost questions (`logs`, `secret-files`, `flags`) |
+| Extension | `GUIDE_SECTIONS`, `guideHref()` in [`product-inventory.js`](../extension/src/product-inventory.js) | options About: Support and diagnostics (`logs`) |
+
+**Divergence (intentional):** the extension links one section only. Its conversion is described by the edition page
+`extension.html`, not by a section of the manual, and the manual's `logs` section is the only task section that names the
+extension (Copy diagnostics, Save diagnostics as a file); a function no section covers owes no link (section 10 item B).
 
 ### Report field labels
 
@@ -1921,7 +1960,7 @@ These are by design. Do not "sync" them without a decision - document changes he
   recognition, clustering and plate geometry are the same code the viewer uses
   ([`ocr-plates.js`](../extension/src/ocr-plates.js)), pinned by `TestPlateRulesHaveOneImplementation`,
   so the page agent can never grow a second set of plate rules. Decided in
-  [`DEV/plan/done/2026-09-19_page-ocr-overlay.md`](../DEV/plan/done/2026-09-19_page-ocr-overlay.md) (ADR-3).
+  `DEV/plan/done/2026-09-19_page-ocr-overlay.md` (ADR-3).
   The layer sits over the picture **as drawn**, not over the `<img>` border box (2026-09-25,
   OCR-OVERLAY rule 4): `ocr-plates.js` `pictureBox` takes border and padding off, applies
   `object-fit` (`fill` / `contain` / `cover` / `none` / `scale-down`) with `object-position` in px or
@@ -1929,7 +1968,7 @@ These are by design. Do not "sync" them without a decision - document changes he
   picture the agent cannot place truthfully - rotated, skewed or mirrored by itself or any ancestor
   (`transformRotates`), or an `object-position` it cannot read - gets no layer until it can be
   placed again: cleared, never drawn in the wrong place. Measured in Chromium against the real agent
-  ([`DEV/research/page_ocr_placement_2026-09-25`](../DEV/research/page_ocr_placement_2026-09-25/README.md)).
+  (`DEV/research/page_ocr_placement_2026-09-25`).
 - **Where the recognition engine runs, in the extension, is decided at runtime.** The engine never
   runs inside the reader's document - a third-party page's content security policy governs what
   compiles there, and a great many sites would refuse the WebAssembly module silently. It runs in an
@@ -2006,12 +2045,14 @@ These are by design. Do not "sync" them without a decision - document changes he
   [Reading position (resume)](#reading-position-resume-2026-09-29)).
 - **MSIX default-handler / right-click:** on the Store/MSIX build the file-type association comes from
   the package manifest ([`AppxManifest.xml`](../msix/AppxManifest.xml) `windows.fileTypeAssociation`),
-  which Windows never force-defaults (it always prompts) and only surfaces in "Open with" - so it is
-  opt-in by OS design. The unpackaged `RegisterContextMenu` / `-register` / `-unregister` flows are a
-  no-op there because MSIX **virtualizes HKCU** writes, so the GUI hides the association toggle and the
-  first-run prompt when packaged ([`isPackaged`](../cmd/doc-html-ui/main.go)). A native `IExplorerCommand`
-  context-menu handler (a COM component in the package) would add a dedicated "Convert to HTML" verb under
-  MSIX too; it is deferred, not "missing". Do not try to write the HKCU verb from the packaged app.
+  which Windows never force-defaults (it always prompts) and surfaces in "Open with" for both supported
+  documents/comics and standalone images (opening `doc-html-ui.exe` so the person chooses parameters before
+  converting) - so it is opt-in by OS design. The unpackaged `RegisterContextMenu` / `ApplyShellConfig` /
+  `-register` / `-unregister` flows are a no-op there because MSIX **virtualizes HKCU** writes, so the GUI
+  hides the Windows integration page and the first-run prompt when packaged
+  ([`isPackaged`](../cmd/doc-html-ui/main.go)). A native `IExplorerCommand` context-menu handler (a COM
+  component in the package) would add a dedicated "Convert to HTML" verb under MSIX too; it is deferred,
+  not "missing". Do not try to write the HKCU verb from the packaged app.
 - **Reading a local file is a permission in the browser and nothing at all on the desktop.** The desktop
   editions open a path the user handed them; the extension may not read a `file:` URL until the user turns
   on "Allow access to file URLs", which is off on a store install. So the extension carries two guards the

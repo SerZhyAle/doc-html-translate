@@ -130,6 +130,11 @@ func TestDocRegistryOutcomes(t *testing.T) {
 	w(".sza-canon.json", `{"docRegistryShape":1,"docRegistryFile":"docs/DOCUMENT_REGISTRY.jsonl"}`)
 	run("back to clean", 0, "doc-registry: PASS", "")
 
+	if err := os.Remove(filepath.Join(dir, "docs", "DOCUMENT_REGISTRY.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	run("a clone without local-only registry", 0, "doc-registry: NOT APPLICABLE", "")
+
 	outside := t.TempDir()
 	writeFile(t, filepath.Join(outside, "scripts", "doc-registry.ps1"), readRepoFile(t, "scripts", "doc-registry.ps1"))
 	writeFile(t, filepath.Join(outside, "scripts", "lib", "verdict.ps1"), readRepoFile(t, "scripts", "lib", "verdict.ps1"))

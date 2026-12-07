@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   "Сборка" (local build) - the free, local-only flow. NOTHING here touches GitHub.
 
@@ -9,14 +9,13 @@
     3. check.ps1   - the gate: the fast tier (check.ps1 -Fast, every child 5 s or less) by default,
                      the full gate (the Go and extension suites included) with -Release
     4. commit      - if the gate passed and there are changes, commit on the
-                     current branch and append to DEV/COMMIT_LOG.md
+                     current branch and append to local DEV/COMMIT_LOG.md (untracked)
 
   The builds run before the gate on purpose: they rewrite tracked files (the generated icons; the
   two build/*.exe are ignored - the release asset is the only published binary), so building after
   the gate would leave HEAD on a tree the gate never read
-  and scripts/release.ps1 could never go green. The gate's tree is then the commit's tree; the one
-  path that changes after it is DEV/COMMIT_LOG.md, which needs the commit's hash and which
-  release.ps1 allows by name.
+  and scripts/release.ps1 could never go green. The gate's tree is then the commit's tree;
+  DEV/COMMIT_LOG.md is gitignored and stays local-only on disk.
 
   No tags, no push, no CI, no store publish - so a "test build" never costs a
   paid GitHub Actions run. The paid/published path is "релиз": scripts/release.ps1.
@@ -128,9 +127,5 @@ foreach ($file in $files) {
 }
 "" | Add-Content -Path $logFile -Encoding utf8
 
-& git add $logFile
-& git commit --amend --no-edit
-if ($LASTEXITCODE -ne 0) { throw "git commit amend failed" }
-
-Write-Host "Committed $hash on '$branch' and updated DEV/COMMIT_LOG.md" -ForegroundColor Green
+Write-Host "Committed $hash on '$branch' and updated local DEV/COMMIT_LOG.md" -ForegroundColor Green
 Write-Host "This was a local build - nothing was pushed. For a published release run scripts/release.ps1." -ForegroundColor DarkGray

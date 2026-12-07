@@ -16,11 +16,20 @@ import (
 // SupportedExtensions lists all file extensions registered by this program.
 var SupportedExtensions = []string{".epub", ".pdf", ".txt", ".md", ".fb2", ".rtf", ".html", ".htm", ".mobi", ".azw3", ".cbz", ".cbr", ".cb7", ".cbt"}
 
+// ImageExtensions lists standalone image formats covered by shell integration ("Convert to HTML"
+// and "Open with") without ever being registered as default handlers.
+var ImageExtensions = []string{".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".jxl"}
+
 // ShellOnlyExtensions are types the shell entries cover - "Open with" and the right-click
 // "Convert to HTML" verb - but that are never offered as a default handler. A FileDO secret file
 // stays FileDO's to open on a double-click (ticket 94, owner decision Q6).
-// JPEG XL is offered for conversion without replacing an existing image viewer.
-var ShellOnlyExtensions = []string{".fd-sec", ".jxl"}
+// Standalone images are offered for conversion without replacing an existing image viewer.
+var ShellOnlyExtensions = []string{".fd-sec", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".jxl"}
+
+// documentShellExtensions returns non-image document and comic types covered by shell integration.
+func documentShellExtensions() []string {
+	return append(append([]string(nil), SupportedExtensions...), ".fd-sec")
+}
 
 // shellExtensions is every type the shell entries are written for: the supported ones and the
 // shell-only ones. The default-handler offer and its release use SupportedExtensions alone.
@@ -92,9 +101,13 @@ const (
 // default before RegisterHandler replaced it, so Unregister can hand the type back.
 const backupValue = "doc-html-translate.previous"
 
-// cliExeName is the converter's file name. "Open with -> Always" on it records the choice as
-// Applications\<exe>, which is this app as much as progID is.
-const cliExeName = "doc-html-translate.exe"
+// cliExeName is the converter's file name, and uiExeName is the GUI launcher's file name.
+// "Open with -> Always" on either records the choice as Applications\<exe>, which is this app
+// as much as progID is.
+const (
+	cliExeName = "doc-html-translate.exe"
+	uiExeName  = "doc-html-ui.exe"
+)
 
 // fileExtsPath is where Explorer keeps the user's own per-extension choice.
 const fileExtsPath = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\`
@@ -211,7 +224,7 @@ func RegisterOpenWith() ([]string, error) {
 }
 
 // RegisterOpenWithFor advertises exePath in the Windows "Open with" list for all
-// SupportedExtensions without touching any extension's default handler. Unlike
+// shellExtensions without touching any extension's default handler. Unlike
 // RegisterHandler this is non-destructive: it never sets a default ProgID, so each
 // file type's existing default association is left alone - the app just becomes one
 // more choice in the right-click "Open with" menu. It writes, under HKCU (no admin
@@ -228,10 +241,33 @@ func RegisterOpenWith() ([]string, error) {
 // and it re-points the command when a portable exe moves. Returns the advertised
 // extensions.
 func RegisterOpenWithFor(exePath string) ([]string, error) {
-	appKeyPath := `Software\Classes\Applications\` + filepath.Base(exePath)
 	var w changeTracker
 	defer w.notifyIfChanged()
 
+	typesKey, err := ensureOpenWithApp(&w, exePath)
+	if err != nil {
+		return nil, err
+	}
+	defer typesKey.Close()
+
+	var advertised []string
+	for _, ext := range shellExtensions() {
+		if err := w.set(typesKey, ext, ""); err != nil {
+			fmt.Fprintf(os.Stderr, "WARNING: failed to advertise %s: %v\n", ext, err)
+			continue
+		}
+		advertised = append(advertised, ext)
+	}
+	if len(advertised) == 0 {
+		return nil, fmt.Errorf("failed to advertise any extensions")
+	}
+	return advertised, nil
+}
+
+// ensureOpenWithApp creates or updates Software\Classes\Applications\<exe> and returns its
+// open SupportedTypes key.
+func ensureOpenWithApp(w *changeTracker, exePath string) (regKey, error) {
+	appKeyPath := `Software\Classes\Applications\` + filepath.Base(exePath)
 	appKey, err := createKey(appKeyPath)
 	if err != nil {
 		return nil, fmt.Errorf("create application key: %w", err)
@@ -263,24 +299,11 @@ func RegisterOpenWithFor(exePath string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create supported types key: %w", err)
 	}
-	defer typesKey.Close()
-
-	var advertised []string
-	for _, ext := range shellExtensions() {
-		if err := w.set(typesKey, ext, ""); err != nil {
-			fmt.Fprintf(os.Stderr, "WARNING: failed to advertise %s: %v\n", ext, err)
-			continue
-		}
-		advertised = append(advertised, ext)
-	}
-	if len(advertised) == 0 {
-		return nil, fmt.Errorf("failed to advertise any extensions")
-	}
-	return advertised, nil
+	return typesKey, nil
 }
 
 // RegisterContextMenu adds the "Convert to HTML" right-click verb for the current
-// executable across all SupportedExtensions. See RegisterContextMenuFor.
+// executable across all shellExtensions. See RegisterContextMenuFor.
 func RegisterContextMenu() ([]string, error) {
 	exePath, err := os.Executable()
 	if err != nil {
@@ -290,7 +313,7 @@ func RegisterContextMenu() ([]string, error) {
 }
 
 // RegisterContextMenuFor adds a per-user "Convert to HTML" right-click command for
-// exePath to every SupportedExtensions type, WITHOUT changing any default handler. It
+// exePath to every shellExtensions type, WITHOUT changing any default handler. It
 // writes, under HKCU (no admin rights needed):
 //
 //	Software\Classes\SystemFileAssociations\<ext>\shell\dochtmltranslate.convert\
@@ -304,33 +327,13 @@ func RegisterContextMenu() ([]string, error) {
 // to run on every launch, and it re-points the command when a portable exe moves. Returns
 // the extensions the verb was added to.
 func RegisterContextMenuFor(exePath string) ([]string, error) {
-	command := fmt.Sprintf("\"%s\" \"%%1\"", exePath)
-	icon := exeIcon(exePath, iconVerb)
 	var w changeTracker
 	defer w.notifyIfChanged()
 
 	var added []string
 	for _, ext := range shellExtensions() {
-		verbPath := contextMenuVerbPath(ext)
-		verbKey, err := createKey(verbPath)
-		if err != nil {
+		if err := writeContextVerb(&w, ext, exePath); err != nil {
 			fmt.Fprintf(os.Stderr, "WARNING: failed to add context menu for %s: %v\n", ext, err)
-			continue
-		}
-		// The label and icon are cosmetic: Explorer falls back to the verb name and no icon.
-		_ = w.set(verbKey, "MUIVerb", "Convert to HTML")
-		_ = w.set(verbKey, "Icon", icon)
-		verbKey.Close()
-
-		cmdKey, err := createKey(verbPath + `\command`)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "WARNING: failed to add context menu command for %s: %v\n", ext, err)
-			continue
-		}
-		err = w.set(cmdKey, "", command)
-		cmdKey.Close()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "WARNING: failed to set context menu command for %s: %v\n", ext, err)
 			continue
 		}
 		added = append(added, ext)
@@ -341,18 +344,280 @@ func RegisterContextMenuFor(exePath string) ([]string, error) {
 	return added, nil
 }
 
-// HasShellEntries reports whether the "Convert to HTML" right-click verb is registered for
-// at least one SupportedExtensions type. It is the on/off state of the GUI's shell-entry
-// toggle and what decides whether the first-run question is still worth asking.
+// writeContextVerb writes the "Convert to HTML" verb and command for one extension.
+func writeContextVerb(w *changeTracker, ext, exePath string) error {
+	verbPath := contextMenuVerbPath(ext)
+	verbKey, err := createKey(verbPath)
+	if err != nil {
+		return err
+	}
+	// The label and icon are cosmetic: Explorer falls back to the verb name and no icon.
+	_ = w.set(verbKey, "MUIVerb", "Convert to HTML")
+	_ = w.set(verbKey, "Icon", exeIcon(exePath, iconVerb))
+	verbKey.Close()
+
+	cmdKey, err := createKey(verbPath + `\command`)
+	if err != nil {
+		return err
+	}
+	err = w.set(cmdKey, "", fmt.Sprintf("\"%s\" \"%%1\"", exePath))
+	cmdKey.Close()
+	return err
+}
+
+// deleteContextVerb removes only our "Convert to HTML" verb for one extension.
+func deleteContextVerb(w *changeTracker, ext string) (removed bool, err error) {
+	verbPath := contextMenuVerbPath(ext)
+	cmdErr := deleteKey(verbPath + `\command`)
+	verbErr := deleteKey(verbPath)
+	gone := func(e error) bool { return e == nil || errors.Is(e, registry.ErrNotExist) }
+	if !gone(cmdErr) || !gone(verbErr) {
+		if cmdErr != nil && !errors.Is(cmdErr, registry.ErrNotExist) {
+			return false, cmdErr
+		}
+		return false, verbErr
+	}
+	if cmdErr == nil || verbErr == nil {
+		w.changed = true
+		return true, nil
+	}
+	return false, nil
+}
+
+// HasShellEntries reports whether any Windows Explorer integration entry is registered.
+// It is the on/off state of the GUI's shell-entry toggle and what decides whether the
+// first-run question is still worth asking.
 func HasShellEntries() bool {
-	for _, ext := range shellExtensions() {
-		k, err := openKey(contextMenuVerbPath(ext)+`\command`, registry.QUERY_VALUE)
-		if err == nil {
-			k.Close()
-			return true
+	return ReadShellStatus().Enabled
+}
+
+// ApplyShellConfig applies cfg to HKCU without disturbing unrelated shell verbs,
+// default handlers, or existing Applications\<exe>\shell\open\command entries.
+// It always reads back the actual HKCU state afterwards.
+func ApplyShellConfig(cfg ShellConfig, cliExe, guiExe string) (ShellStatus, error) {
+	var w changeTracker
+	defer w.notifyIfChanged()
+
+	eff := cfg.Effective()
+	var failed []string
+
+	docTarget := cliExe
+	if eff.ConvertInWindow && guiExe != "" {
+		docTarget = guiExe
+	}
+	for _, ext := range documentShellExtensions() {
+		if eff.ConvertDocuments {
+			if docTarget == "" {
+				failed = append(failed, ext)
+				continue
+			}
+			if err := writeContextVerb(&w, ext, docTarget); err != nil {
+				failed = append(failed, ext)
+			}
+			continue
+		}
+		if _, err := deleteContextVerb(&w, ext); err != nil {
+			failed = append(failed, ext)
 		}
 	}
-	return false
+
+	imgTarget := guiExe
+	if imgTarget == "" {
+		imgTarget = cliExe
+	}
+	for _, ext := range ImageExtensions {
+		if eff.ConvertImages {
+			if imgTarget == "" {
+				failed = append(failed, ext)
+				continue
+			}
+			if err := writeContextVerb(&w, ext, imgTarget); err != nil {
+				failed = append(failed, ext)
+			}
+			continue
+		}
+		if _, err := deleteContextVerb(&w, ext); err != nil {
+			failed = append(failed, ext)
+		}
+	}
+
+	wantOpenWith := map[string]bool{}
+	if eff.OpenWithDocuments {
+		for _, ext := range documentShellExtensions() {
+			wantOpenWith[ext] = true
+		}
+	}
+	if eff.OpenWithImages {
+		for _, ext := range ImageExtensions {
+			wantOpenWith[ext] = true
+		}
+	}
+
+	openExe := guiExe
+	if openExe == "" {
+		openExe = cliExe
+	}
+	openBase := ""
+	if len(wantOpenWith) > 0 {
+		if openExe == "" {
+			failed = append(failed, "OpenWith")
+		} else {
+			openBase = filepath.Base(openExe)
+			typesKey, err := ensureOpenWithApp(&w, openExe)
+			if err != nil {
+				failed = append(failed, `Applications\`+openBase)
+			} else {
+				for _, ext := range shellExtensions() {
+					if wantOpenWith[ext] {
+						if err := w.set(typesKey, ext, ""); err != nil {
+							failed = append(failed, `Applications\`+openBase+` `+ext)
+						}
+					} else if _, _, gerr := typesKey.GetStringValue(ext); gerr == nil {
+						if derr := typesKey.DeleteValue(ext); derr != nil {
+							failed = append(failed, `Applications\`+openBase+` `+ext)
+						} else {
+							w.changed = true
+						}
+					}
+				}
+				typesKey.Close()
+			}
+		}
+	}
+
+	allExts := shellExtensions()
+	for _, exe := range openWithExeNames() {
+		if openBase != "" && strings.EqualFold(exe, openBase) {
+			continue
+		}
+		failed = append(failed, removeOpenWithTypes(&w, exe, allExts)...)
+	}
+
+	st := ReadShellStatus()
+	st.Failed = failed
+	if len(failed) > 0 {
+		return st, fmt.Errorf("shell registration failed for %s", strings.Join(failed, ", "))
+	}
+	return st, nil
+}
+
+// ReadShellStatus inspects HKCU and returns the currently active Explorer entries.
+func ReadShellStatus() ShellStatus {
+	var st ShellStatus
+	docExts := documentShellExtensions()
+	seenDocTarget := false
+	for _, ext := range docExts {
+		if cmd, ok := readContextVerbCommand(ext); ok {
+			st.ConvertDocuments = true
+			if !seenDocTarget {
+				base := commandExeBase(cmd)
+				st.ConvertInWindow = !strings.EqualFold(base, cliExeName)
+				seenDocTarget = true
+			}
+		}
+	}
+	if !st.ConvertDocuments {
+		st.ConvertInWindow = true
+	}
+	for _, ext := range ImageExtensions {
+		if _, ok := readContextVerbCommand(ext); ok {
+			st.ConvertImages = true
+			break
+		}
+	}
+
+	docSet := map[string]bool{}
+	for _, ext := range docExts {
+		docSet[ext] = true
+	}
+	imgSet := map[string]bool{}
+	for _, ext := range ImageExtensions {
+		imgSet[ext] = true
+	}
+	for _, exe := range openWithExeNames() {
+		k, err := openKey(`Software\Classes\Applications\`+exe+`\SupportedTypes`, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		if !st.OpenWithDocuments {
+			for ext := range docSet {
+				if _, _, gerr := k.GetStringValue(ext); gerr == nil {
+					st.OpenWithDocuments = true
+					break
+				}
+			}
+		}
+		if !st.OpenWithImages {
+			for ext := range imgSet {
+				if _, _, gerr := k.GetStringValue(ext); gerr == nil {
+					st.OpenWithImages = true
+					break
+				}
+			}
+		}
+		k.Close()
+		if st.OpenWithDocuments && st.OpenWithImages {
+			break
+		}
+	}
+
+	st.Enabled = st.ConvertDocuments || st.ConvertImages || st.OpenWithDocuments || st.OpenWithImages
+	return st
+}
+
+func readContextVerbCommand(ext string) (string, bool) {
+	k, err := openKey(contextMenuVerbPath(ext)+`\command`, registry.QUERY_VALUE)
+	if err != nil {
+		return "", false
+	}
+	cmd, _, err := k.GetStringValue("")
+	k.Close()
+	if err != nil || strings.TrimSpace(cmd) == "" {
+		return "", false
+	}
+	return cmd, true
+}
+
+func commandExeBase(cmd string) string {
+	s := strings.TrimSpace(cmd)
+	if s == "" {
+		return ""
+	}
+	if strings.HasPrefix(s, `"`) {
+		if end := strings.IndexByte(s[1:], '"'); end >= 0 {
+			return filepath.Base(s[1 : 1+end])
+		}
+	}
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return ""
+	}
+	return filepath.Base(fields[0])
+}
+
+// removeOpenWithTypes removes only exts from Applications\<exe>\SupportedTypes while keeping the
+// Applications\<exe> key and its shell\open\command intact.
+func removeOpenWithTypes(w *changeTracker, exe string, exts []string) []string {
+	k, err := openKey(`Software\Classes\Applications\`+exe+`\SupportedTypes`, registry.SET_VALUE|registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return []string{`Applications\` + exe}
+	}
+	defer k.Close()
+	var failed []string
+	for _, ext := range exts {
+		if _, _, err := k.GetStringValue(ext); err != nil {
+			continue
+		}
+		if err := k.DeleteValue(ext); err != nil {
+			failed = append(failed, `Applications\`+exe+` `+ext)
+			continue
+		}
+		w.changed = true
+	}
+	return failed
 }
 
 // RemoveShellEntries takes back what RegisterOpenWithFor and RegisterContextMenuFor wrote for
@@ -366,40 +631,19 @@ func RemoveShellEntries() ([]string, error) {
 	defer w.notifyIfChanged()
 
 	var removed, failed []string
-	for _, ext := range shellExtensions() {
-		verbPath := contextMenuVerbPath(ext)
-		cmdErr := deleteKey(verbPath + `\command`)
-		verbErr := deleteKey(verbPath)
-		gone := func(err error) bool { return err == nil || errors.Is(err, registry.ErrNotExist) }
+	allExts := shellExtensions()
+	for _, ext := range allExts {
+		ok, err := deleteContextVerb(&w, ext)
 		switch {
-		case !gone(cmdErr) || !gone(verbErr):
+		case err != nil:
 			failed = append(failed, ext)
-		case cmdErr == nil || verbErr == nil:
-			w.changed = true
+		case ok:
 			removed = append(removed, ext)
 		}
 	}
 
 	for _, exe := range openWithExeNames() {
-		k, err := openKey(`Software\Classes\Applications\`+exe+`\SupportedTypes`, registry.SET_VALUE|registry.QUERY_VALUE)
-		if errors.Is(err, registry.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			failed = append(failed, `Applications\`+exe)
-			continue
-		}
-		for _, ext := range shellExtensions() {
-			if _, _, err := k.GetStringValue(ext); err != nil {
-				continue
-			}
-			if err := k.DeleteValue(ext); err != nil {
-				failed = append(failed, `Applications\`+exe+` `+ext)
-				continue
-			}
-			w.changed = true
-		}
-		k.Close()
+		failed = append(failed, removeOpenWithTypes(&w, exe, allExts)...)
 	}
 
 	if len(failed) > 0 {
@@ -427,12 +671,13 @@ func contextMenuVerbPath(ext string) string {
 	return `Software\Classes\SystemFileAssociations\` + ext + `\shell\` + contextMenuVerb
 }
 
-// openWithExeNames are the Applications\<exe> names the converter may have advertised itself
-// under: its shipped name, and the name of this executable when it was renamed.
+// openWithExeNames are the Applications\<exe> names the converter or launcher may have
+// advertised itself under: both shipped names, and the current executable when renamed.
 func openWithExeNames() []string {
-	names := []string{cliExeName}
+	names := []string{cliExeName, uiExeName}
 	if exe, err := os.Executable(); err == nil {
-		if base := filepath.Base(exe); !strings.EqualFold(base, cliExeName) {
+		base := filepath.Base(exe)
+		if !strings.EqualFold(base, cliExeName) && !strings.EqualFold(base, uiExeName) {
 			names = append(names, base)
 		}
 	}
@@ -613,7 +858,7 @@ func readProgID(key string, alt ...string) (string, bool, error) {
 }
 
 func isOurProgID(id string) bool {
-	if strings.EqualFold(id, progID) || strings.EqualFold(id, `Applications\`+cliExeName) {
+	if strings.EqualFold(id, progID) || strings.EqualFold(id, `Applications\`+cliExeName) || strings.EqualFold(id, `Applications\`+uiExeName) {
 		return true
 	}
 	// A renamed portable exe advertises itself under its own name.

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   The contract gate on the release path (canon RELEASE_AND_DISTRIBUTION section 2 "Contract gate",
   CONTRACTS section 6): every shared contract this product produces or consumes, read against the
@@ -33,8 +33,8 @@
                                         which is the normal state of a clone, or no contract was
                                         checked at all; never a PASS.
 
-  Where the catalog is: -Catalog, else $env:SZA_CONTRACTS_CATALOG, else the path AGENTS.md states -
-  the one tracked file allowed to name it. This script names no path of its own.
+  Where the catalog is: -Catalog, else $env:SZA_CONTRACTS_CATALOG, else the path CLAUDE.md (or AGENTS.md) states -
+  the one agent-rules file allowed to name it. This script names no path of its own.
 
 .PARAMETER Catalog
   The catalog's root folder (the one holding _meta/REGISTRY.md).
@@ -47,7 +47,7 @@
 #>
 param(
     [string]$Catalog,
-    [string]$Product = 'doc-html-translate'
+    [string]$Product = 'epub2html'
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,9 +64,13 @@ Set-Location $root.Trim()
 # ── where the catalog is ─────────────────────────────────────
 $source = ''
 if (-not $Catalog -and $env:SZA_CONTRACTS_CATALOG) { $Catalog = $env:SZA_CONTRACTS_CATALOG; $source = 'SZA_CONTRACTS_CATALOG' }
-if (-not $Catalog -and (Test-Path -LiteralPath 'AGENTS.md')) {
-    $m = [regex]::Match((Get-Content -LiteralPath 'AGENTS.md' -Raw -Encoding utf8), 'The shared contracts catalog is at `([^`]+)`')
-    if ($m.Success) { $Catalog = $m.Groups[1].Value; $source = 'AGENTS.md' }
+if (-not $Catalog) {
+    foreach ($rulesFile in @('CLAUDE.md', 'AGENTS.md')) {
+        if (Test-Path -LiteralPath $rulesFile) {
+            $m = [regex]::Match((Get-Content -LiteralPath $rulesFile -Raw -Encoding utf8), 'The shared contracts catalog is at `([^`]+)`')
+            if ($m.Success) { $Catalog = $m.Groups[1].Value; $source = $rulesFile; break }
+        }
+    }
 }
 if ($Catalog -and -not $source) { $source = '-Catalog' }
 $registryPath = if ($Catalog) { Join-Path $Catalog '_meta/REGISTRY.md' } else { $null }

@@ -58,3 +58,5 @@ A path that contains spaces needs quotes.
   -v	verbose output - more than you ever wanted to know
   -version
     	print version and exit
+
+Author: Serhii Zhyhunenko - https://sza.od.ua

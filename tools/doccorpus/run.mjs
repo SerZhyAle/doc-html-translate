@@ -1,4 +1,4 @@
-// run.mjs - one edition's pass over the ticket 68 document corpus (DEV/doccorpus/cases.json).
+// run.mjs - one edition's pass over the ticket 68 document corpus (tests/testdata/doccorpus/cases.json).
 //
 // Both editions are measured by the same in-page probe, so a difference in the result is a
 // difference in what the reader gets, not in how it was counted:
@@ -34,7 +34,7 @@ import { caseKey, expectationSha, producerDigest, REUSE_SCHEMA, sizesOf, tryReus
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const EXT_DIR = join(REPO, "extension");
-const MANIFEST = join(REPO, "DEV", "doccorpus", "cases.json");
+const MANIFEST = join(REPO, "tests", "testdata", "doccorpus", "cases.json");
 const SCHEMA_VERSION = 1;
 const RESULT_SCHEMA = 1;
 
