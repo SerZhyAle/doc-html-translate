@@ -32,14 +32,30 @@ export async function getUiState() {
 // is a read-modify-write, and unawaited callers would overwrite each other's keys.
 let writeTail = Promise.resolve();
 
-export function setUiState(patch) {
+function queueUiWrite(buildPayload) {
   const run = writeTail.then(async () => {
     const state = await getUiState();
-    const next = { ...state, ...patch };
-    if (patch.groups) next.groups = { ...state.groups, ...patch.groups };
-    if (patch.scroll) next.scroll = { ...(state.scroll || {}), ...patch.scroll };
-    await chrome.storage.local.set({ uiState: normalizeUiState(next) });
+    const { uiState, extra } = buildPayload(state);
+    await chrome.storage.local.set({ ...(extra && typeof extra === "object" ? extra : {}), uiState: normalizeUiState(uiState) });
   });
   writeTail = run.catch(() => {});
   return run;
+}
+
+export function setUiState(patch) {
+  return queueUiWrite((state) => {
+    const next = { ...state, ...patch };
+    if (patch.groups) next.groups = { ...state.groups, ...patch.groups };
+    if (patch.scroll) next.scroll = { ...(state.scroll || {}), ...patch.scroll };
+    return { uiState: next };
+  });
+}
+
+// replaceUiState replaces `page` and `groups` while keeping the device's `scroll` anchors,
+// serialized on `writeTail` so debounced setUiState writes cannot race with import or reset.
+export function replaceUiState(ui, extra = {}) {
+  return queueUiWrite((state) => ({
+    extra,
+    uiState: { ...state, page: ui?.page, groups: ui?.groups || {} },
+  }));
 }

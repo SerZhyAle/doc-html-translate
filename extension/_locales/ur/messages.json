@@ -95,6 +95,7 @@
     "message": "ڈاؤن لوڈ ہو رہا ہے",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"ایکسٹینشن کی او سی آر زبان کی ترتیبات میں {1} دوبارہ ڈاؤن لوڈ کریں۔","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "نصب شدہ",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "دستاویزات کو انٹرنیٹ سے تصاویر لوڈ کرنے دیتا ہے۔\n\nبند: دستاویز انٹرنیٹ پر جن تصاویر کا لنک دیتی ہے وہ بلاک ہوتی ہیں، اس لیے کسی کو پتا نہیں چلتا کہ آپ نے اسے کھولا؛ ویوئر انہیں ایک دستاویز کے لیے لوڈ کرنے کی پیشکش کرتا ہے۔ آن: وہ ہر دستاویز کے لیے لوڈ ہوتی ہیں، اور ان کے سرور آپ کا پتا اور وقت دیکھتے ہیں۔"},
   "aboutNotices": {"message": "تھرڈ پارٹی نوٹسز"},
   "optUpdatesNote": {"message": "اپ ڈیٹس آپ کے براؤزر کے ایکسٹینشن اسٹور سے آتی ہیں؛ ایکسٹینشن خود کبھی جانچ نہیں کرتا:"},
-  "btnSaveDiag": {"message": "تشخیصی معلومات کو فائل میں محفوظ کریں"},
-  "optDiagSaved": {"message": "تشخیصی فائل ڈاؤن لوڈ ہوگئی۔"},
   "optResIntro": {"message": "ایکسٹینشن اپنے اندر کیا رکھتا ہے اور صرف آپ کے کہنے پر کیا لاتا ہے۔ اس کے علاوہ کچھ انسٹال نہیں ہوتا اور کسی سے رابطہ نہیں کیا جاتا۔"},
   "resPdfjs": {"message": "PDF فائلیں کھولتا ہے"},
   "resOcrData": {"message": "ہر زبان کا شناختی ڈیٹا: انگریزی شامل ہے، باقی آپ کے کہنے پر ڈاؤن لوڈ ہوتی ہیں"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "خفیہ کاری شدہ پوشیدہ فائلیں - اس مصنوع کی Windows ایپ انہیں پڑھ سکتی ہے"},
   "optSettingsImportConfirm": {"message": "کیا آپ کی موجودہ ترتیبات کو {1} کی ترتیبات سے بدلنا ہے؟ یہ بدلے گا: {2}۔"},
   "popupSiteNoSite": {"message": "یہ ٹیب کوئی ویب سائٹ نہیں ہے، اس لیے بدلنے کے لیے کوئی سائٹ نہیں۔"},
-  "popupSiteNeedsReflow": {"message": "پہلے اوپر «{1}» آن کریں؛ پھر یہ سوئچ اسے اس سائٹ کے لیے طے کرتا ہے۔"}
+  "popupSiteNeedsReflow": {"message": "پہلے اوپر «{1}» آن کریں؛ پھر یہ سوئچ اسے اس سائٹ کے لیے طے کرتا ہے۔"},
+  "reportPrivacy": {"message": "اس فائل میں ایپ کی ترتیبات اور آخری تبدیلی کا خلاصہ ہے۔ شیئر کرنے سے پہلے اسے دیکھیں۔"},
+  "reportPreview": {"message": "رپورٹ کا پیش منظر"},
+  "reportDownload": {"message": "ZIP ڈاؤن لوڈ کریں"},
+  "reportShare": {"message": "فائل شیئر کریں"},
+  "reportBuildFailed": {"message": "رپورٹ تیار نہیں ہو سکی۔ دوبارہ کوشش کریں۔"},
+  "reportShareFailed": {"message": "شیئرنگ دستیاب نہیں۔ فائل ڈاؤن لوڈ کر کے پیغام سے منسلک کریں۔"},
+  "optDiagSaved": {"message": "رپورٹ ڈاؤن لوڈ ہو گئی۔ ZIP پیغام سے منسلک کریں۔"},
+  "btnSaveDiag": {"message": "تشخیصی رپورٹ دیکھیں"},
+  "reportFileFacts": {"message": "{1} ({2} بائٹس)"},
+  "reportCancel": {"message": "منسوخ کریں"}
 }

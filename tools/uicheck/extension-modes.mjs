@@ -2,6 +2,8 @@
 // browser live (SETTINGS-NAVIGATION 3 rule 1), forced colours (what a colour carried must survive in system colours), more
 // contrast, and the two files the options page hands the reader - the settings file and the diagnostics summary - which
 // must be local downloads that contain no document text and request nothing.
+import { strFromU8, unzipSync } from '../../extension/vendor/fflate.js';
+
 const f1 = (n) => (Math.round(n * 10) / 10).toString();
 const OPTIONS = { name: 'options', url: '/src/options.html', size: 'ordinary', input: 'pointer', w: 1280, h: 900 };
 
@@ -76,12 +78,31 @@ export async function fileChecks(browser, base, report, { openPage }) {
   try {
     const { page } = o;
     const before = page.requests.length;
-    const [saved] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#save-diag')]);
-    const text = await (async () => { const chunks = []; for await (const c of await saved.createReadStream()) chunks.push(c); return Buffer.concat(chunks).toString('utf8'); })();
-    // DIAGNOSTIC-REPORT 8 A: the saved file and the clipboard carry one JSON envelope with the readable lines in `report`.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, writable: true, value: () => false });
+    });
+    await page.click('#save-diag');
+    await page.locator('#diag-review').waitFor({ state: 'visible' });
+    const preview = await page.locator('#diag-preview').textContent();
+    const facts = await page.locator('#diag-facts').textContent();
+    const shareHidden = await page.locator('#diag-share').isHidden();
+    await page.keyboard.press('Escape');
+    await page.locator('#diag-review').waitFor({ state: 'hidden' });
+    report.check('about.cancel-diagnostics-discards-preview', await page.locator('#diag-preview').textContent() === '', 'Escape clears the preview');
+    await page.click('#save-diag');
+    await page.locator('#diag-review').waitFor({ state: 'visible' });
+    const shown = await page.locator('#diag-preview').textContent();
+    const [saved] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#diag-download')]);
+    const chunks = [];
+    for await (const chunk of await saved.createReadStream()) chunks.push(chunk);
+    const zip = Buffer.concat(chunks);
+    const entries = unzipSync(zip);
+    const text = strFromU8(entries['doc-html-translate-diagnostics.json']);
     const parse = (s) => { try { return JSON.parse(s); } catch { return null; } };
     const env = parse(text);
-    report.check('about.save-diagnostics-is-a-local-text-file', saved.suggestedFilename() === 'doc-html-translate-diagnostics.json' && !!env && env.schemaVersion === 1 && env.app && env.app.edition === 'browser extension' && Array.isArray(env.report) && env.report.includes('edition: browser extension') && env.report.some((l) => /^version: /.test(l)), `${saved.suggestedFilename()}, schemaVersion ${env && env.schemaVersion}, ${env && env.report ? env.report.length : 0} report lines`);
+    report.check('about.review-precedes-diagnostic-download', !!preview && facts.includes('.zip') && shareHidden && text === shown,
+      'archive facts and envelope were shown before the download and the unsupported Share action was hidden');
+    report.check('about.save-diagnostics-is-a-local-zip', /^doc-html-translate-logs-\d{8}-\d{6}\.zip$/.test(saved.suggestedFilename()) && Object.keys(entries).length === 1 && env?.schemaVersion === 1 && env.app?.edition === 'browser extension' && env.report?.includes('edition: browser extension'), `${saved.suggestedFilename()}, ${zip.length} bytes`);
     report.check('about.diagnostics-carry-no-document-text-or-host', !/secret-intranet|https?:/i.test(text) && !!env && env.options.disabledHosts === 1 && env.report.includes('disabled hosts: 1'), 'a count of disabled hosts, no host name, no address');
     report.check('about.saving-requests-nothing', page.remote.length === 0 && page.requests.slice(before).every((u) => u.startsWith(base) || /^blob:|^data:/.test(u)), 'no request left the extension origin');
     await page.click('#copy-diag');
@@ -93,6 +114,14 @@ export async function fileChecks(browser, base, report, { openPage }) {
     const strip = (e) => (e ? JSON.stringify({ ...e, timestamp: undefined }) : null);
     const same = strip(parse(clip)) !== null && strip(parse(clip)) === strip(env);
     report.check('about.copy-diagnostics-puts-the-same-summary-on-the-clipboard', same && copied.status.length > 0, `status "${copied.status}", the clipboard holds the same summary as the saved file (timestamp aside): ${same}`);
+    await page.evaluate(() => {
+      navigator.canShare = ({ files }) => files.length === 1 && files[0].type === 'application/zip';
+      navigator.share = async ({ files }) => { window.sharedDiagnostic = files[0].name; };
+    });
+    await page.click('#save-diag');
+    await page.click('#diag-share');
+    report.check('about.diagnostics-share-hands-off-the-reviewed-zip', /\.zip$/.test(await page.evaluate(() => window.sharedDiagnostic)),
+      'the file-enabled browser receives the ZIP from the confirmed Share click');
     await page.click('#tab-data');
     const [exported] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#export-settings')]);
     const json = await (async () => { const chunks = []; for await (const c of await exported.createReadStream()) chunks.push(c); return JSON.parse(Buffer.concat(chunks).toString('utf8')); })();

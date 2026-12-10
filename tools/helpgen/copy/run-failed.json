@@ -49,8 +49,8 @@
     {
       "id": "send", "glyph": "action.email", "shot": "dialog", "sel": "#dlgActions button[value=send]", "pin": "b",
       "nameKey": "btnSendLogs",
-      "oneKey": "sendLogsAttachHint",
-      "text": { "en": "Packs the stored logs into one archive, puts its path on the clipboard and starts a message to the author. The archive is attached by you; nothing is sent by itself.", "ru": "Упаковывает сохранённые журналы в один архив, кладёт его путь в буфер обмена и начинает письмо автору. Архив прикладываете вы; само ничего не отправляется.", "uk": "Пакує збережені журнали в один архів, кладе його шлях у буфер обміну й починає лист авторові. Архів додаєте ви; саме нічого не надсилається." },
+      "one": {"en": "Opens the review of the archive. Check the contents, then save it locally or choose to open mail.", "ru": "Открывает проверку архива. Проверьте содержимое, затем сохраните архив на диске или откройте почту.", "uk": "Відкриває перевірку архіву. Перевірте вміст, тоді збережіть архів на диску або відкрийте пошту."},
+      "text": {"en": "Opens the review of the archive. Check the contents, then save it locally or choose to open mail.", "ru": "Открывает проверку архива. Проверьте содержимое, затем сохраните архив на диске или откройте почту.", "uk": "Відкриває перевірку архіву. Перевірте вміст, тоді збережіть архів на диску або відкрийте пошту."},
       "undo": { "en": "Close the mail window without sending, and nothing leaves your computer.", "ru": "Закройте окно письма, не отправляя, и ничего не покинет ваш компьютер.", "uk": "Закрийте вікно листа, не надсилаючи, і нічого не залишить ваш комп'ютер." }
     },
     {

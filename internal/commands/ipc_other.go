@@ -3,9 +3,8 @@
 package commands
 
 import (
+	"errors"
 	"time"
-
-	"doc-html-translate/internal/i18n"
 )
 
 // DefaultMutexName returns the single-instance lock identifier.
@@ -21,6 +20,8 @@ func (noopLock) Release() {}
 // AcquireInstanceLock always acquires on non-Windows where the Windows pipe single-instance is inactive.
 func AcquireInstanceLock(_ string) (InstanceLock, bool, error) { return noopLock{}, true, nil }
 
+func mutexExists(_ string) (exists bool, accessDenied bool) { return false, false }
+
 // PipeServer is a no-op stub on non-Windows.
 type PipeServer struct{}
 
@@ -32,13 +33,14 @@ func StartPipeServer(_ string, _ func([]byte) ([]byte, func()), _ string) (*Pipe
 // Close is a no-op on non-Windows.
 func (*PipeServer) Close() {}
 
+func defaultSpawnFirstInstance() (SpawnedProcess, error) {
+	return nil, errors.New("launcher cold-start hand-off is only implemented on Windows")
+}
+
 func dialAndExchange(_, _ string, req Request, _, _ time.Duration, _ bool, lang string) Response {
-	return Response{
-		SchemaVersion: SchemaVersion,
-		RequestID:     req.RequestID,
-		Status:        StatusRefused,
-		ExitCode:      ExitNotFound,
-		Reason:        ReasonNotRunning,
-		Message:       i18n.T(lang, msgNotRunning),
-	}
+	return notRunningResponse(req.RequestID, lang)
+}
+
+func dialColdAndExchange(_, _ string, req Request, _ time.Time, _ bool, lang string, _ SpawnedProcess) Response {
+	return errorResponse(req.RequestID, lang)
 }

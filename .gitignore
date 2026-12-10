@@ -1,3 +1,10 @@
+# Build output at the repo root: the exe and the bundled tessdata are produced by
+# scripts/build.ps1 (Install-EngTessdata provisions the pinned, digest-verified copy).
+# D2HTML-0191: the tracked build/tessdata/eng.traineddata was untracked - the build recreates it.
+/build/
+# Historical winget-pkgs manifest copies live in microsoft/winget-pkgs; the live source is winget/.
+# D2HTML-0191: the three copied versions under manifests/ were removed - nothing in the tree reads them.
+/manifests/
 temp/
 *.out
 *.test

@@ -30,11 +30,15 @@ export function missingImagePlaceholder(alt) {
   return box;
 }
 
+function isOcrOverlayImage(img) {
+  return Boolean(img.classList?.contains("ocr-overlay-img") || img.closest?.(".ocr-overlay"));
+}
+
 // showMissingImage swaps a picture that cannot be shown for its placeholder, in place. The picture's
 // src is never touched, so nothing is requested again. Returns the placeholder, or null when the
-// picture is not in a tree.
+// picture is not in a tree or sits inside an OCR plate overlay.
 export function showMissingImage(img) {
-  if (!img.parentNode) return null;
+  if (!img || !img.parentNode || isOcrOverlayImage(img)) return null;
   const box = missingImagePlaceholder(img.getAttribute("alt"));
   placeholders.set(img, box);
   img.replaceWith(box);
@@ -48,9 +52,10 @@ export function missingImageFor(img) {
 
 // installMissingImageFallback listens for a picture's load error. An error event does not bubble, so
 // only a capture-phase listener on the document sees every picture, including those inserted later.
+// Pictures inside an OCR plate overlay keep their element so plate geometry does not break.
 export function installMissingImageFallback(doc = document) {
   doc.addEventListener("error", (event) => {
     const img = event.target;
-    if (img && img.localName === "img") showMissingImage(img);
+    if (img && img.localName === "img" && !isOcrOverlayImage(img)) showMissingImage(img);
   }, true);
 }

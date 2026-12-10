@@ -16,7 +16,7 @@
   <!-- The window header: title and version. The Pages button appears only when the window is too narrow for
        the rail and opens the same menu as a drawer (SETTINGS-NAVIGATION 2 rule 6). -->
   <div class="head">
-    <button type="button" class="rail-toggle secondary" id="btnPages" aria-controls="rail" aria-expanded="false" data-i18n-title="pagesLabel" title="Pages"><span data-glyph="nav.contents"></span><span data-i18n="pagesLabel">Pages</span></button>
+    <button type="button" class="rail-toggle secondary" id="btnPages" aria-controls="rail" aria-expanded="false" data-i18n-title="pagesLabel" title="Pages"><span data-glyph="nav.menu"></span><span data-i18n="pagesLabel">Pages</span></button>
     <h1 data-i18n="appShortName">Document Page Translator</h1>
     <span class="ver" id="ver"></span>
   </div>
@@ -224,7 +224,7 @@
             <ul class="about-links" id="about-support"></ul>
             <div class="btn-row">
               <button type="button" id="copy-diag"><span data-glyph="action.copy"></span><span data-i18n="btnCopyDiag">Copy diagnostics</span></button>
-              <button type="button" id="save-diag"><span data-glyph="action.save"></span><span data-i18n="btnSaveDiag">Save diagnostics as a file</span></button>
+              <button type="button" id="save-diag"><span data-glyph="action.save"></span><span data-i18n="btnSaveDiag">Review diagnostics</span></button>
             </div>
             <p class="hint" data-i18n="diagHint">Copies a short technical summary - no document text - so you can paste it into a mail to the author.</p>
             <p class="hint" id="diag-status" role="status" aria-live="polite"></p>
@@ -250,6 +250,22 @@
     </main>
   </div>
 </div>
+<dialog class="dlg" id="diag-review" aria-labelledby="diag-review-title" aria-describedby="diag-privacy">
+  <form method="dialog">
+    <h2 id="diag-review-title" data-i18n="btnSaveDiag">Review diagnostics</h2>
+    <p id="diag-facts"></p>
+    <p id="diag-entry" dir="ltr"></p>
+    <p id="diag-privacy" data-i18n="reportPrivacy">This file contains app settings and a summary of your last conversion. Review it before sharing.</p>
+    <p id="diag-preview-label" data-i18n="reportPreview">Preview report</p>
+    <pre id="diag-preview" dir="ltr" tabindex="0" aria-labelledby="diag-preview-label"></pre>
+    <p id="diag-review-status" role="status"></p>
+    <div class="dlg-actions">
+      <button type="submit" autofocus><span data-i18n="reportCancel">Cancel</span></button>
+      <button type="button" id="diag-download"><span data-i18n="reportDownload">Download ZIP</span></button>
+      <button type="button" id="diag-share" class="primary" hidden><span data-i18n="reportShare">Share file</span></button>
+    </div>
+  </form>
+</dialog>
 <script type="module" src="options.js"></script>
 </body>
 </html>

@@ -15,7 +15,8 @@ OCR for images" for PDFs/EPUBs - the extension recognizes the text baked into th
 the image as real text, so the browser's **Translate page** reaches that too. The whole-page form does it
 **without leaving the page**: a webcomic or a scanned archive keeps its layout, its links and its reading
 order, and the recognized words sit on top of the art where they belong. English is bundled; more
-languages download on demand.
+languages download on demand. If you clear the extension's browser storage, download the language
+again in the extension's OCR language settings.
 
 **Available now on the [Chrome Web Store](https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic) and on [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/document-page-translator/anokfnnfiboaccbbpfkdaphejnkkhajh)**. You can also load it unpacked from this folder (see below). This extension is one of several forms of the same project - the desktop CLI/GUI, the Microsoft Store app, and this extension; see [Editions](../README.md#editions).
 
@@ -53,8 +54,7 @@ Reader text size, font, spacing, width and the last day/night choices stay in th
 Import checks the file format, version and every field before replacing options, then reports the
 changed fields. Reset and an import that would overwrite settings ask in the extension's own dialog (Cancel first)
 and restore or apply the documented defaults and browser language selection; the file (format version 2) also carries
-the interface size, text size, controls and interface theme and the remembered page and groups. Copy diagnostics and
-Save diagnostics as a file remain separate actions on the About page.
+the interface size, text size, controls and interface theme and the remembered page and groups. Copy diagnostics preserves the summary as JSON. Review diagnostics shows the same summary before sharing or downloading a ZIP. Both actions are on the About page.
 
 ## Layout
 

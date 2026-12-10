@@ -95,6 +95,7 @@
     "message": "Scaricamento",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"Scarica di nuovo {1} nelle impostazioni della lingua OCR dell’estensione.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "installato",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "Permette ai documenti di caricare immagini da internet.\n\nDisattivo: le immagini che un documento collega da internet sono bloccate, così nessuno sa che l'hai aperto; il visualizzatore offre di caricarle per un solo documento. Attivo: si caricano per ogni documento e i loro server vedono il tuo indirizzo e l'ora."},
   "aboutNotices": {"message": "Note sui componenti di terze parti"},
   "optUpdatesNote": {"message": "Gli aggiornamenti arrivano dallo store delle estensioni del browser; l'estensione non li cerca da sola:"},
-  "btnSaveDiag": {"message": "Salva la diagnostica in un file"},
-  "optDiagSaved": {"message": "File di diagnostica scaricato."},
   "optResIntro": {"message": "Che cosa contiene l'estensione e che cosa scarica solo su tua richiesta. Non si installa né si contatta altro."},
   "resPdfjs": {"message": "Apre i file PDF"},
   "resOcrData": {"message": "Dati di riconoscimento per lingua: l'inglese è incluso, le altre si scaricano su richiesta"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "File segreti cifrati - l'app per Windows di questo prodotto sa leggerli"},
   "optSettingsImportConfirm": {"message": "Sostituire le impostazioni attuali con quelle di {1}? Cambierà: {2}."},
   "popupSiteNoSite": {"message": "Questa scheda non è un sito web, quindi non c'è nessun sito da attivare."},
-  "popupSiteNeedsReflow": {"message": "Attiva prima «{1}» qui sopra; poi questo interruttore lo imposta per questo sito."}
+  "popupSiteNeedsReflow": {"message": "Attiva prima «{1}» qui sopra; poi questo interruttore lo imposta per questo sito."},
+  "reportPrivacy": {"message": "Questo file contiene le impostazioni e un riepilogo dell’ultima conversione. Controllalo prima di condividerlo."},
+  "reportPreview": {"message": "Anteprima del rapporto"},
+  "reportDownload": {"message": "Scarica ZIP"},
+  "reportShare": {"message": "Condividi file"},
+  "reportBuildFailed": {"message": "Impossibile preparare la diagnostica. Riprova."},
+  "reportShareFailed": {"message": "Condivisione non disponibile. Scarica il file e allegalo al messaggio."},
+  "optDiagSaved": {"message": "Diagnostica scaricata. Allega lo ZIP al messaggio."},
+  "btnSaveDiag": {"message": "Controlla la diagnostica"},
+  "reportFileFacts": {"message": "{1} ({2} byte)"},
+  "reportCancel": {"message": "Annulla"}
 }

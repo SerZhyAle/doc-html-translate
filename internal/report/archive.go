@@ -33,6 +33,8 @@ type BuildOptions struct {
 	Packaged     bool
 	SettingsJSON []byte
 	At           time.Time
+	// Review receives the inventory of the sanitized archive, including entries that could not be read.
+	Review *ArchiveReview
 	// Out is the file or existing folder the caller wants the archive in (ticket E0147, `report build --out`; folder
 	// branch ticket E0149, APP-COMMANDS 0.3 item V): empty writes to the app's reports folder. A folder (existing, or
 	// ending in a separator) receives the DIAGNOSTIC-REPORT 8A archive name; a missing folder is refused and never
@@ -62,6 +64,17 @@ func IsNoSpace(err error) bool {
 type archiveEntry struct {
 	name string
 	data []byte
+}
+
+// ReviewEntry describes an archive member or a source the builder could not read.
+type ReviewEntry struct {
+	Name   string `json:"name"`
+	Status string `json:"status,omitempty"`
+}
+
+// ArchiveReview carries the inventory the launcher can show before handing off a report.
+type ArchiveReview struct {
+	Entries []ReviewEntry
 }
 
 // Build writes one archive - the environment summary, the redacted settings, and as many
@@ -95,7 +108,7 @@ func Build(opts BuildOptions) (path string, droppedLogs int, err error) {
 	if len(opts.SettingsJSON) > 0 {
 		settings = RedactBytes(dropUserNames(opts.SettingsJSON))
 	}
-	logs, err := logFiles()
+	logs, unreadable, err := listLogFiles()
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", 0, fmt.Errorf("list run logs: %w", err)
 	}
@@ -104,7 +117,7 @@ func Build(opts BuildOptions) (path string, droppedLogs int, err error) {
 	// at most every log, and so is the omission marker each log left out leaves in its place.
 	budget := MaxArchiveBytes - len(env) - len(readable) - len(settings) -
 		len(leftOutLine(len(logs))) - len(leftOutReportLine(len(logs))) - len(logs)*len(omittedMarker(math.MaxInt64))
-	kept, droppedLogs := packLogs(logs, budget)
+	kept, droppedLogs, unread := packLogs(logs, budget)
 	if droppedLogs > 0 {
 		env += leftOutLine(droppedLogs)
 		readable += leftOutReportLine(droppedLogs)
@@ -115,6 +128,9 @@ func Build(opts BuildOptions) (path string, droppedLogs int, err error) {
 		entries = append(entries, archiveEntry{"settings.json", settings})
 	}
 	entries = append(entries, kept...)
+	if opts.Review != nil {
+		opts.Review.Entries = reviewEntries(entries, append(unreadable, unread...))
+	}
 
 	if out != "" {
 		// The archive is at most MaxArchiveBytes, so it is built in memory and handed over in one piece: created
@@ -144,12 +160,35 @@ func Build(opts BuildOptions) (path string, droppedLogs int, err error) {
 
 	if err := zw.Close(); err != nil {
 		_ = f.Close()
+		_ = os.Remove(path)
 		return "", 0, fmt.Errorf("finish archive: %w", err)
 	}
 	if err := f.Close(); err != nil {
+		_ = os.Remove(path)
 		return "", 0, fmt.Errorf("close archive: %w", err)
 	}
 	return path, droppedLogs, nil
+}
+
+func reviewEntries(entries []archiveEntry, unreadable []string) []ReviewEntry {
+	inventory := make([]ReviewEntry, 0, len(entries)+len(unreadable))
+	for _, entry := range entries {
+		review := ReviewEntry{Name: entry.name}
+		if strings.HasPrefix(entry.name, "logs/") {
+			switch {
+			case bytes.HasPrefix(entry.data, []byte("[Diag] LOG OMITTED |")):
+				review.Status = "omitted"
+			case bytes.Contains(entry.data, []byte("[Diag] LOG COMPACTED |")),
+				bytes.Contains(entry.data, []byte("[Diag] LOG TRUNCATED |")):
+				review.Status = "truncated"
+			}
+		}
+		inventory = append(inventory, review)
+	}
+	for _, name := range unreadable {
+		inventory = append(inventory, ReviewEntry{Name: "logs/" + name, Status: "unreadable"})
+	}
+	return inventory
 }
 
 // addEntries writes every entry into the archive, in order.
@@ -286,7 +325,7 @@ func omittedMarker(sourceBytes int64) string {
 // how many it left out; each one left out is replaced by omittedMarker. The newest log is the run
 // the report is about, so it is the last thing to go; an older, smaller log may still fit after a
 // larger one was dropped.
-func packLogs(logs []logFile, budget int) (kept []archiveEntry, leftOut int) {
+func packLogs(logs []logFile, budget int) (kept []archiveEntry, leftOut int, unreadable []string) {
 	sort.Slice(logs, func(i, j int) bool { return logs[i].name > logs[j].name })
 	omit := func(l logFile, sourceBytes int64) {
 		leftOut++
@@ -302,6 +341,7 @@ func packLogs(logs []logFile, budget int) (kept []archiveEntry, leftOut int) {
 		}
 		data, readErr := os.ReadFile(filepath.Join(LogsDir(), l.name))
 		if readErr != nil {
+			unreadable = append(unreadable, l.name)
 			continue
 		}
 		sourceBytes := int64(len(data))
@@ -313,7 +353,7 @@ func packLogs(logs []logFile, budget int) (kept []archiveEntry, leftOut int) {
 		budget -= len(data)
 		kept = append(kept, archiveEntry{"logs/" + l.name, data})
 	}
-	return kept, leftOut
+	return kept, leftOut, unreadable
 }
 
 // archiveName is DIAGNOSTIC-REPORT 8A's <Product>-logs[-<version>]-yyyyMMdd-HHmmss.zip. The

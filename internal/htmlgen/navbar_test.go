@@ -231,6 +231,10 @@ func TestReaderChromeAccessibilityFloor(t *testing.T) {
 		"color: var(--dht-bg)",     // accent buttons take theme ink, never white
 		"align-items: stretch",     // one visual line, one height (BUTTONS 3 rule 4)
 		"@media (forced-colors: active)",
+		`.dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }`,
+		`.dht-toolbar a.dht-continue { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }`,
+		`.dht-progress { forced-color-adjust: none; background: Highlight; }`,
+		`.dht-navbar a.nav-version::after { forced-color-adjust: none; background-color: LinkText; }`,
 		"box-shadow: inset 0 calc(-3px * var(--dht-s)) 0 currentColor", // a selected state that is not colour alone
 	} {
 		if !strings.Contains(css, want) {
@@ -332,6 +336,9 @@ func TestReaderComfortControls(t *testing.T) {
 		`dht-night-toggle`, `lastFamilyTheme`, // the toggle remembers each family's last theme
 		`applySize(DEFSZ, true)`, // the reset returns the shipped size, persisted
 		`aria-valuenow`,          // the number form of the bar
+		`var OCR_ON_D = `, `OCR_OFF_D = `,
+		Glyphs["view.text-layer--off"],
+		`ocrPath.setAttribute("d", on ? OCR_ON_D : OCR_OFF_D)`,
 	} {
 		if !strings.Contains(readerScript("k", "c01.xhtml", 1, 3), want) {
 			t.Errorf("reader script lost %q", want)

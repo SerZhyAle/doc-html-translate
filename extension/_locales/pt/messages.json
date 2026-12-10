@@ -95,6 +95,7 @@
     "message": "Baixando",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"Descarregue novamente {1} nas definições de idioma OCR da extensão.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "instalado",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "Permite que os documentos carreguem imagens da internet.\n\nDesativado: as imagens que um documento referencia na internet são bloqueadas, por isso ninguém sabe que o abriu; o visualizador oferece carregá-las para um único documento. Ativado: carregam em todos os documentos e os servidores delas veem o seu endereço e a hora."},
   "aboutNotices": {"message": "Avisos de terceiros"},
   "optUpdatesNote": {"message": "As atualizações chegam pela loja de extensões do navegador; a extensão nunca verifica por si só:"},
-  "btnSaveDiag": {"message": "Guardar o diagnóstico num ficheiro"},
-  "optDiagSaved": {"message": "Ficheiro de diagnóstico descarregado."},
   "optResIntro": {"message": "O que a extensão leva consigo e o que só transfere quando o pede. Nada mais é instalado nem contactado."},
   "resPdfjs": {"message": "Abre ficheiros PDF"},
   "resOcrData": {"message": "Dados de reconhecimento por idioma: o inglês está incluído, os restantes são descarregados quando o pede"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "Ficheiros secretos cifrados - a aplicação deste produto para Windows consegue lê-los"},
   "optSettingsImportConfirm": {"message": "Substituir as definições atuais pelas de {1}? Isto altera: {2}."},
   "popupSiteNoSite": {"message": "Este separador não é um site, por isso não há nenhum site para ativar."},
-  "popupSiteNeedsReflow": {"message": "Ative primeiro «{1}» acima; depois este botão define-o para este site."}
+  "popupSiteNeedsReflow": {"message": "Ative primeiro «{1}» acima; depois este botão define-o para este site."},
+  "reportPrivacy": {"message": "O ficheiro contém as definições e um resumo da última conversão. Reveja-o antes de partilhar."},
+  "reportPreview": {"message": "Pré-visualizar relatório"},
+  "reportDownload": {"message": "Descarregar ZIP"},
+  "reportShare": {"message": "Partilhar ficheiro"},
+  "reportBuildFailed": {"message": "Não foi possível preparar o diagnóstico. Tente novamente."},
+  "reportShareFailed": {"message": "A partilha está indisponível. Descarregue o ficheiro e anexe-o à mensagem."},
+  "optDiagSaved": {"message": "Diagnóstico descarregado. Anexe o ZIP à mensagem."},
+  "btnSaveDiag": {"message": "Rever o diagnóstico"},
+  "reportFileFacts": {"message": "{1} ({2} bytes)"},
+  "reportCancel": {"message": "Cancelar"}
 }

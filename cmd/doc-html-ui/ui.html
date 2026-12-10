@@ -655,6 +655,7 @@ dialog.dlg {
 dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 .dlg h2 { font-size: calc(15px * var(--s) * var(--t)); font-weight: 600; margin-bottom: var(--gap); padding-inline-end: calc(24px * var(--s)); }
 .dlg p { font-size: var(--fs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+#dlgReportStatus:empty { display: none; }
 .dlg-secret { display: flex; flex-direction: column; gap: calc(6px * var(--s)); margin-top: calc(12px * var(--s)); }
 .dlg-secret label { font-size: var(--fs-note); font-weight: 600; }
 .dlg-secret input { width: 100%; -webkit-text-security: disc; }
@@ -709,7 +710,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
      rule 2; F1 asks for the same, help.js). The Pages button appears only when the window is too narrow
      for the rail and opens the same menu as a drawer (SETTINGS-NAVIGATION section 2 rule 6). -->
 <div class="head" data-help="main.header">
-    <button type="button" class="rail-toggle" id="btnPages" aria-controls="rail" aria-expanded="false" data-i18n-title="pagesLabel" title="Pages"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 7h2v2H3v-2zm0 4h2v2H3v-2zm0 4h2v2H3v-2zm4-8h14v2H7V7zm0 4h14v2H7v-2zm0 4h14v2H7v-2z"/></svg><span data-i18n="pagesLabel">Pages</span></button>
+    <button type="button" class="rail-toggle" id="btnPages" aria-controls="rail" aria-expanded="false" data-i18n-title="pagesLabel" title="Pages"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg><span data-i18n="pagesLabel">Pages</span></button>
     <h1>DOC-HTML-UI</h1>
     <span class="ver" id="ver">loading..</span>
     <span class="byline">
@@ -1161,6 +1162,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
     <form method="dialog">
         <h2 id="dlgTitle"></h2>
         <p id="dlgMsg"></p>
+        <p id="dlgReportStatus" role="status"></p>
         <!-- SITE-STRUCTURE 0.5 section 10: the manual section of this question's function (GUIDE_BY_SURFACE); hidden
              for a dialog whose function no section covers. -->
         <p class="guide-row" id="dlgGuideRow" hidden><a class="guide-link" id="dlgGuide" target="_blank" rel="noopener"></a></p>
@@ -1268,7 +1270,7 @@ const GUIDE_SECTIONS = {
         uk: 'https://serzhyale.github.io/doc-html-translate/docs.uk.html#secret-files'},
 };
 // The dialogs whose function a manual section covers; the others (a confirmation, a notice) show no link.
-const GUIDE_BY_SURFACE = {'dlg-run-failed': 'logs', 'dlg-secret': 'secret-files', 'dlg-cost': 'flags'};
+const GUIDE_BY_SURFACE = {'dlg-run-failed': 'logs', 'dlg-report-review': 'logs', 'dlg-secret': 'secret-files', 'dlg-cost': 'flags'};
 // The readiness issues a person repairs with the help of a section (the input issue has none).
 const GUIDE_BY_ISSUE = {calibre: 'external-tools', sevenzip: 'external-tools', tesseract: 'flags', ocrData: 'flags',
     googleKey: 'quick-start', ollamaService: 'quick-start', ollamaModel: 'quick-start', filedo: 'secret-files',
@@ -1427,6 +1429,10 @@ function openDialog(opts) {
             for (const b of opts.buttons) {
                 const btn = document.createElement('button');
                 btn.value = b.id;
+                if (b.action) {
+                    btn.type = 'button';
+                    btn.addEventListener('click', b.action);
+                }
                 btn.innerHTML = btnFace(b.glyph, t(b.key));
                 btn.className = [b.kind === 'danger' ? 'danger' : '', b.ans].filter(Boolean).join(' ');
                 actions.appendChild(btn);
@@ -1683,7 +1689,6 @@ window.addEventListener('drop', ev => { dropZone.classList.remove('dragover'); h
 // The facts come from the server, the wording does not: keep the raw values and re-render them
 // on a language switch, rather than writing a sentence once in whatever language was current.
 let authorAddress = '';
-let appVersion = '';
 // logs: undefined until /api/env answers, null when the store could not be measured - an
 // unknown count, which is never shown as zero (WINDOWS-UI section 7) - else {count, bytes}.
 const aboutFacts = { packaged: false, cli: false, logs: undefined };
@@ -1707,7 +1712,6 @@ function renderAbout() {
     }
     document.getElementById('updateControls').style.display = aboutFacts.packaged ? 'none' : '';
     renderUpdateStatus();
-    renderReportMsg();
 }
 
 let updateState = null;
@@ -1744,7 +1748,6 @@ document.getElementById('btnUpdateCheck').addEventListener('click', () => checkU
 // ── version / initial file / environment ────────────────
 api('/api/version').then(r=>r.json()).then(d=>{
     document.getElementById('ver').textContent = 'v' + d.version;
-    appVersion = d.version;
     document.getElementById('aboutVer').textContent = d.version;
 }).catch(()=>{});
 
@@ -2671,43 +2674,63 @@ el('btnLogJump').addEventListener('click', () => {
     log.scrollTop = log.scrollHeight;
 });
 
-// ── send logs to the author ─────────────────────────────
-// One press does four things: build the archive, put its path on the clipboard, open its folder
-// with the file selected, and open the user's own mail program with a prefilled message. The app
-// attaches nothing and sends nothing - the message sits unsent until the user presses Send.
+// Diagnostic report review and handoff.
 let reportPath = '';
-let lastReport = null;   // {dropped} once an archive has been built this session
 
-function renderReportMsg() {
-    if (!lastReport) return;
-    let msg = t('sendLogsReady') + ' ' + t('sendLogsAttachHint');
-    if (lastReport.dropped > 0) msg += ' ' + t('sendLogsDropped', {1: lastReport.dropped});
-    el('sendLogsMsg').textContent = msg;
+async function inspectReport(path) {
+    try {
+        const r = await (await api('/api/report-open', {method:'POST', body: JSON.stringify({path})})).json();
+        if (!r.ok) {
+            el('dlgReportStatus').textContent = t('openArchiveFail');
+            setStatus('sendLogsMsg', 'openArchiveFail', null, 'fail');
+        }
+    } catch (e) {
+        serviceGone(e);
+    }
 }
 
 async function sendLogs() {
     const btn = el('btnSendLogs');
+    if (btn.disabled) return;
     showPage('about');
     el('grpSupport').open = true;
     btn.disabled = true;
-    lastReport = null;
     setStatus('sendLogsMsg', 'sendLogsBuilding');
     try {
         const r = await (await api('/api/report', {method:'POST'})).json();
         if (!r.ok) { setStatus('sendLogsMsg', 'sendLogsFailed', null, 'fail'); return; }
-        reportPath = r.path;
-        await copyToClipboard(reportPath);
-        await api('/api/report-reveal', {method:'POST', body: JSON.stringify({path: reportPath})});
-        const subject = 'doc-html-translate ' + appVersion + ' - log report';
-        location.href = 'mailto:' + encodeURIComponent(authorAddress)
-            + '?subject=' + encodeURIComponent(subject)
-            + '&body=' + encodeURIComponent(t('mailBody'));
-        // The result is a composed line, so it is remembered as facts and re-rendered on a
-        // language switch instead of being frozen in the language that was current.
-        delete liveStatus['sendLogsMsg'];
-        lastReport = {dropped: r.dropped || 0};
-        renderReportMsg();
-        el('btnOpenArchive').style.display = '';
+        const entries = r.entries.map(({name, status}) => status ? name + ' - ' + t('reportEntry_' + status) : name);
+        const lines = [t('reportFileFacts', {1:r.name, 2:r.bytes}), '', ...entries, '', t('reportPrivacy')];
+        if (!r.canMail) lines.push(t('reportTooLarge'));
+        const buttons = [
+            {id:'cancel', key:'btnCancel', glyph:'action.cancel', focus:true},
+            {id:'inspect', key:'btnOpenArchive', glyph:'nav.open-external', action:() => inspectReport(r.path)},
+            {id:'save', key:'btnSave'},
+        ];
+        if (r.canMail) buttons.push({id:'mail', key:'reportOpenMail', glyph:'action.email', kind:'primary'});
+        el('dlgReportStatus').textContent = '';
+        const pending = openDialog({title:t('reportReviewTitle'), message:lines.join('\n'),
+            surface:'dlg-report-review', buttons, cancel:'cancel'});
+        const cancel = () => api('/api/report-review', {method:'POST', keepalive:true,
+            body:JSON.stringify({path:r.path, action:'cancel'})}).catch(() => {});
+        window.addEventListener('pagehide', cancel, {once:true});
+        const action = await pending;
+        window.removeEventListener('pagehide', cancel);
+        el('dlgReportStatus').textContent = '';
+        const response = await api('/api/report-review', {method:'POST',
+            body:JSON.stringify({path:r.path, action, body:t('mailBody')})});
+        const {result} = response.ok ? await response.json() : {};
+        if (result === 'cancelled') {
+            setStatus('sendLogsMsg', '');
+        } else if (result === 'missing' || !result) {
+            setStatus('sendLogsMsg', 'openArchiveFail', null, 'fail');
+        } else {
+            reportPath = r.path;
+            el('btnOpenArchive').style.display = '';
+            const key = {saved:'reportSaved', completed:'reportSaved', attach:'sendLogsAttachHint',
+                attachFromFolder:'reportAttachFromFolder', cleanupFailed:'reportCleanupFailed'}[result];
+            setStatus('sendLogsMsg', key, {1:r.path}, result === 'cleanupFailed' ? 'fail' : '');
+        }
     } catch (e) {
         serviceGone(e);
     } finally {
@@ -2715,16 +2738,7 @@ async function sendLogs() {
     }
 }
 el('btnSendLogs').addEventListener('click', sendLogs);
-
-el('btnOpenArchive').addEventListener('click', async () => {
-    if (!reportPath) return;
-    try {
-        const r = await (await api('/api/report-open', {method:'POST', body: JSON.stringify({path: reportPath})})).json();
-        if (!r.ok) setStatus('sendLogsMsg', 'openArchiveFail', null, 'fail');
-    } catch (e) {
-        serviceGone(e);
-    }
-});
+el('btnOpenArchive').addEventListener('click', () => inspectReport(reportPath));
 
 // Deleting the logs cannot be undone, so it is confirmed; an empty store is reported, not
 // confirmed (APP-BEHAVIOUR rule 5). The count is re-read first: runs since the window opened

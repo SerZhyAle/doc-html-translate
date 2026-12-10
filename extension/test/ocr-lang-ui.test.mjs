@@ -30,7 +30,7 @@ register(`data:text/javascript,${encodeURIComponent(HOOKS)}`, import.meta.url);
 
 let caseSeq = 0;
 
-async function render({ ocrImages = true, installed = ["eng"] } = {}) {
+async function render({ ocrImages = true, ocrLang = "eng", installed = ["eng"] } = {}) {
   const { document, window } = parseHTML("<!DOCTYPE html><html><body></body></html>");
   globalThis.document = document;
   globalThis.__stubInstalled = installed;
@@ -38,7 +38,7 @@ async function render({ ocrImages = true, installed = ["eng"] } = {}) {
     runtime: { getURL: (p) => `chrome-extension://test/${p}` },
     storage: {
       local: {
-        get: async () => ({ options: { ocrImages } }),
+        get: async () => ({ options: { ocrImages, ocrLang } }),
         set: async () => {},
       },
     },
@@ -140,4 +140,26 @@ test("an installed language is a radio whose label is the target; the retry carr
   const retry = el.querySelector(".ocr-error button");
   assert.ok(retry.querySelector("svg"), "action.retry is drawn before the caption");
   assert.equal(retry.textContent, "Retry");
+});
+
+test("missing selected pack keeps eng selectable, offers Download, and preserves preference on reinstall", async () => {
+  const { el, window } = await render({ ocrLang: "deu", installed: ["eng"] });
+  const engRadio = rowFor(el, "English").querySelector("input[type=radio]");
+  assert.ok(engRadio, "built-in English remains selectable");
+  assert.equal(engRadio.checked, false, "remembered preference is not overwritten to eng");
+
+  const deuRow = rowFor(el, "German");
+  assert.ok(!deuRow.querySelector("input"), "evicted pack is not selectable as a radio");
+  const dlBtn = deuRow.querySelector("button");
+  assert.equal(dlBtn.textContent, "Download");
+
+  globalThis.__stubDownload = async () => {
+    globalThis.__stubInstalled = ["eng", "deu"];
+  };
+  dlBtn.dispatchEvent(new window.Event("click"));
+  await new Promise((r) => setTimeout(r, 5));
+
+  const restoredRadio = rowFor(el, "German").querySelector("input[type=radio]");
+  assert.ok(restoredRadio, "reinstalled pack becomes selectable again");
+  assert.equal(restoredRadio.checked, true, "saved ocrLang preference is preserved after reinstall");
 });

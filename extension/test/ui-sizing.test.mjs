@@ -74,3 +74,10 @@ test("every length of the shared components is a token or a scaled literal, neve
   }
   assert.deepEqual(bare, []);
 });
+
+test("option-help touch layout follows html[data-input=\"touch\"], not pointer media queries", () => {
+  const css = fs.readFileSync(path.join(src, "ui-components.css"), "utf8");
+  assert.match(css, /html\[data-input="touch"\]\s+\.opt-help\s*\{/);
+  assert.match(css, /html\[data-input="touch"\]\s+\.opt-help::after\s*\{/);
+  assert.doesNotMatch(css, /@media\s*\(\s*pointer:\s*coarse\s*\)/);
+});

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -234,4 +235,290 @@ func TestInstanceUIHTMLHasEventsHandlerWithoutNewControls(t *testing.T) {
 			t.Errorf("ui.html missing %q", needle)
 		}
 	}
+}
+
+// APP-COMMANDS 0.4 item AC / case C24: during a cold start the resident has already triggered
+// openAppWindow before its pipe accepts the handed-off `show` or `open`. Neither verb may launch a
+// second browser window, and both wait for the window to connect (/api/alive -> notifyWindowOpen)
+// before answering done.
+func TestInstanceColdStartShowAndOpenCoordinateSingleWindow(t *testing.T) {
+	t.Run("cold show waits for initial window without opening a second one", func(t *testing.T) {
+		var winOpen atomic.Bool
+		var openCalls atomic.Int32
+		st := &instanceState{
+			version:    "26.1207.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: winOpen.Load,
+			isClosing:  func() bool { return false },
+			openWindow: func() { openCalls.Add(1) },
+		}
+		st.waitWindowOpen = st.waitForWindowOpen
+		st.markWindowOpening()
+
+		done := make(chan struct{})
+		var data commands.ShowData
+		var code int
+		var reason string
+		go func() {
+			data, code, reason, _ = st.Show(context.Background())
+			close(done)
+		}()
+
+		select {
+		case <-done:
+			t.Fatal("Show returned before the browser window connected /api/alive")
+		case <-time.After(40 * time.Millisecond):
+		}
+
+		winOpen.Store(true)
+		st.notifyWindowOpen()
+
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("Show did not unblock after notifyWindowOpen")
+		}
+		if code != commands.ExitDone || reason != "" || !data.Reopened || !data.Focused {
+			t.Fatalf("Show = (%+v, %d, %q), want reopened/focused exit 0", data, code, reason)
+		}
+		if openCalls.Load() != 0 {
+			t.Fatalf("Show called openWindow %d times while initial launch was already in flight, want 0", openCalls.Load())
+		}
+	})
+
+	t.Run("cold show times out cleanly and clears opening flag", func(t *testing.T) {
+		var openCalls atomic.Int32
+		st := &instanceState{
+			version:    "26.1207.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: func() bool { return false },
+			isClosing:  func() bool { return false },
+			openWindow: func() { openCalls.Add(1) },
+		}
+		st.waitWindowOpen = st.waitForWindowOpen
+		st.markWindowOpening()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+		defer cancel()
+		_, code, reason, _ := st.Show(ctx)
+		if code != commands.ExitNotProven || reason != commands.ReasonTimeout {
+			t.Fatalf("timed-out Show = (code=%d, reason=%q), want 2/timeout", code, reason)
+		}
+		if openCalls.Load() != 0 {
+			t.Fatalf("openCalls = %d, want 0 during initial opening window", openCalls.Load())
+		}
+
+		// After the timed-out attempt cleared openingSince, a later Show tries openWindow once.
+		ctx2, cancel2 := context.WithTimeout(context.Background(), 20*time.Millisecond)
+		defer cancel2()
+		_, _, _, _ = st.Show(ctx2)
+		if openCalls.Load() != 1 {
+			t.Fatalf("follow-up Show openCalls = %d, want 1", openCalls.Load())
+		}
+	})
+
+	t.Run("cold open queues initial files without opening a second window", func(t *testing.T) {
+		var winOpen atomic.Bool
+		var openCalls atomic.Int32
+		st := &instanceState{
+			version:    "26.1207.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: winOpen.Load,
+			isClosing:  func() bool { return false },
+			openWindow: func() { openCalls.Add(1) },
+		}
+		st.waitWindowOpen = st.waitForWindowOpen
+		st.markWindowOpening()
+
+		done := make(chan struct{})
+		var data commands.OpenData
+		var code int
+		go func() {
+			data, code, _, _ = st.Open(context.Background(), []string{`C:\books\cold.epub`})
+			close(done)
+		}()
+
+		select {
+		case <-done:
+			t.Fatal("Open returned before window connected")
+		case <-time.After(40 * time.Millisecond):
+		}
+
+		winOpen.Store(true)
+		st.notifyWindowOpen()
+
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("Open did not unblock after notifyWindowOpen")
+		}
+		if code != commands.ExitDone || data.Queued != 1 || !data.Reopened {
+			t.Fatalf("Open = (%+v, %d), want queued=1 reopened=true exit=0", data, code)
+		}
+		if openCalls.Load() != 0 {
+			t.Fatalf("Open called openWindow %d times while initial launch was in flight, want 0", openCalls.Load())
+		}
+		if len(st.initial) != 1 || st.initial[0] != `C:\books\cold.epub` {
+			t.Fatalf("st.initial = %v, want [C:\\books\\cold.epub]", st.initial)
+		}
+	})
+}
+
+func TestInstanceIPCHeartbeatRaces(t *testing.T) {
+	t.Run("Show handles nil raiseWindow without panic", func(t *testing.T) {
+		st := &instanceState{
+			version:    "26.1207.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: func() bool { return true },
+			isClosing:  func() bool { return false },
+		}
+		data, code, reason, _ := st.Show(context.Background())
+		if code != commands.ExitDone || reason != "" || data.Focused || data.Reopened {
+			t.Fatalf("Show with nil raiseWindow = (%+v, %d, %q), want focused=false reopened=false exit=0", data, code, reason)
+		}
+	})
+
+	t.Run("handleInitial clears initial files after first fetch", func(t *testing.T) {
+		st := &instanceState{
+			subs: map[chan openEventMsg]struct{}{},
+			acks: map[string]chan int{},
+		}
+		st.setInitialFiles([]string{`C:\books\first.epub`})
+
+		rec1 := httptest.NewRecorder()
+		st.handleInitial(rec1, httptest.NewRequest(http.MethodGet, "/api/initial", nil))
+		var p1 struct {
+			File  string   `json:"file"`
+			Files []string `json:"files"`
+		}
+		if err := json.NewDecoder(rec1.Body).Decode(&p1); err != nil {
+			t.Fatal(err)
+		}
+		if p1.File != `C:\books\first.epub` || len(p1.Files) != 1 {
+			t.Fatalf("first /api/initial = %+v", p1)
+		}
+
+		rec2 := httptest.NewRecorder()
+		st.handleInitial(rec2, httptest.NewRequest(http.MethodGet, "/api/initial", nil))
+		var p2 struct {
+			File  string   `json:"file"`
+			Files []string `json:"files"`
+		}
+		if err := json.NewDecoder(rec2.Body).Decode(&p2); err != nil {
+			t.Fatal(err)
+		}
+		if p2.File != "" || len(p2.Files) != 0 {
+			t.Fatalf("second /api/initial = %+v, want empty", p2)
+		}
+	})
+
+	t.Run("pushOpenPaths raises window when no subscribers and window is open", func(t *testing.T) {
+		var raised atomic.Int32
+		st := &instanceState{
+			subs:        map[chan openEventMsg]struct{}{},
+			acks:        map[string]chan int{},
+			windowOpen:  func() bool { return true },
+			isClosing:   func() bool { return false },
+			raiseWindow: func() (bool, bool) { raised.Add(1); return true, true },
+		}
+		queued, reopened, ok := st.pushOpenPaths(context.Background(), []string{`C:\books\a.epub`})
+		if !ok || reopened || queued != 1 || raised.Load() != 1 {
+			t.Fatalf("pushOpenPaths = (queued=%d, reopened=%v, ok=%v, raised=%d), want (1, false, true, 1)", queued, reopened, ok, raised.Load())
+		}
+	})
+
+	t.Run("pushOpenPaths returns ok=false when subscriber channel is full", func(t *testing.T) {
+		ch := make(chan openEventMsg, 1)
+		ch <- openEventMsg{Type: "open"}
+		st := &instanceState{
+			subs:       map[chan openEventMsg]struct{}{ch: {}},
+			acks:       map[string]chan int{},
+			windowOpen: func() bool { return true },
+			isClosing:  func() bool { return false },
+		}
+		_, _, ok := st.pushOpenPaths(context.Background(), []string{`C:\books\full.epub`})
+		if ok {
+			t.Fatal("pushOpenPaths returned ok=true when all subscriber channels were full")
+		}
+	})
+
+	t.Run("pushOpenPaths returns ok=false on context cancel and ack timeout", func(t *testing.T) {
+		ch := make(chan openEventMsg, 2)
+		st := &instanceState{
+			subs:       map[chan openEventMsg]struct{}{ch: {}},
+			acks:       map[string]chan int{},
+			windowOpen: func() bool { return true },
+			isClosing:  func() bool { return false },
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+		defer cancel()
+		if _, _, ok := st.pushOpenPaths(ctx, []string{`C:\books\cancel.epub`}); ok {
+			t.Fatal("pushOpenPaths returned ok=true after ctx.Done()")
+		}
+		if _, _, ok := st.pushOpenPaths(context.Background(), []string{`C:\books\timeout.epub`}); ok {
+			t.Fatal("pushOpenPaths returned ok=true after 400ms ack timeout")
+		}
+	})
+
+	t.Run("watchHeartbeat shuts down server and returns cleanly without os.Exit", func(t *testing.T) {
+		origTick := watchdogTick
+		origClosing := closing.Load()
+		origLastPing := lastPing.Load()
+		origActive := activeRuns.Load()
+		origAlive := aliveStreams.Load()
+		defer func() {
+			watchdogTick = origTick
+			closing.Store(origClosing)
+			lastPing.Store(origLastPing)
+			activeRuns.Store(origActive)
+			aliveStreams.Store(origAlive)
+		}()
+
+		watchdogTick = 10 * time.Millisecond
+		closing.Store(false)
+		activeRuns.Store(0)
+		aliveStreams.Store(0)
+
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := &http.Server{}
+		serveErr := make(chan error, 1)
+		go func() {
+			serveErr <- srv.Serve(ln)
+		}()
+
+		var shutdownCalled atomic.Bool
+		done := make(chan struct{})
+		go func() {
+			watchHeartbeat(srv, func() { shutdownCalled.Store(true) })
+			close(done)
+		}()
+
+		// Push lastPing past aliveGrace after watchHeartbeat initializes it.
+		time.Sleep(15 * time.Millisecond)
+		lastPing.Store(time.Now().Add(-aliveGrace - 10*time.Second).Unix())
+
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatal("watchHeartbeat did not return after grace period elapsed")
+		}
+		select {
+		case err := <-serveErr:
+			if err != http.ErrServerClosed {
+				t.Fatalf("srv.Serve err = %v, want http.ErrServerClosed", err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("srv.Serve did not unblock after watchHeartbeat shutdown")
+		}
+		if !shutdownCalled.Load() {
+			t.Fatal("watchHeartbeat did not invoke onShutdown callback")
+		}
+	})
 }

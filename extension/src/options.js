@@ -13,7 +13,7 @@ import { t, initI18n, applyI18n, loadMessages, setUiLang, uiLang } from "./i18n.
 import { applyUiProfile, revealPage } from "./ui-profile.js";
 import { initOptionHelp, refreshOptionHelp } from "./ui-help.js";
 import { bindGroups } from "./ui-groups.js";
-import { initNav } from "./options-nav.js";
+import { initNav, flushNavState } from "./options-nav.js";
 import { initSettingsTransfer } from "./options-data.js";
 import { renderAbout, initDiagnostics } from "./options-about.js";
 
@@ -232,6 +232,7 @@ async function init() {
   const groups = await bindGroups();
   initSettingsTransfer({
     groups,
+    flushNav: flushNavState,
     onApplied: async () => {
       await initI18n();
       await loadMessages(uiLang());

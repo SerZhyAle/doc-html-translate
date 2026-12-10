@@ -422,6 +422,7 @@ func readerScript(bookKey, self string, idx, total int) string {
 	var SELF = %s;
 	var IDX = %d;
 	var TOTAL = %d;
+	var OCR_ON_D = %s, OCR_OFF_D = %s;
 
 	var THEME_KEY = "dht_theme", SIZE_KEY = "dht_fontsize", FAM_KEY = "dht_family";
 	var FAMILIES = {
@@ -550,9 +551,11 @@ func readerScript(bookKey, self string, idx, total int) string {
 	if (ocrBtn && document.querySelector(".ocr-fig")) {
 		ocrBtn.hidden = false;
 		var getOCR = function(){ try { return localStorage.getItem(OCR_KEY) !== "off"; } catch(e){ return true; } };
+		var ocrPath = ocrBtn.querySelector("path");
 		var applyOCR = function(on){
 			document.documentElement.classList.toggle("dht-ocr-off", !on);
 			ocrBtn.setAttribute("aria-pressed", on ? "true" : "false");
+			if (ocrPath) ocrPath.setAttribute("d", on ? OCR_ON_D : OCR_OFF_D);
 		};
 		applyOCR(getOCR());
 		ocrBtn.addEventListener("click", function(){
@@ -659,7 +662,7 @@ func readerScript(bookKey, self string, idx, total int) string {
 	}
 })();
 //]]></script>
-`, jsString(bookKey), jsString(self), idx, total)
+`, jsString(bookKey), jsString(self), idx, total, jsString(glyphPath("view.text-layer")), jsString(glyphPath("view.text-layer--off")))
 }
 
 // progressBarHTML is the reading-progress bar as both the chapter navbar and the single-page

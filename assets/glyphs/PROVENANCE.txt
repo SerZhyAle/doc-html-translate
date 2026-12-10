@@ -109,3 +109,15 @@ for a document's own picture that cannot be shown - the reader chapter pages and
 active, named in three languages, Android ref ic_image; the earlier drawings are unchanged.
 
 87a27f32ca8874fa174228432b3b6dea9f17bd23a877a054631fdbef6b26552e  content.image.svg      image (2026-10-21, ticket 122; the stand-in for a document picture that cannot be shown)
+
+Re-checked 2026-12-07 (Pages drawer remediation, ticket D2HTML-0190, ICON-SET 0.49): nav.menu was added as a byte copy of iconography/glyphs/nav.menu.svg for the Pages buttons
+of the GUI launcher and the extension options page, which had drawn nav.contents under the ICON-SET registry exception's temporary half. The record is proposed, named in
+five languages (ICON-SET 0.47), Material origin menu; the earlier drawings are unchanged.
+
+20e672572d242b8c95e684a9f3aa71e4778862ba230f86886cf403f35a11ada5  nav.menu.svg           menu (2026-12-07, D2HTML-0190; the Pages drawer buttons)
+
+Re-checked 2026-12-08 (Text-layer off state, ticket D2HTML-0186, ICON-SET 0.50): view.text-layer--off was added as a byte copy of iconography/glyphs/view.text-layer--off.svg
+for the off state of the text-layer toggle in the converted book's OCR reader, the extension viewer, and the in-page OCR bar, retiring the ICON-RENDER rule 4 exception.
+Material origin subtitles_off; the earlier drawings are unchanged.
+
+17265d6cdbdd8d3b421d74d6117ce8aea2a7398f48a72acae9069e2eb53512e6  view.text-layer--off.svg  subtitles_off (2026-12-08, D2HTML-0186; text-layer toggle off state)

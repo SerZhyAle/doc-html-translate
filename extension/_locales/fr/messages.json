@@ -95,6 +95,7 @@
     "message": "Téléchargement",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"Téléchargez à nouveau {1} dans les paramètres de langue OCR de l’extension.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "installé",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "Permet aux documents de charger des images depuis internet.\n\nDésactivé : les images qu'un document référence sur internet sont bloquées, personne ne sait donc que vous l'avez ouvert ; le lecteur propose de les charger pour un seul document. Activé : elles se chargent pour chaque document, et leurs serveurs voient votre adresse et l'heure."},
   "aboutNotices": {"message": "Mentions des composants tiers"},
   "optUpdatesNote": {"message": "Les mises à jour arrivent par la boutique d'extensions de votre navigateur ; l'extension ne vérifie jamais d'elle-même :"},
-  "btnSaveDiag": {"message": "Enregistrer le diagnostic dans un fichier"},
-  "optDiagSaved": {"message": "Fichier de diagnostic téléchargé."},
   "optResIntro": {"message": "Ce que l'extension embarque et ce qu'elle ne télécharge que sur votre demande. Rien d'autre n'est installé ni contacté."},
   "resPdfjs": {"message": "Ouvre les fichiers PDF"},
   "resOcrData": {"message": "Données de reconnaissance par langue : l'anglais est intégré, les autres se téléchargent à votre demande"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "Fichiers secrets chiffrés - l'application Windows de ce produit sait les lire"},
   "optSettingsImportConfirm": {"message": "Remplacer vos paramètres actuels par ceux de {1} ? Cela change : {2}."},
   "popupSiteNoSite": {"message": "Cet onglet n'est pas un site web : il n'y a donc aucun site à activer."},
-  "popupSiteNeedsReflow": {"message": "Activez d'abord « {1} » ci-dessus ; cet interrupteur le règle ensuite pour ce site."}
+  "popupSiteNeedsReflow": {"message": "Activez d'abord « {1} » ci-dessus ; cet interrupteur le règle ensuite pour ce site."},
+  "reportPrivacy": {"message": "Ce fichier contient les réglages et un résumé de votre dernière conversion. Vérifiez-le avant de le partager."},
+  "reportPreview": {"message": "Aperçu du rapport"},
+  "reportDownload": {"message": "Télécharger le ZIP"},
+  "reportShare": {"message": "Partager le fichier"},
+  "reportBuildFailed": {"message": "Impossible de préparer le diagnostic. Réessayez."},
+  "reportShareFailed": {"message": "Le partage est indisponible. Téléchargez le fichier et joignez-le au message."},
+  "optDiagSaved": {"message": "Diagnostic téléchargé. Joignez le ZIP à votre message."},
+  "btnSaveDiag": {"message": "Vérifier le diagnostic"},
+  "reportFileFacts": {"message": "{1} ({2} octets)"},
+  "reportCancel": {"message": "Annuler"}
 }

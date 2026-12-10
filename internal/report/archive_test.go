@@ -187,7 +187,7 @@ func TestBuildLeavesTheOmissionMarkerInPlaceOfALogLeftOut(t *testing.T) {
 	}
 
 	// Room for two of the four logs: packLogs is driven with a small budget instead of 15 MiB of logs.
-	kept, dropped := packLogs(logs, 2*64)
+	kept, dropped, _ := packLogs(logs, 2*64)
 	if dropped != 2 {
 		t.Fatalf("dropped %d logs, want 2", dropped)
 	}

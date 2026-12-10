@@ -95,6 +95,7 @@
     "message": "डाउनलोड हो रहा है",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"एक्सटेंशन की ओसीआर भाषा सेटिंग में {1} फिर से डाउनलोड करें।","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "स्थापित",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "दस्तावेज़ों को इंटरनेट से चित्र लोड करने देता है।\n\nबंद: दस्तावेज़ जिन चित्रों से इंटरनेट पर जुड़ता है वे ब्लॉक होते हैं, इसलिए किसी को पता नहीं चलता कि आपने उसे खोला; व्यूअर उन्हें एक दस्तावेज़ के लिए लोड करने का विकल्प देता है। चालू: वे हर दस्तावेज़ के लिए लोड होते हैं, और उनके सर्वर आपका पता और समय देखते हैं।"},
   "aboutNotices": {"message": "तृतीय-पक्ष सूचनाएँ"},
   "optUpdatesNote": {"message": "अपडेट आपके ब्राउज़र के एक्सटेंशन स्टोर से आते हैं; एक्सटेंशन खुद कभी जाँच नहीं करता:"},
-  "btnSaveDiag": {"message": "डायग्नोस्टिक्स को फ़ाइल में सहेजें"},
-  "optDiagSaved": {"message": "डायग्नोस्टिक्स फ़ाइल डाउनलोड हुई।"},
   "optResIntro": {"message": "एक्सटेंशन अपने भीतर क्या रखता है और क्या केवल आपके कहने पर लाता है। इसके अलावा कुछ इंस्टॉल नहीं होता और किसी से संपर्क नहीं किया जाता।"},
   "resPdfjs": {"message": "PDF फ़ाइलें खोलता है"},
   "resOcrData": {"message": "हर भाषा का पहचान डेटा: अंग्रेज़ी साथ में है, बाकी आपके कहने पर डाउनलोड होती हैं"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "एन्क्रिप्टेड गुप्त फ़ाइलें - इस उत्पाद का Windows ऐप उन्हें पढ़ सकता है"},
   "optSettingsImportConfirm": {"message": "क्या आपकी मौजूदा सेटिंग को {1} की सेटिंग से बदलना है? इनमें बदलाव होगा: {2}।"},
   "popupSiteNoSite": {"message": "यह टैब कोई वेबसाइट नहीं है, इसलिए बदलने के लिए कोई साइट नहीं है।"},
-  "popupSiteNeedsReflow": {"message": "पहले ऊपर “{1}” चालू करें; फिर यह स्विच इसे इस साइट के लिए तय करता है।"}
+  "popupSiteNeedsReflow": {"message": "पहले ऊपर “{1}” चालू करें; फिर यह स्विच इसे इस साइट के लिए तय करता है।"},
+  "reportPrivacy": {"message": "इस फ़ाइल में ऐप सेटिंग्स और पिछले रूपांतरण का सारांश है। साझा करने से पहले इसे देखें।"},
+  "reportPreview": {"message": "रिपोर्ट का पूर्वावलोकन"},
+  "reportDownload": {"message": "ZIP डाउनलोड करें"},
+  "reportShare": {"message": "फ़ाइल साझा करें"},
+  "reportBuildFailed": {"message": "रिपोर्ट तैयार नहीं हो सकी। फिर कोशिश करें।"},
+  "reportShareFailed": {"message": "साझा करना उपलब्ध नहीं है। फ़ाइल डाउनलोड करके संदेश में संलग्न करें।"},
+  "optDiagSaved": {"message": "रिपोर्ट डाउनलोड हुई। ZIP को संदेश में संलग्न करें।"},
+  "btnSaveDiag": {"message": "रिपोर्ट की समीक्षा करें"},
+  "reportFileFacts": {"message": "{1} ({2} बाइट)"},
+  "reportCancel": {"message": "रद्द करें"}
 }

@@ -24,7 +24,7 @@ function stubStorage(initial = {}) {
   return { store, writes };
 }
 
-const { getOptions, setOptions, getUiState, setUiState } = await import("../src/options-store.js");
+const { getOptions, setOptions, getUiState, setUiState, replaceUiState } = await import("../src/options-store.js");
 
 test("the options read merges the defaults, so a new key is never undefined for an old profile", async () => {
   stubStorage({ options: { enabledByDefault: true } });
@@ -74,4 +74,52 @@ test("setOptions writes the options key alone", async () => {
   const { writes } = stubStorage();
   await setOptions({ ...DEFAULT_OPTIONS, uiSize: "huge" });
   assert.deepEqual(writes, [["options"]]);
+});
+
+test("replaceUiState replaces page and groups while keeping scroll anchors and serializing with setUiState", async () => {
+  const store = {
+    uiState: {
+      page: "data",
+      groups: { aboutSupport: false, popupOcrLangs: true },
+      scroll: { about: { id: "grpX", off: 40 } },
+    },
+  };
+  let releaseGet;
+  const getBlocked = new Promise((resolve) => { releaseGet = resolve; });
+  let blockFirstGet = true;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (keys) => {
+          if (blockFirstGet) {
+            blockFirstGet = false;
+            await getBlocked;
+          }
+          const out = {};
+          for (const k of [].concat(keys)) if (k in store) out[k] = structuredClone(store[k]);
+          return out;
+        },
+        set: async (obj) => { Object.assign(store, structuredClone(obj)); },
+      },
+    },
+  };
+
+  // Start an unawaited debounced write (e.g. from options-nav/ui-groups) that saves a scroll anchor,
+  // then immediately replace via import/reset, followed by another setUiState merge.
+  const first = setUiState({ page: "sites", scroll: { ocr: { id: "ocr-images", off: 12 } } });
+  const replaced = replaceUiState(
+    { page: "about", groups: { aboutRelated: true } },
+    { options: { ...DEFAULT_OPTIONS, theme: "dark" }, uiLang: "uk" },
+  );
+  const trailing = setUiState({ groups: { popupOcrLangs: false } });
+  releaseGet();
+  await Promise.all([first, replaced, trailing]);
+
+  assert.equal(store.options.theme, "dark");
+  assert.equal(store.uiLang, "uk");
+  assert.deepEqual(store.uiState, {
+    page: "about",
+    groups: { aboutRelated: true, popupOcrLangs: false },
+    scroll: { about: { id: "grpX", off: 40 }, ocr: { id: "ocr-images", off: 12 } },
+  });
 });

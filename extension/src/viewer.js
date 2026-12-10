@@ -262,6 +262,12 @@ function applyPrefs() {
   const ocrOn = prefs.ocrLayer !== false;
   document.documentElement.classList.toggle("ocr-layer-off", !ocrOn);
   $("btn-ocr").setAttribute("aria-pressed", ocrOn ? "true" : "false");
+  const ocrSlot = $("btn-ocr").querySelector("[data-glyph]");
+  if (ocrSlot) {
+    const gid = ocrOn ? "view.text-layer" : "view.text-layer--off";
+    ocrSlot.dataset.glyph = gid;
+    ocrSlot.replaceChildren(glyph(gid));
+  }
 }
 
 // revealOcrToggle shows the OCR layer control once the document actually has plates on it.

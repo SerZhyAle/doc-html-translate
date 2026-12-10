@@ -409,9 +409,10 @@ Decisions recorded here (ticket 119): the bar stays an ordinary Tab row (no `rol
 percent) is **unchanged and an open decision for the owner** (`BUTTONS` 4 rule 7: bindings must not override browser
 ownership - and the zoom also scales the chrome's own targets, a 32 px target is 16 px at 50 percent); sighted touch naming for glyph-only buttons (`BUTTONS` 2.3 section 9 items
 A-E, section 11 item F, Q9 decision) uses CSS-only route D1 (`::after` `content: attr(title)` with `/ ""` AT fallback):
-under `@media (pointer: coarse)` on the reader bar and index toolbar, the extension viewer toolbar, the extension
-options `.opt-help` control and the official site (`#themeBtn`, `#toTop`), and under `html[data-input="touch"]` in the
-GUI launcher (`btnHelp`, `dlgHelp`, `btnSwap`, `.opt-help`); `#toTop` also carries a matching `title` (ticket E0150);
+under `@media (pointer: coarse)` on the reader bar and index toolbar, the extension viewer toolbar and the official site
+(`#themeBtn`, `#toTop`), and under `html[data-input="touch"]` in the GUI launcher (`btnHelp`, `dlgHelp`, `btnSwap`,
+`.opt-help`) and the extension `.opt-help` control (`ui-components.css`); `#toTop` also carries a matching `title`
+(ticket E0150; extension `.opt-help` aligned in D2HTML-0197);
 the extension viewer's notices, resume offer, export card and status Cancel were taken by the extension slice (X1,
 "Viewer notices and the export card" below); the contents tree rows
 are navigation, not buttons (the extension's chevron `<button>` takes the target token). One extension fix rode along:
@@ -462,12 +463,12 @@ Intentional differences (do NOT "fix"):
   (`SETTINGS-NAVIGATION` 4 rule 3). The file carries the page and groups (`ui`, so an export and an import round-trip); page
   viewports stay out, like reading positions.
 - **Input profile.** `ui-boot.js` reads the primary pointer once, in `<head>`, before the first paint (a coarse pointer or
-  none is touch); the saved setting is Automatic / Mouse and keyboard / Touch, as in the launcher. The viewer's toolbar,
-  the extension options `.opt-help` caption, the generated reader and the official site use `@media (pointer: coarse)` with
-  no JavaScript event (ticket E0150).
-- **Diagnostics.** The clipboard summary stays (ADR-4: the browser sandbox has no run-log store) and a user-initiated
-  "Save diagnostics as a file" hands over the same text through a Blob and an anchor, no `downloads` permission; the desktop
-  edition's bundle is its logs archive. Neither contains document text.
+  none is touch); the saved setting is Automatic / Mouse and keyboard / Touch, as in the launcher. The extension
+  options `.opt-help` caption uses `html[data-input="touch"]` (matching the GUI launcher); the viewer's toolbar,
+  the generated reader and the official site use `@media (pointer: coarse)` with no JavaScript event (ticket E0150, D2HTML-0197).
+- **Diagnostics.** Copy diagnostics writes the same JSON that Review diagnostics previews. A confirmed share hands
+  a ZIP to the browser's file share or to a local download, with no `downloads` permission. On desktop the review
+  covers recent run logs as well. Both carriers exclude document text.
 - **About.** Updates are the browser store's (the extension never checks; the listings and the releases page are linked);
   the resource index is a static inventory with each bundled component's own licence file, not a local lookup; the related
   products and every link come from one module, [`product-inventory.js`](../extension/src/product-inventory.js), whose
@@ -643,7 +644,10 @@ each named alike on both sides (Go "Smaller text" / "Larger text" / "Text layer"
 extension's `ariaSmallerText` / `ariaLargerText` / `ttOcrLayer` / `ariaTheme` / `ttGoToPage`). The
 reading-comfort controls joined them on 2026-09-29 (ticket 59): the night-mode toggle is `app.night-mode`
 ("Night mode" = `ariaNightMode`) and the size reset is `action.reset` ("Reset text size" = `ariaResetTextSize`,
-the record's name qualified by its object as the catalog qualifies `action.convert` by its target). The text
+the record's name qualified by its object as the catalog qualifies `action.convert` by its target). The
+Pages drawer button of the launcher and of the extension options page is the same pair since D2HTML-0190
+(2026-12-07): `nav.menu` under the Pages words (`pagesLabel` on both sides, unchanged), the label naming
+the destination it opens while the drawing names the menu meaning. The text
 layer shows its state the same way in both - `aria-pressed` and a pressed look, since the record has no off
 form yet; the night toggle carries `aria-pressed` the same way. The theme options are words on either
 side. Colour is `currentColor`, never a literal
@@ -690,13 +694,12 @@ text in place of the browser's broken-image icon (`ICON-EXTERNAL` section 13 F; 
 | Alt | the picture's own `alt`, trimmed; blank is the glyph alone; no string of this product, so nothing to translate into thirteen languages | the same |
 | Request | none: the failed picture is swapped out, never retargeted | the same |
 | Valid pictures | untouched: the handler runs only for a picture whose load failed | the same |
+| OCR overlay guard | leaves a picture inside `.ocr-fig` untouched so plates stay pinned to its box | leaves `.ocr-overlay-img` and pictures inside `.ocr-overlay` untouched (`D2HTML-0197`) |
 | Cover wrapper | the `<title>` of a single-image SVG wrapper, whitespace collapsed, is the `<img>` alt; "" when the wrapper has none ([`normalize.go`](../internal/epub/normalize.go) `svgTitleText`) | `coverSvgTitle` ([`epub-normalize.js`](../extension/src/epub-normalize.js)); an `alt` on the `<image>` still wins |
 | Shared cases | the `alt` of each `cover` case in `tests/testdata/content_fidelity_cases.json` | the same file |
 
 Intentional differences (do NOT "fix"):
 
-- The book leaves a picture inside an OCR plate container (`.ocr-fig`) to the browser, because its plates are pinned to the
-  picture's box and a smaller stand-in would shift them; the viewer overlays only pictures that already decoded, so it has no such guard.
 - Layout follows the surface: the book's stand-in is `inline-flex` (the book's own CSS decides how a picture displays), the
   viewer's is a centred block, as every picture of the viewer is.
 - A picture that is not in the EPUB archive: the viewer's renderer shows the stand-in for it (`rewriteImg`, `convertSvgImage`), where
@@ -1086,6 +1089,10 @@ their own test where one exists.
   gzipped build from projectnaptha itself and caches it in IndexedDB, so the bytes it receives are
   neither the plain files nor seen by extension code. Its catalogue gate is the `LANGS` list the
   picker is built from.
+- **Recognition uses local language packs.** The desktop uses its existing local tessdata lookup.
+  The extension checks the SDK's IndexedDB cache when opening the language picker and before
+  starting a worker for a downloaded language. Only the explicit Download action can use the model
+  CDN. If browser storage is cleared, the picker offers Download again and preserves the preference.
 - **Language catalog = 14** on both sides (`eng rus ukr jpn jpn_vert deu fra spa ita por pol chi_sim
   chi_tra kor`): `tessdata.go` `Available` == `ocr-lang.js` `LANGS`. (`chi_tra` is ticket 74,
   2026-09-29: Traditional Chinese had no pack, so Taiwan/Hong Kong/Macau and pre-1950s printing
@@ -1608,7 +1615,7 @@ other interface language the English page; the link's tooltip says "(in English)
 
 **Divergence (intentional):** the extension links one section only. Its conversion is described by the edition page
 `extension.html`, not by a section of the manual, and the manual's `logs` section is the only task section that names the
-extension (Copy diagnostics, Save diagnostics as a file); a function no section covers owes no link (section 10 item B).
+extension (Copy diagnostics, Review diagnostics); a function no section covers owes no link (section 10 item B).
 
 ### Report field labels
 
@@ -1639,11 +1646,9 @@ The design record of the supported variants of shared contracts that are not UI 
 with a review condition and no deadline; the registry row names the clause and the proposal filed for it.
 
 - **Diagnostic report (`DIAGNOSTIC-REPORT`).** Conforming since ticket E0122 (Q3, 2026-10-30), the owner having chosen
-  conformance over three permanent variants: (1) *Carriers, 8 A:* the extension's clipboard and its saved
-  `doc-html-translate-diagnostics.json` carry the single JSON envelope with the readable lines beside the facts; the
-  extension still has no zip archive - the sandbox hosts no run-log store (see "Sending logs to the author differs in
-  shape, by decision" under Intentional divergences, ADR-4), and the envelope is the carrier the contract asks for
-  where a product has a clipboard surface. (2) *Environment summary, 2 and 8 B:* the desktop `environment.txt` is
+  conformance over three permanent variants: (1) *Carriers, 8 A:* the extension clipboard and the ZIP's
+  `doc-html-translate-diagnostics.json` entry carry the single JSON envelope with the readable lines beside the facts.
+  The ZIP is the browser handoff carrier adopted for 0.16 (D2HTML-0188). (2) *Environment summary, 2 and 8 B:* the desktop `environment.txt` is
   `KEY=value` lines opening with `schema_version=1`, and the labelled block moved to its own entry `report.txt`
   (`TestBuildProducesReadableArchive`, `TestParityReportFields`). (3) *User-authored names, 2 and 8 B:* a document
   file name or title is replaced by a placeholder in every run log, at write time for the names the run registers
@@ -1933,14 +1938,11 @@ These are by design. Do not "sync" them without a decision - document changes he
   job with no translator racing it, so it has no reason to chunk and no counterpart. The scanned /
   image-only banner heuristic therefore judges the **first chunk** in JS but the **whole document** in Go -
   same 30%-of-pages-with-text rule, different sample.
-- **Sending logs to the author differs in shape, by decision.** The desktop editions keep a bounded
-  run-log store on disk ([`internal/report`](../internal/report/store.go)), pack it with the environment
-  summary and the last run's settings into one archive, and hand off to the user's mail program - the GUI
-  About button and the CLI `-report` flag. The extension only **copies a JSON diagnostic envelope** with the
-  readable summary inside it to the clipboard, or saves it as a file
-  ([`diagnostics.js`](../extension/src/diagnostics.js), the options page's "Copy diagnostics"), because the
-  browser sandbox hosts no run-log store worth archiving and no way to reveal a file or attach one
-  (ticket ADR-4). Neither edition uploads anything. The field labels the two do share are pinned in
+- **Diagnostic report contents by edition (ADR-4).** The desktop archive carries a bounded run-log history,
+  the environment summary and the last run's settings. The GUI reviews the archive before local save or mail handoff,
+  and the CLI `-report` writes it locally. The browser has no run-log store. Its archive wraps the diagnostic JSON
+  envelope, which also remains available through Copy diagnostics. A confirmed browser share or download follows
+  review. The apps open no network connection for the report. The shared fields are pinned in
   [Report field labels](#report-field-labels).
 - **Saving a web page's media file for translation is extension-only.** The right-click *Save media
   file for translation* takes the clicked picture, video or audio - or the frame's own file, or its

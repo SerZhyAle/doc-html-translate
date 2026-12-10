@@ -95,6 +95,7 @@
     "message": "ডাউনলোড হচ্ছে",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"এক্সটেনশনের ওসিআর ভাষা সেটিংস থেকে {1} আবার ডাউনলোড করুন।","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "ইনস্টল করা",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "নথিকে ইন্টারনেট থেকে ছবি লোড করতে দেয়।\n\nবন্ধ: নথি ইন্টারনেটে যে ছবির লিঙ্ক দেয় সেগুলো ব্লক করা হয়, তাই কেউ জানতে পারে না যে আপনি এটি খুলেছেন; ভিউয়ার একটি নথির জন্য সেগুলো লোড করার সুযোগ দেয়। চালু: সেগুলো প্রতিটি নথির জন্য লোড হয়, আর তাদের সার্ভার আপনার ঠিকানা ও সময় দেখতে পায়।"},
   "aboutNotices": {"message": "তৃতীয় পক্ষের বিজ্ঞপ্তি"},
   "optUpdatesNote": {"message": "আপডেট আসে আপনার ব্রাউজারের এক্সটেনশন স্টোর থেকে; এক্সটেনশন নিজে কখনো যাচাই করে না:"},
-  "btnSaveDiag": {"message": "ডায়াগনস্টিকস ফাইলে সংরক্ষণ করুন"},
-  "optDiagSaved": {"message": "ডায়াগনস্টিকস ফাইল ডাউনলোড হয়েছে।"},
   "optResIntro": {"message": "এক্সটেনশন নিজের ভেতরে কী বহন করে এবং শুধু আপনি চাইলে কী আনে। এর বাইরে কিছু ইনস্টল হয় না, কারও সঙ্গে যোগাযোগও হয় না।"},
   "resPdfjs": {"message": "PDF ফাইল খোলে"},
   "resOcrData": {"message": "প্রতিটি ভাষার শনাক্তকরণ ডেটা: ইংরেজি সঙ্গেই আছে, বাকিগুলো আপনি চাইলে ডাউনলোড হয়"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "এনক্রিপ্ট করা গোপন ফাইল - এই পণ্যের Windows অ্যাপ সেগুলো পড়তে পারে"},
   "optSettingsImportConfirm": {"message": "আপনার বর্তমান সেটিংস কি {1}-এর সেটিংস দিয়ে বদলাবেন? বদলাবে: {2}।"},
   "popupSiteNoSite": {"message": "এই ট্যাবটি কোনো ওয়েবসাইট নয়, তাই বদলানোর মতো সাইট নেই।"},
-  "popupSiteNeedsReflow": {"message": "আগে উপরে “{1}” চালু করুন; তারপর এই সুইচ এটি এই সাইটের জন্য ঠিক করে।"}
+  "popupSiteNeedsReflow": {"message": "আগে উপরে “{1}” চালু করুন; তারপর এই সুইচ এটি এই সাইটের জন্য ঠিক করে।"},
+  "reportPrivacy": {"message": "এই ফাইলে অ্যাপের সেটিংস ও শেষ রূপান্তরের সারাংশ আছে। শেয়ার করার আগে দেখে নিন।"},
+  "reportPreview": {"message": "রিপোর্টের পূর্বরূপ"},
+  "reportDownload": {"message": "ZIP ডাউনলোড করুন"},
+  "reportShare": {"message": "ফাইল শেয়ার করুন"},
+  "reportBuildFailed": {"message": "রিপোর্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।"},
+  "reportShareFailed": {"message": "শেয়ার করা যাচ্ছে না। ফাইলটি ডাউনলোড করে বার্তায় সংযুক্ত করুন।"},
+  "optDiagSaved": {"message": "রিপোর্ট ডাউনলোড হয়েছে। ZIP বার্তায় সংযুক্ত করুন।"},
+  "btnSaveDiag": {"message": "রিপোর্ট পর্যালোচনা করুন"},
+  "reportFileFacts": {"message": "{1} ({2} বাইট)"},
+  "reportCancel": {"message": "বাতিল"}
 }

@@ -96,7 +96,7 @@ func TestTheRepositoryPasses(t *testing.T) {
 func TestAPersistedKeyThatIsNeitherASettingNorContextFails(t *testing.T) {
 	root := scratch(t)
 	edit(t, root, UIPath, func(s string) string {
-		return strings.Replace(s, "        pageScrolls:    pageScrolls,\n", "        pageScrolls:    pageScrolls,\n        mystery:        someState,\n", 1)
+		return strings.Replace(s, "        pageScrolls:    pageScrolls,", "        pageScrolls:    pageScrolls,\n        mystery:        someState,", 1)
 	})
 	mustFail(t, run(t, root), `persists "mystery"`)
 }

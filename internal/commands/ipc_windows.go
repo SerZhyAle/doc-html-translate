@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -25,6 +27,7 @@ const (
 	pipeReadModeByte        = 0x00000000
 	pipeTypeByte            = 0x00000000
 	pipeAccessDuplex        = 0x00000003
+	pipeFirstPipeInstance   = 0x00080000
 )
 
 var (
@@ -180,9 +183,9 @@ func createServerPipe(pipeName, userSID string) (windows.Handle, error) {
 	}
 	h, err := windows.CreateNamedPipe(
 		namePtr,
-		pipeAccessDuplex|windows.FILE_FLAG_OVERLAPPED,
+		pipeAccessDuplex|windows.FILE_FLAG_OVERLAPPED|pipeFirstPipeInstance,
 		pipeTypeByte|pipeReadModeByte|pipeWait|pipeRejectRemoteClients,
-		8,
+		1,
 		MaxPipeLineBytes+1024,
 		MaxPipeLineBytes+1024,
 		uint32(DeliveryBound/time.Millisecond),
@@ -194,9 +197,9 @@ func createServerPipe(pipeName, userSID string) (windows.Handle, error) {
 			sa.SecurityDescriptor = sd
 			h, err = windows.CreateNamedPipe(
 				namePtr,
-				pipeAccessDuplex|windows.FILE_FLAG_OVERLAPPED,
+				pipeAccessDuplex|windows.FILE_FLAG_OVERLAPPED|pipeFirstPipeInstance,
 				pipeTypeByte|pipeReadModeByte|pipeWait|pipeRejectRemoteClients,
-				8,
+				1,
 				MaxPipeLineBytes+1024,
 				MaxPipeLineBytes+1024,
 				uint32(DeliveryBound/time.Millisecond),
@@ -230,7 +233,7 @@ func (ps *PipeServer) serve(h windows.Handle, serverSID string, serverSession ui
 		case errors.Is(err, windows.ERROR_IO_PENDING):
 			ev, waitErr := windows.WaitForMultipleObjects([]windows.Handle{ps.stopEvt, connEvt}, false, windows.INFINITE)
 			if waitErr != nil || ev == windows.WAIT_OBJECT_0 {
-				_ = windows.CancelIoEx(h, &ov)
+				cancelAndDrainOverlapped(h, &ov)
 				return
 			}
 			var n uint32
@@ -333,6 +336,109 @@ func checkPipeClient(h windows.Handle, serverSID string, serverSession uint32) (
 	return true, tok.IsElevated()
 }
 
+type winSpawnedProcess struct {
+	h   windows.Handle
+	pid uint32
+}
+
+func (p *winSpawnedProcess) Exited() bool {
+	if p == nil || p.h == 0 || p.h == windows.InvalidHandle {
+		return true
+	}
+	ev, err := windows.WaitForSingleObject(p.h, 0)
+	return err == nil && ev == windows.WAIT_OBJECT_0
+}
+
+func (p *winSpawnedProcess) Close() {
+	if p == nil || p.h == 0 || p.h == windows.InvalidHandle {
+		return
+	}
+	_ = windows.CloseHandle(p.h)
+	p.h = 0
+}
+
+// defaultSpawnFirstInstance starts the current executable with no arguments (the "" alias of show,
+// APP-COMMANDS 0.4 items AA and AC.2) as a detached process that inherits none of the client's handles.
+func defaultSpawnFirstInstance() (SpawnedProcess, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	return spawnDetachedNoInherit(exe, nil, nil)
+}
+
+// spawnDetachedNoInherit starts exe via CreateProcessW with bInheritHandles=false and zeroed
+// STARTF_USESTDHANDLES so a caller that pipes or waits on the client is released as soon as the client
+// exits while the first instance continues running (APP-COMMANDS 0.4 item AC.2, case C24).
+func spawnDetachedNoInherit(exe string, args []string, extraEnv []string) (*winSpawnedProcess, error) {
+	appPtr, err := windows.UTF16PtrFromString(exe)
+	if err != nil {
+		return nil, err
+	}
+	cmdLine := syscall.EscapeArg(exe)
+	for _, a := range args {
+		cmdLine += " " + syscall.EscapeArg(a)
+	}
+	cmdPtr, err := windows.UTF16PtrFromString(cmdLine)
+	if err != nil {
+		return nil, err
+	}
+	var envBlock *uint16
+	flags := uint32(windows.DETACHED_PROCESS | windows.CREATE_NEW_PROCESS_GROUP)
+	if len(extraEnv) > 0 {
+		block := encodeUTF16EnvBlock(mergeWindowsEnv(os.Environ(), extraEnv))
+		envBlock = &block[0]
+		flags |= windows.CREATE_UNICODE_ENVIRONMENT
+	}
+	var si windows.StartupInfo
+	si.Cb = uint32(unsafe.Sizeof(si))
+	si.Flags = windows.STARTF_USESTDHANDLES
+	var pi windows.ProcessInformation
+	if err := windows.CreateProcess(appPtr, cmdPtr, nil, nil, false, flags, envBlock, nil, &si, &pi); err != nil {
+		return nil, err
+	}
+	_ = windows.CloseHandle(pi.Thread)
+	return &winSpawnedProcess{h: pi.Process, pid: pi.ProcessId}, nil
+}
+
+func mergeWindowsEnv(base, overrides []string) []string {
+	idx := make(map[string]int, len(base)+len(overrides))
+	out := make([]string, 0, len(base)+len(overrides))
+	add := func(kv string) {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok || k == "" {
+			return
+		}
+		lk := strings.ToLower(k)
+		if pos, exists := idx[lk]; exists {
+			out[pos] = kv
+			return
+		}
+		idx[lk] = len(out)
+		out = append(out, kv)
+	}
+	for _, kv := range base {
+		add(kv)
+	}
+	for _, kv := range overrides {
+		add(kv)
+	}
+	return out
+}
+
+func encodeUTF16EnvBlock(env []string) []uint16 {
+	var out []uint16
+	for _, e := range env {
+		if strings.IndexByte(e, 0) >= 0 {
+			continue
+		}
+		out = append(out, utf16.Encode([]rune(e))...)
+		out = append(out, 0)
+	}
+	out = append(out, 0)
+	return out
+}
+
 // dialAndExchange connects to the running first instance over pipeName, sends reqLine, and waits for one response line.
 func dialAndExchange(pipeName, mutexName string, req Request, deliveryBound, completionBound time.Duration, allowFg bool, lang string) Response {
 	if pipeName == "" {
@@ -347,52 +453,96 @@ func dialAndExchange(pipeName, mutexName string, req Request, deliveryBound, com
 	if mutexName != "" {
 		exists, _ := mutexExists(mutexName)
 		if !exists {
-			return Response{
-				SchemaVersion: SchemaVersion,
-				RequestID:     req.RequestID,
-				Status:        StatusRefused,
-				ExitCode:      ExitNotFound,
-				Reason:        ReasonNotRunning,
-				Message:       i18n.T(lang, msgNotRunning),
-			}
+			return notRunningResponse(req.RequestID, lang)
 		}
 	}
 
 	h, connectErr := connectPipeBounded(pipeName, deliveryBound)
 	if connectErr != nil {
 		if errors.Is(connectErr, windows.ERROR_ACCESS_DENIED) {
-			return Response{
-				SchemaVersion: SchemaVersion,
-				RequestID:     req.RequestID,
-				Status:        StatusRefused,
-				ExitCode:      ExitPermission,
-				Reason:        ReasonElevation,
-				Message:       i18n.T(lang, msgElevationRefused),
-			}
+			return elevationResponse(req.RequestID, lang)
 		}
 		if mutexName != "" {
 			if exists, _ := mutexExists(mutexName); !exists {
-				return Response{
-					SchemaVersion: SchemaVersion,
-					RequestID:     req.RequestID,
-					Status:        StatusRefused,
-					ExitCode:      ExitNotFound,
-					Reason:        ReasonNotRunning,
-					Message:       i18n.T(lang, msgNotRunning),
-				}
+				return notRunningResponse(req.RequestID, lang)
 			}
 		}
-		return Response{
-			SchemaVersion: SchemaVersion,
-			RequestID:     req.RequestID,
-			Status:        StatusBusy,
-			ExitCode:      ExitNotFound,
-			Reason:        ReasonBusy,
-			Message:       i18n.T(lang, msgLauncherBusy),
+		return busyResponse(req.RequestID, lang)
+	}
+	defer func() { _ = windows.CloseHandle(h) }()
+	return exchangeOnPipe(h, req, deliveryBound, completionBound, false, allowFg, lang)
+}
+
+// dialColdAndExchange waits for a newly started first instance's pipe listener within deadline,
+// retrying connect until the request line is written once, and returns the instance's response
+// (APP-COMMANDS 0.4 item AC.2-AC.4). It never kills proc.
+func dialColdAndExchange(pipeName, mutexName string, req Request, deadline time.Time, allowFg bool, lang string, proc SpawnedProcess) Response {
+	if pipeName == "" {
+		pipeName = DefaultPipeName()
+	}
+	var h windows.Handle
+	for {
+		rem := time.Until(deadline)
+		if rem <= 0 {
+			return timeoutResponse(req.RequestID, lang)
+		}
+		slice := 50 * time.Millisecond
+		if rem < slice {
+			slice = rem
+		}
+		conn, connectErr := connectPipeBounded(pipeName, slice)
+		if connectErr == nil {
+			h = conn
+			break
+		}
+		if errors.Is(connectErr, windows.ERROR_ACCESS_DENIED) {
+			return elevationResponse(req.RequestID, lang)
+		}
+		if proc != nil && proc.Exited() {
+			exists, accessDenied := mutexExists(mutexName)
+			if accessDenied {
+				continue
+			}
+			if exists {
+				// Another concurrent start won the single-instance mutex (AC.4); keep waiting for its listener.
+				proc = nil
+				continue
+			}
+			// Final immediate probe in case the pipe came up right before our check.
+			if conn2, err2 := connectPipeOnce(pipeName); err2 == nil {
+				h = conn2
+				break
+			}
+			if exists2, _ := mutexExists(mutexName); !exists2 {
+				return errorResponse(req.RequestID, lang)
+			}
+		}
+		if !errors.Is(connectErr, windows.ERROR_PIPE_BUSY) && !errors.Is(connectErr, windows.ERROR_FILE_NOT_FOUND) {
+			if rem := time.Until(deadline); rem > 0 {
+				sleep := 15 * time.Millisecond
+				if rem < sleep {
+					sleep = rem
+				}
+				time.Sleep(sleep)
+			}
 		}
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
 
+	rem := time.Until(deadline)
+	if rem <= 0 {
+		return timeoutResponse(req.RequestID, lang)
+	}
+	writeBound := DeliveryBound
+	clamped := false
+	if rem < writeBound {
+		writeBound = rem
+		clamped = true
+	}
+	return exchangeOnPipe(h, req, writeBound, rem, clamped, allowFg, lang)
+}
+
+func exchangeOnPipe(h windows.Handle, req Request, writeBound, readBound time.Duration, writeClampedToDeadline, allowFg bool, lang string) Response {
 	if allowFg {
 		var serverPID uint32
 		if r1, _, _ := procGetNamedPipeServerPID.Call(uintptr(h), uintptr(unsafe.Pointer(&serverPID))); r1 != 0 && serverPID != 0 {
@@ -416,60 +566,49 @@ func dialAndExchange(pipeName, mutexName string, req Request, deliveryBound, com
 		}
 	}
 
-	if err := writeOverlapped(h, reqBytes, deliveryBound, 0); err != nil {
+	readDeadline := time.Now().Add(readBound)
+	if err := writeOverlapped(h, reqBytes, writeBound, 0); err != nil {
 		if errors.Is(err, syscall.ETIME) || errors.Is(err, windows.ERROR_SEM_TIMEOUT) {
-			return Response{
-				SchemaVersion: SchemaVersion,
-				RequestID:     req.RequestID,
-				Status:        StatusBusy,
-				ExitCode:      ExitNotFound,
-				Reason:        ReasonBusy,
-				Message:       i18n.T(lang, msgLauncherBusy),
+			if writeClampedToDeadline || time.Until(readDeadline) <= 0 {
+				return timeoutResponse(req.RequestID, lang)
 			}
+			return busyResponse(req.RequestID, lang)
 		}
-		return Response{
-			SchemaVersion: SchemaVersion,
-			RequestID:     req.RequestID,
-			Status:        StatusFailed,
-			ExitCode:      ExitNotProven,
-			Reason:        ReasonSchema,
-			Message:       i18n.T(lang, msgOlderInstance),
-		}
+		return olderInstanceResponse(req.RequestID, lang)
 	}
 
-	rawReply, timedOut, ok := readOverlappedLineStatus(h, completionBound, 0)
+	rem := time.Until(readDeadline)
+	if rem <= 0 {
+		return timeoutResponse(req.RequestID, lang)
+	}
+	rawReply, timedOut, ok := readOverlappedLineStatus(h, rem, 0)
 	if timedOut {
-		return Response{
-			SchemaVersion: SchemaVersion,
-			RequestID:     req.RequestID,
-			Status:        StatusFailed,
-			ExitCode:      ExitNotProven,
-			Reason:        ReasonTimeout,
-			Message:       i18n.T(lang, msgTimeout),
-		}
+		return timeoutResponse(req.RequestID, lang)
 	}
 	if !ok {
-		return Response{
-			SchemaVersion: SchemaVersion,
-			RequestID:     req.RequestID,
-			Status:        StatusFailed,
-			ExitCode:      ExitNotProven,
-			Reason:        ReasonSchema,
-			Message:       i18n.T(lang, msgOlderInstance),
-		}
+		return olderInstanceResponse(req.RequestID, lang)
 	}
 	var resp Response
 	if err := json.Unmarshal(bytes.TrimRight(rawReply, "\r\n"), &resp); err != nil || resp.SchemaVersion < 1 || resp.RequestID != req.RequestID {
-		return Response{
-			SchemaVersion: SchemaVersion,
-			RequestID:     req.RequestID,
-			Status:        StatusFailed,
-			ExitCode:      ExitNotProven,
-			Reason:        ReasonSchema,
-			Message:       i18n.T(lang, msgOlderInstance),
-		}
+		return olderInstanceResponse(req.RequestID, lang)
 	}
 	return resp
+}
+
+func connectPipeOnce(pipeName string) (windows.Handle, error) {
+	namePtr, err := windows.UTF16PtrFromString(pipeName)
+	if err != nil {
+		return 0, err
+	}
+	return windows.CreateFile(
+		namePtr,
+		windows.GENERIC_READ|windows.GENERIC_WRITE,
+		0,
+		nil,
+		windows.OPEN_EXISTING,
+		windows.FILE_FLAG_OVERLAPPED,
+		0,
+	)
 }
 
 func connectPipeBounded(pipeName string, bound time.Duration) (windows.Handle, error) {
@@ -518,6 +657,12 @@ func connectPipeBounded(pipeName string, bound time.Duration) (windows.Handle, e
 	}
 }
 
+func cancelAndDrainOverlapped(h windows.Handle, ov *windows.Overlapped) {
+	_ = windows.CancelIoEx(h, ov)
+	var n uint32
+	_ = windows.GetOverlappedResult(h, ov, &n, true)
+}
+
 func writeOverlapped(h windows.Handle, data []byte, bound time.Duration, stopEvt windows.Handle) error {
 	evt, err := windows.CreateEvent(nil, 1, 0, nil)
 	if err != nil {
@@ -528,6 +673,14 @@ func writeOverlapped(h windows.Handle, data []byte, bound time.Duration, stopEvt
 	deadline := time.Now().Add(bound)
 	written := 0
 	for written < len(data) {
+		if time.Until(deadline) <= 0 {
+			return windows.ERROR_SEM_TIMEOUT
+		}
+		if stopEvt != 0 {
+			if ev, _ := windows.WaitForSingleObject(stopEvt, 0); ev == windows.WAIT_OBJECT_0 {
+				return windows.ERROR_SEM_TIMEOUT
+			}
+		}
 		_ = windows.ResetEvent(evt)
 		ov := windows.Overlapped{HEvent: evt}
 		var n uint32
@@ -541,7 +694,7 @@ func writeOverlapped(h windows.Handle, data []byte, bound time.Duration, stopEvt
 		}
 		rem := time.Until(deadline)
 		if rem <= 0 {
-			_ = windows.CancelIoEx(h, &ov)
+			cancelAndDrainOverlapped(h, &ov)
 			return windows.ERROR_SEM_TIMEOUT
 		}
 		ms := uint32(rem / time.Millisecond)
@@ -554,7 +707,7 @@ func writeOverlapped(h windows.Handle, data []byte, bound time.Duration, stopEvt
 		}
 		ev, werr := windows.WaitForMultipleObjects(handles, false, ms)
 		if werr != nil || ev == uint32(windows.WAIT_TIMEOUT) || (stopEvt != 0 && ev == windows.WAIT_OBJECT_0+1) {
-			_ = windows.CancelIoEx(h, &ov)
+			cancelAndDrainOverlapped(h, &ov)
 			return windows.ERROR_SEM_TIMEOUT
 		}
 		if err := windows.GetOverlappedResult(h, &ov, &n, false); err != nil {
@@ -581,6 +734,14 @@ func readOverlappedLineStatus(h windows.Handle, bound time.Duration, stopEvt win
 	var out bytes.Buffer
 	buf := make([]byte, 4096)
 	for {
+		if time.Until(deadline) <= 0 {
+			return nil, true, false
+		}
+		if stopEvt != 0 {
+			if ev, _ := windows.WaitForSingleObject(stopEvt, 0); ev == windows.WAIT_OBJECT_0 {
+				return nil, false, false
+			}
+		}
 		_ = windows.ResetEvent(evt)
 		ov := windows.Overlapped{HEvent: evt}
 		var n uint32
@@ -588,7 +749,7 @@ func readOverlappedLineStatus(h windows.Handle, bound time.Duration, stopEvt win
 		if errors.Is(err, windows.ERROR_IO_PENDING) {
 			rem := time.Until(deadline)
 			if rem <= 0 {
-				_ = windows.CancelIoEx(h, &ov)
+				cancelAndDrainOverlapped(h, &ov)
 				return nil, true, false
 			}
 			ms := uint32(rem / time.Millisecond)
@@ -601,11 +762,11 @@ func readOverlappedLineStatus(h windows.Handle, bound time.Duration, stopEvt win
 			}
 			ev, werr := windows.WaitForMultipleObjects(handles, false, ms)
 			if werr != nil || ev == uint32(windows.WAIT_TIMEOUT) {
-				_ = windows.CancelIoEx(h, &ov)
+				cancelAndDrainOverlapped(h, &ov)
 				return nil, true, false
 			}
 			if stopEvt != 0 && ev == windows.WAIT_OBJECT_0+1 {
-				_ = windows.CancelIoEx(h, &ov)
+				cancelAndDrainOverlapped(h, &ov)
 				return nil, false, false
 			}
 			err = windows.GetOverlappedResult(h, &ov, &n, false)

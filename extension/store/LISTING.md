@@ -100,7 +100,7 @@ When you open a supported document, this extension converts its text into a clea
 - 📚 **More formats**: Also opens many other e-book and document formats - each converted to clean, translatable text, with no Calibre or any other app required.
 - 🔀 **Table of Contents**: Automatically imports the document's original outline as a collapsible navigation tree.
 - 🎨 **Reading Mode**: Customize your reading experience with light, sepia, dark, and night themes, and adjustable font sizes.
-- 🖼️ **Image OCR - translate text in pictures**: Right-click any image ("OCR & translate this image"), open a local image file with the "Open file" button, or turn on "Use OCR for images" for PDFs and EPUBs - the extension recognizes the text baked into pictures and lays it over them as real text, so the browser's "Translate page" translates that too. The plates cover the lettering they replace, and a plate that would span most of a picture is split back into its own lines, so a screenshot or a form keeps its layout. English works offline; more languages download on demand.
+- 🖼️ **Image OCR - translate text in pictures**: Right-click any image ("OCR & translate this image"), open a local image file with the "Open file" button, or turn on "Use OCR for images" for PDFs and EPUBs - the extension recognizes the text baked into pictures and lays it over them as real text, so the browser's "Translate page" translates that too. The plates cover the lettering they replace, and a plate that would span most of a picture is split back into its own lines, so a screenshot or a form keeps its layout. English is built in. Download other languages once to use them offline. If you clear the extension storage, download the language again in the OCR language settings.
 - 💾 **Save media for translation**: Right-click a picture, video, audio or a page and choose "Save media file for translation" - the file goes to your browser's download folder, with no extra permission.
 - 🔒 **Local conversion**: Documents are converted on your device and never uploaded to any server.
 - 🔄 **One-Click Original**: Instantly toggle back to the browser's native viewer with a single click.
@@ -152,9 +152,8 @@ row there in the same commit and run `scripts/security-posture.ps1 -Render`; the
   image" on an image, "OCR every image on this page" on a page, "Save media file for translation" on a
   page or its media, and "Convert with doc-html-translate" on a document link or page.
 - storage: to remember the user's on/off choice, per-site exceptions, reading preferences (font, theme),
-  interface language and remote-image setting, which OCR languages have been downloaded, and the format,
-  page count and last error of the most recent document for the "Copy diagnostics" button. Nothing stored
-  leaves the device.
+  interface language and remote-image setting, and the format, page count and last error of the most
+  recent document for the "Copy diagnostics" button. Nothing stored leaves the device.
 <!-- security-posture:end ext-justifications -->
 
 **Do not enumerate the formats in the declarativeNetRequest justification** - Chrome rejected this

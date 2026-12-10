@@ -127,17 +127,16 @@ func userHome() string {
 
 // Redact removes from s everything that must not reach the author: credentials outright, the
 // user's own folder layout reduced to the variables that stand for it, and the names and titles
-// of their documents (DIAGNOSTIC-REPORT 8 B). Document names go first, while the paths they sit
-// in still start at a drive.
+// of their documents (DIAGNOSTIC-REPORT 8 B). Path collapse and credential rules run first so a
+// document or folder named after a profile directory or secret field key cannot defeat them.
 func Redact(s string) string {
-	s = hideDocumentNames(s)
 	for _, r := range pathRedactions() {
 		s = r.re.ReplaceAllString(s, r.with)
 	}
 	for _, r := range redactions {
 		s = r.re.ReplaceAllString(s, r.with)
 	}
-	return s
+	return hideDocumentNames(s)
 }
 
 // RedactBytes is Redact for file content.

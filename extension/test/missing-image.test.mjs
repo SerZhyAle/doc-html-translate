@@ -97,3 +97,20 @@ test("the installed listener ignores errors that are not a picture's", () => {
   assert.equal(div.querySelector(".missing-img"), null);
   assert.ok(div.querySelector("script") && div.querySelector("span"));
 });
+
+test("OCR overlay images are never replaced so plate geometry holds", () => {
+  const host = el(
+    `<div><div class="ocr-overlay"><img class="ocr-overlay-img" src="gone.png" alt="Plate"><img id="nested" src="gone2.png" alt="Nested"></div><img id="marked" class="ocr-overlay-img" src="gone3.png" alt="Marked"></div>`,
+    "div",
+  );
+  let handler;
+  installMissingImageFallback({ addEventListener: (_type, fn) => { handler = fn; } });
+
+  for (const img of host.querySelectorAll("img")) {
+    handler({ target: img });
+    assert.equal(showMissingImage(img), null);
+    assert.equal(missingImageFor(img), null);
+  }
+  assert.equal(host.querySelectorAll("img").length, 3);
+  assert.equal(host.querySelector(".missing-img"), null);
+});

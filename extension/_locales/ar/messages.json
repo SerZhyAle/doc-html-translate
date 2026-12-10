@@ -95,6 +95,7 @@
     "message": "جارٍ التنزيل",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"أعد تنزيل {1} من إعدادات لغات التعرّف على النص في الإضافة.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "مثبت",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "يسمح للمستندات بتحميل الصور من الإنترنت.\n\nمعطّل: تُحظر الصور التي يشير إليها المستند على الإنترنت، فلا يعرف أحد أنك فتحته؛ ويعرض العارض تحميلها لمستند واحد. مفعّل: تُحمَّل لكل مستند، وترى خوادمها عنوانك ووقت الطلب."},
   "aboutNotices": {"message": "إشعارات الجهات الخارجية"},
   "optUpdatesNote": {"message": "تصل التحديثات عبر متجر إضافات المتصفح؛ ولا تتحقق الإضافة منها بنفسها أبدًا:"},
-  "btnSaveDiag": {"message": "احفظ معلومات التشخيص في ملف"},
-  "optDiagSaved": {"message": "تم تنزيل ملف التشخيص."},
   "optResIntro": {"message": "ما تحمله الإضافة في داخلها وما لا تجلبه إلا عند طلبك. لا يُثبَّت شيء آخر ولا يُتَّصل بأي جهة أخرى."},
   "resPdfjs": {"message": "يفتح ملفات PDF"},
   "resOcrData": {"message": "بيانات التعرّف لكل لغة: الإنجليزية مدمجة وتُنزَّل بقية اللغات عند طلبك"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "ملفات سرية مشفّرة - يستطيع تطبيق هذا المنتج لنظام Windows قراءتها"},
   "optSettingsImportConfirm": {"message": "هل تريد استبدال إعداداتك الحالية بالإعدادات الموجودة في {1}؟ سيتغيّر: {2}."},
   "popupSiteNoSite": {"message": "هذا التبويب ليس موقعًا إلكترونيًا، فلا يوجد موقع لتبديله."},
-  "popupSiteNeedsReflow": {"message": "فعّل «{1}» أعلاه أولًا؛ بعدها يضبط هذا المفتاح الإعداد لهذا الموقع."}
+  "popupSiteNeedsReflow": {"message": "فعّل «{1}» أعلاه أولًا؛ بعدها يضبط هذا المفتاح الإعداد لهذا الموقع."},
+  "reportPrivacy": {"message": "يحتوي الملف على إعدادات التطبيق وملخص آخر تحويل. راجعه قبل المشاركة."},
+  "reportPreview": {"message": "معاينة التقرير"},
+  "reportDownload": {"message": "تنزيل ZIP"},
+  "reportShare": {"message": "مشاركة الملف"},
+  "reportBuildFailed": {"message": "تعذّر إعداد التقرير. حاول مجددًا."},
+  "reportShareFailed": {"message": "المشاركة غير متاحة. نزّل الملف وأرفقه برسالتك."},
+  "optDiagSaved": {"message": "نُزّل التقرير. أرفق ملف ZIP برسالتك."},
+  "btnSaveDiag": {"message": "مراجعة التشخيص"},
+  "reportFileFacts": {"message": "{1} ({2} بايت)"},
+  "reportCancel": {"message": "إلغاء"}
 }

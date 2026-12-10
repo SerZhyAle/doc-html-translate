@@ -50,18 +50,38 @@ function restorePageScroll(id) {
   pane.scrollTop = Math.max(0, pane.scrollTop + (kid.getBoundingClientRect().top - pane.getBoundingClientRect().top) + a.off);
 }
 
+function commitNavPatch() {
+  const patch = { page: current };
+  // Every page's anchor, not only the visible one's: leaving a page updates its anchor in memory a moment
+  // before this write, and a page the reader left a second ago must still reopen where it was.
+  if (saveScroll) patch.scroll = Object.fromEntries(OPTIONS_PAGES.map((p) => [p, anchors[p] || null]));
+  saveScroll = false;
+  setUiState(patch).catch(() => { /* memory only: navigation still works */ });
+}
+
 // The memory is written a moment after the last click, so a quick run through the rail is one write.
 function remember(scroll) {
   saveScroll = saveScroll || scroll;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const patch = { page: current };
-    // Every page's anchor, not only the visible one's: leaving a page updates its anchor in memory a moment
-    // before this write, and a page the reader left a second ago must still reopen where it was.
-    if (saveScroll) patch.scroll = Object.fromEntries(OPTIONS_PAGES.map((p) => [p, anchors[p] || null]));
-    saveScroll = false;
-    setUiState(patch).catch(() => { /* memory only: navigation still works */ });
+    saveTimer = 0;
+    commitNavPatch();
   }, SAVE_DELAY_MS);
+}
+
+// flushNavState commits any debounced page/scroll save onto the options-store queue right away so a
+// pending timer cannot fire later and overwrite an imported or reset uiState.
+export function flushNavState() {
+  if (scrollTimer) {
+    clearTimeout(scrollTimer);
+    scrollTimer = 0;
+    anchors[current] = pageAnchor(current);
+    saveScroll = true;
+  }
+  if (!saveTimer && !saveScroll) return;
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  commitNavPatch();
 }
 
 export function currentPage() { return current; }
@@ -106,6 +126,7 @@ function closeDrawer(refocus) {
   if (refocus !== false) el("btnPages").focus();
 }
 
+let scrollTimer = 0;
 // initNav wires the rail and restores the remembered page. `show` is called with the page id after every
 // switch (the About page uses it to stay out of the way until it is first opened).
 export async function initNav(show) {
@@ -136,11 +157,11 @@ export async function initNav(show) {
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && el("rail").classList.contains("open")) closeDrawer();
   });
-  let scrollTimer = 0;
   el("pane").addEventListener("scroll", () => {
     if (restoring) return;
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
+      scrollTimer = 0;
       anchors[current] = pageAnchor(current);
       remember(true);
     }, 400);

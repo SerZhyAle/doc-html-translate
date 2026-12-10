@@ -2,50 +2,148 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"doc-html-translate/internal/report"
 )
 
-// handleReport packs the recent run logs, an environment summary and the last saved settings
-// into one archive and answers where it landed. Nothing is sent: the archive is a file on the
-// user's disk, and the page hands it to the user's own mail program from there.
-//
-//	POST → {"ok":true,"path":"..","dropped":N,"bytes":N} | {"ok":false,"error":".."}
+// Only archives awaiting review in this launcher can be handed off or discarded.
+var pendingReports sync.Map
+
 func handleReport(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	// A settings blob that cannot be read costs the report one section, not the report.
-	settings, _ := os.ReadFile(settingsPath())
+	settings, settingsErr := os.ReadFile(settingsPath())
+	if settingsErr != nil {
+		settings = nil
+	}
+	var review report.ArchiveReview
 
 	path, dropped, err := report.Build(report.BuildOptions{
 		AppVersion:   Version,
 		Packaged:     isPackaged(),
 		SettingsJSON: settings,
 		At:           time.Now(),
+		Review:       &review,
 	})
 	if err != nil {
 		logFailure("build report", err)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	var size int64
-	if info, statErr := os.Stat(path); statErr == nil {
-		size = info.Size()
+	info, err := os.Stat(path)
+	if err != nil || r.Context().Err() != nil {
+		discardReport(path)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false})
+		return
 	}
+	if settingsErr != nil && !errors.Is(settingsErr, os.ErrNotExist) {
+		review.Entries = append(review.Entries, report.ReviewEntry{Name: "settings.json", Status: "unreadable"})
+	}
+	pendingReports.Store(path, struct{}{})
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"ok":      true,
 		"path":    path,
+		"name":    filepath.Base(path),
 		"dropped": dropped,
-		"bytes":   size,
+		"bytes":   info.Size(),
+		"entries": review.Entries,
+		"canMail": info.Size() <= report.MaxArchiveBytes,
 	})
+}
+
+func discardReport(path string) bool {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		logFailure("discard pending report", err)
+		return false
+	}
+	return true
+}
+
+func discardPendingReports() {
+	pendingReports.Range(func(key, _ any) bool {
+		if _, ok := pendingReports.LoadAndDelete(key); ok {
+			discardReport(key.(string))
+		}
+		return true
+	})
+}
+
+func handleReportReview(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Path   string
+		Action string
+		Body   string
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if req.Action != "cancel" && req.Action != "save" && req.Action != "mail" {
+		http.Error(w, "bad report action", http.StatusBadRequest)
+		return
+	}
+	if _, ok := pendingReports.LoadAndDelete(req.Path); !ok {
+		http.Error(w, "no pending report", http.StatusNotFound)
+		return
+	}
+	path := req.Path
+	result := "saved"
+	switch req.Action {
+	case "cancel":
+		result = "cancelled"
+		if !discardReport(path) {
+			result = "cleanupFailed"
+		}
+	case "save":
+		_ = revealInExplorer(path)
+	case "mail":
+		info, err := os.Stat(path)
+		if err != nil {
+			result = "missing"
+		} else if info.Size() > report.MaxArchiveBytes {
+			_ = revealInExplorer(path)
+		} else {
+			result = handoffReport(path, "doc-html-translate "+Version+" - log report", req.Body)
+		}
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"result": result})
+}
+
+func handoffReport(path, subject, body string) string {
+	switch composeReportMail(path, authorEmail, subject, body) {
+	case mailCompleted:
+		return "completed"
+	case mailCancelled:
+		if !discardReport(path) {
+			return "cleanupFailed"
+		}
+		return "cancelled"
+	}
+	copied := copyReportFile(path)
+	_ = revealInExplorer(path)
+	if mailHandlerRegistered() {
+		params := url.Values{"subject": {subject}, "body": {body}}
+		mailto := (&url.URL{Scheme: "mailto", Opaque: authorEmail, RawQuery: strings.ReplaceAll(params.Encode(), "+", "%20")}).String()
+		if openTarget(mailto) == nil {
+			if copied {
+				return "attach"
+			}
+			return "attachFromFolder"
+		}
+	}
+	return "saved"
 }
 
 // revealInExplorer selects a file in a new Explorer window. Indirected so the containment

@@ -101,6 +101,9 @@ ul.hosts li.none { color: var(--text-muted); }
 .about-links a { text-decoration: none; }
 .about-links a:hover, .res-table a:hover, .rel-table a:hover { text-decoration: underline; }
 .about-links .label { color: var(--text-muted); font-size: var(--fs-note); }
+#diag-review form { display: grid; gap: var(--gap); }
+#diag-preview { margin: 0; max-block-size: 30dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+#diag-review-status:empty { display: none; }
 .about-links a, .res-table a, .rel-table a { min-height: var(--tgt); display: inline-flex; align-items: center; gap: calc(4px * var(--s)); }
 .res-table, .rel-table { display: grid; gap: calc(4px * var(--s)) var(--gap-group); font-size: var(--fs-note); align-items: center; }
 .res-table { grid-template-columns: max-content minmax(0, 1fr) max-content; }

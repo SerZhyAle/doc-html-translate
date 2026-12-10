@@ -12,6 +12,7 @@
 
 import { DEFAULT_OPTIONS } from "./defaults.js";
 import { uiLang } from "./i18n.js";
+import { strToU8, zipSync } from "../vendor/fflate.js";
 
 const KEY = "lastRun";
 
@@ -127,4 +128,11 @@ export async function reportEnvelope(manifestVersion, options) {
     report,
   };
   return JSON.stringify(envelope, null, 2) + "\n";
+}
+export const DIAGNOSTIC_ENTRY = "doc-html-translate-diagnostics.json";
+
+export function diagnosticArchive(text, now = new Date()) {
+  const timestamp = now.toISOString().slice(0, 19).replaceAll("-", "").replaceAll(":", "").replace("T", "-");
+  return new File([zipSync({ [DIAGNOSTIC_ENTRY]: strToU8(text) })],
+    `doc-html-translate-logs-${timestamp}.zip`, { type: "application/zip" });
 }

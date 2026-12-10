@@ -83,6 +83,7 @@ func startFirstInstance(lock commands.InstanceLock, files []string, onReady func
 	}
 	uiState.version = Version
 	uiState.setInitialFiles(files)
+	defer discardPendingReports()
 
 	// A plain copy a killed or crashed conversion left behind must not outlive it.
 	fdsec.SweepStale()
@@ -100,25 +101,33 @@ func startFirstInstance(lock commands.InstanceLock, files []string, onReady func
 		}
 	}
 
+	srvCtx, srvCancel := context.WithCancel(context.Background())
+	defer srvCancel()
+
 	srv := &http.Server{Handler: newAPIGuard(newMux(), addr, uiToken)}
 	uiState.onQuit = func() {
+		srvCancel()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_ = srv.Shutdown(ctx)
 		cancel()
+	}
+
+	if !noWindow {
+		uiState.markWindowOpening()
 	}
 
 	if lock != nil && !noWindow {
 		if m, merr := commands.Load(); merr == nil {
 			lang := i18n.Resolve("", "", syslocale.Lang())
 			if ps, perr := commands.StartPipeServer("", func(line []byte) ([]byte, func()) {
-				return commands.HandlePipeRequest(context.Background(), m, uiState, lang, line)
+				return commands.HandlePipeRequest(srvCtx, m, uiState, lang, line)
 			}, lang); perr == nil {
 				defer ps.Close()
 			}
 		}
 	}
 
-	go watchHeartbeat(srv)
+	go watchHeartbeat(srv, srvCancel)
 	// DOCHT_GUI_NO_WINDOW serves and opens nothing: the help screenshot generator and UI-automation runs
 	// drive their own browser against this server (tools/helpgen, ticket 118). A user never sets it.
 	if !noWindow {
@@ -179,6 +188,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/api/ocr-download", jsonPost(handleOCRDownload))
 	mux.HandleFunc("/api/report-reveal", jsonPost(handleReportReveal))
 	mux.HandleFunc("/api/report-open", jsonPost(handleReportOpen))
+	mux.HandleFunc("/api/report-review", jsonPost(handleReportReview))
 	return mux
 }
 

@@ -272,3 +272,73 @@ func TestRedactCatalogVectorFileIfAvailable(t *testing.T) {
 		t.Errorf("matched %d/%d vectors", matched, total)
 	}
 }
+
+func TestRedactKeywordNamedDocumentPreservesSecretsTitlesAndProfiles(t *testing.T) {
+	forgetHidden(t)
+	home := filepath.Join(t.TempDir(), "secret")
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("HOME", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+
+	for _, name := range []string{
+		"title", "password", "secret", "token", "key", "pass", "apikey", "auth", "sig", "Bearer", "googleKey",
+		"redacted", "document",
+	} {
+		HideDocument(filepath.Join(`D:\Books`, name+".epub"))
+	}
+	HideFolder(filepath.Join(`D:\Out`, "secret"))
+
+	in := strings.Join([]string{
+		filepath.Join(home, "AppData", "Local", "doc-html-translate", "logs", "run.log"),
+		filepath.Join(home, "secret.epub"),
+		`  Title: Top Secret Manuscript`,
+		`{"googleKey":"AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r","password":"mysecret","input":"password.epub"}`,
+		`https://example.test/doc?token=tok123&amp;apikey=ak456&sig=sg789&auth=au000&pass=pw111`,
+		`Host=nas;Password=Hq7-pL2x;key=k999;Authorization: Bearer bearerTok12345`,
+		`  Skipped title: it points outside the source folder`,
+		`  WARNING: OCR failed on password`,
+	}, "\n")
+
+	got := Redact(in)
+
+	for _, leak := range []string{
+		home,
+		"Top Secret Manuscript",
+		"AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r",
+		"mysecret",
+		"tok123",
+		"ak456",
+		"sg789",
+		"au000",
+		"pw111",
+		"Hq7-pL2x",
+		"k999",
+		"bearerTok12345",
+	} {
+		if strings.Contains(got, leak) {
+			t.Errorf("leak %q survived redaction:\n%s", leak, got)
+		}
+	}
+	for _, want := range []string{
+		`%LOCALAPPDATA%\doc-html-translate\logs\run.log`,
+		`%USERPROFILE%\<document>.epub`,
+		`  Title: <document title>`,
+		`"googleKey":"[REDACTED]"`,
+		`"password":"[REDACTED]"`,
+		`"input":"<document>.epub"`,
+		`?token=[REDACTED]&amp;apikey=[REDACTED]&sig=[REDACTED]&auth=[REDACTED]&pass=[REDACTED]`,
+		`Password=[REDACTED];key=[REDACTED]`,
+		`  Skipped <document>: it points outside the source folder`,
+		`  WARNING: OCR failed on <document>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing expected %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "[<document>]") || strings.Contains(got, "<<document>>") {
+		t.Errorf("placeholder was corrupted in:\n%s", got)
+	}
+	if twice := Redact(got); twice != got {
+		t.Errorf("second Redact pass changed output:\n first:  %s\n second: %s", got, twice)
+	}
+}

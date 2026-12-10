@@ -2,14 +2,14 @@
 // the running version, the links, the resource index, the related projects and the diagnostics.
 //
 // Everything here is drawn from product-inventory.js and the manifest. Opening the page requests nothing,
-// and the diagnostics leave the page only when the reader presses a button: the clipboard summary is a
-// local write, the file is a local download. No document text is ever in either (diagnostics.js).
+// and the diagnostics leave the page only when the reader copies, shares or downloads them.
+// The reviewed archive and clipboard summary share the same envelope (diagnostics.js).
 
 import { AUTHOR, LINKS, UPDATE_SOURCES, RESOURCES, RELATED, guideHref } from "./product-inventory.js";
-import { reportEnvelope } from "./diagnostics.js";
+import { diagnosticArchive, DIAGNOSTIC_ENTRY, reportEnvelope } from "./diagnostics.js";
 import { glyph } from "./glyphs.js";
 import { getOptions } from "./options-store.js";
-import { saveTextFile } from "./save-file.js";
+import { saveBlobFile } from "./save-file.js";
 import { t, uiLang } from "./i18n.js";
 
 const el = (id) => document.getElementById(id);
@@ -96,8 +96,6 @@ async function summary() {
   return reportEnvelope(chrome.runtime.getManifest().version, await getOptions());
 }
 
-// initDiagnostics wires the two actions. Copy puts the summary on the clipboard - a write from the reader's own
-// click needs no permission. Save hands the same envelope over as a file for a mail attachment or a bug report.
 export function initDiagnostics() {
   el("copy-diag").addEventListener("click", async () => {
     const text = await summary();
@@ -120,10 +118,58 @@ export function initDiagnostics() {
     }
     setDiagStatus(ok ? msg("optCopied", "Copied") : "");
   });
-  el("save-diag").addEventListener("click", async () => {
+  const review = el("diag-review");
+  const reviewButton = el("save-diag");
+  const preview = el("diag-preview");
+  const share = el("diag-share");
+  const save = el("diag-download");
+  const status = el("diag-review-status");
+  let file;
+  reviewButton.addEventListener("click", async () => {
+    reviewButton.disabled = true;
     try {
-      saveTextFile("doc-html-translate-diagnostics.json", await summary(), "application/json;charset=utf-8");
-      setDiagStatus(msg("optDiagSaved", "Diagnostics file downloaded."));
-    } catch (error) { setDiagStatus(error.message); }
+      const text = await summary();
+      file = diagnosticArchive(text);
+      el("diag-facts").textContent = msg("reportFileFacts", "{1} ({2} bytes)", file.name, file.size);
+      el("diag-entry").textContent = DIAGNOSTIC_ENTRY;
+      preview.textContent = text;
+      share.hidden = typeof navigator.share !== "function" || !navigator.canShare?.({ files: [file] });
+      share.disabled = false;
+      save.disabled = false;
+      status.textContent = "";
+      setDiagStatus("");
+      review.showModal();
+    } catch {
+      preview.textContent = "";
+      file = undefined;
+      setDiagStatus(msg("reportBuildFailed", "Could not prepare diagnostics. Try again."));
+      reviewButton.disabled = false;
+    }
+  });
+  review.addEventListener("close", () => {
+    preview.textContent = "";
+    file = undefined;
+    reviewButton.disabled = false;
+  });
+  share.addEventListener("click", async () => {
+    share.disabled = true;
+    save.disabled = true;
+    try {
+      await navigator.share({ files: [file] });
+      if (review.open) review.close();
+    } catch (error) {
+      if (!review.open) return;
+      if (error.name !== "AbortError") {
+        share.hidden = true;
+        status.textContent = msg("reportShareFailed", "Sharing is unavailable. Download the file and attach it to your message.");
+      }
+      share.disabled = false;
+      save.disabled = false;
+    }
+  });
+  save.addEventListener("click", () => {
+    saveBlobFile(file.name, file);
+    review.close();
+    setDiagStatus(msg("optDiagSaved", "Diagnostics downloaded. Attach the ZIP to your message."));
   });
 }

@@ -32,6 +32,72 @@ func (f *front) mutexName() string {
 	return DefaultMutexName()
 }
 
+func notRunningResponse(reqID, lang string) Response {
+	return Response{
+		SchemaVersion: SchemaVersion,
+		RequestID:     reqID,
+		Status:        StatusRefused,
+		ExitCode:      ExitNotFound,
+		Reason:        ReasonNotRunning,
+		Message:       i18n.T(lang, msgNotRunning),
+	}
+}
+
+func elevationResponse(reqID, lang string) Response {
+	return Response{
+		SchemaVersion: SchemaVersion,
+		RequestID:     reqID,
+		Status:        StatusRefused,
+		ExitCode:      ExitPermission,
+		Reason:        ReasonElevation,
+		Message:       i18n.T(lang, msgElevationRefused),
+	}
+}
+
+func busyResponse(reqID, lang string) Response {
+	return Response{
+		SchemaVersion: SchemaVersion,
+		RequestID:     reqID,
+		Status:        StatusBusy,
+		ExitCode:      ExitNotFound,
+		Reason:        ReasonBusy,
+		Message:       i18n.T(lang, msgLauncherBusy),
+	}
+}
+
+func timeoutResponse(reqID, lang string) Response {
+	return Response{
+		SchemaVersion: SchemaVersion,
+		RequestID:     reqID,
+		Status:        StatusFailed,
+		ExitCode:      ExitNotProven,
+		Reason:        ReasonTimeout,
+		Message:       i18n.T(lang, msgTimeout),
+	}
+}
+
+func olderInstanceResponse(reqID, lang string) Response {
+	return Response{
+		SchemaVersion: SchemaVersion,
+		RequestID:     reqID,
+		Status:        StatusFailed,
+		ExitCode:      ExitNotProven,
+		Reason:        ReasonSchema,
+		Message:       i18n.T(lang, msgOlderInstance),
+	}
+}
+
+func errorResponse(reqID, lang string) Response {
+	return Response{
+		SchemaVersion: SchemaVersion,
+		RequestID:     reqID,
+		Status:        StatusFailed,
+		ExitCode:      ExitFailed,
+		Reason:        ReasonError,
+		Message:       i18n.T(lang, msgPipeFailed),
+	}
+}
+
 func (f *front) forward(cmd *Command, rawArgs []string, resultPath string, allowFg bool) Response {
 	cwd, _ := os.Getwd()
 	timeout := 10 * time.Second
@@ -49,6 +115,65 @@ func (f *front) forward(cmd *Command, rawArgs []string, resultPath string, allow
 		ResultPath:    resultPath,
 	}
 	return dialAndExchange(f.pipeName(), f.mutexName(), req, DeliveryBound, timeout, allowFg, f.lang())
+}
+
+// forwardOrColdStart implements the waiting client hand-off of APP-COMMANDS 0.4 item AC:
+// the invoked process never acquires the single-instance mutex. If a first instance is already running it
+// forwards directly; otherwise it starts the first instance as a separate detached process with no inherited
+// standard handles, waits for its pipe listener, forwards the request once, and exits with the answer inside
+// the verb's timeoutMs.
+func (f *front) forwardOrColdStart(cmd *Command, rawArgs []string, resultPath string, allowFg bool) Response {
+	cwd, _ := os.Getwd()
+	timeout := 10 * time.Second
+	if cmd != nil && cmd.TimeoutMs != nil && *cmd.TimeoutMs > 0 {
+		timeout = time.Duration(*cmd.TimeoutMs) * time.Millisecond
+	}
+	deadline := time.Now().Add(timeout)
+	req := Request{
+		SchemaVersion: SchemaVersion,
+		Command:       cmd.Name,
+		Args:          rawArgs,
+		WorkingDir:    cwd,
+		Origin:        "cli",
+		RequestID:     newRequestID(),
+		Wait:          "done",
+		ResultPath:    resultPath,
+	}
+	pipeName := f.pipeName()
+	mutexName := f.mutexName()
+	lang := f.lang()
+
+	exists, accessDenied := mutexExists(mutexName)
+	if exists || accessDenied {
+		rem := time.Until(deadline)
+		if rem <= 0 {
+			return timeoutResponse(req.RequestID, lang)
+		}
+		deliv := DeliveryBound
+		if rem < deliv {
+			deliv = rem
+		}
+		resp := dialAndExchange(pipeName, mutexName, req, deliv, rem, allowFg, lang)
+		if resp.Reason != ReasonNotRunning {
+			return resp
+		}
+		if time.Until(deadline) <= 0 {
+			return timeoutResponse(req.RequestID, lang)
+		}
+	}
+
+	spawn := defaultSpawnFirstInstance
+	if f.env.Launcher != nil && f.env.Launcher.SpawnFirstInstance != nil {
+		spawn = f.env.Launcher.SpawnFirstInstance
+	}
+	proc, err := spawn()
+	if err != nil {
+		return errorResponse(req.RequestID, lang)
+	}
+	if proc != nil {
+		defer proc.Close()
+	}
+	return dialColdAndExchange(pipeName, mutexName, req, deadline, allowFg, lang, proc)
 }
 
 func (f *front) emitForwardResponse(inv *Invocation, resp Response) int {
@@ -168,16 +293,7 @@ func (f *front) launcherShow(cmd *Command, inv *Invocation) int {
 			_ = f.emitLocalDone(inv, ShowData{Focused: true, Reopened: true}, msgShowDone)
 		})
 	}
-	lock, acquired, err := AcquireInstanceLock(f.mutexName())
-	if err != nil {
-		return f.fail(msgPipeFailed)
-	}
-	if acquired {
-		return f.env.Launcher.StartFirstInstance(lock, nil, func() {
-			_ = f.emitLocalDone(inv, ShowData{Focused: true, Reopened: true}, msgShowDone)
-		})
-	}
-	resp := f.forward(cmd, nil, resultPath, true)
+	resp := f.forwardOrColdStart(cmd, nil, resultPath, true)
 	return f.emitForwardResponse(inv, resp)
 }
 
@@ -200,20 +316,11 @@ func (f *front) launcherOpen(cmd *Command, inv *Invocation) int {
 			_ = f.emitLocalDone(inv, OpenData{Queued: len(unique), Reopened: true}, msgOpenDone, len(unique))
 		})
 	}
-	lock, acquired, err := AcquireInstanceLock(f.mutexName())
-	if err != nil {
-		return f.fail(msgPipeFailed)
-	}
-	if acquired {
-		return f.env.Launcher.StartFirstInstance(lock, unique, func() {
-			_ = f.emitLocalDone(inv, OpenData{Queued: len(unique), Reopened: true}, msgOpenDone, len(unique))
-		})
-	}
 	fwdArgs := make([]string, 0, len(unique)*2)
 	for _, p := range unique {
 		fwdArgs = append(fwdArgs, "--in", p)
 	}
-	resp := f.forward(cmd, fwdArgs, resultPath, true)
+	resp := f.forwardOrColdStart(cmd, fwdArgs, resultPath, true)
 	return f.emitForwardResponse(inv, resp)
 }
 
@@ -245,19 +352,17 @@ func (f *front) launcherDefaultOpen(args []string) (bool, int) {
 	if f.env.Launcher.BypassSingleInstance {
 		return false, 0
 	}
-	lock, acquired, err := AcquireInstanceLock(f.mutexName())
-	if err != nil {
-		return true, ExitFailed
-	}
-	if acquired {
-		return true, f.env.Launcher.StartFirstInstance(lock, unique, nil)
-	}
 	fwdArgs := make([]string, 0, len(unique)*2)
 	for _, p := range unique {
 		fwdArgs = append(fwdArgs, "--in", p)
 	}
 	openCmd := &Command{Name: "open"}
-	resp := f.forward(openCmd, fwdArgs, "", true)
+	if m, err := Load(); err == nil {
+		if c := m.Find("open"); c != nil {
+			openCmd = c
+		}
+	}
+	resp := f.forwardOrColdStart(openCmd, fwdArgs, "", true)
 	if resp.ExitCode != ExitDone {
 		_, stderr := f.streams()
 		fmt.Fprintf(stderr, "Error: %s\n", resp.Message)

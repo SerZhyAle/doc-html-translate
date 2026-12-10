@@ -6,9 +6,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { strFromU8, unzipSync } from "../vendor/fflate.js";
 
 const root = path.join(import.meta.dirname, "..");
 const LOCALES = ["en", "ru", "uk", "de", "it", "es", "fr", "pt", "ar", "hi", "bn", "ur", "zh_CN"];
+
+test("review ZIP contains the exact diagnostic envelope", async () => {
+  const { diagnosticArchive, DIAGNOSTIC_ENTRY, reportEnvelope } = await import("../src/diagnostics.js");
+  const envelope = await reportEnvelope("1.2.3", {});
+  const file = diagnosticArchive(envelope, new Date("2026-12-07T01:02:03Z"));
+  assert.equal(file.name, "doc-html-translate-logs-20261207-010203.zip");
+  assert.equal(file.type, "application/zip");
+  const entries = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  assert.deepEqual(Object.keys(entries), [DIAGNOSTIC_ENTRY]);
+  assert.equal(strFromU8(entries[DIAGNOSTIC_ENTRY]), envelope);
+});
 
 // diagnostics.js reads chrome.storage and navigator; stub both before importing it.
 const store = {};
@@ -65,7 +77,9 @@ test("recordRun keeps no document identity and truncates the error", async () =>
 test("the About block's keys exist in every locale", () => {
   for (const dir of LOCALES) {
     const messages = JSON.parse(fs.readFileSync(path.join(root, "_locales", dir, "messages.json"), "utf8"));
-    for (const key of ["optAbout", "btnCopyDiag", "optCopied", "diagHint"]) {
+    for (const key of ["optAbout", "btnCopyDiag", "optCopied", "diagHint", "btnSaveDiag", "reportFileFacts",
+      "reportPrivacy", "reportPreview", "reportCancel", "reportDownload", "reportShare",
+      "reportBuildFailed", "reportShareFailed", "optDiagSaved"]) {
       assert.ok(key in messages, `${dir}: missing key ${key}`);
       assert.ok(messages[key].message.trim() !== "", `${dir}: empty message for ${key}`);
     }

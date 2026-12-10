@@ -20,17 +20,23 @@ const (
 // documentExts are the formats a user converts, spelled the way a path ends. Image and HTML
 // outputs are left out on purpose: `images/img-012.png` and `index.html` are the app's own names
 // and the author needs them to read a failure.
-const documentExts = `epub|pdf|mobi|azw3|azw|fb2|rtf|txt|md|markdown|docx|doc|odt|cbz|cbr|cb7|cbt`
+const documentExts = `epub|pdf|mobi|azw3|azw|fb2|rtf|txt|md|markdown|docx|doc|odt|cbz|cbr|cb7|cbt|fd-sec`
 
 var (
-	// A path is a drive, UNC or %VARIABLE% root followed by folders; its last component is a
+	// A path is a drive, UNC or %VARIABLE% root followed by optional folders; its last component is a
 	// document file name when it ends in one of documentExts. Folders may hold spaces, so the
 	// folder part is lazy: the first folder prefix that leaves a component ending in a document
 	// extension is taken, and the scan resumes behind it for a second path on the same line.
-	// `<` and `>` are not component characters, so a name already replaced is not matched again.
-	pathedDocument = regexp.MustCompile(`(?i)((?:[A-Za-z]:[\\/]|\\\\|%[A-Za-z]+%[\\/])[^\r\n"<>|*?]*?[\\/])[^\\/\r\n"<>|*?]+?(\.(?:` + documentExts + `))\b`)
+	// '<' and '>' are not filename characters, so a replaced name is not matched again, while folder segments may already hold <document>.
+	pathedDocument = regexp.MustCompile(`(?i)((?:[A-Za-z]:[\\/]|\\\\|%[A-Za-z]+%[\\/])(?:(?:<document>|[^\r\n"<>|*?])*?[\\/])??)[^\\/\r\n"<>|*?]+?(\.(?:` + documentExts + `))\b`)
 	// Every format's extractor logs `  Title: <title>`; the title is the book's, not the app's.
 	titleLine = regexp.MustCompile(`(?m)^([ \t]*Title:[ \t]).*$`)
+	// Protected spans that hiddenNames.re must never rewrite: redaction/path placeholders,
+	// JSON object keys, and key=value / key: value field names.
+	placeholderSpan = regexp.MustCompile(`\[REDACTED\]|<document(?: title)?>|%USERPROFILE%|%LOCALAPPDATA%`)
+	jsonKeySpan     = regexp.MustCompile(`(?m)(?:^|[\n\r{,\[])[ \t]*("(?:[^"\\]|\\.)*")[ \t]*:`)
+	kvEqKeySpan     = regexp.MustCompile(`(?m)(?:^|[ \t?&;(\[{,])(["']?[A-Za-z0-9_.-]+["']?)[ \t]*=`)
+	kvColonKeySpan  = regexp.MustCompile(`(?m)(?:^[ \t]*|[;,({\[]\s*)(["']?[A-Za-z0-9_.-]+["']?)[ \t]*:`)
 )
 
 // hiddenNames is the set of names this process knows belong to the document it is converting:
@@ -97,13 +103,63 @@ func containsString(list []string, s string) bool {
 }
 
 // hideDocumentNames replaces document names and titles in s with placeholders.
+// Titles run first so a registered name such as "title" cannot mask a Title line; bare-name
+// matching skips redaction placeholders and JSON/KV field keys, and pathedDocument catches any
+// remaining paths (including files inside folders already replaced with <document>).
 func hideDocumentNames(s string) string {
+	s = titleLine.ReplaceAllString(s, "${1}"+titlePlaceholder)
 	hiddenNames.Lock()
 	re := hiddenNames.re
 	hiddenNames.Unlock()
 	if re != nil {
-		s = re.ReplaceAllString(s, documentPlaceholder)
+		s = replaceHiddenNames(s, re)
 	}
-	s = pathedDocument.ReplaceAllString(s, "${1}"+documentPlaceholder+"${2}")
-	return titleLine.ReplaceAllString(s, "${1}"+titlePlaceholder)
+	return pathedDocument.ReplaceAllString(s, "${1}"+documentPlaceholder+"${2}")
+}
+
+func replaceHiddenNames(s string, re *regexp.Regexp) string {
+	matches := re.FindAllStringIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	protected := protectedSpans(s)
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		if overlapsAny(m[0], m[1], protected) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.WriteString(documentPlaceholder)
+		last = m[1]
+	}
+	if last == 0 {
+		return s
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func protectedSpans(s string) [][2]int {
+	var spans [][2]int
+	for _, m := range placeholderSpan.FindAllStringIndex(s, -1) {
+		spans = append(spans, [2]int{m[0], m[1]})
+	}
+	for _, re := range []*regexp.Regexp{jsonKeySpan, kvEqKeySpan, kvColonKeySpan} {
+		for _, m := range re.FindAllStringSubmatchIndex(s, -1) {
+			if len(m) >= 4 && m[2] >= 0 {
+				spans = append(spans, [2]int{m[2], m[3]})
+			}
+		}
+	}
+	return spans
+}
+
+func overlapsAny(start, end int, spans [][2]int) bool {
+	for _, sp := range spans {
+		if start < sp[1] && end > sp[0] {
+			return true
+		}
+	}
+	return false
 }

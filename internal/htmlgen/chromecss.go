@@ -128,13 +128,14 @@ var chromeUICSS = `
   .dht-navbar[dir="rtl"] a.nav-version::after { transform: scaleX(-1); }
 
   /* Forced colours and more contrast: the reader's own palette is replaced by the system's, so what a
-     colour carried must survive in system colours - the selected face, the progress fill and the
-     markers drawn as masks (a mask is painted with the background colour). */
+     colour carried must survive in system colours - the selected face, the accent continue link, the
+     progress fill and the markers drawn as masks (a mask is painted with the background colour). */
   @media (forced-colors: active) {
-    .dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
+    .dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+    .dht-toolbar a.dht-continue { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     .dht-navbar a.disabled { color: GrayText; }
-    .dht-progress { background: Highlight; }
-    .dht-navbar a.nav-version::after { background-color: LinkText; }
+    .dht-progress { forced-color-adjust: none; background: Highlight; }
+    .dht-navbar a.nav-version::after { forced-color-adjust: none; background-color: LinkText; }
   }
   @media (prefers-contrast: more) {
     .dht-btn, .dht-navbar a.dht-nav-link, .dht-navbar a.disabled, .dht-toolbar a.dht-continue,

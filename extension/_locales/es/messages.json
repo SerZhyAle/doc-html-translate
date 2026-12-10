@@ -95,6 +95,7 @@
     "message": "Descargando",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"Vuelve a descargar {1} en la configuración de idiomas de OCR de la extensión.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "instalado",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "Permite que los documentos carguen imágenes de internet.\n\nDesactivado: las imágenes que un documento enlaza desde internet se bloquean, así que nadie sabe que lo abriste; el visor ofrece cargarlas para un solo documento. Activado: se cargan en todos los documentos y sus servidores ven tu dirección y la hora."},
   "aboutNotices": {"message": "Avisos de terceros"},
   "optUpdatesNote": {"message": "Las actualizaciones llegan por la tienda de extensiones de tu navegador; la extensión nunca las busca por sí sola:"},
-  "btnSaveDiag": {"message": "Guardar el diagnóstico en un archivo"},
-  "optDiagSaved": {"message": "Archivo de diagnóstico descargado."},
   "optResIntro": {"message": "Qué lleva la extensión dentro y qué descarga solo cuando lo pides. No se instala ni se contacta nada más."},
   "resPdfjs": {"message": "Abre archivos PDF"},
   "resOcrData": {"message": "Datos de reconocimiento por idioma: el inglés va incluido, los demás se descargan cuando lo pides"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "Archivos secretos cifrados - la aplicación de este producto para Windows puede leerlos"},
   "optSettingsImportConfirm": {"message": "¿Reemplazar tus ajustes actuales por los de {1}? Cambiará: {2}."},
   "popupSiteNoSite": {"message": "Esta pestaña no es un sitio web, así que no hay ningún sitio que activar."},
-  "popupSiteNeedsReflow": {"message": "Activa primero «{1}» arriba; luego este interruptor lo ajusta para este sitio."}
+  "popupSiteNeedsReflow": {"message": "Activa primero «{1}» arriba; luego este interruptor lo ajusta para este sitio."},
+  "reportPrivacy": {"message": "El archivo contiene los ajustes y un resumen de la última conversión. Revísalo antes de compartirlo."},
+  "reportPreview": {"message": "Vista previa del informe"},
+  "reportDownload": {"message": "Descargar ZIP"},
+  "reportShare": {"message": "Compartir archivo"},
+  "reportBuildFailed": {"message": "No se pudo preparar el diagnóstico. Vuelve a intentarlo."},
+  "reportShareFailed": {"message": "La opción de compartir no está disponible. Descarga el archivo y adjúntalo al mensaje."},
+  "optDiagSaved": {"message": "Diagnóstico descargado. Adjunta el ZIP al mensaje."},
+  "btnSaveDiag": {"message": "Revisar el diagnóstico"},
+  "reportFileFacts": {"message": "{1} ({2} bytes)"},
+  "reportCancel": {"message": "Cancelar"}
 }

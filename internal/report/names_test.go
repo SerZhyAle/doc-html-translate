@@ -26,6 +26,11 @@ func TestHideDocumentNamesInPaths(t *testing.T) {
 		{"doubled separators of JSON", `"D:\\Lib\\Dune.epub"`, `"D:\\Lib\\<document>.epub"`},
 		{"a file URL", `file:///C:/Lib/Dune%20Messiah.azw3`, `file:///C:/Lib/<document>.azw3`},
 		{"a variable root", `%USERPROFILE%\Books\Emma.cbz`, `%USERPROFILE%\Books\<document>.cbz`},
+		{"profile root file", `%USERPROFILE%\Emma.epub`, `%USERPROFILE%\<document>.epub`},
+		{"drive root file", `D:\Emma.epub`, `D:\<document>.epub`},
+		{"two paths first at drive root", `copy D:\Dune.pdf and D:\Out\Emma.fb2`, `copy D:\<document>.pdf and D:\Out\<document>.fb2`},
+		{"fd-sec container", `C:\Docs\My Diary.fd-sec`, `C:\Docs\<document>.fd-sec`},
+		{"fd-sec upper-case", `%USERPROFILE%\Secret.FD-SEC`, `%USERPROFILE%\<document>.FD-SEC`},
 		{"upper-case extension", `C:\In\SCAN.PDF`, `C:\In\<document>.PDF`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -110,5 +115,42 @@ func TestRedactNameHidingIsIdempotent(t *testing.T) {
 	}
 	if twice := Redact(once); twice != once {
 		t.Errorf("second pass changed the text:\n once %q\ntwice %q", once, twice)
+	}
+}
+
+func TestHideDocumentNamesProtectsKeysAndPlaceholders(t *testing.T) {
+	forgetHidden(t)
+	HideDocument(`D:\Lib\title.epub`)
+	HideDocument(`D:\Lib\password.epub`)
+	HideDocument(`D:\Lib\document.epub`)
+	HideDocument(`D:\Lib\redacted.epub`)
+
+	in := "  Title: Secret Book\n" +
+		`{"password":"[REDACTED]","file":"password.epub"}` + "\n" +
+		"token=[REDACTED]&password=[REDACTED]\n" +
+		"Opening D:\\Lib\\document.epub and redacted\n"
+	want := "  Title: <document title>\n" +
+		`{"password":"[REDACTED]","file":"<document>.epub"}` + "\n" +
+		"token=[REDACTED]&password=[REDACTED]\n" +
+		"Opening D:\\Lib\\<document>.epub and <document>\n"
+	if got := hideDocumentNames(in); got != want {
+		t.Errorf("hideDocumentNames mismatch:\n got:  %q\n want: %q", got, want)
+	}
+	if twice := hideDocumentNames(want); twice != want {
+		t.Errorf("hideDocumentNames not idempotent:\n once:  %q\n twice: %q", want, twice)
+	}
+}
+
+func TestHideDocumentPathedInsideHiddenFolder(t *testing.T) {
+	forgetHidden(t)
+	HideFolder(`D:\Books\Dune`)
+
+	in := `Opening D:\Books\Dune\AnotherBook.epub and %USERPROFILE%\Dune\Secret.fd-sec`
+	want := `Opening D:\Books\<document>\<document>.epub and %USERPROFILE%\<document>\<document>.fd-sec`
+	if got := hideDocumentNames(in); got != want {
+		t.Errorf("hideDocumentNames mismatch:\n got:  %q\n want: %q", got, want)
+	}
+	if twice := hideDocumentNames(want); twice != want {
+		t.Errorf("hideDocumentNames not idempotent:\n once:  %q\n twice: %q", want, twice)
 	}
 }

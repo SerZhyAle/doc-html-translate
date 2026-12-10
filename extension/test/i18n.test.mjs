@@ -75,7 +75,7 @@ test("every t()/msg() key used in the sources is defined", () => {
   const en = readLocale("en");
   const call = /\b(?:t|msg)\(\s*"([A-Za-z0-9_]+)"/g;
   let seen = 0;
-  for (const file of ["viewer.js", "options.js", "popup.js", "i18n.js", "ocr-lang-ui.js", "ocr.js",
+  for (const file of ["viewer.js", "options.js", "popup.js", "i18n.js", "ocr-lang.js", "ocr-lang-ui.js", "ocr.js",
     "options-about.js", "options-data.js", "ui-help.js", "ui-dialog.js"]) {
     const js = fs.readFileSync(path.join(srcDir, file), "utf8");
     for (const m of js.matchAll(call)) {

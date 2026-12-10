@@ -74,6 +74,44 @@ function harness() {
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+test('diagnostic review waits for a choice and never offers mail above the ceiling', async () => {
+    const calls = [];
+    const choice = deferred();
+    const button = {addEventListener() {}};
+    const archive = {style: {}, addEventListener() {}};
+    const elements = {btnSendLogs: button, btnOpenArchive: archive, grpSupport: {}, dlgReportStatus: {}};
+    let dialog;
+    const context = vm.createContext({
+        el: id => elements[id],
+        showPage() {},
+        setStatus() {},
+        serviceGone(error) { throw error; },
+        t: key => key,
+        window: {addEventListener() {}, removeEventListener() {}},
+        api: async (route, options) => {
+            calls.push([route, options.body && JSON.parse(options.body)]);
+            if (route === '/api/report') return {json: async () => ({
+                ok: true, path: 'report.zip', name: 'report.zip', bytes: 16000000,
+                entries: [{name:'logs/old.log', status:'omitted'}], canMail: false,
+            })};
+            return {ok:true, json:async () => ({result:'cancelled'})};
+        },
+        openDialog(options) { dialog = options; return choice.promise; },
+    });
+    vm.runInContext(section('// Diagnostic report review and handoff.', '// Deleting the logs'), context);
+    const task = vm.runInContext('sendLogs()', context);
+    await tick();
+    assert.deepEqual(calls, [['/api/report', undefined]]);
+    assert.match(dialog.message, /logs\/old\.log - reportEntry_omitted/);
+    assert.match(dialog.message, /reportTooLarge/);
+    assert.equal(Array.from(dialog.buttons, b => b.id).join(','), 'cancel,inspect,save');
+    choice.resolve('cancel');
+    await task;
+    assert.equal(calls[1][0], '/api/report-review');
+    assert.equal(calls[1][1].action, 'cancel');
+    assert.equal(button.disabled, false);
+});
+
 test('ending one parallel run leaves the other cost question unanswered', async () => {
     const h = harness();
     const a = h.start('A'), b = h.start('B');

@@ -95,6 +95,7 @@
     "message": "Wird geladen",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"Laden Sie {1} in den OCR-Spracheinstellungen der Erweiterung erneut herunter.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "installiert",
     "description": "Marks an OCR language as already installed."
@@ -833,8 +834,6 @@
   "helpOptRemote": {"message": "Erlaubt Dokumenten, Bilder aus dem Internet zu laden.\n\nAus: Bilder, die ein Dokument aus dem Internet verlinkt, werden blockiert, sodass niemand erfährt, dass Sie es geöffnet haben; der Viewer bietet an, sie für ein einzelnes Dokument zu laden. An: Sie werden für jedes Dokument geladen, und deren Server sehen Ihre Adresse und die Uhrzeit."},
   "aboutNotices": {"message": "Hinweise zu Drittanbieter-Komponenten"},
   "optUpdatesNote": {"message": "Updates kommen über den Erweiterungsshop Ihres Browsers; die Erweiterung prüft nie von selbst:"},
-  "btnSaveDiag": {"message": "Diagnose als Datei speichern"},
-  "optDiagSaved": {"message": "Diagnosedatei heruntergeladen."},
   "optResIntro": {"message": "Was die Erweiterung enthält und was sie nur auf Ihren Wunsch lädt. Sonst wird nichts installiert und nichts kontaktiert."},
   "resPdfjs": {"message": "Öffnet PDF-Dateien"},
   "resOcrData": {"message": "Erkennungsdaten je Sprache: Englisch ist eingebaut, die übrigen werden auf Wunsch geladen"},
@@ -846,5 +845,15 @@
   "relFiledo": {"message": "Verschlüsselte Geheimdateien - die Windows-App dieses Produkts kann sie lesen"},
   "optSettingsImportConfirm": {"message": "Aktuelle Einstellungen durch die aus {1} ersetzen? Das ändert: {2}."},
   "popupSiteNoSite": {"message": "Dieser Tab ist keine Website, also gibt es keine Website zum Umschalten."},
-  "popupSiteNeedsReflow": {"message": "Schalten Sie oben zuerst „{1}“ ein; dann gilt dieser Schalter für diese Website."}
+  "popupSiteNeedsReflow": {"message": "Schalten Sie oben zuerst „{1}“ ein; dann gilt dieser Schalter für diese Website."},
+  "reportPrivacy": {"message": "Die Datei enthält App-Einstellungen und eine Zusammenfassung der letzten Konvertierung. Prüfen Sie sie vor dem Teilen."},
+  "reportPreview": {"message": "Bericht ansehen"},
+  "reportDownload": {"message": "ZIP herunterladen"},
+  "reportShare": {"message": "Datei teilen"},
+  "reportBuildFailed": {"message": "Der Diagnosebericht konnte nicht erstellt werden. Versuchen Sie es erneut."},
+  "reportShareFailed": {"message": "Teilen ist nicht verfügbar. Laden Sie die Datei herunter und hängen Sie sie an Ihre Nachricht an."},
+  "optDiagSaved": {"message": "Diagnosebericht heruntergeladen. Hängen Sie die ZIP-Datei an Ihre Nachricht an."},
+  "btnSaveDiag": {"message": "Diagnosebericht prüfen"},
+  "reportFileFacts": {"message": "{1} ({2} Byte)"},
+  "reportCancel": {"message": "Abbrechen"}
 }

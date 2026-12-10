@@ -95,6 +95,7 @@
     "message": "正在下载",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"请在扩展程序的 OCR 语言设置中重新下载 {1}。","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "已安装",
     "description": "Marks an OCR language as already installed."
@@ -832,8 +833,6 @@
   "helpOptRemote": {"message": "允许文档从互联网加载图片。\n\n关闭：文档链接到互联网的图片会被阻止，因此没有人能得知你打开了它；查看器会提供为单个文档加载它们。开启：它们会为每个文档加载，其服务器能看到你的地址和时间。"},
   "aboutNotices": {"message": "第三方声明"},
   "optUpdatesNote": {"message": "更新通过浏览器的扩展商店送达；扩展本身从不自行检查更新："},
-  "btnSaveDiag": {"message": "将诊断信息保存为文件"},
-  "optDiagSaved": {"message": "诊断文件已下载。"},
   "optResIntro": {"message": "扩展自身包含的内容，以及仅在你要求时才获取的内容。除此之外不会安装或联系任何东西。"},
   "resPdfjs": {"message": "打开 PDF 文件"},
   "resOcrData": {"message": "各语言的识别数据：英语已内置，其他语言在你要求时下载"},
@@ -845,5 +844,15 @@
   "relFiledo": {"message": "加密的机密文件 - 本产品的 Windows 应用可以读取它们"},
   "optSettingsImportConfirm": {"message": "用 {1} 中的设置替换当前设置？将更改：{2}。"},
   "popupSiteNoSite": {"message": "此标签页不是网站，因此没有可切换的网站。"},
-  "popupSiteNeedsReflow": {"message": "请先开启上方的“{1}”；之后此开关会为本站设定它。"}
+  "popupSiteNeedsReflow": {"message": "请先开启上方的“{1}”；之后此开关会为本站设定它。"},
+  "reportPrivacy": {"message": "此文件包含应用设置和上次转换的摘要。请在分享前检查内容。"},
+  "reportPreview": {"message": "预览报告"},
+  "reportDownload": {"message": "下载 ZIP"},
+  "reportShare": {"message": "分享文件"},
+  "reportBuildFailed": {"message": "无法准备诊断报告。请重试。"},
+  "reportShareFailed": {"message": "无法分享。请下载文件并将其添加到邮件附件。"},
+  "optDiagSaved": {"message": "诊断报告已下载。请将 ZIP 添加到邮件附件。"},
+  "btnSaveDiag": {"message": "检查诊断报告"},
+  "reportFileFacts": {"message": "{1}（{2} 字节）"},
+  "reportCancel": {"message": "取消"}
 }

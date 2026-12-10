@@ -6,8 +6,7 @@ import { imageBlob, isJxl } from "./jxl.js";
 // built-in "Translate page" can translate them in place. Progress is reported via
 // onProgress({status, progress}) throughout.
 
-import Tesseract from "../vendor/tesseract/tesseract.esm.min.js";
-import { workerOptions } from "./ocr-lang.js";
+import { createRecognitionWorker } from "./ocr-lang.js";
 import {
   clusterLines, droppedLines, GATE_GREY_MERGE, GATE_SCREEN_MERGE, longestLetterRun, markRescueAdmission, medianOf, orderColumns, splitWideGaps, strictlyBetter, trimOutlierWords,
   OCR_MIN_LINE_CONF, OCR_RESCUE_LINE_CONF,
@@ -15,8 +14,6 @@ import {
 import { screenPitch, mergeScreenBlocks, coveredFraction, OCR_SCREEN_MERGE_MAX_OVERLAP, OCR_SCREEN_SIGMA_DIVISOR } from "./ocr-screen.js";
 import { conceal } from "./ocr-conceal.js";
 import { joinLineWords } from "./ocr-text.js";
-
-const { createWorker } = Tesseract;
 
 // ---- Shared worker (lazy, one per language) --------------------------------
 // A single worker recognizes one image at a time. It is created lazily and reused;
@@ -53,9 +50,7 @@ async function getWorker(lang) {
     workerPromise = null;
   }
   workerLang = lang;
-  const options = workerOptions(lang);
-  options.logger = (m) => { if (currentProgress) currentProgress(m); };
-  const started = createWorker(lang, 1, options).then(async (w) => {
+  const started = createRecognitionWorker(lang, (m) => currentProgress?.(m)).then(async (w) => {
     // Best-effort worker params (keep the worker if a call fails). Set PSM first and on its own so
     // silencing the logs below can never revert it.
     // - PSM 3 to match the desktop CLI (see OCR_PSM).

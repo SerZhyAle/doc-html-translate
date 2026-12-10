@@ -197,20 +197,27 @@ type logFile struct {
 // logFiles lists the store's regular files with their sizes. An entry that vanished between
 // the listing and the stat is simply gone - another process trimmed it.
 func logFiles() ([]logFile, error) {
+	files, _, err := listLogFiles()
+	return files, err
+}
+
+func listLogFiles() ([]logFile, []string, error) {
 	entries, err := os.ReadDir(LogsDir())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	files := make([]logFile, 0, len(entries))
+	var unreadable []string
 	for _, e := range entries {
 		if e.IsDir() {
 			continue
 		}
 		info, err := e.Info()
 		if err != nil {
+			unreadable = append(unreadable, e.Name())
 			continue
 		}
 		files = append(files, logFile{name: e.Name(), size: info.Size()})
 	}
-	return files, nil
+	return files, unreadable, nil
 }

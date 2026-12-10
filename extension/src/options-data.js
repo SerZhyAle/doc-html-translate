@@ -8,7 +8,7 @@
 import { DEFAULT_OPTIONS } from "./defaults.js";
 import { makeSettingsFile, validateSettingsFile, changedSettings } from "./settings-transfer.js";
 import { DEFAULT_UI_STATE } from "./ui-settings.js";
-import { getUiState } from "./options-store.js";
+import { getUiState, replaceUiState } from "./options-store.js";
 import { confirmDialog } from "./ui-dialog.js";
 import { saveTextFile } from "./save-file.js";
 import { t } from "./i18n.js";
@@ -32,37 +32,47 @@ async function currentSettings() {
 }
 
 // initSettingsTransfer binds the three buttons. `onApplied()` runs after storage holds new settings, so the
-// page can redraw in the new language, size and theme; `groups` is the group controller of ui-groups.js.
-export function initSettingsTransfer({ onApplied, groups }) {
+// page can redraw in the new language, size and theme; `groups` is the group controller of ui-groups.js,
+// and `flushNav` commits any debounced navigation state before a settings write replaces `uiState`.
+export function initSettingsTransfer({ onApplied, groups, flushNav = () => {} }) {
   const input = document.getElementById("import-file");
+  let busy = false;
 
   // Writes the settings of `file` (a validated settings file) over the stored ones. The remembered viewport
   // of each page is the device's and stays; the page and groups come from the file.
   async function store(file) {
-    const state = await getUiState();
-    await chrome.storage.local.set({
-      options: file.options,
-      uiLang: file.uiLang,
-      uiState: { ...state, page: file.ui.page, groups: file.ui.groups },
-    });
+    flushNav();
+    await replaceUiState(file.ui, { options: file.options, uiLang: file.uiLang });
     groups.apply(file.ui.groups);
     await onApplied();
   }
 
-  document.getElementById("export-settings").addEventListener("click", async () => {
+  async function runExclusive(action) {
+    if (busy) return;
+    busy = true;
     try {
-      const file = await currentSettings();
-      saveTextFile("doc-html-translate-settings.json", JSON.stringify(file, null, 2) + "\n", "application/json");
-      showStatus(msg("optSettingsExported", "Settings file downloaded."));
-    } catch (error) { showStatus(error.message, true); }
-  });
+      await action();
+    } catch (error) {
+      showStatus(error.message, true);
+    } finally {
+      busy = false;
+    }
+  }
 
-  document.getElementById("import-settings").addEventListener("click", () => input.click());
-  input.addEventListener("change", async () => {
+  document.getElementById("export-settings").addEventListener("click", () => runExclusive(async () => {
+    const file = await currentSettings();
+    saveTextFile("doc-html-translate-settings.json", JSON.stringify(file, null, 2) + "\n", "application/json");
+    showStatus(msg("optSettingsExported", "Settings file downloaded."));
+  }));
+
+  document.getElementById("import-settings").addEventListener("click", () => {
+    if (!busy) input.click();
+  });
+  input.addEventListener("change", () => {
     const picked = input.files?.[0];
     input.value = "";
     if (!picked) return;
-    try {
+    return runExclusive(async () => {
       if (picked.size > MAX_FILE_BYTES) throw new Error("Settings file is too large");
       let parsed;
       try { parsed = JSON.parse(await picked.text()); }
@@ -86,26 +96,24 @@ export function initSettingsTransfer({ onApplied, groups }) {
       if (!yes) return;
       await store(next);
       showStatus(msg("optSettingsImported", "Imported. Changed: {1}", list));
-    } catch (error) { showStatus(error.message, true); }
+    });
   });
 
-  document.getElementById("reset-settings").addEventListener("click", async () => {
-    try {
-      const reset = makeSettingsFile(DEFAULT_OPTIONS, "", DEFAULT_UI_STATE);
-      // Resetting settings that already are the defaults is an empty operation: no confirmation for it.
-      if (!meaningful(changedSettings(await currentSettings(), reset)).length) {
-        showStatus(msg("optSettingsResetDone", "Settings reset to defaults."));
-        return;
-      }
-      const yes = await confirmDialog({
-        message: msg("optSettingsResetConfirm", "Reset all extension settings to their defaults?"),
-        confirmLabel: msg("optSettingsReset", "Reset settings"),
-        confirmGlyph: "action.reset",
-        danger: true,
-      });
-      if (!yes) return;
-      await store(reset);
+  document.getElementById("reset-settings").addEventListener("click", () => runExclusive(async () => {
+    const reset = makeSettingsFile(DEFAULT_OPTIONS, "", DEFAULT_UI_STATE);
+    // Resetting settings that already are the defaults is an empty operation: no confirmation for it.
+    if (!meaningful(changedSettings(await currentSettings(), reset)).length) {
       showStatus(msg("optSettingsResetDone", "Settings reset to defaults."));
-    } catch (error) { showStatus(error.message, true); }
-  });
+      return;
+    }
+    const yes = await confirmDialog({
+      message: msg("optSettingsResetConfirm", "Reset all extension settings to their defaults?"),
+      confirmLabel: msg("optSettingsReset", "Reset settings"),
+      confirmGlyph: "action.reset",
+      danger: true,
+    });
+    if (!yes) return;
+    await store(reset);
+    showStatus(msg("optSettingsResetDone", "Settings reset to defaults."));
+  }));
 }

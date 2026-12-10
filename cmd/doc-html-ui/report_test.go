@@ -51,14 +51,33 @@ func TestHandleReportWritesArchive(t *testing.T) {
 		t.Fatalf("ok = %v, error = %v", got["ok"], got["error"])
 	}
 	path, _ := got["path"].(string)
-	if _, err := os.Stat(path); err != nil {
+	info, err := os.Stat(path)
+	if err != nil {
 		t.Fatalf("archive %q not written: %v", path, err)
 	}
-	if bytes, _ := got["bytes"].(float64); bytes <= 0 {
-		t.Errorf("bytes = %v, want the archive's size", got["bytes"])
+	if got["bytes"] != float64(info.Size()) || got["name"] != filepath.Base(path) || got["canMail"] != true {
+		t.Errorf("review = %v, want the actual archive name and size with mail enabled", got)
 	}
 	if _, ok := got["dropped"]; !ok {
 		t.Error("response carries no dropped count")
+	}
+	if entries, ok := got["entries"].([]any); !ok || len(entries) != 3 {
+		t.Errorf("entries = %v, want environment, summary and one log", got["entries"])
+	}
+
+	body := `{"path":` + jsonString(path) + `,"action":"cancel"}`
+	rec = httptest.NewRecorder()
+	handleReportReview(rec, httptest.NewRequest(http.MethodPost, "/api/report-review", strings.NewReader(body)))
+	if got := decodeResp(t, rec); got["result"] != "cancelled" {
+		t.Fatalf("cancel = %v", got)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("archive still exists after cancel: %v", err)
+	}
+	rec = httptest.NewRecorder()
+	handleReportReview(rec, httptest.NewRequest(http.MethodPost, "/api/report-review", strings.NewReader(body)))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("second cancel = %d, want 404", rec.Code)
 	}
 }
 

@@ -64,8 +64,11 @@ either site mode when automatic interception is enabled.
   it, with your cookies for that site, and hands it to your browser as a download. It happens only when
   you choose the command, and nothing is sent anywhere else.
 - **tessdata.projectnaptha.com, for extra OCR languages** - only when you click *Download* for a
-  language: its data file is fetched, as data and not code, from that public open-source host and cached
-  on your device. English ships inside the extension.
+  language. The host receives the language file name and standard connection metadata such as your IP
+  address. Your images and text stay on your device. English is built in. Other languages use the
+  browser's local cache for recognition.
+- **Diagnostics** - after review, *Share file* opens the browser's file chooser where supported.
+  *Download ZIP* keeps the archive locally for manual attachment.
 
 Nothing else leaves your browser: the extension has no server of its own. Translation is done by your
 browser's built-in feature, which you start yourself and which your browser vendor's privacy policy
@@ -92,10 +95,9 @@ governs.
 - **contextMenus** - adds the extension's right-click actions: *OCR & translate this image* on a picture,
   *OCR every image on this page* on a page, *Save media file for translation* on a page or its media, and
   *Convert with doc-html-translate* on a document link or page.
-- **storage** - used solely to remember, on this device, your settings (the viewer on or off, globally
-  and per site, reading preferences, the interface language, whether remote images may load), which OCR
-  languages you have downloaded, and the format, page count and last error of the most recent document
-  for *Copy diagnostics*.
+- **storage** - remembers your settings on this device (the viewer on or off, globally and per site,
+  reading preferences, the interface language, whether remote images may load) and the format, page count
+  and last error of the most recent document for *Copy diagnostics*.
 <!-- security-posture:end ext-permissions -->
 
 ## Children's privacy

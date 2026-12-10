@@ -29,5 +29,5 @@ main#ocr-mount { display: block; max-width: 1100px; margin: calc(16px * var(--s)
 .ocr-hint { padding: calc(24px * var(--s)); text-align: center; color: var(--text-muted); }
 .ocr-hint p { max-width: 62ch; margin: 0 auto var(--gap-group); line-height: 1.5; }
 @media (forced-colors: active) {
-  #progress-bar { background: Highlight; }
+  #progress-bar { forced-color-adjust: none; background: Highlight; }
 }

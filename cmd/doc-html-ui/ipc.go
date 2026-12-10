@@ -22,28 +22,33 @@ type openEventMsg struct {
 	Paths []string `json:"paths"`
 }
 
-type instanceState struct {
-	version     string
-	mu          sync.Mutex
-	initial     []string
-	initialSent bool
-	pendingOpen []string
-	subs        map[chan openEventMsg]struct{}
-	acks        map[string]chan int
-	seq         atomic.Int64
+const windowOpeningWindow = 10 * time.Second
 
-	windowOpen  func() bool
-	activeRuns  func() int
-	cancelRuns  func() int
-	isClosing   func() bool
-	setClosing  func()
-	openWindow  func()
-	raiseWindow func() (found, focused bool)
-	onQuit      func()
+type instanceState struct {
+	version        string
+	mu             sync.Mutex
+	initial        []string
+	initialSent    bool
+	pendingOpen    []string
+	subs           map[chan openEventMsg]struct{}
+	acks           map[string]chan int
+	seq            atomic.Int64
+	openingSince   time.Time
+	windowOpenedCh chan struct{}
+
+	windowOpen     func() bool
+	waitWindowOpen func(context.Context) bool
+	activeRuns     func() int
+	cancelRuns     func() int
+	isClosing      func() bool
+	setClosing     func()
+	openWindow     func()
+	raiseWindow    func() (found, focused bool)
+	onQuit         func()
 }
 
 func newDefaultInstanceState() *instanceState {
-	return &instanceState{
+	st := &instanceState{
 		version:     Version,
 		subs:        map[chan openEventMsg]struct{}{},
 		acks:        map[string]chan int{},
@@ -53,6 +58,63 @@ func newDefaultInstanceState() *instanceState {
 		isClosing:   isClosing,
 		setClosing:  setClosing,
 		raiseWindow: func() (bool, bool) { return raiseLauncherWindow() },
+	}
+	st.waitWindowOpen = st.waitForWindowOpen
+	return st
+}
+
+func (s *instanceState) markWindowOpening() {
+	s.mu.Lock()
+	s.markWindowOpeningLocked()
+	s.mu.Unlock()
+}
+
+func (s *instanceState) markWindowOpeningLocked() {
+	s.openingSince = time.Now()
+	if s.windowOpenedCh == nil {
+		s.windowOpenedCh = make(chan struct{})
+	}
+}
+
+func (s *instanceState) isWindowOpeningLocked() bool {
+	return !s.openingSince.IsZero() && time.Since(s.openingSince) < windowOpeningWindow
+}
+
+// notifyWindowOpen records that the browser app window has connected /api/alive, waking any
+// cold-start show/open request waiting for the window to appear (APP-COMMANDS 0.4 case C24).
+func (s *instanceState) notifyWindowOpen() {
+	s.mu.Lock()
+	s.openingSince = time.Time{}
+	if s.windowOpenedCh != nil {
+		close(s.windowOpenedCh)
+		s.windowOpenedCh = nil
+	}
+	s.mu.Unlock()
+}
+
+func (s *instanceState) waitForWindowOpen(ctx context.Context) bool {
+	if s.windowOpen() {
+		return true
+	}
+	s.mu.Lock()
+	if s.windowOpen() {
+		s.mu.Unlock()
+		return true
+	}
+	if s.windowOpenedCh == nil {
+		s.windowOpenedCh = make(chan struct{})
+	}
+	ch := s.windowOpenedCh
+	s.mu.Unlock()
+
+	select {
+	case <-ch:
+		return true
+	case <-ctx.Done():
+		s.mu.Lock()
+		s.openingSince = time.Time{}
+		s.mu.Unlock()
+		return false
 	}
 }
 
@@ -69,6 +131,7 @@ func (s *instanceState) setInitialFiles(paths []string) {
 func (s *instanceState) handleInitial(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
 	files := append([]string(nil), s.initial...)
+	s.initial = nil
 	s.initialSent = true
 	s.mu.Unlock()
 	first := ""
@@ -157,10 +220,10 @@ func (s *instanceState) handleEventsAck(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusOK)
 }
 
-func (s *instanceState) pushOpenPaths(ctx context.Context, paths []string) (queued int, reopened bool) {
+func (s *instanceState) pushOpenPaths(ctx context.Context, paths []string) (queued int, reopened bool, ok bool) {
 	unique := dedupLocalPaths(paths)
 	if len(unique) == 0 {
-		return 0, false
+		return 0, false, true
 	}
 	s.mu.Lock()
 	if len(s.subs) == 0 {
@@ -170,32 +233,42 @@ func (s *instanceState) pushOpenPaths(ctx context.Context, paths []string) (queu
 		} else {
 			s.pendingOpen, added = appendUniquePaths(s.pendingOpen, unique)
 		}
-		needOpen := !s.windowOpen()
+		winOpen := s.windowOpen()
+		needOpen := !winOpen && !s.isWindowOpeningLocked()
+		if needOpen {
+			s.markWindowOpeningLocked()
+		}
 		openFn := s.openWindow
+		waitFn := s.waitWindowOpen
+		raiseFn := s.raiseWindow
 		s.mu.Unlock()
 		if needOpen && openFn != nil {
 			lastPing.Store(time.Now().Unix())
 			openFn()
-			reopened = true
+		} else if winOpen && raiseFn != nil {
+			_, _ = raiseFn()
 		}
-		return added, reopened
+		reopened = !winOpen
+		if reopened && waitFn != nil && !waitFn(ctx) {
+			return added, reopened, false
+		}
+		return added, reopened, true
 	}
 
 	id := fmt.Sprintf("ev-%d", s.seq.Add(1))
 	ack := make(chan int, 1)
 	s.acks[id] = ack
 	msg := openEventMsg{Type: "open", ID: id, Paths: unique}
+	delivered := 0
 	for ch := range s.subs {
 		select {
 		case ch <- msg:
+			delivered++
 		default:
 		}
 	}
 	raiseFn := s.raiseWindow
 	s.mu.Unlock()
-	if raiseFn != nil {
-		_, _ = raiseFn()
-	}
 
 	defer func() {
 		s.mu.Lock()
@@ -203,15 +276,23 @@ func (s *instanceState) pushOpenPaths(ctx context.Context, paths []string) (queu
 		s.mu.Unlock()
 	}()
 
+	if delivered == 0 {
+		return 0, false, false
+	}
+
+	if raiseFn != nil {
+		_, _ = raiseFn()
+	}
+
 	timer := time.NewTimer(400 * time.Millisecond)
 	defer timer.Stop()
 	select {
 	case n := <-ack:
-		return n, false
+		return n, false, true
 	case <-timer.C:
-		return len(unique), false
+		return 0, false, false
 	case <-ctx.Done():
-		return len(unique), false
+		return 0, false, false
 	}
 }
 
@@ -228,20 +309,38 @@ func (s *instanceState) Status(_ context.Context) (commands.StatusData, int, str
 	}, commands.ExitDone, "", commands.MsgStatusReady
 }
 
-func (s *instanceState) Show(_ context.Context) (commands.ShowData, int, string, string) {
+func (s *instanceState) Show(ctx context.Context) (commands.ShowData, int, string, string) {
 	if s.isClosing() {
 		return commands.ShowData{}, commands.ExitNotFound, commands.ReasonBusy, commands.MsgLauncherBusy
 	}
+	s.mu.Lock()
 	if s.windowOpen() {
-		found, focused := s.raiseWindow()
-		if found {
-			return commands.ShowData{Focused: focused, Reopened: false}, commands.ExitDone, "", commands.MsgShowDone
+		raiseFn := s.raiseWindow
+		s.mu.Unlock()
+		if raiseFn != nil {
+			found, focused := raiseFn()
+			if found {
+				return commands.ShowData{Focused: focused, Reopened: false}, commands.ExitDone, "", commands.MsgShowDone
+			}
 		}
 		return commands.ShowData{Focused: false, Reopened: false}, commands.ExitDone, "", commands.MsgShowDone
 	}
 	lastPing.Store(time.Now().Unix())
-	if s.openWindow != nil {
-		s.openWindow()
+	needOpen := !s.isWindowOpeningLocked()
+	if needOpen {
+		s.markWindowOpeningLocked()
+	}
+	openFn := s.openWindow
+	waitFn := s.waitWindowOpen
+	s.mu.Unlock()
+	if needOpen && openFn != nil {
+		openFn()
+	}
+	if waitFn != nil && !waitFn(ctx) {
+		if s.isClosing() {
+			return commands.ShowData{}, commands.ExitNotFound, commands.ReasonBusy, commands.MsgLauncherBusy
+		}
+		return commands.ShowData{}, commands.ExitNotProven, commands.ReasonTimeout, commands.MsgTimeout
 	}
 	return commands.ShowData{Focused: true, Reopened: true}, commands.ExitDone, "", commands.MsgShowDone
 }
@@ -262,7 +361,13 @@ func (s *instanceState) Open(ctx context.Context, paths []string) (commands.Open
 	if s.isClosing() {
 		return commands.OpenData{}, commands.ExitNotFound, commands.ReasonBusy, commands.MsgLauncherBusy
 	}
-	queued, reopened := s.pushOpenPaths(ctx, paths)
+	queued, reopened, ok := s.pushOpenPaths(ctx, paths)
+	if !ok {
+		if s.isClosing() {
+			return commands.OpenData{}, commands.ExitNotFound, commands.ReasonBusy, commands.MsgLauncherBusy
+		}
+		return commands.OpenData{}, commands.ExitNotProven, commands.ReasonTimeout, commands.MsgTimeout
+	}
 	return commands.OpenData{Queued: queued, Reopened: reopened}, commands.ExitDone, "", commands.MsgOpenDone
 }
 

@@ -23,41 +23,48 @@ function answer(value, glyphId, caption, className = "") {
   return btn;
 }
 
-// confirmDialog resolves true only for the acting answer. A second call while one is open returns the
-// open dialog's promise: a double click must not stack two questions about one action.
+// confirmDialog resolves true only for the acting answer. A second call while one is open resolves
+// false without opening a second dialog, so overlapping calls cannot stack or share one answer.
 export function confirmDialog({ title, message, confirmLabel, confirmGlyph, danger = false }) {
-  if (open) return open;
-  open = new Promise((resolve) => {
-    const invoker = document.activeElement;
-    const dlg = document.createElement("dialog");
-    dlg.className = "dlg";
-    dlg.setAttribute("aria-labelledby", "dlgTitle");
-    dlg.setAttribute("aria-describedby", "dlgMessage");
-    const form = document.createElement("form");
-    form.method = "dialog";
-    const heading = document.createElement("h2");
-    heading.id = "dlgTitle";
-    heading.textContent = title || t("dlgConfirmTitle", "Please confirm");
-    const body = document.createElement("p");
-    body.id = "dlgMessage";
-    body.textContent = message;
-    const actions = document.createElement("div");
-    actions.className = "dlg-actions";
-    const cancel = answer("no", "action.cancel", t("dlgCancel", "Cancel"));
-    const act = answer("yes", confirmGlyph, confirmLabel, danger ? "danger" : "");
-    actions.append(cancel, act);
-    form.append(heading, body, actions);
-    dlg.append(form);
-    dlg.addEventListener("close", () => {
-      const yes = dlg.returnValue === "yes";
-      dlg.remove();
-      open = null;
-      if (invoker && invoker.isConnected) invoker.focus();
-      resolve(yes);
-    }, { once: true });
+  if (open) return Promise.resolve(false);
+  let resolveDialog;
+  const pending = new Promise((resolve) => { resolveDialog = resolve; });
+  open = pending;
+  const invoker = document.activeElement;
+  const dlg = document.createElement("dialog");
+  dlg.className = "dlg";
+  dlg.setAttribute("aria-labelledby", "dlgTitle");
+  dlg.setAttribute("aria-describedby", "dlgMessage");
+  const form = document.createElement("form");
+  form.method = "dialog";
+  const heading = document.createElement("h2");
+  heading.id = "dlgTitle";
+  heading.textContent = title || t("dlgConfirmTitle", "Please confirm");
+  const body = document.createElement("p");
+  body.id = "dlgMessage";
+  body.textContent = message;
+  const actions = document.createElement("div");
+  actions.className = "dlg-actions";
+  const cancel = answer("no", "action.cancel", t("dlgCancel", "Cancel"));
+  const act = answer("yes", confirmGlyph, confirmLabel, danger ? "danger" : "");
+  actions.append(cancel, act);
+  form.append(heading, body, actions);
+  dlg.append(form);
+  dlg.addEventListener("close", () => {
+    const yes = dlg.returnValue === "yes";
+    dlg.remove();
+    open = null;
+    if (invoker && invoker.isConnected) invoker.focus();
+    resolveDialog(yes);
+  }, { once: true });
+  try {
     document.body.append(dlg);
     dlg.showModal();
     cancel.focus();
-  });
-  return open;
+  } catch (error) {
+    dlg.remove();
+    open = null;
+    return Promise.reject(error);
+  }
+  return pending;
 }

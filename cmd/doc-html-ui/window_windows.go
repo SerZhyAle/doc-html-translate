@@ -31,25 +31,7 @@ const (
 var raiseLauncherWindow = findAndRaiseLauncherWindow
 
 func findAndRaiseLauncherWindow() (found bool, focused bool) {
-	var target uintptr
-	cb := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
-		vis, _, _ := procIsWindowVisible.Call(hwnd)
-		if vis == 0 {
-			return 1
-		}
-		var buf [256]uint16
-		n, _, _ := procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
-		if n == 0 {
-			return 1
-		}
-		title := windows.UTF16ToString(buf[:n])
-		if title == appWindowPrefix || strings.HasPrefix(title, appWindowPrefix+" - ") {
-			target = hwnd
-			return 0
-		}
-		return 1
-	})
-	_, _, _ = procEnumWindows.Call(cb, 0)
+	target := launcherWindow()
 	if target == 0 {
 		return false, false
 	}
@@ -59,4 +41,29 @@ func findAndRaiseLauncherWindow() (found bool, focused bool) {
 	_, _, _ = procBringWindowToTop.Call(target)
 	r, _, _ := procSetForegroundWindow.Call(target)
 	return true, r != 0
+}
+
+func isLauncherWindow(hwnd uintptr) bool {
+	vis, _, _ := procIsWindowVisible.Call(hwnd)
+	if vis == 0 {
+		return false
+	}
+	var buf [256]uint16
+	n, _, _ := procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	title := windows.UTF16ToString(buf[:n])
+	return title == appWindowPrefix || strings.HasPrefix(title, appWindowPrefix+" - ")
+}
+
+var findLauncherWindow = syscall.NewCallback(func(hwnd uintptr, result *uintptr) uintptr {
+	if !isLauncherWindow(hwnd) {
+		return 1
+	}
+	*result = hwnd
+	return 0
+})
+
+func launcherWindow() uintptr {
+	var target uintptr
+	_, _, _ = procEnumWindows.Call(findLauncherWindow, uintptr(unsafe.Pointer(&target)))
+	return target
 }

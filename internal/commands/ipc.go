@@ -58,6 +58,7 @@ const (
 	MsgShowDone     = msgShowDone
 	MsgQuitDone     = msgQuitDone
 	MsgOpenDone     = msgOpenDone
+	MsgTimeout      = msgTimeout
 )
 
 // Request is the JSON Lines request of APP-COMMANDS rule 7.
@@ -114,6 +115,13 @@ type InstanceLock interface {
 	Release()
 }
 
+// SpawnedProcess observes a first-instance process started by the waiting client hand-off
+// (APP-COMMANDS 0.4 item AC). Close releases any OS handle and never terminates the process.
+type SpawnedProcess interface {
+	Exited() bool
+	Close()
+}
+
 // LauncherHooks connects commands.Front to the launcher executable (doc-html-ui.exe).
 type LauncherHooks struct {
 	// BypassSingleInstance skips the mutex and pipe steps (DOCHT_GUI_NO_WINDOW).
@@ -125,6 +133,10 @@ type LauncherHooks struct {
 	// StartFirstInstance runs the launcher when this process becomes the first instance.
 	// onReady, when non-nil, is called right after the HTTP server and pipe listener are up.
 	StartFirstInstance func(lock InstanceLock, initialFiles []string, onReady func()) int
+	// SpawnFirstInstance starts a detached first-instance process with no inherited standard handles
+	// for cold canonical calls (APP-COMMANDS 0.4 item AC). When nil, the current executable is started
+	// with no arguments (the "" legacy alias of show).
+	SpawnFirstInstance func() (SpawnedProcess, error)
 }
 
 // InstanceHandler executes forwarded launcher verbs inside the running first instance.
@@ -247,13 +259,20 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		}), nil
 	}
 
+	callCtx := ctx
+	var cancel context.CancelFunc
+	if cmd.TimeoutMs != nil && *cmd.TimeoutMs > 0 {
+		callCtx, cancel = context.WithTimeout(ctx, time.Duration(*cmd.TimeoutMs)*time.Millisecond)
+		defer cancel()
+	}
+
 	resp := Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     req.RequestID,
 	}
 	switch cmd.Name {
 	case "status":
-		d, code, reason, key := h.Status(ctx)
+		d, code, reason, key := h.Status(callCtx)
 		resp.ExitCode = code
 		resp.Reason = reason
 		resp.Status = statusForExit(code, reason)
@@ -262,7 +281,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 			resp.Data = encodeCompact(d)
 		}
 	case "show":
-		d, code, reason, key := h.Show(ctx)
+		d, code, reason, key := h.Show(callCtx)
 		resp.ExitCode = code
 		resp.Reason = reason
 		resp.Status = statusForExit(code, reason)
@@ -282,7 +301,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 				Message:       uerr.Message(lang),
 			}), nil
 		}
-		d, code, reason, key, hook := h.Quit(ctx, cancelRuns)
+		d, code, reason, key, hook := h.Quit(callCtx, cancelRuns)
 		afterSend = hook
 		resp.ExitCode = code
 		resp.Reason = reason
@@ -300,7 +319,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 			resp.Message = i18n.T(lang, msgNoSuchDocument)
 			break
 		}
-		d, code, reason, key := h.Open(ctx, paths)
+		d, code, reason, key := h.Open(callCtx, paths)
 		resp.ExitCode = code
 		resp.Reason = reason
 		resp.Status = statusForExit(code, reason)

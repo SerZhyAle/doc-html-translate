@@ -64,6 +64,13 @@
       "help": "run-failed"
     },
     {
+      "id": "dlg-report-review",
+      "name": "Review diagnostics",
+      "form": "inherit",
+      "parent": "settings",
+      "reason": "The About section explains the report contents, review, and handoff."
+    },
+    {
       "id": "dlg-confirm",
       "name": "Confirmation",
       "form": "none",

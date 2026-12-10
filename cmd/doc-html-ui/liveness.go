@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"os"
 	"sync/atomic"
 	"time"
 )
@@ -34,8 +33,9 @@ func setClosing()     { closing.Store(true) }
 const (
 	aliveGrace     = 90 * time.Second
 	aliveKeepalive = 20 * time.Second
-	watchdogTick   = 5 * time.Second
 )
+
+var watchdogTick = 5 * time.Second
 
 func handlePing(w http.ResponseWriter, _ *http.Request) {
 	lastPing.Store(time.Now().Unix())
@@ -46,6 +46,7 @@ func handlePing(w http.ResponseWriter, _ *http.Request) {
 // makes a dead peer show up as a failed write instead of a connection that looks open.
 func handleAlive(w http.ResponseWriter, r *http.Request) {
 	aliveStreams.Add(1)
+	uiState.notifyWindowOpen()
 	defer func() {
 		aliveStreams.Add(-1)
 		lastPing.Store(time.Now().Unix())
@@ -84,7 +85,7 @@ func shouldExit(now time.Time) bool {
 	return now.Unix()-lastPing.Load() > int64(aliveGrace/time.Second)
 }
 
-func watchHeartbeat(srv *http.Server) {
+func watchHeartbeat(srv *http.Server, onShutdown func()) {
 	lastPing.Store(time.Now().Unix())
 	for {
 		time.Sleep(watchdogTick)
@@ -96,9 +97,12 @@ func watchHeartbeat(srv *http.Server) {
 		}
 		setClosing()
 		cancelAllRuns()
+		if onShutdown != nil {
+			onShutdown()
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		_ = srv.Shutdown(ctx)
 		cancel()
-		os.Exit(0)
+		return
 	}
 }

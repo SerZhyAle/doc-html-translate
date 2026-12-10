@@ -148,7 +148,6 @@
       "declaredIn": "extension/manifest.json, permissions",
       "consumers": [
         "the settings: the viewer on or off, globally and per site; reading preferences; the interface language; whether remote images may load",
-        "the list of downloaded OCR languages",
         "the summary of the most recent document that Copy diagnostics reads"
       ],
       "evidence": [
@@ -164,12 +163,12 @@
         { "file": "extension/_locales/uk/messages.json", "contains": "\"Скопіювати діагностику\"" }
       ],
       "public": {
-        "en": "**storage** - used solely to remember, on this device, your settings (the viewer on or off, globally and per site, reading preferences, the interface language, whether remote images may load), which OCR languages you have downloaded, and the format, page count and last error of the most recent document for *Copy diagnostics*.",
-        "ru": "**storage** - используется исключительно для того, чтобы запоминать на этом устройстве ваши настройки (включён ли просмотрщик глобально и для отдельных сайтов, предпочтения чтения, язык интерфейса, можно ли загружать внешние изображения), то, какие языки OCR вы скачали, а также формат, число страниц и последнюю ошибку последнего документа для кнопки *Скопировать диагностику*.",
-        "uk": "**storage** - використовується виключно для того, щоб запам'ятовувати на цьому пристрої ваші налаштування (чи ввімкнено переглядач глобально й для окремих сайтів, уподобання читання, мову інтерфейсу, чи можна завантажувати зовнішні зображення), те, які мови OCR ви завантажили, а також формат, кількість сторінок і останню помилку останнього документа для кнопки *Скопіювати діагностику*."
+        "en": "**storage** - remembers your settings on this device (the viewer on or off, globally and per site, reading preferences, the interface language, whether remote images may load) and the format, page count and last error of the most recent document for *Copy diagnostics*.",
+        "ru": "**storage** - запоминает на этом устройстве ваши настройки (включён ли просмотрщик глобально и для отдельных сайтов, предпочтения чтения, язык интерфейса, можно ли загружать внешние изображения), а также формат, число страниц и последнюю ошибку последнего документа для кнопки *Скопировать диагностику*.",
+        "uk": "**storage** - запам'ятовує на цьому пристрої ваші налаштування (чи ввімкнено переглядач глобально й для окремих сайтів, уподобання читання, мову інтерфейсу, чи можна завантажувати зовнішні зображення), а також формат, кількість сторінок і останню помилку останнього документа для кнопки *Скопіювати діагностику*."
       },
       "storeLabel": "storage",
-      "storeJustification": "to remember the user's on/off choice, per-site exceptions, reading preferences (font, theme), interface language and remote-image setting, which OCR languages have been downloaded, and the format, page count and last error of the most recent document for the \"Copy diagnostics\" button. Nothing stored leaves the device."
+      "storeJustification": "to remember the user's on/off choice, per-site exceptions, reading preferences (font, theme), interface language and remote-image setting, and the format, page count and last error of the most recent document for the \"Copy diagnostics\" button. Nothing stored leaves the device."
     },
     {
       "id": "app-msix-runfulltrust",
@@ -448,9 +447,9 @@
         { "file": "cmd/doc-html-ui/i18n.js", "contains": "btnDownload: \"Завантажити\"" }
       ],
       "public": {
-        "en": "**GitHub, for extra OCR languages** - only when you download one (*Download* in the app, or `-ocr-download`): the language's data file is fetched from the Tesseract project's public `tessdata_fast` repository and checked against a pinned SHA-256 digest. The request names the language; nothing of yours is sent. English is built in.",
-        "ru": "**GitHub, для дополнительных языков OCR** - только когда вы скачиваете язык (*Скачать* в приложении или `-ocr-download`): файл данных языка загружается из открытого репозитория `tessdata_fast` проекта Tesseract и сверяется с закреплённым отпечатком SHA-256. Запрос называет только язык; ничего вашего не отправляется. Английский встроен.",
-        "uk": "**GitHub, для додаткових мов OCR** - лише коли ви завантажуєте мову (*Завантажити* в застосунку або `-ocr-download`): файл даних мови завантажується з відкритого репозиторію `tessdata_fast` проєкту Tesseract і звіряється із закріпленим відбитком SHA-256. Запит називає лише мову; нічого вашого не надсилається. Англійська вбудована."
+        "en": "**GitHub, for extra OCR languages** - only when you download one (*Download* in the app, or `-ocr-download`). The language file comes from the Tesseract project's public `tessdata_fast` repository and is checked against a pinned SHA-256 digest. The host receives the language file name and standard connection metadata such as your IP address. Your images and text stay on your device. English is built in.",
+        "ru": "**GitHub, для дополнительных языков OCR** - только когда вы скачиваете язык (*Скачать* в приложении или `-ocr-download`). Файл языка загружается из открытого репозитория `tessdata_fast` проекта Tesseract и сверяется с закреплённым отпечатком SHA-256. Хост получает имя файла языка и обычные данные соединения, например IP-адрес. Изображения и текст остаются на вашем устройстве. Английский встроен.",
+        "uk": "**GitHub, для додаткових мов OCR** - лише коли ви завантажуєте мову (*Завантажити* в застосунку або `-ocr-download`). Файл мови завантажується з відкритого репозиторію `tessdata_fast` проєкту Tesseract і звіряється із закріпленим відбитком SHA-256. Хост отримує назву файлу мови та звичайні дані з'єднання, наприклад IP-адресу. Зображення й текст залишаються на вашому пристрої. Англійська вбудована."
       }
     },
     {
@@ -480,13 +479,14 @@
       "id": "net-app-report-mail",
       "edition": "app",
       "kind": "hand-off",
-      "surface": "a mailto: link opened in the user's mail program, with the archive's path on the clipboard",
+      "surface": "a reviewed archive handed to a native mail composer or a registered mailto handler",
       "defaultOn": false,
-      "turnedOnBy": "Send logs to the author in the GUI; -report and the command report build on the command line only write the archive",
+      "turnedOnBy": "Open mail in the review dialog; command-line report builds only write the archive",
       "lifetime": "one action",
-      "leaves": "nothing by itself: the mail program shows an unsent message to the author; the redacted archive stays on disk until the user attaches it and presses Send",
+      "leaves": "the user decides whether the mail program sends the reviewed archive",
       "evidence": [
-        { "file": "cmd/doc-html-ui/ui.html", "contains": "location.href = 'mailto:'" },
+        { "file": "cmd/doc-html-ui/report.go", "contains": "mailHandlerRegistered()" },
+        { "file": "cmd/doc-html-ui/report_mail_windows.go", "contains": "MAPISendMailW" },
         { "file": "internal/report/redact.go", "contains": "LOCALAPPDATA" }
       ],
       "shownText": [
@@ -495,9 +495,27 @@
         { "file": "cmd/doc-html-ui/i18n.js", "contains": "btnSendLogs: \"Надіслати журнали авторові\"" }
       ],
       "public": {
-        "en": "**Your mail program** - only when you press *Send logs to the author*: the app opens an unsent message there and never sends anything itself (see below).",
-        "ru": "**Ваша почтовая программа** - только когда вы нажмёте *Отправить журналы автору*: приложение открывает в ней неотправленное письмо и само ничего не отправляет (см. ниже).",
-        "uk": "**Ваша поштова програма** - лише коли ви натиснете *Надіслати журнали авторові*: застосунок відкриває в ній ненадісланий лист і сам нічого не надсилає (див. нижче)."
+        "en": "**Your mail program** - opens a draft after you review the archive and choose *Open mail*. You decide whether to send it (see below).",
+        "ru": "**Ваша почтовая программа** - открывает черновик после проверки архива и нажатия кнопки *Открыть почту*. Вы решаете, отправлять ли письмо (см. ниже).",
+        "uk": "**Ваша поштова програма** - відкриває чернетку після перевірки архіву й натискання кнопки *Відкрити пошту*. Ви вирішуєте, чи надсилати лист (див. нижче)."
+      }
+    },
+    {
+      "id": "net-ext-report-share",
+      "edition": "extension",
+      "kind": "hand-off",
+      "surface": "Web Share with a reviewed diagnostic ZIP, or local download",
+      "defaultOn": false,
+      "turnedOnBy": "Share file after reviewing diagnostics in the extension options",
+      "lifetime": "one action",
+      "leaves": "the reviewed file only when the user chooses a share target; downloads remain local",
+      "evidence": [
+        { "file": "extension/src/options-about.js", "contains": "navigator.share({ files:" }
+      ],
+      "public": {
+        "en": "**Diagnostics** - after review, *Share file* opens the browser's file chooser where supported. *Download ZIP* keeps the archive locally for manual attachment.",
+        "ru": "**Диагностика** - после проверки кнопка *Поделиться файлом* открывает меню отправки, если браузер его поддерживает. Кнопка *Скачать ZIP* сохраняет архив для ручного вложения.",
+        "uk": "**Діагностика** - після перевірки кнопка *Поділитися файлом* відкриває меню поширення, якщо браузер його підтримує. Кнопка *Завантажити ZIP* зберігає архів для ручного вкладення."
       }
     },
     {
@@ -591,9 +609,9 @@
       "kind": "outbound",
       "surface": "HTTPS to tessdata.projectnaptha.com (tessdata_fast 4.0.0), through the bundled Tesseract engine",
       "defaultOn": false,
-      "turnedOnBy": "Download beside an OCR language in the options",
+      "turnedOnBy": "Download beside an OCR language in the popup or options",
       "lifetime": "one download, then cached in the browser's storage for reuse",
-      "leaves": "a request naming one language data file; no user content",
+      "leaves": "a request naming one language data file and ordinary connection metadata",
       "evidence": [
         { "file": "extension/src/ocr-lang.js", "contains": "https://tessdata.projectnaptha.com/4.0.0_fast" }
       ],
@@ -603,9 +621,9 @@
         { "file": "extension/_locales/uk/messages.json", "contains": "\"Завантажити\"" }
       ],
       "public": {
-        "en": "**tessdata.projectnaptha.com, for extra OCR languages** - only when you click *Download* for a language: its data file is fetched, as data and not code, from that public open-source host and cached on your device. English ships inside the extension.",
-        "ru": "**tessdata.projectnaptha.com, для дополнительных языков OCR** - только когда вы нажимаете *Скачать* для языка: его файл данных загружается - как данные, а не код - с этого открытого хоста и сохраняется на вашем устройстве. Английский входит в состав расширения.",
-        "uk": "**tessdata.projectnaptha.com, для додаткових мов OCR** - лише коли ви натискаєте *Завантажити* для мови: його файл даних завантажується - як дані, а не код - із цього відкритого хоста й зберігається на вашому пристрої. Англійська входить до складу розширення."
+        "en": "**tessdata.projectnaptha.com, for extra OCR languages** - only when you click *Download* for a language. The host receives the language file name and standard connection metadata such as your IP address. Your images and text stay on your device. English is built in. Other languages use the browser's local cache for recognition.",
+        "ru": "**tessdata.projectnaptha.com, для дополнительных языков OCR** - только когда вы нажимаете *Скачать* для языка. Хост получает имя файла языка и обычные данные соединения, например IP-адрес. Изображения и текст остаются на вашем устройстве. Английский встроен. Для распознавания на других языках используется локальный кеш браузера.",
+        "uk": "**tessdata.projectnaptha.com, для додаткових мов OCR** - лише коли ви натискаєте *Завантажити* для мови. Хост отримує назву файлу мови та звичайні дані з'єднання, наприклад IP-адресу. Зображення й текст залишаються на вашому пристрої. Англійська вбудована. Для розпізнавання іншими мовами використовується локальний кеш браузера."
       }
     },
     {
@@ -684,7 +702,7 @@
     "libraryLoads": {
       "roots": ["cmd/**/*.go", "internal/**/*.go"],
       "call": "\\b(?:NewLazyDLL|NewLazySystemDLL|LoadDLL|MustLoadDLL|LoadLibrary|LoadLibraryEx)\\(\\s*(\"([^\"]*)\")?",
-      "systemLibraries": ["kernel32.dll", "user32.dll", "shell32.dll"]
+      "systemLibraries": ["kernel32.dll", "user32.dll", "shell32.dll", "mapi32.dll", "shlwapi.dll"]
     }
   },
 
@@ -733,7 +751,7 @@
       "target": "extension-privacy.html",
       "block": "ext-network",
       "format": "html-lists",
-      "rows": ["net-ext-document", "net-ext-images", "net-ext-remote-content", "net-ext-save-media", "net-ext-ocr-languages"],
+      "rows": ["net-ext-document", "net-ext-images", "net-ext-remote-content", "net-ext-save-media", "net-ext-ocr-languages", "net-ext-report-share"],
       "after": {
         "en": "Nothing else leaves your browser: the extension has no server of its own. Translation is done by your browser's built-in feature, which you start yourself and which your browser vendor's privacy policy governs.",
         "ru": "Больше ничего не покидает ваш браузер: у расширения нет собственного сервера. Перевод выполняет встроенная функция вашего браузера, которую вы запускаете сами и на которую распространяется политика конфиденциальности производителя браузера.",
@@ -750,7 +768,7 @@
       "target": "extension/store/PRIVACY.md",
       "block": "ext-network",
       "format": "md-list",
-      "rows": ["net-ext-document", "net-ext-images", "net-ext-remote-content", "net-ext-save-media", "net-ext-ocr-languages"],
+      "rows": ["net-ext-document", "net-ext-images", "net-ext-remote-content", "net-ext-save-media", "net-ext-ocr-languages", "net-ext-report-share"],
       "after": {
         "en": "Nothing else leaves your browser: the extension has no server of its own. Translation is done by your browser's built-in feature, which you start yourself and which your browser vendor's privacy policy governs."
       }

@@ -24,6 +24,8 @@ export function getDocument(src) {
 }
 export class MOBI {}
 export function unzlibSync() { throw new Error("fflate is stubbed in this test"); }
+export function strToU8() { throw new Error("fflate is stubbed in this test"); }
+export function zipSync() { throw new Error("fflate is stubbed in this test"); }
 export const marked = { parse: () => "", use: () => {} };
 export default {};
 `;
@@ -938,4 +940,18 @@ test("every glyph-only toolbar button carries its localized title and coarse-poi
   }
   const css = fs.readFileSync(new URL("../src/viewer.css", import.meta.url), "utf8");
   assert.match(css, /@media\s*\(pointer:\s*coarse\)[\s\S]*?#toolbar button\.ico::after\s*\{\s*content:\s*attr\(title\);\s*content:\s*attr\(title\)\s*\/\s*"";\s*\}/);
+});
+
+test("btn-ocr draws view.text-layer when on and view.text-layer--off when toggled off", async () => {
+  const { GLYPHS } = await import("../src/glyphs.js");
+  const { document } = await bootViewer("", async () => new Response("", { status: 404 }));
+  const btn = document.getElementById("btn-ocr");
+  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
+  btn.click();
+  assert.equal(btn.getAttribute("aria-pressed"), "false");
+  assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer--off"]);
+  btn.click();
+  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
 });

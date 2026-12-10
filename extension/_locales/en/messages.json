@@ -123,6 +123,7 @@
     "message": "Downloading",
     "description": "Button label while a language pack downloads."
   },
+  "ocrPackMissing": {"message":"Download {1} again in the OCR language settings for this extension.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
   "ocrInstalled": {
     "message": "installed",
     "description": "Marks an OCR language as already installed."
@@ -932,8 +933,6 @@
   "helpOptRemote": {"message": "Lets documents load pictures from the internet.\n\nOff: pictures a document links from the internet are blocked, so nobody can tell that you opened it; the viewer offers to load them for one document at a time. On: they load for every document, and their servers see your address and the time.", "description": "Local help of the remote images option: a short summary, a blank line, then the rest."},
   "aboutNotices": {"message": "Third-party notices", "description": "About page link to the file with third-party licence notices."},
   "optUpdatesNote": {"message": "Updates arrive through your browser's extension store; the extension never checks by itself:", "description": "About page: where updates come from; the store links follow it."},
-  "btnSaveDiag": {"message": "Save diagnostics as a file", "description": "Button on the About page: save the diagnostics summary as a text file."},
-  "optDiagSaved": {"message": "Diagnostics file downloaded.", "description": "Status line after the diagnostics file was handed to the browser to download."},
   "optResIntro": {"message": "What the extension carries inside it and what it fetches only when you ask. Nothing else is installed or contacted.", "description": "About page, Resources group: one sentence above the list of what the extension carries."},
   "resPdfjs": {"message": "Opens PDF files", "description": "Resource index: purpose of the PDF reader library."},
   "resOcrData": {"message": "Recognition data per language: English is built in, the others download when you ask", "description": "Resource index: purpose of the OCR language data."},
@@ -945,5 +944,15 @@
   "relFiledo": {"message": "Encrypted secret files - the Windows app of this product can read them", "description": "Related products: FileDO, the encrypted-file tool the Windows app can read."},
   "optSettingsImportConfirm": {"message": "Replace your current settings with the ones in {1}? This changes: {2}.", "description": "Confirmation text before an import overwrites settings. {1} is the file name, {2} the list of settings that change."},
   "popupSiteNoSite": {"message": "This tab is not a website, so there is no site to switch.", "description": "Popup: why the per-site switch is disabled on a tab that is not a website."},
-  "popupSiteNeedsReflow": {"message": "Turn on “{1}” above first; then this switch sets it for this site.", "description": "Popup: why the per-site switch is disabled while automatic reflow is off. {1} is the name of that switch."}
+  "popupSiteNeedsReflow": {"message": "Turn on “{1}” above first; then this switch sets it for this site.", "description": "Popup: why the per-site switch is disabled while automatic reflow is off. {1} is the name of that switch."},
+  "reportPrivacy": {"message": "This file contains app settings and a summary of your last conversion. Review it before sharing."},
+  "reportPreview": {"message": "Preview report"},
+  "reportDownload": {"message": "Download ZIP"},
+  "reportShare": {"message": "Share file"},
+  "reportBuildFailed": {"message": "Could not prepare diagnostics. Try again."},
+  "reportShareFailed": {"message": "Sharing is unavailable. Download the file and attach it to your message."},
+  "optDiagSaved": {"message": "Diagnostics downloaded. Attach the ZIP to your message."},
+  "btnSaveDiag": {"message": "Review diagnostics"},
+  "reportFileFacts": {"message": "{1} ({2} bytes)"},
+  "reportCancel": {"message": "Cancel"}
 }

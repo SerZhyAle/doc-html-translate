@@ -1,12 +1,11 @@
 // ocr-lang.js - the single authority for OCR languages: the offline English path,
 // on-demand download + IndexedDB caching of other languages, and installed-state.
 //
-// English (eng) ships in vendor/tesseract/lang/ (decompressed, loaded with gzip:false)
-// and works with no network. Other languages are fetched on explicit user action from
-// the tessdata_fast CDN and cached by Tesseract.js in IndexedDB; a language counts as
-// "installed" only after a worker has successfully initialized with it.
+// English ships inside the extension. Downloads use Tesseract.js's IndexedDB cache,
+// which recognition reads locally without giving the worker a remote language path.
 
 import Tesseract from "../vendor/tesseract/tesseract.esm.min.js";
+import { t } from "./i18n.js";
 
 const { createWorker } = Tesseract;
 
@@ -47,36 +46,26 @@ export function langLabel(lang) {
 }
 
 // Languages that ship inside the extension package (fully offline, no network).
-export const BUNDLED = ["eng"];
+const BUNDLED = ["eng"];
 
 // tessdata_fast on tesseract.js's own default host - matches the bundled eng build.
 // Version 4.0.0 must match build.mjs TESSDATA_BASE and the desktop app's pinned tessdata
 // version (internal/ocr/tessdata.go cdnBase) so recognition matches - see ../../docs/PARITY.md.
-export const CDN_LANG_PATH = "https://tessdata.projectnaptha.com/4.0.0_fast";
+const CDN_LANG_PATH = "https://tessdata.projectnaptha.com/4.0.0_fast";
 
-// storage key holding the list of successfully-downloaded language codes.
-const INSTALLED_KEY = "ocrInstalledLangs";
-
-export function isBundled(code) {
+function isBundled(code) {
   return BUNDLED.includes(code);
 }
 
 // Directory that directly contains the bundled eng.traineddata.
-export function localLangPath() {
+function localLangPath() {
   return chrome.runtime.getURL("vendor/tesseract/lang/");
-}
-
-// Where a language's traineddata is loaded from: local for bundled English, the CDN
-// (with IndexedDB caching) for everything else. This is the seam the overlay engine
-// consumes when it creates the recognition worker.
-export function resolveLangPath(code) {
-  return isBundled(code) ? localLangPath() : CDN_LANG_PATH;
 }
 
 // Vendored engine asset paths, shared by the recognition worker (Phase 03) and the
 // download prewarm below. workerBlobURL:false keeps the worker a direct extension URL
 // (MV3 CSP disallows wrapping it in a blob:).
-export function workerAssets() {
+function workerAssets() {
   return {
     workerPath: chrome.runtime.getURL("vendor/tesseract/worker.min.js"),
     corePath: chrome.runtime.getURL("vendor/tesseract/tesseract-core-simd-lstm.wasm.js"),
@@ -84,55 +73,78 @@ export function workerAssets() {
   };
 }
 
-// Full createWorker options for a given language. Bundled English needs no cache and
-// is not gzipped; downloaded languages are gzipped and cached in IndexedDB so later
-// sessions load them offline.
-export function workerOptions(code) {
-  const bundled = isBundled(code);
-  return {
-    ...workerAssets(),
-    langPath: resolveLangPath(code),
-    gzip: !bundled,
-    cacheMethod: bundled ? "none" : "write",
-  };
+// Tesseract.js 7's browser adapter uses idb-keyval's default store and the "./"
+// cache prefix. Reading that store directly preserves packs downloaded by older builds.
+const modelKey = (code) => `./${code}.traineddata`;
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
 }
 
-// The set of currently usable languages: the always-present bundled set unioned with
-// any that have been downloaded. English is reported installed with no storage entry.
+async function readModelCache(read) {
+  const open = indexedDB.open("keyval-store");
+  open.onupgradeneeded = () => open.result.createObjectStore("keyval");
+  const db = await requestResult(open);
+  try {
+    return await read(db.transaction("keyval").objectStore("keyval"));
+  } finally {
+    db.close();
+  }
+}
+
 export async function getInstalledLangs() {
-  let downloaded = [];
   try {
-    const got = await chrome.storage.local.get(INSTALLED_KEY);
-    downloaded = got[INSTALLED_KEY] || [];
-  } catch { /* storage may be unavailable in odd contexts */ }
-  return Array.from(new Set([...BUNDLED, ...downloaded]));
+    const keys = new Set(await readModelCache((cache) => requestResult(cache.getAllKeys())));
+    return LANGS.filter(({ code }) => isBundled(code) || keys.has(modelKey(code))).map(({ code }) => code);
+  } catch {
+    return [...BUNDLED];
+  }
 }
 
-export async function isInstalled(code) {
-  return (await getInstalledLangs()).includes(code);
+async function requireCachedLanguage(code) {
+  const key = await readModelCache((cache) => requestResult(cache.getKey(modelKey(code))));
+  if (key !== undefined) return;
+  throw new Error(t("ocrPackMissing", "Download {1} again in the OCR language settings for this extension.", langLabel(code)));
 }
 
-// Record a language as installed. Bundled languages are always installed and never
-// written to storage.
-export async function markInstalled(code) {
+export async function createRecognitionWorker(lang, logger = () => {}) {
+  const optional = lang.split("+").filter((code) => !isBundled(code));
+  await Promise.all(optional.map(requireCachedLanguage));
+  return startWorker(lang, {
+    ...workerAssets(),
+    langPath: localLangPath(),
+    gzip: false,
+    cacheMethod: optional.length ? "readOnly" : "none",
+    logger,
+  });
+}
+
+// In Tesseract.js 7, startup errors after the initial worker load reach errorHandler
+// without rejecting createWorker's own promise.
+function startWorker(code, options) {
+  return new Promise((resolve, reject) => {
+    createWorker(code, 1, {
+      ...options,
+      errorHandler: (error) => reject(new Error(String(error))),
+    }).then(resolve, reject);
+  });
+}
+
+// The download worker initializes the model and writes it through the SDK cache.
+// The SDK can succeed in memory even if storage failed, so confirm the cache entry.
+export async function downloadLang(code, onProgress = () => {}) {
   if (isBundled(code)) return;
-  try {
-    const got = await chrome.storage.local.get(INSTALLED_KEY);
-    const set = new Set(got[INSTALLED_KEY] || []);
-    set.add(code);
-    await chrome.storage.local.set({ [INSTALLED_KEY]: [...set] });
-  } catch { /* ignore */ }
-}
-
-// Download a language on explicit user request: spin up a throwaway worker so
-// Tesseract.js fetches the .traineddata from the CDN and caches it in IndexedDB, then
-// mark it installed. Progress arrives via onProgress({status, progress}). Marking only
-// happens after a successful init; a failed download throws and installs nothing.
-export async function downloadLang(code, onProgress) {
-  if (isBundled(code)) return;
-  const options = workerOptions(code);
-  if (onProgress) options.logger = (m) => onProgress(m);
-  const worker = await createWorker(code, 1, options);
+  if (!LANGS.some((lang) => lang.code === code)) throw new Error("Unsupported OCR language");
+  const worker = await startWorker(code, {
+    ...workerAssets(),
+    langPath: CDN_LANG_PATH,
+    gzip: true,
+    cacheMethod: "write",
+    logger: onProgress,
+  });
   await worker.terminate();
-  await markInstalled(code);
+  await requireCachedLanguage(code);
 }

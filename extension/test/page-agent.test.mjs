@@ -164,15 +164,15 @@ test("pixels come from the picture as the page shows it, and a tainted canvas sa
 // BUTTONS 2.0 section 2 rule 1: the bar's glyph-bearing commands draw the catalog's pictures. The script is
 // injected into a page and cannot import glyphs.js, so it carries four drawings of its own; each must be the
 // extension's table entry, which tests/iconography_test.go holds to the vendored files.
-test("the bar's four drawings are the extension's vocabulary glyphs", async () => {
+test("the bar's drawings are the extension's vocabulary glyphs", async () => {
   const { GLYPHS } = await import("../src/glyphs.js");
   const body = agentSrc.slice(agentSrc.indexOf("const BAR_GLYPHS = {"), agentSrc.indexOf("const SVG_NS"));
   const found = Object.fromEntries([...body.matchAll(/"([a-z-]+\.[a-z-]+)":\s*"([^"]+)"/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(Object.keys(found).sort(), ["action.cancel", "action.extract-text", "action.remove", "view.text-layer"]);
+  assert.deepEqual(Object.keys(found).sort(), ["action.cancel", "action.extract-text", "action.remove", "view.text-layer", "view.text-layer--off"]);
   for (const [id, d] of Object.entries(found)) assert.equal(d, GLYPHS[id], `${id} differs from glyphs.js`);
 });
 
-test("the bar's commands carry a glyph before a caption span; Select text is a stable-name toggle", () => {
+test("the bar's commands carry a glyph before a caption span; Select text is a stable-name toggle", async () => {
   const p = page();
   p.inject();
   p.ask({ t: "status", running: false, done: 0, total: 0 });
@@ -193,6 +193,16 @@ test("the bar's commands carry a glyph before a caption span; Select text is a s
   select.dispatchEvent(trusted());
   assert.equal(select.getAttribute("aria-pressed"), "true", "the state rides aria-pressed");
   assert.equal(select.querySelector(".dht-ocr-cap").textContent, "Select text", "the caption does not change with the state");
+
+  const hide = by("Hide text");
+  const { GLYPHS } = await import("../src/glyphs.js");
+  assert.equal(hide.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
+  hide.dispatchEvent(trusted());
+  assert.equal(hide.querySelector(".dht-ocr-cap").textContent, "Show text");
+  assert.equal(hide.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer--off"]);
+  hide.dispatchEvent(trusted());
+  assert.equal(hide.querySelector(".dht-ocr-cap").textContent, "Hide text");
+  assert.equal(hide.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
   select.dispatchEvent(trusted());
   assert.equal(select.getAttribute("aria-pressed"), "false");
 });

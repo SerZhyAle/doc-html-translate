@@ -278,8 +278,8 @@ body {
 /* Forced colours and more contrast: the reader's own palette is replaced by the system's, so what a colour
    carried must survive in system colours - the selected face and the progress fill. */
 @media (forced-colors: active) {
-  #toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"] { background: Highlight; color: HighlightText; border-color: Highlight; }
-  #progress-bar { background: Highlight; }
+  #toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  #progress-bar { forced-color-adjust: none; background: Highlight; }
   /* The accent face is replaced by the system's, so the one primary answer names its system pair itself. */
   .notice button.primary, .remote-notice button.primary, .resume-notice button.primary, .export-dialog button.primary {
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
