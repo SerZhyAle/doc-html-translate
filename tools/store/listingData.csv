@@ -317,70 +317,83 @@ AZW3 需要安装 Calibre（仅限无 DRM 的文件）。
 JPEG XL（.jxl）图片在本地解码，包括书籍和漫画内部的图片。
 
 没有账号，没有广告，没有遥测。开源地址：https://github.com/SerZhyAle/doc-html-translate"
-ReleaseNotes,3,Text,,"- JPEG XL pictures (.jxl) are now supported: standalone images, pictures inside books and comic pages are decoded locally, then recognized and translated like any other image (animated files show their first frame).
-- New window layout: a side menu with seven pages, plus interface size, text size and mouse or touch controls.
-- F1 or the ? button opens a help page for the part of the window you are in.
-- Larger controls for touch in converted books; in the reader, Shift+Space turns pages and Shift+arrow keys extend a text selection.
-- Security: the app no longer loads a libjxl.dll found in the working folder or on PATH.","- Поддержаны картинки JPEG XL (.jxl): отдельные изображения, картинки внутри книг и страницы комиксов декодируются локально, затем распознаются и переводятся как любые другие (у анимации показывается первый кадр).
-- Новая раскладка окна: сбоку меню из семи страниц, размер интерфейса, размер текста и режим мыши или касания.
-- F1 или кнопка «?» открывает справку по той части окна, где вы находитесь.
-- Элементы управления в готовых книгах крупнее для касания; в читалке Shift+Пробел листает страницы, а Shift+стрелки расширяют выделение текста.
-- Безопасность: приложение больше не подхватывает libjxl.dll из рабочей папки или из PATH.","- Підтримано зображення JPEG XL (.jxl): окремі зображення, картинки всередині книжок і сторінки коміксів декодуються локально, потім розпізнаються й перекладаються, як і будь-які інші (в анімації показується перший кадр).
-- Нова розкладка вікна: збоку меню із семи сторінок, розмір інтерфейсу, розмір тексту та режим миші або дотику.
-- F1 або кнопка «?» відкриває довідку про ту частину вікна, де ви перебуваєте.
-- Елементи керування в готових книжках більші для дотику; у читалці Shift+Пробіл гортає сторінки, а Shift+стрілки розширюють виділення тексту.
-- Безпека: застосунок більше не підхоплює libjxl.dll із робочої теки чи з PATH.","- JPEG-XL-Bilder (.jxl) werden jetzt unterstützt: Einzelbilder, Bilder in Büchern und Comic-Seiten werden lokal dekodiert, dann wie jedes andere Bild erkannt und übersetzt (bei Animationen wird das erste Bild gezeigt).
-- Neues Fensterlayout: Seitenmenü mit sieben Seiten sowie Oberflächengröße, Textgröße und Maus- oder Touch-Bedienung.
-- F1 oder die Schaltfläche ? öffnet eine Hilfeseite zum Bereich des Fensters, in dem Sie sich befinden.
-- Größere Bedienelemente für Touch in konvertierten Büchern; im Leser blättert Umschalt+Leertaste, und Umschalt+Pfeiltasten erweitern die Textauswahl.
-- Sicherheit: Die App lädt keine libjxl.dll mehr aus dem Arbeitsordner oder aus PATH.
-- Diese Übersetzung ist maschinell erstellt und nicht lektoriert - Korrekturen willkommen an sza@ukr.net.","- Ora sono supportate le immagini JPEG XL (.jxl): immagini singole, immagini nei libri e pagine di fumetti vengono decodificate in locale, poi riconosciute e tradotte come qualsiasi altra immagine (nelle animazioni si mostra il primo fotogramma).
-- Nuova disposizione della finestra: menu laterale con sette pagine, più dimensione dell'interfaccia, dimensione del testo e controlli per mouse o touch.
-- F1 o il pulsante ? apre una pagina di aiuto sulla parte della finestra in cui ti trovi.
-- Controlli più grandi per il touch nei libri convertiti; nel lettore Maiusc+Spazio cambia pagina e Maiusc+frecce estendono la selezione del testo.
-- Sicurezza: l'app non carica più una libjxl.dll trovata nella cartella di lavoro o in PATH.
-- Questa traduzione è automatica e non revisionata - correzioni benvenute a sza@ukr.net.","- Ahora se admiten imágenes JPEG XL (.jxl): las imágenes sueltas, las de los libros y las páginas de cómics se decodifican en local y luego se reconocen y traducen como cualquier otra imagen (en las animaciones se muestra el primer fotograma).
-- Nueva disposición de la ventana: menú lateral con siete páginas, además del tamaño de la interfaz, el tamaño del texto y los controles para ratón o táctil.
-- F1 o el botón ? abre una página de ayuda sobre la parte de la ventana en la que estás.
-- Controles más grandes para el táctil en los libros convertidos; en el lector, Mayús+Espacio cambia de página y Mayús+flechas amplían la selección de texto.
-- Seguridad: la aplicación ya no carga una libjxl.dll encontrada en la carpeta de trabajo o en PATH.
-- Esta traducción es automática y no está revisada - correcciones a sza@ukr.net.","- Les images JPEG XL (.jxl) sont désormais prises en charge : images seules, images dans les livres et pages de bandes dessinées sont décodées en local, puis reconnues et traduites comme n'importe quelle autre image (une animation affiche sa première image).
-- Nouvelle disposition de la fenêtre : menu latéral de sept pages, avec taille de l'interface, taille du texte et commandes souris ou tactile.
-- F1 ou le bouton ? ouvre une page d'aide sur la partie de la fenêtre où vous vous trouvez.
-- Commandes plus grandes pour le tactile dans les livres convertis ; dans le lecteur, Maj+Espace tourne les pages et Maj+flèches étendent la sélection de texte.
-- Sécurité : l'application ne charge plus une libjxl.dll trouvée dans le dossier de travail ou dans PATH.
-- Cette traduction est automatique et non relue - corrections bienvenues à sza@ukr.net.","- Agora há suporte a imagens JPEG XL (.jxl): imagens avulsas, imagens dentro de livros e páginas de quadrinhos são decodificadas localmente e depois reconhecidas e traduzidas como qualquer outra imagem (em animações, o primeiro quadro é exibido).
-- Novo layout da janela: menu lateral com sete páginas, além do tamanho da interface, do tamanho do texto e dos controles para mouse ou toque.
-- F1 ou o botão ? abre uma página de ajuda sobre a parte da janela em que você está.
-- Controles maiores para toque nos livros convertidos; no leitor, Shift+Espaço muda de página e Shift+setas ampliam a seleção de texto.
-- Segurança: o aplicativo não carrega mais uma libjxl.dll encontrada na pasta de trabalho ou no PATH.
-- Esta tradução é automática e não revista - correções para sza@ukr.net.","- أصبحت صور JPEG XL (.jxl) مدعومة: تُفكّ ترميز الصور المفردة والصور داخل الكتب وصفحات القصص المصورة محليًا، ثم يُتعرَّف على نصوصها وتُترجم كأي صورة أخرى (في الملفات المتحركة يُعرض الإطار الأول).
-- تخطيط جديد للنافذة: قائمة جانبية من سبع صفحات، مع حجم الواجهة وحجم النص وأوضاع التحكم بالماوس أو باللمس.
-- يفتح المفتاح F1 أو الزر ؟ صفحة مساعدة عن الجزء الذي أنت فيه من النافذة.
-- عناصر تحكم أكبر للمس في الكتب المحوَّلة؛ وفي القارئ يقلّب Shift+Space الصفحات، ويوسّع Shift+الأسهم تحديد النص.
-- الأمان: لم يعد التطبيق يحمّل ملف libjxl.dll الموجود في مجلد العمل أو في PATH.
-- هذه الترجمة آلية وغير مراجَعة - التصويبات على sza@ukr.net.","- अब JPEG XL (.jxl) चित्र समर्थित हैं: अकेली छवियाँ, किताबों के भीतर के चित्र और कॉमिक के पन्ने स्थानीय रूप से डीकोड होते हैं, फिर किसी भी अन्य छवि की तरह पहचाने और अनुवादित होते हैं (एनिमेटेड फ़ाइलों में पहला फ़्रेम दिखता है)।
-- विंडो का नया लेआउट: सात पन्नों वाला साइड मेनू, साथ में इंटरफ़ेस का आकार, टेक्स्ट का आकार और माउस या टच नियंत्रण।
-- F1 या ? बटन उस हिस्से का सहायता पृष्ठ खोलता है जिसमें आप हैं।
-- रूपांतरित पुस्तकों में टच के लिए बड़े नियंत्रण; रीडर में Shift+Space पन्ने पलटता है और Shift+तीर कुंजियाँ पाठ चयन बढ़ाती हैं।
-- सुरक्षा: ऐप अब कार्य फ़ोल्डर या PATH में मिली libjxl.dll को लोड नहीं करता।
-- यह अनुवाद मशीनी है और प्रूफ़रीड नहीं - सुधार sza@ukr.net पर भेजें।","- এখন JPEG XL (.jxl) ছবি সমর্থিত: একক ছবি, বইয়ের ভেতরের ছবি এবং কমিকের পৃষ্ঠা স্থানীয়ভাবে ডিকোড হয়, তারপর অন্য যেকোনো ছবির মতো শনাক্ত ও অনূদিত হয় (অ্যানিমেটেড ফাইলে প্রথম ফ্রেম দেখানো হয়)।
-- উইন্ডোর নতুন বিন্যাস: সাতটি পৃষ্ঠার পাশের মেনু, সঙ্গে ইন্টারফেসের আকার, লেখার আকার এবং মাউস বা টাচ নিয়ন্ত্রণ।
-- F1 বা ? বোতাম আপনি উইন্ডোর যে অংশে আছেন তার সহায়তা পৃষ্ঠা খোলে।
-- রূপান্তরিত বইয়ে টাচের জন্য বড় নিয়ন্ত্রণ; রিডারে Shift+Space পৃষ্ঠা ওল্টায় এবং Shift+তীরচিহ্ন টেক্সট নির্বাচন বাড়ায়।
-- নিরাপত্তা: অ্যাপ আর কাজের ফোল্ডার বা PATH-এ পাওয়া libjxl.dll লোড করে না।
-- এই অনুবাদ যন্ত্রকৃত ও অসংশোধিত - সংশোধন পাঠান sza@ukr.net ঠিকানায়।","- اب JPEG XL (.jxl) تصاویر معاون ہیں: اکیلی تصاویر، کتابوں کے اندر کی تصاویر اور کامکس کے صفحات مقامی طور پر ڈی کوڈ ہوتے ہیں، پھر کسی بھی دوسری تصویر کی طرح پہچانے اور ترجمہ کیے جاتے ہیں (متحرک فائلوں میں پہلا فریم دکھایا جاتا ہے)۔
-- ونڈو کا نیا انداز: سات صفحات والا سائیڈ مینو، ساتھ انٹرفیس کا سائز، متن کا سائز اور ماؤس یا ٹچ کنٹرول۔
-- F1 یا ? بٹن ونڈو کے اس حصے کا مدد کا صفحہ کھولتا ہے جس میں آپ ہیں۔
-- تبدیل شدہ کتابوں میں ٹچ کے لیے بڑے کنٹرول؛ ریڈر میں Shift+Space صفحہ پلٹتا ہے اور Shift+تیر متن کا انتخاب بڑھاتے ہیں۔
-- سلامتی: ایپ اب ورکنگ فولڈر یا PATH میں ملنے والی libjxl.dll لوڈ نہیں کرتی۔
-- یہ ترجمہ مشینی اور غیر نظرثانی شدہ ہے - تصحیح sza@ukr.net پر بھیجیں۔","- 现已支持 JPEG XL（.jxl）图片：单独的图片、书籍内的图片和漫画页面会在本地解码，然后像其他图片一样被识别并翻译（动画文件显示第一帧）。
-- 窗口布局全新：侧边菜单含七个页面，并可设置界面大小、文字大小以及鼠标或触控操作。
-- 按 F1 或 ? 按钮，可打开你当前所在窗口部分的帮助页面。
-- 转换后的书籍中，触控控件更大；在阅读器中，Shift+空格翻页，Shift+方向键扩展文本选区。
-- 安全：应用不再加载工作文件夹或 PATH 中的 libjxl.dll。
+ReleaseNotes,3,Text,,"- Pictures (PNG, JPEG, WebP, GIF, BMP, TIFF) can be sent to the app from ""Open with"" in Windows Explorer; your default apps stay as they are.
+- Before a diagnostic report is shared, you see its name, size and contents, and can open it, save it or start a message in your mail program.
+- Saved keys are now removed from a report even when a document or folder is named like a settings field; names of FileDO secret files are hidden too.
+- In a multi-page book without its own contents, a page that opens with a heading is listed under that heading.
+- The app's pages and problem messages link to the matching section of the online manual.
+- In Windows high contrast, pressed buttons and the reading progress keep their highlight in converted books.","- Картинки (PNG, JPEG, WebP, GIF, BMP, TIFF) можно передать приложению через «Открыть с помощью» в Проводнике; программы по умолчанию остаются прежними.
+- Перед отправкой диагностического отчёта видны его имя, размер и содержимое; его можно открыть, сохранить или начать письмо в почтовой программе.
+- Сохранённые ключи удаляются из отчёта, даже если документ или папка названы как поле настроек; имена секретных файлов FileDO тоже скрыты.
+- В многостраничной книге без своего оглавления страница, которая начинается с заголовка, называется этим заголовком.
+- Страницы приложения и сообщения о проблемах ведут в нужный раздел онлайн-руководства.
+- В режиме высокой контрастности Windows нажатые кнопки и ход чтения в готовых книгах сохраняют выделение.","- Зображення (PNG, JPEG, WebP, GIF, BMP, TIFF) можна передати застосунку через «Відкрити за допомогою» у Провіднику; програми за замовчуванням лишаються колишніми.
+- Перед надсиланням діагностичного звіту видно його назву, розмір і вміст; його можна відкрити, зберегти або почати лист у поштовій програмі.
+- Збережені ключі вилучаються зі звіту, навіть якщо документ чи теку названо як поле налаштувань; назви секретних файлів FileDO теж приховано.
+- У багатосторінковій книжці без власного змісту сторінка, що починається із заголовка, називається цим заголовком.
+- Сторінки застосунку та повідомлення про проблеми ведуть до потрібного розділу онлайн-посібника.
+- У режимі високої контрастності Windows натиснуті кнопки та хід читання в готових книжках зберігають виділення.","- Bilder (PNG, JPEG, WebP, GIF, BMP, TIFF) lassen sich im Explorer über „Öffnen mit“ an die App übergeben; Ihre Standard-Apps bleiben unverändert.
+- Bevor ein Diagnosebericht geteilt wird, sehen Sie Name, Größe und Inhalt und können ihn öffnen, speichern oder eine Nachricht im Mailprogramm beginnen.
+- Gespeicherte Schlüssel werden aus dem Bericht entfernt, auch wenn ein Dokument oder Ordner wie ein Einstellungsfeld heißt; Namen geheimer FileDO-Dateien werden ebenfalls verborgen.
+- In einem mehrseitigen Buch ohne eigenes Inhaltsverzeichnis steht eine Seite, die mit einer Überschrift beginnt, unter dieser Überschrift.
+- Die Seiten der App und Fehlermeldungen verweisen auf den passenden Abschnitt des Online-Handbuchs.
+- Im hohen Kontrast von Windows behalten gedrückte Schaltflächen und der Lesefortschritt ihre Hervorhebung.
+- Diese Übersetzung ist maschinell erstellt und nicht lektoriert - Korrekturen willkommen an sza@ukr.net.","- Le immagini (PNG, JPEG, WebP, GIF, BMP, TIFF) si possono passare all'app da «Apri con» in Esplora file; le app predefinite restano invariate.
+- Prima di condividere un rapporto diagnostico ne vedi nome, dimensione e contenuto e puoi aprirlo, salvarlo o iniziare un messaggio nel programma di posta.
+- Le chiavi salvate vengono tolte dal rapporto anche se un documento o una cartella ha il nome di un campo delle impostazioni; sono nascosti anche i nomi dei file segreti FileDO.
+- In un libro di più pagine senza un proprio indice, una pagina che inizia con un titolo compare sotto quel titolo.
+- Le pagine dell'app e i messaggi di problema rimandano alla sezione giusta del manuale online.
+- Con il contrasto elevato di Windows i pulsanti premuti e l'avanzamento di lettura restano evidenziati.
+- Questa traduzione è automatica e non revisionata - correzioni benvenute a sza@ukr.net.","- Las imágenes (PNG, JPEG, WebP, GIF, BMP, TIFF) se pueden enviar a la aplicación desde «Abrir con» en el Explorador; tus aplicaciones predeterminadas no cambian.
+- Antes de compartir un informe de diagnóstico ves su nombre, tamaño y contenido, y puedes abrirlo, guardarlo o empezar un mensaje en tu programa de correo.
+- Las claves guardadas se quitan del informe aunque un documento o una carpeta se llame como un campo de los ajustes; también se ocultan los nombres de los archivos secretos de FileDO.
+- En un libro de varias páginas sin índice propio, una página que empieza con un título aparece con ese título.
+- Las páginas de la aplicación y los avisos de problemas enlazan con la sección correspondiente del manual en línea.
+- Con el contraste alto de Windows, los botones pulsados y el progreso de lectura conservan su resaltado.
+- Esta traducción es automática y no está revisada - correcciones a sza@ukr.net.","- Les images (PNG, JPEG, WebP, GIF, BMP, TIFF) peuvent être envoyées à l'application par « Ouvrir avec » dans l'Explorateur ; vos applications par défaut ne changent pas.
+- Avant de partager un rapport de diagnostic, vous voyez son nom, sa taille et son contenu, et pouvez l'ouvrir, l'enregistrer ou commencer un message dans votre messagerie.
+- Les clés enregistrées sont retirées du rapport même si un document ou un dossier porte le nom d'un champ des réglages ; les noms des fichiers secrets FileDO sont aussi masqués.
+- Dans un livre de plusieurs pages sans sommaire, une page qui commence par un titre figure sous ce titre.
+- Les pages de l'application et les messages de problème renvoient à la section correspondante du manuel en ligne.
+- En contraste élevé de Windows, les boutons enfoncés et la progression de lecture restent mis en évidence.
+- Cette traduction est automatique et non relue - corrections bienvenues à sza@ukr.net.","- As imagens (PNG, JPEG, WebP, GIF, BMP, TIFF) podem ser enviadas para a aplicação por «Abrir com» no Explorador; as suas aplicações predefinidas não mudam.
+- Antes de partilhar um relatório de diagnóstico, vê o nome, o tamanho e o conteúdo, e pode abri-lo, guardá-lo ou começar uma mensagem no programa de correio.
+- As chaves guardadas são retiradas do relatório mesmo que um documento ou uma pasta tenha o nome de um campo das definições; os nomes dos ficheiros secretos do FileDO também ficam ocultos.
+- Num livro de várias páginas sem índice próprio, uma página que começa com um título aparece com esse título.
+- As páginas da aplicação e as mensagens de problema remetem para a secção certa do manual online.
+- No alto contraste do Windows, os botões premidos e o progresso de leitura mantêm o realce.
+- Esta tradução é automática e não revista - correções para sza@ukr.net.","- يمكن إرسال الصور (PNG وJPEG وWebP وGIF وBMP وTIFF) إلى التطبيق من «فتح باستخدام» في مستكشف Windows، وتبقى تطبيقاتك الافتراضية كما هي.
+- قبل مشاركة تقرير التشخيص ترى اسمه وحجمه ومحتواه، ويمكنك فتحه أو حفظه أو بدء رسالة في برنامج البريد.
+- تُزال المفاتيح المحفوظة من التقرير حتى لو كان اسم مستند أو مجلد مثل اسم حقل في الإعدادات، وتُخفى أيضًا أسماء ملفات FileDO السرية.
+- في كتاب متعدد الصفحات بلا فهرس خاص به، تظهر الصفحة التي تبدأ بعنوان تحت ذلك العنوان.
+- ترتبط صفحات التطبيق ورسائل المشكلات بالقسم المناسب من الدليل على الإنترنت.
+- في وضع التباين العالي في Windows تحتفظ الأزرار المضغوطة وتقدّم القراءة بتمييزها.
+- هذه الترجمة آلية وغير مراجَعة - التصويبات على sza@ukr.net.","- चित्र (PNG, JPEG, WebP, GIF, BMP, TIFF) अब Windows Explorer में «इसके साथ खोलें» से ऐप को भेजे जा सकते हैं; आपके डिफ़ॉल्ट ऐप वैसे ही रहते हैं।
+- निदान रिपोर्ट साझा करने से पहले उसका नाम, आकार और सामग्री दिखती है; आप उसे खोल सकते हैं, सहेज सकते हैं या अपने मेल प्रोग्राम में संदेश शुरू कर सकते हैं।
+- सहेजी गई कुंजियाँ रिपोर्ट से हटा दी जाती हैं, भले ही किसी दस्तावेज़ या फ़ोल्डर का नाम सेटिंग के किसी फ़ील्ड जैसा हो; FileDO की गुप्त फ़ाइलों के नाम भी छिपे रहते हैं।
+- बिना विषय-सूची वाली कई पृष्ठों की पुस्तक में शीर्षक से शुरू होने वाला पृष्ठ उसी शीर्षक से दिखता है।
+- ऐप के पृष्ठ और समस्या के संदेश ऑनलाइन मैनुअल के सही भाग से जुड़े हैं।
+- Windows के उच्च कंट्रास्ट में दबे हुए बटन और पढ़ने की प्रगति उभरी हुई रहती है।
+- यह अनुवाद मशीनी है और प्रूफ़रीड नहीं - सुधार sza@ukr.net पर भेजें।","- ছবি (PNG, JPEG, WebP, GIF, BMP, TIFF) এখন Windows Explorer-এর «দিয়ে খুলুন» থেকে অ্যাপে পাঠানো যায়; আপনার ডিফল্ট অ্যাপ আগের মতোই থাকে।
+- ডায়াগনস্টিক প্রতিবেদন শেয়ার করার আগে তার নাম, আকার ও বিষয়বস্তু দেখা যায়; আপনি সেটি খুলতে, সংরক্ষণ করতে বা মেল প্রোগ্রামে বার্তা শুরু করতে পারেন।
+- কোনো নথি বা ফোল্ডারের নাম সেটিংসের ক্ষেত্রের মতো হলেও সংরক্ষিত কী প্রতিবেদন থেকে সরানো হয়; FileDO-এর গোপন ফাইলের নামও লুকানো থাকে।
+- নিজস্ব সূচিপত্র ছাড়া বহু পৃষ্ঠার বইয়ে শিরোনাম দিয়ে শুরু হওয়া পৃষ্ঠা সেই শিরোনামেই দেখা যায়।
+- অ্যাপের পৃষ্ঠা ও সমস্যার বার্তা অনলাইন ম্যানুয়ালের সঠিক অংশে নিয়ে যায়।
+- Windows-এর উচ্চ কনট্রাস্টে চাপা বোতাম ও পড়ার অগ্রগতি স্পষ্ট থাকে।
+- এই অনুবাদ যন্ত্রকৃত ও অসংশোধিত - সংশোধন পাঠান sza@ukr.net ঠিকানায়।","- تصاویر (PNG، JPEG، WebP، GIF، BMP، TIFF) اب Windows Explorer میں «کے ساتھ کھولیں» سے ایپ کو بھیجی جا سکتی ہیں؛ آپ کی طے شدہ ایپس ویسی ہی رہتی ہیں۔
+- تشخیصی رپورٹ شیئر کرنے سے پہلے اس کا نام، حجم اور مواد نظر آتا ہے؛ آپ اسے کھول سکتے ہیں، محفوظ کر سکتے ہیں یا اپنے میل پروگرام میں پیغام شروع کر سکتے ہیں۔
+- محفوظ کلیدیں رپورٹ سے ہٹا دی جاتی ہیں، چاہے کسی دستاویز یا فولڈر کا نام ترتیبات کے کسی خانے جیسا ہو؛ FileDO کی خفیہ فائلوں کے نام بھی چھپے رہتے ہیں۔
+- اپنی فہرست کے بغیر کئی صفحات کی کتاب میں سرخی سے شروع ہونے والا صفحہ اسی سرخی سے دکھائی دیتا ہے۔
+- ایپ کے صفحات اور مسئلے کے پیغامات آن لائن رہنما کے متعلقہ حصے سے جڑے ہیں۔
+- Windows کے ہائی کنٹراسٹ میں دبے ہوئے بٹن اور پڑھنے کی پیش رفت نمایاں رہتی ہے۔
+- یہ ترجمہ مشینی اور غیر نظرثانی شدہ ہے - تصحیح sza@ukr.net پر بھیجیں۔","- 可在 Windows 资源管理器的「打开方式」中把图片（PNG、JPEG、WebP、GIF、BMP、TIFF）交给本应用；默认应用保持不变。
+- 共享诊断报告前会显示其名称、大小和内容，可以打开、保存，或在邮件程序中新建邮件。
+- 即使文档或文件夹的名称与设置字段相同，保存的密钥也会从报告中移除；FileDO 机密文件的名称同样会被隐藏。
+- 在没有自带目录的多页书籍中，以标题开头的页面会以该标题列出。
+- 应用的各个页面和问题提示会链接到在线手册的对应章节。
+- 在 Windows 高对比度模式下，已按下的按钮和阅读进度保持高亮。
 - 本翻译为机器翻译且未经校对 - 更正请发送至 sza@ukr.net。"
-Title,4,Text,,doc-html-translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate
+Title,4,Text,,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate,Doc-HTML-Translate
 ShortTitle,5,Text,,,,,,,,,,,,,,
 SortTitle,6,Text,,,,,,,,,,,,,,
 VoiceTitle,7,Text,,,,,,,,,,,,,,
