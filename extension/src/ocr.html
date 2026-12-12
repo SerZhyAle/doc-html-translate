@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-boot>
+<html data-boot data-uk-profile="ordinary">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Image OCR</title>
   <link rel="stylesheet" href="chrome-palette.css">
+  <link rel="stylesheet" href="uikit/tokens.css">
+  <link rel="stylesheet" href="uikit/glyphs.css">
+  <link rel="stylesheet" href="uikit/sza-uikit.css">
   <link rel="stylesheet" href="ui-sizing.css">
   <link rel="stylesheet" href="ui-components.css">
   <link rel="stylesheet" href="ocr-overlay.css">
@@ -14,6 +17,7 @@
 <body>
   <div id="status"><div id="progress-bar"></div><span id="status-text">Recognizing..</span></div>
   <main id="ocr-mount"><p class="ocr-hint">Loading image..</p></main>
+  <script src="uikit/sza-uikit.js"></script>
   <script type="module" src="ocr.js"></script>
 </body>
 </html>

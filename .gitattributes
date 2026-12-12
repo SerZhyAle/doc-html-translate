@@ -37,3 +37,8 @@ internal/commands/testdata/* -text
 # rewrite their line endings.
 tools/store/listingData.csv -text
 tools/store/listingData.sample.csv -text
+
+# Vendored Sza.UiKit.Web 0.1.0 (tokenSource Sza.UiKit 0.3.0, PAGE-STYLE 3.15), pinned by SHA-256 in
+# cmd/doc-html-ui/uikit_test.go and extension/test/uikit-web.test.mjs - never rewrite line endings.
+cmd/doc-html-ui/uikit/** -text
+extension/src/uikit/** -text

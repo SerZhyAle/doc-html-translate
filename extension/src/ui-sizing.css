@@ -96,3 +96,28 @@ html[data-chrome-theme="dark"] {
   --warning: #f9e2af;
   --accent-soft: rgba(91, 141, 255, 0.16);
 }
+
+/* Sza.UiKit.Web 0.1.0 additive bridge (D2HTML-0184): binds kit metrics and colour roles to the
+   extension chrome palette (generated from internal/appearance) and UI-SIZING scale (--s). */
+html[data-uk-profile] {
+  --uk-scale: var(--s);
+  --uk-surface-window: var(--bg);
+  --uk-surface-raised: var(--surface-raised);
+  --uk-surface-sunken: var(--bg);
+  --uk-control: var(--control);
+  --uk-control-hover: var(--control-hover);
+  --uk-control-pressed: var(--control-pressed);
+  --uk-border: var(--border-strong);
+  --uk-text-primary: var(--text-primary);
+  --uk-text-muted: var(--text-muted);
+  --uk-text-disabled: var(--text-disabled);
+  --uk-accent: var(--accent);
+  --uk-accent-ink: var(--accent-ink);
+  --uk-link: var(--link);
+  --uk-info: var(--accent);
+  --uk-success: var(--success);
+  --uk-warning: var(--warning);
+  --uk-danger: var(--danger);
+  --uk-danger-frame: var(--danger);
+  --uk-hairline: var(--border);
+}

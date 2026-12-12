@@ -489,3 +489,17 @@ img[data-dht-remote] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Sza.UiKit.Web 0.1.0 additive bridge (D2HTML-0184): binds kit colour roles to the four reader
+   themes derived from internal/appearance without touching the generated region above. */
+html[data-uk-profile] {
+  --uk-surface-window: var(--bg);
+  --uk-surface-raised: var(--bar-bg);
+  --uk-surface-sunken: var(--bg);
+  --uk-text-primary: var(--fg);
+  --uk-text-muted: var(--muted);
+  --uk-border: var(--border);
+  --uk-accent: var(--accent);
+  --uk-link: var(--link);
+  --uk-hairline: var(--border);
+}

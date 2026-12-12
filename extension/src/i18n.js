@@ -75,6 +75,14 @@ function applyI18n(root) {
   if (scope === document) {
     document.documentElement.lang = uiLang();
     document.documentElement.dir = rtl ? "rtl" : "ltr";
+    if (globalThis.SzaUiKit && globalThis.SzaUiKit.strings) {
+      const lang = uiLang();
+      globalThis.SzaUiKit.strings[lang] = Object.assign({}, globalThis.SzaUiKit.strings[lang] || {}, {
+        "Скопировано": t("optCopied", "Copied"),
+        "Закрыть": t("dlgClose", "Close"),
+        "Отмена": t("dlgCancel", "Cancel"),
+      });
+    }
   } else if (scope.setAttribute) {
     scope.setAttribute("lang", uiLang());
     scope.setAttribute("dir", rtl ? "rtl" : "ltr");

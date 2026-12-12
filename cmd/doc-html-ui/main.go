@@ -152,6 +152,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/i18n.js", getOnly(handleI18nJS))
 	mux.HandleFunc("/help.js", getOnly(handleHelpJS))
 	mux.Handle("/help/", newHelpHandler(helpFiles))
+	mux.Handle("/uikit/", newUIKitHandler(uikitFiles))
 	mux.HandleFunc("/favicon.ico", getOnly(handleFavicon))
 	mux.HandleFunc("/api/version", getOnly(handleVersion))
 	mux.HandleFunc("/api/update-check", jsonPost(handleUpdateCheck))

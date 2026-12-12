@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-uk-profile="ordinary">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="dht-token" content="__DHT_TOKEN__">
 <link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/uikit/tokens.css">
+<link rel="stylesheet" href="/uikit/glyphs.css">
+<link rel="stylesheet" href="/uikit/sza-uikit.css">
 <title>DOC-HTML-UI</title>
 <style>
 /* APP-STYLE rules 3-4: the one palette table. Every themed colour is a pair - light, dark - in
@@ -44,6 +47,31 @@
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
+
+/* Sza.UiKit.Web 0.1.0 additive bridge (D2HTML-0184): binds kit metrics and colour roles to this
+   window's UI-SIZING scale (--s) and WCAG-verified light-dark() palette without duplicating hexes. */
+html, html[data-theme="light"], html[data-theme="dark"] {
+    --uk-scale: var(--s);
+    --uk-surface-window: var(--surface-window);
+    --uk-surface-raised: var(--surface-raised);
+    --uk-surface-sunken: var(--surface-sunken);
+    --uk-control: var(--control);
+    --uk-control-hover: var(--control-hover);
+    --uk-control-pressed: var(--control-pressed);
+    --uk-border: var(--border);
+    --uk-text-primary: var(--text-primary);
+    --uk-text-muted: var(--text-muted);
+    --uk-text-disabled: var(--text-disabled);
+    --uk-accent: var(--accent);
+    --uk-accent-ink: var(--accent-ink);
+    --uk-link: var(--link);
+    --uk-info: var(--info);
+    --uk-success: var(--success);
+    --uk-warning: var(--warning);
+    --uk-danger: var(--danger);
+    --uk-danger-frame: var(--danger);
+    --uk-hairline: var(--border);
+}
 
 /* UI-SIZING 1.1 (ticket 119): one token resolver for every covered component - buttons, option
    rows, group headers and the page rail - so a large button never sits beside an unscaled
@@ -1175,6 +1203,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 <script src="/i18n.js"></script>
 <script src="/help.js"></script>
+<script src="/uikit/sza-uikit.js"></script>
 <script>
 // ── API access ──────────────────────────────────────────
 // Every API call carries this launch's token, which the server wrote into this page and
@@ -1318,9 +1347,22 @@ function applyLang(lang) {
     renderRecent();
     syncImageOcrVisibility();
     document.documentElement.dir = RTL_LANGS.includes(lang) ? 'rtl' : 'ltr';
+    syncUiKitStrings(lang);
     document.body.style.fontFamily = FONT_STACKS[lang] || '';
     const sw = document.getElementById('langSwitch');
     if (sw) sw.value = lang;
+}
+
+function syncUiKitStrings(lang) {
+    if (!window.SzaUiKit || !window.SzaUiKit.strings) return;
+    window.SzaUiKit.strings[lang] = Object.assign({}, window.SzaUiKit.strings[lang] || {}, {
+        'Копировать': t('btnCopy'),
+        'Скопировано': t('logCopied'),
+        'Закрыть': t('dlgClose'),
+        'Справка': t('aboutHelp'),
+        'Отмена': t('btnCancel'),
+        'ОК': t('dlgOK'),
+    });
 }
 
 // A ?lang= override outranks everything and is never persisted: it exists so the screenshot
@@ -1356,6 +1398,7 @@ let themePref = 'system';
 function applyTheme(pref) {
     themePref = (pref === 'light' || pref === 'dark') ? pref : 'system';
     if (themePref === 'system') delete document.documentElement.dataset.theme;
+    else if (window.SzaUiKit) window.SzaUiKit.setTheme(themePref);
     else document.documentElement.dataset.theme = themePref;
     el('themeSwitch').value = themePref;
 }

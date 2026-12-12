@@ -521,6 +521,15 @@ the EPUB and PDF paths (the rule is applied; no encrypted PDF or image-only EPUB
 help route is its existing "Guide & help" link to the site's extension guide, with no help pages of its own (owner decision of
 2026-10-30, `UI_PROFILE.md` section 4).
 
+### Shared web UI kit adoption (`Sza.UiKit.Web` 0.1.0, D2HTML-0184, 2026-12-11)
+
+**Guard:** Guarded by `TestUIKitVendoredMetadataAndCrossEditionIdentity`, `TestUIKitRouteServesEmbeddedSet` and `TestUIHTMLIntegratesUIKit` ([`cmd/doc-html-ui/uikit_test.go`](../cmd/doc-html-ui/uikit_test.go)), and by [`extension/test/uikit-web.test.mjs`](../extension/test/uikit-web.test.mjs), `TestAppearanceRolesMatchSource` and `TestAppearanceNoRoleDeclaredOutsideSource`.
+
+Both editions vendor the eight `Sza.UiKit.Web` `0.1.0` files (`tokenSource`: `Sza.UiKit` `0.3.0`, governing contract `PAGE-STYLE` `3.15`: `tokens.css`, `glyphs.css`, `sza-uikit.css`, `sza-uikit.js`, `sza-uikit.mjs`, `VERSION.json`, `LICENSE.txt`, `COVERAGE.md`) byte-for-byte into [`cmd/doc-html-ui/uikit/`](../cmd/doc-html-ui/uikit/) (embedded via `//go:embed all:uikit` and served at `/uikit/`) and [`extension/src/uikit/`](../extension/src/uikit/) (packaged with MV3 `src/`). The UI-less recognizer host [`extension/src/ocr-host.html`](../extension/src/ocr-host.html) is intentionally excluded.
+
+- **Additive token bridge (no palette duplication).** Neither edition replaces its existing WCAG-AA or [`internal/appearance/appearance.json`](../internal/appearance/appearance.json)-derived palette hexes with `tokens.css` defaults. Instead, [`cmd/doc-html-ui/ui.html`](../cmd/doc-html-ui/ui.html), [`extension/src/ui-sizing.css`](../extension/src/ui-sizing.css), and [`extension/src/viewer.css`](../extension/src/viewer.css) keep `data-uk-profile="ordinary"` and map `--uk-scale` and `--uk-*` colour roles to each surface's existing `var(--...)` roles.
+- **Classic script & 13-language sync.** All covered pages load `uikit/sza-uikit.js` with zero `eval`, remote URLs, or `fetch`, and both `cmd/doc-html-ui/ui.html` and `extension/src/i18n.js` sync the active locale's shared labels into `SzaUiKit.strings`.
+
 ### Reader search (2026-09-29)
 
 Both editions match a literal phrase without changing the document language. Case folding uses
