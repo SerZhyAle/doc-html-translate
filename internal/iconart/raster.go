@@ -137,10 +137,10 @@ func stroke(w float64, pts ...point) []segment {
 	}
 	for i := range pts {
 		var nv point
-		switch {
-		case i == 0:
+		switch i {
+		case 0:
 			nv = normal(pts[0], pts[1])
-		case i == n-1:
+		case n - 1:
 			nv = normal(pts[n-2], pts[n-1])
 		default:
 			a, b := normal(pts[i-1], pts[i]), normal(pts[i], pts[i+1])

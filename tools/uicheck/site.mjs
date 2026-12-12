@@ -46,13 +46,14 @@ export async function siteChecks(report) {
             items: out,
             coarse: matchMedia('(pointer: coarse)').matches,
             overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-            themeCap: (() => { const b = document.getElementById('themeBtn'); return b ? getComputedStyle(b, '::after').content : ''; })(),
+            theme: (() => { const b = document.getElementById('themeBtn'); return b ? { cap: getComputedStyle(b, '::after').content, name: b.getAttribute('aria-label') || '', title: b.getAttribute('title') || '' } : null; })(),
             toTopTitle: (() => { const t = document.getElementById('toTop'); return t ? t.getAttribute('title') || '' : ''; })(),
           };
         }, BUTTONISH);
         report.check(`site.profile/${tag}`, m.coarse === (mode === 'coarse'), `(pointer: coarse) is ${m.coarse}`);
         report.check(`site.to-top-title/${tag}`, m.toTopTitle.length > 0, m.toTopTitle || 'missing #toTop title');
-        if (mode === 'coarse') report.check(`site.touch-theme-caption/${tag}`, !!m.themeCap && m.themeCap !== 'none' && m.themeCap !== 'normal' && /\p{L}/u.test(m.themeCap), `themeBtn ::after ${m.themeCap}`);
+        // the theme button is icon-only on touch too (D2HTML-0181); its name stays for assistive technology and the tooltip
+        if (mode === 'coarse') report.check(`site.touch-theme-icon-only/${tag}`, !!m.theme && !/\p{L}/u.test(m.theme.cap.replace(/^(none|normal)$/, '')) && /\p{L}/u.test(m.theme.name) && /\p{L}/u.test(m.theme.title), `themeBtn ${JSON.stringify(m.theme)}`);
         for (const x of m.items) {
           report.check(`site.target/${tag} [${x.k}]`, x.h >= tgt - 1 && x.w >= Math.min(tgt, x.w) - 1 && (x.w >= tgt - 1 || !/theme-btn|to-top|seg/.test(x.k)), `${x.w.toFixed(0)} x ${x.h.toFixed(0)} px, floor ${tgt}`);
           report.check(`site.radius/${tag} [${x.k}]`, !x.pill && x.radius <= 4.5, `radius ${x.radius}`);

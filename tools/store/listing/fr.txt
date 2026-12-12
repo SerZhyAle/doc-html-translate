@@ -101,13 +101,10 @@ traduire bande dessinée
 traduire texte image
 
 @@ReleaseNotes
-- Les pages d'aide affichent désormais l'icône du programme et celle de chaque bouton expliqué ; les images du Store montrent la même icône que l'application installée.
-- La ligne de commande accepte des commandes (convert, output status, doctor, input check, etc.) avec des codes de sortie fixes et un résultat JSON facultatif ; les anciennes options restent valables.
-- La fenêtre ouverte se pilote en ligne de commande (open, show, status, quit) ; un second lancement transmet ses fichiers à la fenêtre en cours.
-- Sur écran tactile, les boutons à icône seule des livres convertis affichent leur nom.
-- La nouvelle option « Et fermer cette fenêtre » ferme la fenêtre après une exécution réussie.
-- La reconnaissance ne découpe plus une ligne contenant un mot très grand, comme une lettrine.
-- L'archive de diagnostic offre un rapport plus clair et masque les noms de vos documents.
-- Les programmes auxiliaires s'exécutent sans console, et fermer la fenêtre arrête l'application.
-- Les images JPEG XL (.jxl) sont prises en charge ; la fenêtre a un menu latéral et F1 ouvre l'aide.
+- Les images (PNG, JPEG, WebP, GIF, BMP, TIFF) peuvent être envoyées à l'application par « Ouvrir avec » dans l'Explorateur ; vos applications par défaut ne changent pas.
+- Avant de partager un rapport de diagnostic, vous voyez son nom, sa taille et son contenu, et pouvez l'ouvrir, l'enregistrer ou commencer un message dans votre messagerie.
+- Les clés enregistrées sont retirées du rapport même si un document ou un dossier porte le nom d'un champ des réglages ; les noms des fichiers secrets FileDO sont aussi masqués.
+- Dans un livre de plusieurs pages sans sommaire, une page qui commence par un titre figure sous ce titre.
+- Les pages de l'application et les messages de problème renvoient à la section correspondante du manuel en ligne.
+- En contraste élevé de Windows, les boutons enfoncés et la progression de lecture restent mis en évidence.
 - Cette traduction est automatique et non relue - corrections bienvenues à sza@ukr.net.

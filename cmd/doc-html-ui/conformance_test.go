@@ -189,7 +189,7 @@ func TestMaskGlyphsSurviveForcedColors(t *testing.T) {
 			continue
 		}
 		if !strings.Contains(twin[1], "forced-color-adjust: none") ||
-			!(strings.Contains(twin[1], "CanvasText") || strings.Contains(twin[1], "ButtonText")) {
+			(!strings.Contains(twin[1], "CanvasText") && !strings.Contains(twin[1], "ButtonText")) {
 			t.Errorf("mask glyph %q under forced colors: %q, want forced-color-adjust: none and a system text colour", sel, twin[1])
 		}
 	}

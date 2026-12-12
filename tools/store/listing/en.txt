@@ -95,12 +95,9 @@ translate comic pages
 ocr translate image
 
 @@ReleaseNotes
-- Help pages now carry the program's icon and show the icon of each button they explain; the Store pictures show the same icon as the installed app.
-- The command line takes commands (convert, output status, doctor, input check and more) with fixed exit codes and an optional JSON result; all older options keep working.
-- The open window can be driven from the command line (open, show, status, quit); a second launch hands its files to the running window.
-- On a touch screen, icon-only buttons in converted books show their names.
-- A new option, "And close this window", closes the window after a successful run.
-- Text recognition no longer cuts apart a line with one oversized word, such as a drop cap.
-- The diagnostic archive has a clearer report and hides the names of your documents.
-- Helper programs run without a console window, and closing the window ends the app.
-- JPEG XL (.jxl) pictures are supported; the window has a side menu, and F1 opens help for the part you are in.
+- Pictures (PNG, JPEG, WebP, GIF, BMP, TIFF) can be sent to the app from "Open with" in Windows Explorer; your default apps stay as they are.
+- Before a diagnostic report is shared, you see its name, size and contents, and can open it, save it or start a message in your mail program.
+- Saved keys are now removed from a report even when a document or folder is named like a settings field; names of FileDO secret files are hidden too.
+- In a multi-page book without its own contents, a page that opens with a heading is listed under that heading.
+- The app's pages and problem messages link to the matching section of the online manual.
+- In Windows high contrast, pressed buttons and the reading progress keep their highlight in converted books.

@@ -33,9 +33,10 @@ func Markdown(m *Manifest) string {
 		if c.Exe != "" {
 			w("- **Executable:** `%s`\n", c.Exe)
 		}
-		if c.Forward == "never" {
+		switch c.Forward {
+		case "never":
 			w("- **Forward:** `never` (the process that receives the command does the work itself)\n")
-		} else if c.Forward == "always" {
+		case "always":
 			w("- **Forward:** `always` (forwarded to the running first instance over the local command pipe)\n")
 		}
 		if al := aliasSpellings(c.Aliases); len(al) > 0 {

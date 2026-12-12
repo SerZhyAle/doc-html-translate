@@ -96,7 +96,7 @@ func containsTerm(text, term string) bool {
 		}
 		at := i + j
 		prev := []rune(text[:at])
-		if len(prev) == 0 || !(unicode.IsLetter(prev[len(prev)-1]) || unicode.IsDigit(prev[len(prev)-1]) || unicode.IsMark(prev[len(prev)-1])) {
+		if len(prev) == 0 || (!unicode.IsLetter(prev[len(prev)-1]) && !unicode.IsDigit(prev[len(prev)-1]) && !unicode.IsMark(prev[len(prev)-1])) {
 			return true
 		}
 		i = at + len(term)

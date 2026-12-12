@@ -134,7 +134,7 @@ func GenerateSinglePageWithDepth(book *epub.Book, outputDir, sourceName string, 
 	sb.WriteString("<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s</title>\n", html.EscapeString(title)))
+	fmt.Fprintf(&sb, "  <title>%s</title>\n", html.EscapeString(title))
 	// The icon is written to the output root, but the merged page can live one level down
 	// inside the book's base dir, so link it relative to that.
 	sb.WriteString("  " + faviconLink(book.BasePath))
@@ -255,8 +255,8 @@ func buildSinglePageHeader(sourceName, title string, pageCount int, hasContents 
 	if pageCount > 1 {
 		var opts strings.Builder
 		for i := 1; i <= pageCount; i++ {
-			opts.WriteString(fmt.Sprintf(`<option value="#page_%03d">%s</option>`,
-				i, html.EscapeString(fmt.Sprintf("%d / %d", i, pageCount))))
+			fmt.Fprintf(&opts, `<option value="#page_%03d">%s</option>`,
+				i, html.EscapeString(fmt.Sprintf("%d / %d", i, pageCount)))
 		}
 		// nav.go-to-page, not nav.go-to: "Go to" alone opens another screen (ICON-SET rule 3).
 		pageSel = fmt.Sprintf(`<span class="dht-sel">%[1]s<select id="dht-page-sel" title="%[2]s" aria-label="%[2]s">%[3]s</select></span>`,
@@ -387,7 +387,7 @@ func chapterInnerHTML(ch *mergeChapter, pos int) (string, error) {
 		otherAttrs = append(otherAttrs, fmt.Sprintf(`lang="%s"`, html.EscapeString(ch.lang)))
 	}
 	var buf bytes.Buffer
-	buf.WriteString(fmt.Sprintf(`<div class="%s"`, html.EscapeString(strings.Join(classes, " "))))
+	fmt.Fprintf(&buf, `<div class="%s"`, html.EscapeString(strings.Join(classes, " ")))
 	for _, attr := range otherAttrs {
 		buf.WriteString(" ")
 		buf.WriteString(attr)

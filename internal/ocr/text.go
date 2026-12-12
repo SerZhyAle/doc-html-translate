@@ -55,7 +55,7 @@ func isCJKPunct(r rune) bool {
 func cjkMeet(prev, next string) (cjk, hangul bool) {
 	a, _ := utf8.DecodeLastRuneInString(prev)
 	b, _ := utf8.DecodeRuneInString(next)
-	if !(isCJK(a) || isCJKPunct(a)) || !(isCJK(b) || isCJKPunct(b)) {
+	if (!isCJK(a) && !isCJKPunct(a)) || (!isCJK(b) && !isCJKPunct(b)) {
 		return false, false
 	}
 	return true, unicode.Is(unicode.Hangul, a) || unicode.Is(unicode.Hangul, b)

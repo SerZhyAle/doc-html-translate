@@ -561,7 +561,7 @@ func buildPDFPageHTML(outputDir, bookTitle string, pageNum, totalPages int, item
 	sb.WriteString("<!DOCTYPE html>\n<html>\n<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s — Page %d</title>\n", html.EscapeString(bookTitle), pageNum))
+	fmt.Fprintf(&sb, "  <title>%s — Page %d</title>\n", html.EscapeString(bookTitle), pageNum)
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: Georgia, 'Times New Roman', serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
 	sb.WriteString("    p { margin: 0.6em 0; text-indent: 1.5em; }\n")
@@ -580,25 +580,25 @@ func buildPDFPageHTML(outputDir, bookTitle string, pageNum, totalPages int, item
 	if sideBySide {
 		sb.WriteString("  <div class=\"pdf-images\">\n")
 		for _, imgPath := range images {
-			sb.WriteString(fmt.Sprintf("    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath)))
+			fmt.Fprintf(&sb, "    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath))
 		}
 		sb.WriteString("  </div>\n")
 		for _, item := range items {
-			sb.WriteString(fmt.Sprintf("  <%s>%s</%s>\n", item.tag, html.EscapeString(item.text), item.tag))
+			fmt.Fprintf(&sb, "  <%s>%s</%s>\n", item.tag, html.EscapeString(item.text), item.tag)
 		}
 		sb.WriteString("  <div class=\"pdf-float-clear\"></div>\n")
 	} else {
 		for _, item := range items {
-			sb.WriteString(fmt.Sprintf("  <%s>%s</%s>\n", item.tag, html.EscapeString(item.text), item.tag))
+			fmt.Fprintf(&sb, "  <%s>%s</%s>\n", item.tag, html.EscapeString(item.text), item.tag)
 		}
 		if hasImages {
 			if scanBox != "" {
-				sb.WriteString(fmt.Sprintf("  <div class=\"pdf-images pdf-page-scan\"%s>\n", scanBox))
+				fmt.Fprintf(&sb, "  <div class=\"pdf-images pdf-page-scan\"%s>\n", scanBox)
 			} else {
 				sb.WriteString("  <div class=\"pdf-images\">\n")
 			}
 			for _, imgPath := range images {
-				sb.WriteString(fmt.Sprintf("    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath)))
+				fmt.Fprintf(&sb, "    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath))
 			}
 			sb.WriteString("  </div>\n")
 		}
@@ -920,8 +920,8 @@ func buildPageHTML(outputDir, bookTitle string, pageNum, totalPages int, text st
 	sb.WriteString("<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s — Page %d</title>\n",
-		html.EscapeString(bookTitle), pageNum))
+	fmt.Fprintf(&sb, "  <title>%s — Page %d</title>\n",
+		html.EscapeString(bookTitle), pageNum)
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: Georgia, 'Times New Roman', serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
 	sb.WriteString("    p { margin: 0.4em 0; }\n")
@@ -939,13 +939,13 @@ func buildPageHTML(outputDir, bookTitle string, pageNum, totalPages int, text st
 	if sideBySide {
 		sb.WriteString("  <div class=\"pdf-images\">\n")
 		for _, imgPath := range images {
-			sb.WriteString(fmt.Sprintf("    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath)))
+			fmt.Fprintf(&sb, "    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath))
 		}
 		sb.WriteString("  </div>\n")
 		lines := strings.Split(strings.TrimSpace(text), "\n")
 		for _, line := range lines {
 			if trimmed := strings.TrimSpace(line); trimmed != "" {
-				sb.WriteString(fmt.Sprintf("  <p>%s</p>\n", html.EscapeString(trimmed)))
+				fmt.Fprintf(&sb, "  <p>%s</p>\n", html.EscapeString(trimmed))
 			}
 		}
 		sb.WriteString("  <div class=\"pdf-float-clear\"></div>\n")
@@ -954,18 +954,18 @@ func buildPageHTML(outputDir, bookTitle string, pageNum, totalPages int, text st
 			lines := strings.Split(strings.TrimSpace(text), "\n")
 			for _, line := range lines {
 				if trimmed := strings.TrimSpace(line); trimmed != "" {
-					sb.WriteString(fmt.Sprintf("  <p>%s</p>\n", html.EscapeString(trimmed)))
+					fmt.Fprintf(&sb, "  <p>%s</p>\n", html.EscapeString(trimmed))
 				}
 			}
 		}
 		if hasImages {
 			if scanBox != "" {
-				sb.WriteString(fmt.Sprintf("  <div class=\"pdf-images pdf-page-scan\"%s>\n", scanBox))
+				fmt.Fprintf(&sb, "  <div class=\"pdf-images pdf-page-scan\"%s>\n", scanBox)
 			} else {
 				sb.WriteString("  <div class=\"pdf-images\">\n")
 			}
 			for _, imgPath := range images {
-				sb.WriteString(fmt.Sprintf("    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath)))
+				fmt.Fprintf(&sb, "    <img src=\"%s\" loading=\"lazy\">\n", html.EscapeString(imgPath))
 			}
 			sb.WriteString("  </div>\n")
 		}
@@ -1032,7 +1032,7 @@ func buildFallbackPDFHTML(title, pdfFileName string) string {
 	sb.WriteString("<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s</title>\n", html.EscapeString(title)))
+	fmt.Fprintf(&sb, "  <title>%s</title>\n", html.EscapeString(title))
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: Segoe UI, Arial, sans-serif; margin: 1rem; }\n")
 	sb.WriteString("    .note { background: #fff8e1; border: 1px solid #f0d98c; padding: 0.8rem; margin-bottom: 1rem; border-radius: 6px; }\n")
@@ -1049,7 +1049,7 @@ func buildFallbackPDFHTML(title, pdfFileName string) string {
 	// instead of guessing at a setting it was never given.
 	sb.WriteString("  <div class=\"note\">This PDF has no text layer, and no page images could be extracted from it - " +
 		"so there is nothing to convert, and nothing for OCR to read. The original PDF is shown below as-is.</div>\n")
-	sb.WriteString(fmt.Sprintf("  <embed class=\"viewer\" src=\"%s\" type=\"application/pdf\">\n", html.EscapeString(pdfFileName)))
+	fmt.Fprintf(&sb, "  <embed class=\"viewer\" src=\"%s\" type=\"application/pdf\">\n", html.EscapeString(pdfFileName))
 	sb.WriteString("</body>\n")
 	sb.WriteString("</html>\n")
 	return sb.String()

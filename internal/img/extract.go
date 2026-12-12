@@ -310,16 +310,16 @@ func buildPageHTML(title, imgName string, pageNum, totalPages int) string {
 	sb.WriteString("<!DOCTYPE html>\n<html>\n<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s</title>\n", html.EscapeString(title)))
+	fmt.Fprintf(&sb, "  <title>%s</title>\n", html.EscapeString(title))
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { margin: 0; }\n")
 	sb.WriteString("    section.dht-page { width: 95%; max-width: 1400px; margin: 1em auto; }\n")
 	sb.WriteString("    section.dht-page img { display: block; width: 100%; height: auto; }\n")
 	sb.WriteString("  </style>\n</head>\n<body>\n")
-	sb.WriteString(fmt.Sprintf("  <section class=\"dht-page\" id=\"page_%03d\" aria-label=\"%s\">\n", pageNum, alt))
+	fmt.Fprintf(&sb, "  <section class=\"dht-page\" id=\"page_%03d\" aria-label=\"%s\">\n", pageNum, alt)
 	// The source file name is the user's: "scan#1.png" or "50%.png" must be a path, not a
 	// fragment or a broken escape.
-	sb.WriteString(fmt.Sprintf("    <img src=\"%s\" alt=\"%s\">\n", html.EscapeString(epub.URLPath(imgName)), alt))
+	fmt.Fprintf(&sb, "    <img src=\"%s\" alt=\"%s\">\n", html.EscapeString(epub.URLPath(imgName)), alt)
 	sb.WriteString("  </section>\n</body>\n</html>\n")
 	return sb.String()
 }

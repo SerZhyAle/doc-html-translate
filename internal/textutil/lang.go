@@ -53,7 +53,7 @@ func DominantScript(sample string) (script string, letters int) {
 			if ch < b.lo || ch > b.hi {
 				continue
 			}
-			if b.name == "latin" && !((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) {
+			if b.name == "latin" && (ch < 'A' || ch > 'Z') && (ch < 'a' || ch > 'z') {
 				continue
 			}
 			counts[i]++

@@ -26,17 +26,18 @@ var (
 	procCopyMemory        = clipboardKernel32.NewProc("RtlMoveMemory")
 )
 
+// The blank fields below are never set, but they hold the layout MAPISendMailW reads.
 type mapiRecipient struct {
-	reserved, class uint32
-	name, address   *uint16
-	idSize          uint32
-	id              uintptr
+	_, class      uint32
+	name, address *uint16
+	_             uint32  // ulEIDSize
+	_             uintptr // lpEntryID
 }
 
 type mapiAttachment struct {
-	reserved, flags, position uint32
-	path, name                *uint16
-	fileType                  uintptr
+	_, _, position uint32 // ulReserved, flFlags, nPosition
+	path, _        *uint16
+	_              uintptr // lpFileType
 }
 
 type mapiMessage struct {
@@ -147,7 +148,7 @@ func copyReportFile(path string) bool {
 	if opened, _, _ := procOpenClipboard.Call(hwnd); opened == 0 {
 		return false
 	}
-	defer procCloseClipboard.Call()
+	defer func() { _, _, _ = procCloseClipboard.Call() }()
 	if emptied, _, _ := procEmptyClipboard.Call(); emptied == 0 {
 		return false
 	}

@@ -31,7 +31,7 @@ func ollamaModelAvailableAt(ctx context.Context, model, url string) (bool, error
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("Ollama returned HTTP %d", resp.StatusCode)
+		return false, fmt.Errorf("the Ollama service returned HTTP %d", resp.StatusCode)
 	}
 	var catalog struct {
 		Models []struct {

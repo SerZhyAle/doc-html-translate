@@ -3,8 +3,41 @@
   "about": "The source of release-notes.html (SITE-STRUCTURE rule 14: assembled at the release, never edited per ticket). One record per app release tag v<version>, newest first. A record is added in the release flow (.claude/commands/release.md, step C) before the tag is pushed; scripts/release-notes.ps1 -Render rewrites the marked block of release-notes.html from this file and the check fails on a hand-edited block. Plain text only; en, ru and uk are each required. {version} in a label is the record's version. whatsNew heads the newest record's items on the landing (the marked block of index.html). extension.version is the version the Chrome Web Store and Edge Add-ons serve: written by `node extension/build.mjs record-version` before the ext-cws-v / ext-edge-v tags, which name it, and rendered beside the store buttons.",
   "link": {"en": "Downloads and checksums for {version}", "ru": "Файлы и контрольные суммы для {version}", "uk": "Файли та контрольні суми для {version}"},
   "whatsNew": {"en": "What's new in {version}", "ru": "Что нового в {version}", "uk": "Що нового в {version}"},
-  "extension": {"version": "26.1127.133"},
+  "extension": {"version": "26.1212.215"},
   "releases": [
+    {
+      "version": "26.1212.0218",
+      "date": "2026-12-12",
+      "notes": {
+        "en": [
+          "Windows Explorer: the Windows page of the app window now lets you choose each entry on its own - \"Convert to HTML\" in the right-click menu for documents and comics, the same command for pictures, and the app's place in \"Open with\" for either. The menu command can open the window first, so you pick the output folder, the translation and the recognition languages before the run. Nothing is added until you switch it on, and your default apps stay as they are. The Microsoft Store edition now offers \"Open with\" for pictures too.",
+          "Contents: in a multi-page book without its own table of contents (Markdown, HTML, EPUB), a page that opens with a heading is listed under that heading instead of the heading glued to the first paragraph.",
+          "Diagnostics: before a report is shared you see its name, size and contents, and can open it, save it or start a message in your mail program. The browser extension shows its summary the same way and can share it or save it as a ZIP file.",
+          "Report privacy: saved keys and passwords are now removed from a report before document names are hidden. Until now a document or folder named like a settings field, for example \"password\" or \"token\", could leave such a value in the report. Names of FileDO secret files are hidden as well.",
+          "The pages of the app window and its problem messages link to the section of the online manual that covers them, and the About page names the author. Starting the window from a script opens one window and returns control once it is ready, and a window opened again no longer puts the files of the first start back into the queue.",
+          "Browser extension: when the data of a recognition language is gone from the browser, the language list offers to download it again, and importing or resetting the settings no longer clashes with other changes made on the page.",
+          "Windows high contrast: pressed buttons and the reading progress keep their highlight in converted pages and in the extension viewer. The button that hides the text over pictures shows a crossed-out icon while the text is hidden."
+        ],
+        "ru": [
+          "Проводник Windows: на странице «Windows» в окне программы теперь можно включить каждый пункт отдельно - «Convert to HTML» в контекстном меню для документов и комиксов, ту же команду для картинок и место программы в списке «Открыть с помощью» для тех и других. Команда меню может сначала открыть окно, чтобы вы выбрали папку результата, перевод и языки распознавания. Пока вы не включите пункт, ничего не добавляется, а программы по умолчанию остаются прежними. В версии из Microsoft Store «Открыть с помощью» теперь работает и для картинок.",
+          "Оглавление: в многостраничной книге без собственного оглавления (Markdown, HTML, EPUB) страница, которая начинается с заголовка, называется этим заголовком, а не заголовком, склеенным с первым абзацем.",
+          "Диагностика: перед отправкой отчёта видны его имя, размер и содержимое; его можно открыть, сохранить или начать письмо в вашей почтовой программе. Расширение браузера так же показывает свою сводку, может поделиться ею или сохранить её в ZIP.",
+          "Приватность отчёта: сохранённые ключи и пароли теперь удаляются из отчёта до того, как скрываются имена документов. Раньше документ или папка с именем, похожим на поле настроек, например «password» или «token», могли оставить такое значение в отчёте. Имена секретных файлов FileDO тоже скрываются.",
+          "Страницы окна программы и сообщения о проблемах ведут в нужный раздел онлайн-руководства, а страница «О программе» называет автора. Запуск окна из скрипта открывает одно окно и возвращает управление, когда оно готово, а повторно открытое окно больше не возвращает в очередь файлы первого запуска.",
+          "Расширение: если данные языка распознавания пропали из браузера, список языков снова предлагает их скачать, а импорт и сброс настроек больше не конфликтуют с другими изменениями на странице.",
+          "Высокая контрастность Windows: нажатые кнопки и ход чтения сохраняют выделение на готовых страницах и в просмотрщике расширения. Кнопка, скрывающая текст поверх картинок, показывает перечёркнутый значок, пока текст скрыт."
+        ],
+        "uk": [
+          "Провідник Windows: на сторінці «Windows» у вікні програми тепер можна ввімкнути кожен пункт окремо - «Convert to HTML» у контекстному меню для документів і коміксів, ту саму команду для зображень і місце програми у списку «Відкрити за допомогою» для тих і тих. Команда меню може спершу відкрити вікно, щоб ви вибрали теку результату, переклад і мови розпізнавання. Доки ви не ввімкнете пункт, нічого не додається, а програми за замовчуванням лишаються колишніми. У версії з Microsoft Store «Відкрити за допомогою» тепер працює й для зображень.",
+          "Зміст: у багатосторінковій книжці без власного змісту (Markdown, HTML, EPUB) сторінка, що починається із заголовка, називається цим заголовком, а не заголовком, склеєним із першим абзацом.",
+          "Діагностика: перед надсиланням звіту видно його назву, розмір і вміст; його можна відкрити, зберегти або почати лист у вашій поштовій програмі. Розширення браузера так само показує своє зведення, може поділитися ним або зберегти його у ZIP.",
+          "Приватність звіту: збережені ключі та паролі тепер вилучаються зі звіту до того, як приховуються назви документів. Раніше документ або тека з назвою, схожою на поле налаштувань, наприклад «password» чи «token», могли лишити таке значення у звіті. Назви секретних файлів FileDO теж приховуються.",
+          "Сторінки вікна програми та повідомлення про проблеми ведуть до потрібного розділу онлайн-посібника, а сторінка «Про програму» називає автора. Запуск вікна зі скрипту відкриває одне вікно й повертає керування, коли воно готове, а повторно відкрите вікно більше не повертає в чергу файли першого запуску.",
+          "Розширення: якщо дані мови розпізнавання зникли з браузера, список мов знову пропонує їх завантажити, а імпорт і скидання налаштувань більше не конфліктують з іншими змінами на сторінці.",
+          "Висока контрастність Windows: натиснуті кнопки та хід читання зберігають виділення на готових сторінках і в переглядачі розширення. Кнопка, що приховує текст поверх зображень, показує перекреслений значок, доки текст приховано."
+        ]
+      }
+    },
     {
       "version": "26.1126.2358",
       "date": "2026-11-26",

@@ -265,7 +265,7 @@ func checkKind(a *Arg, v string) *UsageError {
 			return bad()
 		}
 		for i, r := range v {
-			if (r < '0' || r > '9') && !(i == 0 && (r == '-' || r == '+') && len(v) > 1) {
+			if (r < '0' || r > '9') && (i != 0 || (r != '-' && r != '+') || len(v) <= 1) {
 				return bad()
 			}
 		}

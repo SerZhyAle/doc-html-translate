@@ -22,9 +22,9 @@ func rescueTSV(f []fixtureLine) string {
 	for _, l := range f {
 		b.WriteString("4\t1\t1\t1\t1\t0\t")
 		// box: x0 y0 x1 y1 -> left top width height
-		b.WriteString(fmt.Sprintf("%d\t%d\t%d\t%d\t-1\t\n", l.x0, l.y0, l.x1-l.x0, l.y1-l.y0))
-		b.WriteString(fmt.Sprintf("5\t1\t1\t1\t1\t1\t%d\t%d\t%d\t%d\t%g\t%s\n",
-			l.x0, l.y0, l.x1-l.x0, l.y1-l.y0, l.conf, l.text))
+		fmt.Fprintf(&b, "%d\t%d\t%d\t%d\t-1\t\n", l.x0, l.y0, l.x1-l.x0, l.y1-l.y0)
+		fmt.Fprintf(&b, "5\t1\t1\t1\t1\t1\t%d\t%d\t%d\t%d\t%g\t%s\n",
+			l.x0, l.y0, l.x1-l.x0, l.y1-l.y0, l.conf, l.text)
 	}
 	return b.String()
 }

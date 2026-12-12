@@ -199,10 +199,10 @@ func rootAttrs(doc *gohtml.Node) string {
 	}
 	var sb strings.Builder
 	if lang := pick("lang", "xml:lang"); lang != "" {
-		sb.WriteString(fmt.Sprintf(" lang=\"%s\"", html.EscapeString(lang)))
+		fmt.Fprintf(&sb, " lang=\"%s\"", html.EscapeString(lang))
 	}
 	if dir := strings.ToLower(pick("dir")); dir == "rtl" || dir == "ltr" || dir == "auto" {
-		sb.WriteString(fmt.Sprintf(" dir=\"%s\"", dir))
+		fmt.Fprintf(&sb, " dir=\"%s\"", dir)
 	}
 	return sb.String()
 }
@@ -238,7 +238,7 @@ func wrapHTML(title, rootAttrs string, sheets []string, bodyContent string) stri
 	sb.WriteString("<!DOCTYPE html>\n<html" + rootAttrs + ">\n<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s</title>\n", html.EscapeString(title)))
+	fmt.Fprintf(&sb, "  <title>%s</title>\n", html.EscapeString(title))
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
 	sb.WriteString("    img { max-width: 100%; }\n")
@@ -246,7 +246,7 @@ func wrapHTML(title, rootAttrs string, sheets []string, bodyContent string) stri
 	sb.WriteString("    th, td { border: 1px solid #ddd; padding: 0.5em; text-align: left; }\n")
 	sb.WriteString("  </style>\n")
 	for _, name := range sheets {
-		sb.WriteString(fmt.Sprintf("  <link rel=\"stylesheet\" href=\"%s\">\n", html.EscapeString(name)))
+		fmt.Fprintf(&sb, "  <link rel=\"stylesheet\" href=\"%s\">\n", html.EscapeString(name))
 	}
 	sb.WriteString("</head>\n<body>\n")
 	sb.WriteString(bodyContent)

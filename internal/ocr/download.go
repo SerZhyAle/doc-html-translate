@@ -196,7 +196,7 @@ func fetchPack(ctx context.Context, code, dir string, want packDigest, progress 
 	}()
 	h := sha256.New()
 	// One byte past the pinned size is enough to know the body is too long without reading it all.
-	var sink io.Writer = io.MultiWriter(tmp, h)
+	var sink = io.MultiWriter(tmp, h)
 	if progress != nil {
 		sink = io.MultiWriter(sink, &progressWriter{total: want.size, report: progress})
 	}

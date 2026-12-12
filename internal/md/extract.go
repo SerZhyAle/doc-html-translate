@@ -180,7 +180,7 @@ func wrapPageHTML(title string, pageNum, totalPages int, content string) string 
 	sb.WriteString("<!DOCTYPE html>\n<html>\n<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum))
+	fmt.Fprintf(&sb, "  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum)
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
 	sb.WriteString("    pre { background: #f6f8fa; padding: 1em; overflow-x: auto; border-radius: 6px; }\n")

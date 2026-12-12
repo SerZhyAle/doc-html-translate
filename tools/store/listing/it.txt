@@ -100,13 +100,10 @@ tradurre fumetto
 tradurre testo da immagine
 
 @@ReleaseNotes
-- Le pagine della guida mostrano ora l'icona del programma e quella di ogni pulsante spiegato; le immagini dello Store usano la stessa icona dell'app installata.
-- La riga di comando accetta comandi (convert, output status, doctor, input check e altri) con codici di uscita fissi e risultato JSON facoltativo; le vecchie opzioni continuano a funzionare.
-- La finestra aperta si può controllare da riga di comando (open, show, status, quit); un secondo avvio passa i suoi file alla finestra in esecuzione.
-- Sul touch screen i pulsanti con sola icona dei libri convertiti mostrano il loro nome.
-- La nuova opzione «E chiudi questa finestra» chiude la finestra dopo un'esecuzione riuscita.
-- Il riconoscimento non spezza più una riga con una parola molto grande, come un capolettera.
-- L'archivio diagnostico ha un rapporto più chiaro e nasconde i nomi dei tuoi documenti.
-- I programmi ausiliari girano senza console, e chiudendo la finestra l'app termina.
-- Le immagini JPEG XL (.jxl) sono supportate; la finestra ha un menu laterale e F1 apre la guida.
+- Le immagini (PNG, JPEG, WebP, GIF, BMP, TIFF) si possono passare all'app da «Apri con» in Esplora file; le app predefinite restano invariate.
+- Prima di condividere un rapporto diagnostico ne vedi nome, dimensione e contenuto e puoi aprirlo, salvarlo o iniziare un messaggio nel programma di posta.
+- Le chiavi salvate vengono tolte dal rapporto anche se un documento o una cartella ha il nome di un campo delle impostazioni; sono nascosti anche i nomi dei file segreti FileDO.
+- In un libro di più pagine senza un proprio indice, una pagina che inizia con un titolo compare sotto quel titolo.
+- Le pagine dell'app e i messaggi di problema rimandano alla sezione giusta del manuale online.
+- Con il contrasto elevato di Windows i pulsanti premuti e l'avanzamento di lettura restano evidenziati.
 - Questa traduzione è automatica e non revisionata - correzioni benvenute a sza@ukr.net.

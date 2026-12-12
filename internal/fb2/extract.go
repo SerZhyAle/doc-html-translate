@@ -132,13 +132,13 @@ func buildPageHTML(title, lang string, pageNum, totalPages int, items []resolved
 	var sb strings.Builder
 	sb.WriteString("<!DOCTYPE html>\n")
 	if lang != "" {
-		sb.WriteString(fmt.Sprintf("<html lang=\"%s\">\n<head>\n", html.EscapeString(lang)))
+		fmt.Fprintf(&sb, "<html lang=\"%s\">\n<head>\n", html.EscapeString(lang))
 	} else {
 		sb.WriteString("<html>\n<head>\n")
 	}
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum))
+	fmt.Fprintf(&sb, "  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum)
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: Georgia, 'Times New Roman', serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
 	sb.WriteString("    p { text-indent: 1.5em; margin: 0.5em 0; }\n")
@@ -153,19 +153,19 @@ func buildPageHTML(title, lang string, pageNum, totalPages int, items []resolved
 		switch {
 		case it.image != "":
 			esc := html.EscapeString(it.image)
-			sb.WriteString(fmt.Sprintf("  <img src=\"%s\" alt=\"%s\">\n", esc, esc))
+			fmt.Fprintf(&sb, "  <img src=\"%s\" alt=\"%s\">\n", esc, esc)
 		case it.missingImage != "":
-			sb.WriteString(fmt.Sprintf("  <p><em>[image not found: %s]</em></p>\n", html.EscapeString(it.missingImage)))
+			fmt.Fprintf(&sb, "  <p><em>[image not found: %s]</em></p>\n", html.EscapeString(it.missingImage))
 		case len(it.lines) > 0:
 			escaped := make([]string, len(it.lines))
 			for i, l := range it.lines {
 				escaped[i] = html.EscapeString(l)
 			}
-			sb.WriteString(fmt.Sprintf("  <p class=\"%s\">%s</p>\n", classStanza, strings.Join(escaped, "<br>")))
+			fmt.Fprintf(&sb, "  <p class=\"%s\">%s</p>\n", classStanza, strings.Join(escaped, "<br>"))
 		case it.class != "":
-			sb.WriteString(fmt.Sprintf("  <p class=\"%s\">%s</p>\n", it.class, html.EscapeString(it.text)))
+			fmt.Fprintf(&sb, "  <p class=\"%s\">%s</p>\n", it.class, html.EscapeString(it.text))
 		default:
-			sb.WriteString(fmt.Sprintf("  <p>%s</p>\n", html.EscapeString(it.text)))
+			fmt.Fprintf(&sb, "  <p>%s</p>\n", html.EscapeString(it.text))
 		}
 	}
 

@@ -100,13 +100,10 @@ traduzir quadrinhos
 traduzir texto de imagem
 
 @@ReleaseNotes
-- As páginas de ajuda mostram agora o ícone do programa e o de cada botão explicado; as imagens da Store usam o mesmo ícone da aplicação instalada.
-- A linha de comandos aceita comandos (convert, output status, doctor, input check e outros) com códigos de saída fixos e resultado JSON opcional; as opções antigas continuam a funcionar.
-- A janela aberta pode ser comandada pela linha de comandos (open, show, status, quit); um segundo arranque entrega os ficheiros à janela em execução.
-- Em ecrãs táteis, os botões só com ícone dos livros convertidos mostram o nome.
-- A nova opção «E fechar esta janela» fecha a janela após uma execução bem-sucedida.
-- O reconhecimento já não parte uma linha com uma palavra muito grande, como uma capitular.
-- O arquivo de diagnóstico tem um relatório mais claro e oculta os nomes dos seus documentos.
-- Os programas auxiliares correm sem janela de consola, e fechar a janela termina a aplicação.
-- Imagens JPEG XL (.jxl) são suportadas; a janela tem um menu lateral e F1 abre a ajuda.
+- As imagens (PNG, JPEG, WebP, GIF, BMP, TIFF) podem ser enviadas para a aplicação por «Abrir com» no Explorador; as suas aplicações predefinidas não mudam.
+- Antes de partilhar um relatório de diagnóstico, vê o nome, o tamanho e o conteúdo, e pode abri-lo, guardá-lo ou começar uma mensagem no programa de correio.
+- As chaves guardadas são retiradas do relatório mesmo que um documento ou uma pasta tenha o nome de um campo das definições; os nomes dos ficheiros secretos do FileDO também ficam ocultos.
+- Num livro de várias páginas sem índice próprio, uma página que começa com um título aparece com esse título.
+- As páginas da aplicação e as mensagens de problema remetem para a secção certa do manual online.
+- No alto contraste do Windows, os botões premidos e o progresso de leitura mantêm o realce.
 - Esta tradução é automática e não revista - correções para sza@ukr.net.

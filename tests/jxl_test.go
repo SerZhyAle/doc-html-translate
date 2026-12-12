@@ -25,7 +25,8 @@ func TestJPEGXLConversion(t *testing.T) {
 			dir, out := t.TempDir(), t.TempDir()
 			input := filepath.Join(dir, "picture"+ext)
 			data := picture
-			if ext == ".epub" {
+			switch ext {
+			case ".epub":
 				var archive bytes.Buffer
 				z := zip.NewWriter(&archive)
 				files := map[string][]byte{
@@ -48,9 +49,9 @@ func TestJPEGXLConversion(t *testing.T) {
 					t.Fatal(err)
 				}
 				data = archive.Bytes()
-			} else if ext == ".fb2" {
+			case ".fb2":
 				data = []byte(`<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>JPEG XL Book</book-title></title-info></description><body><section><p>A picture in a book.</p><image l:href="#art"/></section></body><binary id="art" content-type="image/jxl">` + base64.StdEncoding.EncodeToString(picture) + `</binary></FictionBook>`)
-			} else if ext == ".cbz" {
+			case ".cbz":
 				var archive bytes.Buffer
 				z := zip.NewWriter(&archive)
 				w, err := z.Create("page01.JXL")
@@ -64,7 +65,7 @@ func TestJPEGXLConversion(t *testing.T) {
 					t.Fatal(err)
 				}
 				data = archive.Bytes()
-			} else if ext == ".html" {
+			case ".html":
 				if err := os.WriteFile(filepath.Join(dir, "art.JXL"), picture, 0600); err != nil {
 					t.Fatal(err)
 				}

@@ -111,7 +111,7 @@ func buildPageHTML(title string, pageNum, totalPages int, paragraphs []string) s
 	sb.WriteString("<!DOCTYPE html>\n<html>\n<head>\n")
 	sb.WriteString("  <meta charset=\"UTF-8\">\n")
 	sb.WriteString("  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n")
-	sb.WriteString(fmt.Sprintf("  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum))
+	fmt.Fprintf(&sb, "  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum)
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: Georgia, 'Times New Roman', serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
 	sb.WriteString("    p { text-indent: 1.5em; margin: 0.5em 0; }\n")
@@ -119,7 +119,7 @@ func buildPageHTML(title string, pageNum, totalPages int, paragraphs []string) s
 	// Page number is shown in the injected navbar (top-right); no body header needed.
 
 	for _, p := range paragraphs {
-		sb.WriteString(fmt.Sprintf("  <p>%s</p>\n", html.EscapeString(p)))
+		fmt.Fprintf(&sb, "  <p>%s</p>\n", html.EscapeString(p))
 	}
 
 	sb.WriteString("</body>\n</html>\n")

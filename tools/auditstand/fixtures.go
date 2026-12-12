@@ -173,8 +173,8 @@ func writeEpub(path string, title string, chapters []epubChapter, nested bool) e
 	for i, ch := range chapters {
 		id := fmt.Sprintf("ch%03d", i+1)
 		href := id + ".xhtml"
-		manifest.WriteString(fmt.Sprintf(`<item id="%s" href="%s" media-type="application/xhtml+xml"/>`+"\n", id, href))
-		spine.WriteString(fmt.Sprintf(`<itemref idref="%s"/>`+"\n", id))
+		fmt.Fprintf(&manifest, `<item id="%s" href="%s" media-type="application/xhtml+xml"/>`+"\n", id, href)
+		fmt.Fprintf(&spine, `<itemref idref="%s"/>`+"\n", id)
 		var body strings.Builder
 		body.WriteString("<h1>" + ch.title + "</h1>\n")
 		for _, p := range ch.paras {
@@ -189,8 +189,8 @@ func writeEpub(path string, title string, chapters []epubChapter, nested bool) e
 		ncx.WriteString(nestedNavMap(chapters))
 	} else {
 		for i, ch := range chapters {
-			ncx.WriteString(fmt.Sprintf(`<navPoint id="np%03d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="ch%03d.xhtml"/></navPoint>`+"\n",
-				i+1, i+1, ch.title, i+1))
+			fmt.Fprintf(&ncx, `<navPoint id="np%03d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="ch%03d.xhtml"/></navPoint>`+"\n",
+				i+1, i+1, ch.title, i+1)
 		}
 	}
 	opf := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
@@ -224,13 +224,13 @@ func nestedNavMap(chapters []epubChapter) string {
 	var b strings.Builder
 	play := 1
 	for s := 0; s*3 < len(chapters); s++ {
-		b.WriteString(fmt.Sprintf(`<navPoint id="sec%02d" playOrder="%d"><navLabel><text>Part %d</text></navLabel><content src="ch%03d.xhtml"/>`+"\n",
-			s+1, play, s+1, s*3+1))
+		fmt.Fprintf(&b, `<navPoint id="sec%02d" playOrder="%d"><navLabel><text>Part %d</text></navLabel><content src="ch%03d.xhtml"/>`+"\n",
+			s+1, play, s+1, s*3+1)
 		play++
 		for c := 0; c < 3 && s*3+c < len(chapters); c++ {
 			i := s*3 + c
-			b.WriteString(fmt.Sprintf(`<navPoint id="np%03d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="ch%03d.xhtml"/></navPoint>`+"\n",
-				i+1, play, chapters[i].title, i+1))
+			fmt.Fprintf(&b, `<navPoint id="np%03d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="ch%03d.xhtml"/></navPoint>`+"\n",
+				i+1, play, chapters[i].title, i+1)
 			play++
 		}
 		b.WriteString("</navPoint>\n")
@@ -286,14 +286,14 @@ func genEpubOcrHalfImage(dir string) error {
 			return err
 		}
 		id := fmt.Sprintf("ch%03d", i)
-		manifest.WriteString(fmt.Sprintf(`<item id="%s" href="%s.xhtml" media-type="application/xhtml+xml"/>`+"\n", id, id))
-		manifest.WriteString(fmt.Sprintf(`<item id="img%d" href="%s" media-type="image/png"/>`+"\n", i, img))
-		spine.WriteString(fmt.Sprintf(`<itemref idref="%s"/>`+"\n", id))
+		fmt.Fprintf(&manifest, `<item id="%s" href="%s.xhtml" media-type="application/xhtml+xml"/>`+"\n", id, id)
+		fmt.Fprintf(&manifest, `<item id="img%d" href="%s" media-type="image/png"/>`+"\n", i, img)
+		fmt.Fprintf(&spine, `<itemref idref="%s"/>`+"\n", id)
 		title := fmt.Sprintf("Scanned page %d", i)
 		if err := put("OEBPS/"+id+".xhtml", []byte(xhtmlDoc(title, fmt.Sprintf(`<p><img src="%s" alt="%s"/></p>`+"\n", img, title))), false); err != nil {
 			return err
 		}
-		ncx.WriteString(fmt.Sprintf(`<navPoint id="np%03d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="%s.xhtml"/></navPoint>`+"\n", i, i, title, id))
+		fmt.Fprintf(&ncx, `<navPoint id="np%03d" playOrder="%d"><navLabel><text>%s</text></navLabel><content src="%s.xhtml"/></navPoint>`+"\n", i, i, title, id)
 	}
 	opf := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">
@@ -651,7 +651,7 @@ func genRtfNested(dir string) error {
 	const depth = 500
 	for i := 0; i < depth; i++ {
 		b.WriteString("{\\b group ")
-		b.WriteString(fmt.Sprintf("%d ", i))
+		fmt.Fprintf(&b, "%d ", i)
 	}
 	b.WriteString("deepest text")
 	for i := 0; i < depth; i++ {

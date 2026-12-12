@@ -97,15 +97,16 @@ func (p *cssParser) parseAtRule(sb *strings.Builder) {
 	depth := 1
 	for p.pos < len(p.input) && depth > 0 {
 		ch := p.input[p.pos]
-		if ch == '"' || ch == '\'' {
+		switch ch {
+		case '"', '\'':
 			p.skipString()
-		} else if ch == '{' {
+		case '{':
 			depth++
 			p.pos++
-		} else if ch == '}' {
+		case '}':
 			depth--
 			p.pos++
-		} else {
+		default:
 			p.pos++
 		}
 	}
@@ -154,15 +155,16 @@ func (p *cssParser) parseStyleRule(sb *strings.Builder) {
 	depth := 1
 	for p.pos < len(p.input) && depth > 0 {
 		ch := p.input[p.pos]
-		if ch == '"' || ch == '\'' {
+		switch ch {
+		case '"', '\'':
 			p.skipString()
-		} else if ch == '{' {
+		case '{':
 			depth++
 			p.pos++
-		} else if ch == '}' {
+		case '}':
 			depth--
 			p.pos++
-		} else {
+		default:
 			p.pos++
 		}
 	}

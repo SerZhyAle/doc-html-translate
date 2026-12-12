@@ -368,8 +368,11 @@ func (b *Browser) Close() {
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	cmd.Stdout, cmd.Stderr = nil, nil
 	_ = cmd.Start()
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	done := make(chan struct{})
+	go func() {
+		_ = cmd.Wait() // best effort: a failed clean-up leaves nothing to report
+		close(done)
+	}()
 	select {
 	case <-done:
 	case <-time.After(versionTimeout):

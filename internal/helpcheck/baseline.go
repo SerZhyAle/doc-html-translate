@@ -175,7 +175,7 @@ func Accept(root, reason string, now time.Time) ([]string, error) {
 		out.WriteString(c + "\n")
 	}
 	for _, id := range added {
-		out.WriteString(fmt.Sprintf("# accepted %s on %s: %s\n", id, day, reason))
+		fmt.Fprintf(&out, "# accepted %s on %s: %s\n", id, day, reason)
 	}
 	ids := append(append([]string{}, cur.ids...), added...)
 	sort.Strings(ids)

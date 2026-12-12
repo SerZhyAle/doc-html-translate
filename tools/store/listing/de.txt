@@ -101,13 +101,10 @@ comic übersetzen
 text im bild übersetzen
 
 @@ReleaseNotes
-- Die Hilfeseiten zeigen jetzt das Programmsymbol und das Symbol jeder erklärten Schaltfläche; die Store-Bilder zeigen dasselbe Symbol wie die installierte App.
-- Die Befehlszeile kennt Befehle (convert, output status, doctor, input check und weitere) mit festen Rückgabecodes und optionalem JSON-Ergebnis; alle älteren Optionen funktionieren weiter.
-- Das offene Fenster lässt sich über die Befehlszeile steuern (open, show, status, quit); ein zweiter Start übergibt seine Dateien an das laufende Fenster.
-- Auf Touchscreens zeigen reine Symbolschaltflächen in konvertierten Büchern ihre Namen.
-- Die neue Option „Und dieses Fenster schließen“ schließt das Fenster nach einem erfolgreichen Lauf.
-- Die Texterkennung zerschneidet eine Zeile mit einem übergroßen Wort, etwa einer Initiale, nicht mehr.
-- Das Diagnosearchiv hat einen klareren Bericht und verbirgt die Namen Ihrer Dokumente.
-- Hilfsprogramme laufen ohne Konsolenfenster, und das Schließen des Fensters beendet die App.
-- JPEG-XL-Bilder (.jxl) werden unterstützt; das Fenster hat ein Seitenmenü, F1 öffnet die passende Hilfe.
+- Bilder (PNG, JPEG, WebP, GIF, BMP, TIFF) lassen sich im Explorer über „Öffnen mit“ an die App übergeben; Ihre Standard-Apps bleiben unverändert.
+- Bevor ein Diagnosebericht geteilt wird, sehen Sie Name, Größe und Inhalt und können ihn öffnen, speichern oder eine Nachricht im Mailprogramm beginnen.
+- Gespeicherte Schlüssel werden aus dem Bericht entfernt, auch wenn ein Dokument oder Ordner wie ein Einstellungsfeld heißt; Namen geheimer FileDO-Dateien werden ebenfalls verborgen.
+- In einem mehrseitigen Buch ohne eigenes Inhaltsverzeichnis steht eine Seite, die mit einer Überschrift beginnt, unter dieser Überschrift.
+- Die Seiten der App und Fehlermeldungen verweisen auf den passenden Abschnitt des Online-Handbuchs.
+- Im hohen Kontrast von Windows behalten gedrückte Schaltflächen und der Lesefortschritt ihre Hervorhebung.
 - Diese Übersetzung ist maschinell erstellt und nicht lektoriert - Korrekturen willkommen an sza@ukr.net.
