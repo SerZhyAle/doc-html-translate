@@ -38,7 +38,7 @@ The publisher GUID is **not** the item ID and **not** the OAuth client_id.
 
 1. Sign in to <https://chrome.google.com/webstore/devconsole> as `serhii.zhyhunenko@gmail.com`.
 2. **New item** -> upload `extension/dist/doc-html-translate-extension.zip` (run `npm run build` to make it).
-3. Fill **Store listing** (name, description from [store/LISTING.md](store/LISTING.md), category
+3. Fill **Store listing** (name, description from `store/LISTING.md`, category
    Productivity, screenshots) and **Privacy practices** (privacy-policy URL =
    `https://serzhyale.github.io/doc-html-translate/extension-privacy.html`, plus a justification for
    each of `declarativeNetRequest`, `storage`, `host_permissions <all_urls>` - all drafted in LISTING.md).
@@ -97,6 +97,8 @@ npm run release:edge            # build then upload + publish (same ZIP Chrome u
 The Edge v1.1 API key **expires about every 72 days** - rotate it in Partner Center and update
 `EDGE_API_KEY`, or the pipeline starts returning 401. Do not use the deprecated v1 OAuth flow.
 
+Current `EDGE_API_KEY` rotation: created `2026-12-13`, expires `2027-02-23` (72 days).
+
 ---
 
 ## Local setup
@@ -125,15 +127,14 @@ Set these in the repo:
 - **Secrets**: `CWS_SERVICE_ACCOUNT_KEY` (or the three `CWS_CLIENT_*`/`CWS_REFRESH_TOKEN`),
   `EDGE_CLIENT_ID`, `EDGE_API_KEY`.
 
-The tag suffix is the version the store receives. It is recorded first, so the site can show it, and the
-build stops if the tag names any other version:
+The tag suffix is the version the store receives. It is recorded first so the release commit passes preflight (an untagged newer version stays in preparation without rewriting site pages), and the build stops if the tag names any other version:
 
 ```sh
 node extension/build.mjs record-version   # writes extension.version into docs/release-notes.json, prints the version
-./scripts/release-notes.ps1 -Render       # the version beside the store buttons on the site
-# commit, then:
+# commit (e.g. ./scripts/build-local.ps1 -Release), then:
 git tag ext-cws-v<version> && git push origin ext-cws-v<version>     # Chrome only
 git tag ext-edge-v<version> && git push origin ext-edge-v<version>   # Edge only, independent
+./scripts/release-notes.ps1 -Render       # updates the version beside the store buttons on the site once both tags exist
 ```
 
 ## Gotchas

@@ -35,3 +35,19 @@ func TestOnBackgroundFillsTheCanvas(t *testing.T) {
 		}
 	}
 }
+
+// REPO-LAYOUT 0.13 rule 8: the committed identity manifest covers tracked public assets only and
+// never depends on the gitignored extension/store/ folder.
+func TestManifestUsesTrackedExtensionShotOnly(t *testing.T) {
+	raw, err := Manifest("../..")
+	if err != nil {
+		t.Fatalf("Manifest: %v", err)
+	}
+	s := string(raw)
+	if !strings.Contains(s, `"assets/extension-shot1-en.png"`) {
+		t.Error("manifest does not list assets/extension-shot1-en.png")
+	}
+	if strings.Contains(s, "extension/store/") {
+		t.Error("manifest still references gitignored extension/store/ assets")
+	}
+}

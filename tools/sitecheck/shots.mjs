@@ -1,6 +1,6 @@
 // Captures of the doc-html-ui window for the manual's task sections (ticket 107): the Support and diagnostics group of the
 // About page (#logs; the window keeps its settings on pages since ticket 119) and the masked-password dialog of a FileDO secret file (#secret-files), one PNG per page language.
-// The window is a local HTTP app, so a capture is the real page of the real build, as tools/store/make-gui-screenshot.ps1
+// The window is a local HTTP app, so a capture is the real page of the real build, as scripts/store/make-gui-screenshot.ps1
 // takes it. The password dialog is opened through the page's own openDialog() with the converter's own strings
 // (internal/fdsec/credential.go, internal/i18n/i18n_fdsec.go); nothing is typed and no run is started.
 //

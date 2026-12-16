@@ -5,11 +5,12 @@
 /* The width follows the text size, so a larger interface or larger text widens the panel instead of
    squeezing it; a browser caps a popup at 800 CSS px, so the width never passes that. */
 body { width: min(22em, 780px); padding: calc(12px * var(--s)) calc(14px * var(--s)); }
-h1 { margin: 0 0 var(--gap); font-size: calc(15px * var(--s) * var(--t)); font-weight: 600; }
+.uk-page-header.popup-head { min-height: 0; padding: 0; margin-bottom: var(--gap); }
+h1, .uk-page-header.popup-head .uk-title { margin: 0; font-size: calc(15px * var(--s) * var(--t)); font-weight: 600; }
 .ver { color: var(--text-muted); font-size: var(--fs-note); font-weight: normal; }
 #tab-state { margin: 0 0 var(--gap); }
 .btn-row { margin: var(--gap) 0; }
-hr { border: 0; border-top: 1px solid var(--border); margin: var(--gap-group) 0; }
+hr, hr.uk-rule { border: 0; border-top: 1px solid var(--border); margin: var(--gap-group) 0; }
 .host { display: block; color: var(--text-muted); font-size: var(--fs-note); font-weight: normal; overflow-wrap: anywhere; }
 #site-reason { display: block; }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap-group); margin-top: var(--gap); font-size: var(--fs-note); }

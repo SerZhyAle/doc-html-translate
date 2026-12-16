@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   The security posture consistency check (canon SECURITY_AND_PRIVACY section 7): the permission
   and network-surface inventories in docs/security-posture.json against the manifests, the code,
@@ -10,7 +10,7 @@
 
   What fails it:
     - a permission declared in extension/manifest.json (permissions, host_permissions and their
-      optional forms) or a capability declared in msix/AppxManifest.xml without an inventory row,
+      optional forms) or a capability declared in publishing/msix/AppxManifest.xml without an inventory row,
       or a row declaring something no manifest declares - both directions;
     - a row whose consumer evidence, or a shown string it cites, is not in the file it names - a
       permission whose consumer cannot be named is removed, not explained (item 1);
@@ -22,9 +22,9 @@
     - against the native-code claim (ticket 115): a guard or build setting it cites gone from its
       file, or a library load in the app's Go code that names its library by a computed value or
       names one outside the listed Windows system DLLs;
-    - a public form that is not the render of the rows: the blocks in privacy.html,
-      extension-privacy.html, extension/store/PRIVACY.md, extension/store/LISTING.md,
-      msix/README.md, and all of docs/SECURITY_POSTURE.md (item 5);
+    - a public form that is not the render of the rows: the blocks in site/privacy.html,
+      site/extension-privacy.html, extension/store/PRIVACY.md, extension/store/LISTING.md,
+      publishing/msix/README.md, and all of docs/SECURITY_POSTURE.md (item 5);
     - a missing or future lastReconciled date, a row with no public sentence and no reason, or a
       row no public form renders (item 7).
 
@@ -73,9 +73,15 @@ function Get-FileText([string]$Path) {
     }
     return $fileCache[$Path]
 }
+function Test-IsOptionalLocalPath([string]$Path) {
+    return $Path -like 'extension/store/*'
+}
 function Test-Cites($Cite, [string]$At) {
     $text = Get-FileText $Cite.file
-    if ($null -eq $text) { Add-Finding "${At}: cites $($Cite.file), which does not exist"; return }
+    if ($null -eq $text) {
+        if (Test-IsOptionalLocalPath ([string]$Cite.file)) { return }
+        Add-Finding "${At}: cites $($Cite.file), which does not exist"; return
+    }
     if (-not (Compress-Space $text).Contains((Compress-Space $Cite.contains))) {
         Add-Finding "${At}: $($Cite.file) no longer contains '$($Cite.contains)'"
     }
@@ -214,7 +220,7 @@ function Get-PostureDoc {
     & $w ''
     & $w '## 6. How this is kept true'
     & $w ''
-    & $w '- A permission added to `extension/manifest.json` or a capability added to `msix/AppxManifest.xml` without a row fails the check, and so does a row naming something no manifest declares.'
+    & $w '- A permission added to `extension/manifest.json` or a capability added to `publishing/msix/AppxManifest.xml` without a row fails the check, and so does a row naming something no manifest declares.'
     & $w '- Every row names its consumers and cites the code that consumes it; a citation the code no longer contains fails the check. A shown string a row cites must still be in the strings file it names.'
     & $w '- A new network call site under the roots above fails the check until a row or a not-network reason covers it.'
     & $w '- An analytics, crash-reporting or advertising dependency entering either dependency set fails the check while section 3 claims none.'
@@ -247,6 +253,9 @@ if ($Render) {
     # One pass per target file, so several blocks of one file land in one write.
     foreach ($group in (@($inv.renders) | Group-Object { [string]$_.target })) {
         $path = $group.Name
+        if ((Test-IsOptionalLocalPath $path) -and -not (Test-Path -LiteralPath (Join-Path $root $path) -PathType Leaf)) {
+            continue
+        }
         foreach ($r in $group.Group) {
             $st = Get-RenderState $r
             if ($st.Error) { Write-Host "security-posture: cannot render - $($st.Error)" -ForegroundColor Red; continue }
@@ -312,8 +321,8 @@ if ($null -eq $manifest) { Add-Finding 'extension/manifest.json is missing' } el
     foreach ($p in @($m.host_permissions)) { if ($p) { $declared.Add("host:$p") } }
     foreach ($p in @($m.optional_host_permissions)) { if ($p) { $declared.Add("optional-host:$p") } }
 }
-$appx = Get-FileText 'msix/AppxManifest.xml'
-if ($null -eq $appx) { Add-Finding 'msix/AppxManifest.xml is missing' } else {
+$appx = Get-FileText 'publishing/msix/AppxManifest.xml'
+if ($null -eq $appx) { Add-Finding 'publishing/msix/AppxManifest.xml is missing' } else {
     foreach ($c in [regex]::Matches($appx, '<(?:\w+:)?(?:Device)?Capability\s+Name="([^"]+)"')) { $declared.Add("msix:$($c.Groups[1].Value)") }
 }
 foreach ($d in $declared) { if (-not $declaredRows.ContainsKey($d)) { Add-Finding "$d is declared in a manifest and has no row in $invPath" } }
@@ -452,6 +461,9 @@ $rendered = [System.Collections.Generic.HashSet[string]]::new()
 foreach ($r in @($inv.renders)) {
     foreach ($id in @($r.rows)) {
         if (-not $rowsById.ContainsKey([string]$id)) { Add-Finding "$invPath renders $($r.target)#$($r.block): unknown row '$id'" } else { [void]$rendered.Add([string]$id) }
+    }
+    if ((Test-IsOptionalLocalPath ([string]$r.target)) -and -not (Test-Path -LiteralPath (Join-Path $root ([string]$r.target)) -PathType Leaf)) {
+        continue
     }
     $st = Get-RenderState $r
     if ($st.Error) { Add-Finding $st.Error; continue }

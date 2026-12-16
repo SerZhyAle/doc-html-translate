@@ -95,7 +95,10 @@
     "message": "Baixando",
     "description": "Button label while a language pack downloads."
   },
-  "ocrPackMissing": {"message":"Descarregue novamente {1} nas definições de idioma OCR da extensão.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
+  "ocrPackMissing": {
+    "message": "Descarregue novamente {1} nas definições de idioma OCR da extensão.",
+    "description": "Action when a previously downloaded OCR language is missing. {1} is the language."
+  },
   "ocrInstalled": {
     "message": "instalado",
     "description": "Marks an OCR language as already installed."
@@ -435,6 +438,9 @@
   "vReadFileFailTitle": {
     "message": "Não foi possível ler o ficheiro"
   },
+  "vReadFileFailBody": {
+    "message": "Não foi possível ler este ficheiro. Verifique se não está danificado nem bloqueado por outro programa e selecione-o novamente."
+  },
   "vPwdTitle": {
     "message": "Palavra-passe necessária"
   },
@@ -684,40 +690,115 @@
   "ariaCollapse": {
     "message": "Recolher",
     "description": "Accessible name of an open table-of-contents branch's chevron (nav.collapse)."
-  }
-,
-  "vSearch": {"message":"Pesquisar"},
-  "vSearchText": {"message":"Pesquisar texto"},
-  "vSearchScope": {"message":"Âmbito"},
-  "vSearchPage": {"message":"Esta página"},
-  "vSearchBook": {"message":"Livro inteiro"},
-  "vSearchClose": {"message":"Fechar"},
-  "vSearchPrompt": {"message":"Digite o texto a pesquisar"},
-  "vSearchWorking": {"message":"Pesquisando…"},
-  "vSearchCount": {"message":"{1} resultados — {2}"},
-  "vSearchPlates": {"message":"Texto OCR"},
-  "vSearchNoText": {"message":"Páginas digitalizadas precisam de texto OCR"},
-  "vExportPartialLine": {"message":"Exportação parcial: o documento tem {1} páginas e o arquivo conteria as páginas 1-{2}."},
-  "vExportPrepareHint": {"message":"Primeiro prepara as páginas restantes no próprio leitor e depois salva o arquivo completo. Você pode pará-lo a qualquer momento."},
-  "vExportPrepareBtn": {"message":"Preparar todas as {1} páginas"},
-  "vExportPartialBtn": {"message":"Exportação parcial ({1} páginas)"},
-  "vExportCancel": {"message":"Cancelar"},
-  "vExportImpossibleLine": {"message":"Não é possível uma exportação completa para este documento: {1}."},
-  "vExportReasonPages": {"message":"preparar as {1} páginas restantes ultrapassa o limite de {2}"},
-  "vExportReasonBytes": {"message":"o arquivo completo teria cerca de {1} - mais do que uma aba do navegador aguenta com confiabilidade"},
-  "vExportReasonStalled": {"message":"as páginas restantes não puderam ser renderizadas"},
-  "vExportPreparing": {"message":"Preparando página {1} de {2}.."},
-  "vExportStop": {"message":"Cancelar"},
-  "vExportStopped": {"message":"Preparação parada - nada foi salvo"},
-  "vStatusSaving": {"message":"Salvando HTML.."},
-  "vSavedCompletePages": {"message":"Salvo - completo, todas as {1} páginas"},
-  "vSavedCompleteDoc": {"message":"Salvo - o documento completo"},
-
-  "vExportPartialLineComic": {"message":"Exportação parcial: o arquivo conteria {1} de {2} páginas."},
-
-  "vResumeAt": {"message":"Continuar a leitura na página {1}?"},
-  "vResumeContinue": {"message":"Continuar a leitura"},
-  "vResumeReset": {"message":"Começar do início"},
+  },
+  "vSearch": {
+    "message": "Pesquisar"
+  },
+  "vSearchText": {
+    "message": "Pesquisar texto"
+  },
+  "vSearchScope": {
+    "message": "Âmbito"
+  },
+  "vSearchPage": {
+    "message": "Esta página"
+  },
+  "vSearchBook": {
+    "message": "Livro inteiro"
+  },
+  "vSearchClose": {
+    "message": "Fechar"
+  },
+  "vSearchPrompt": {
+    "message": "Digite o texto a pesquisar"
+  },
+  "vSearchWorking": {
+    "message": "Pesquisando…"
+  },
+  "vSearchCount": {
+    "message": "{1} resultados — {2}"
+  },
+  "vSearchPlates": {
+    "message": "Texto OCR"
+  },
+  "vSearchNoMatches": {
+    "message": "Nenhuma correspondência encontrada - {1}"
+  },
+  "vSearchAllImagesPage": {
+    "message": "Esta página é uma imagem sem texto reconhecido. Reconheça o texto nas imagens para pesquisar nela."
+  },
+  "vSearchAllImagesBook": {
+    "message": "Sem texto pesquisável - as páginas são imagens sem texto reconhecido. Reconheça o texto nas imagens para pesquisar nelas."
+  },
+  "vSearchPartialImages": {
+    "message": "Páginas de imagem não pesquisáveis: {1}"
+  },
+  "vSearchMixedNone": {
+    "message": "Nenhuma correspondência no texto pesquisável ({1} - páginas de imagem não pesquisáveis: {2}). Reconheça o texto nas imagens para pesquisar nelas."
+  },
+  "vSearchRunOcr": {
+    "message": "Reconhecer texto em imagens"
+  },
+  "vSearchOcrRunning": {
+    "message": "Reconhecendo texto.."
+  },
+  "vExportPartialLine": {
+    "message": "Exportação parcial: o documento tem {1} páginas e o arquivo conteria as páginas 1-{2}."
+  },
+  "vExportPrepareHint": {
+    "message": "Primeiro prepara as páginas restantes no próprio leitor e depois salva o arquivo completo. Você pode pará-lo a qualquer momento."
+  },
+  "vExportPrepareBtn": {
+    "message": "Preparar todas as {1} páginas"
+  },
+  "vExportPartialBtn": {
+    "message": "Exportação parcial ({1} páginas)"
+  },
+  "vExportCancel": {
+    "message": "Cancelar"
+  },
+  "vExportImpossibleLine": {
+    "message": "Não é possível uma exportação completa para este documento: {1}."
+  },
+  "vExportReasonPages": {
+    "message": "preparar as {1} páginas restantes ultrapassa o limite de {2}"
+  },
+  "vExportReasonBytes": {
+    "message": "o arquivo completo teria cerca de {1} - mais do que uma aba do navegador aguenta com confiabilidade"
+  },
+  "vExportReasonStalled": {
+    "message": "as páginas restantes não puderam ser renderizadas"
+  },
+  "vExportPreparing": {
+    "message": "Preparando página {1} de {2}.."
+  },
+  "vExportStop": {
+    "message": "Cancelar"
+  },
+  "vExportStopped": {
+    "message": "Preparação parada - nada foi salvo"
+  },
+  "vStatusSaving": {
+    "message": "Salvando HTML.."
+  },
+  "vSavedCompletePages": {
+    "message": "Salvo - completo, todas as {1} páginas"
+  },
+  "vSavedCompleteDoc": {
+    "message": "Salvo - o documento completo"
+  },
+  "vExportPartialLineComic": {
+    "message": "Exportação parcial: o arquivo conteria {1} de {2} páginas."
+  },
+  "vResumeAt": {
+    "message": "Continuar a leitura na página {1}?"
+  },
+  "vResumeContinue": {
+    "message": "Continuar a leitura"
+  },
+  "vResumeReset": {
+    "message": "Começar do início"
+  },
   "ariaNightMode": {
     "message": "Modo noturno",
     "description": "Accessible name of the night-mode quick toggle. Same words as the desktop reader."
@@ -754,106 +835,361 @@
     "message": "Largura total",
     "description": "Column width option: no width cap. Same words as the desktop reader."
   },
-  "siteModeLabel": {"message": "Modo de sites"},
-  "siteModeAll": {"message": "Todos os sites exceto os desativados"},
-  "siteModeAllowlist": {"message": "Apenas sites da lista"},
-  "siteModeHint": {"message": "A reformatação automática vem desativada por padrão. Ative-a acima e escolha os sites. As duas listas são mantidas ao mudar de modo."},
-  "popupInAllowlist": {"message": "Na lista de permitidos"},
-  "popupNotInAllowlist": {"message": "Fora da lista de permitidos"},
-  "popupInDisablelist": {"message": "Na lista de desativados"},
-  "popupNotInDisablelist": {"message": "Fora da lista de desativados"},
-  "optAllowedSites": {"message": "Sites ativos no modo de lista"},
-  "optAllowedSitesHint": {"message": "Gerencie estes sites com o botão «Neste site» no menu da extensão."},
-  "optSettingsHeading": {"message": "Ficheiro de definições"},
-  "optSettingsHint": {"message": "Exporta as opções da extensão, o idioma e ambas as listas de sites. Posições de leitura, conteúdo, resultados OCR e histórico ficam de fora. O tamanho e o tipo de letra permanecem neste perfil."},
-  "optSettingsExport": {"message": "Exportar definições"},
-  "optSettingsImport": {"message": "Importar definições"},
-  "optSettingsReset": {"message": "Repor definições"},
-  "optSettingsExported": {"message": "Ficheiro de definições descarregado."},
-  "optSettingsImported": {"message": "Importado. Alterado: {1}"},
-  "optSettingsNone": {"message": "nenhum"},
-  "optSettingsResetConfirm": {"message": "Repor todas as definições da extensão?"},
-  "optSettingsResetDone": {"message": "Definições repostas."},
-  "popupConvertNote": {"message": "Desativado por padrão. Ou clique com o botão direito em um link de documento e escolha «{1}»."},
-  "popupGuide": {"message": "Guia e ajuda"},
-  "optIntro": {"message": "Mostra os documentos (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) como HTML limpo e refluído, para que a função «Traduzir página» do próprio navegador funcione. Tudo roda localmente; a única coisa que se conecta à internet é o tradutor do próprio navegador - e só quando você pede."},
-  "optReflowAuto": {"message": "Reformatar documentos automaticamente"},
-  "optReflowAutoHint": {"message": "Intercepta automaticamente links para PDF, EPUB, MOBI, AZW3, FB2 e RTF. Quando desativado, eles abrem ou são baixados do jeito que o navegador normalmente faz - ou seja, de volta à estaca zero. (Outros formatos sempre abrem pelo seletor de arquivos.)"},
-  "optSourceLangHint": {"message": "Define {1} para que o navegador ofereça a tradução certa. A detecção automática funciona na maioria dos documentos (os EPUBs também usam o idioma declarado) - e acerta mais vezes do que erra."},
-  "optOcrHint": {"message": "Reconhece o texto dentro das imagens - nos seus documentos e pela opção do menu de contexto «Reconhecer e traduzir esta imagem» - e depois o traduz com o «Traduzir página» do navegador. O inglês funciona offline; os outros idiomas são baixados quando necessário e ficam guardados localmente."},
-  "optNoSites": {"message": "Nenhum"},
-  "optDisabledSitesHint": {"message": "Gerencie estes sites com o botão «Neste site» no menu da extensão."},
-  "pagesLabel": {"message": "Páginas"},
-  "pageOcr": {"message": "OCR de imagens"},
-  "purposeOcr": {"message": "Reconhece o texto nas imagens para que a tradução também o alcance."},
-  "pageInterface": {"message": "Interface"},
-  "purposeInterface": {"message": "O tamanho dos controles e do texto e como são usados."},
-  "purposeAbout": {"message": "O programa, sua versão, a ajuda e onde obter suporte."},
-  "optUiSize": {"message": "Tamanho da interface"},
-  "optTextSize": {"message": "Tamanho do texto"},
-  "optInputProfile": {"message": "Controles"},
-  "optSizeCompact": {"message": "Compacto"},
-  "optSizeOrdinary": {"message": "Normal"},
-  "optSizeLarge": {"message": "Grande"},
-  "optSizeXlarge": {"message": "Muito grande"},
-  "optSizeHuge": {"message": "Enorme"},
-  "optInputAuto": {"message": "Automático"},
-  "optInputPointer": {"message": "Mouse e teclado"},
-  "optInputTouch": {"message": "Toque"},
-  "hintUiSize": {"message": "Dimensiona juntos botões, opções, cabeçalhos e menu: texto, ícones, espaçamento e áreas de clique."},
-  "hintTextSize": {"message": "Amplia primeiro o texto e, com ele, o layout; os ícones crescem só moderadamente. Soma-se ao tamanho da interface."},
-  "hintInputProfile": {"message": "O modo de toque aumenta todas as áreas de clique. Automático escolhe uma vez ao abrir a janela e nunca muda durante o trabalho. Em um dispositivo com ambos, escolha aqui."},
-  "helpOptLabel": {"message": "Ajuda: {1}"},
-  "aboutVersion": {"message": "Versão"},
-  "aboutAuthor": {"message": "Autor"},
-  "aboutLicence": {"message": "Licença"},
-  "grpSupport": {"message": "Suporte e diagnóstico"},
-  "grpResources": {"message": "Recursos"},
-  "grpRelated": {"message": "Produtos relacionados"},
-  "aboutLicenceLink": {"message": "Texto da licença"},
-  "aboutPrivacy": {"message": "Privacidade"},
-  "aboutRepo": {"message": "Código-fonte"},
-  "aboutReleases": {"message": "Página de download"},
-  "resOcrEngine": {"message": "Reconhece o texto nas imagens"},
-  "resMobi": {"message": "Abre livros MOBI e AZW3"},
-  "relPortal": {"message": "Todos os projetos do mesmo autor"},
-  "relOpen": {"message": "Abrir"},
-  "dlgConfirmTitle": {"message": "Confirme"},
-  "dlgCancel": {"message": "Cancelar"},
-  "dlgClose": {"message": "Fechar"},
-  "pageGeneral": {"message": "Geral"},
-  "purposeGeneral": {"message": "Idioma, aspeto e quando os documentos sofrem refluxo."},
-  "pageSites": {"message": "Sites"},
-  "purposeSites": {"message": "Em que sites se aplica o refluxo automático e se os documentos podem carregar imagens externas."},
-  "pageData": {"message": "Dados"},
-  "purposeData": {"message": "Guarde, restaure ou reponha todas as definições da extensão num só ficheiro."},
-  "optChromeTheme": {"message": "Tema da interface"},
-  "optThemeSystem": {"message": "Do sistema"},
-  "optChromeThemeHint": {"message": "Cores desta página e da janela da barra de ferramentas. «Do sistema» acompanha a definição clara ou escura do navegador quando esta muda."},
-  "helpOptReflow": {"message": "Abre sozinho os documentos suportados no visualizador.\n\nAtivado: as ligações para PDF, EPUB, MOBI, AZW3, FB2 e RTF abrem como páginas com refluxo, nos sites escolhidos em «Sites». Desativado: o navegador trata-os como habitualmente; o item de converter do menu de contexto e a janela da barra de ferramentas continuam a converter um documento quando o pede."},
-  "helpOptRemote": {"message": "Permite que os documentos carreguem imagens da internet.\n\nDesativado: as imagens que um documento referencia na internet são bloqueadas, por isso ninguém sabe que o abriu; o visualizador oferece carregá-las para um único documento. Ativado: carregam em todos os documentos e os servidores delas veem o seu endereço e a hora."},
-  "aboutNotices": {"message": "Avisos de terceiros"},
-  "optUpdatesNote": {"message": "As atualizações chegam pela loja de extensões do navegador; a extensão nunca verifica por si só:"},
-  "optResIntro": {"message": "O que a extensão leva consigo e o que só transfere quando o pede. Nada mais é instalado nem contactado."},
-  "resPdfjs": {"message": "Abre ficheiros PDF"},
-  "resOcrData": {"message": "Dados de reconhecimento por idioma: o inglês está incluído, os restantes são descarregados quando o pede"},
-  "resMarkdown": {"message": "Lê ficheiros Markdown"},
-  "resZip": {"message": "Descomprime EPUB, bandas desenhadas e outros ficheiros baseados em ZIP"},
-  "resJxl": {"message": "Mostra imagens JPEG XL"},
-  "resGlyphs": {"message": "Os ícones da interface"},
-  "relDesktop": {"message": "A aplicação deste produto para Windows: converte os mesmos documentos em HTML, com tradução pelo Google ou por um Ollama local"},
-  "relFiledo": {"message": "Ficheiros secretos cifrados - a aplicação deste produto para Windows consegue lê-los"},
-  "optSettingsImportConfirm": {"message": "Substituir as definições atuais pelas de {1}? Isto altera: {2}."},
-  "popupSiteNoSite": {"message": "Este separador não é um site, por isso não há nenhum site para ativar."},
-  "popupSiteNeedsReflow": {"message": "Ative primeiro «{1}» acima; depois este botão define-o para este site."},
-  "reportPrivacy": {"message": "O ficheiro contém as definições e um resumo da última conversão. Reveja-o antes de partilhar."},
-  "reportPreview": {"message": "Pré-visualizar relatório"},
-  "reportDownload": {"message": "Descarregar ZIP"},
-  "reportShare": {"message": "Partilhar ficheiro"},
-  "reportBuildFailed": {"message": "Não foi possível preparar o diagnóstico. Tente novamente."},
-  "reportShareFailed": {"message": "A partilha está indisponível. Descarregue o ficheiro e anexe-o à mensagem."},
-  "optDiagSaved": {"message": "Diagnóstico descarregado. Anexe o ZIP à mensagem."},
-  "btnSaveDiag": {"message": "Rever o diagnóstico"},
-  "reportFileFacts": {"message": "{1} ({2} bytes)"},
-  "reportCancel": {"message": "Cancelar"}
+  "siteModeLabel": {
+    "message": "Modo de sites"
+  },
+  "siteModeAll": {
+    "message": "Todos os sites exceto os desativados"
+  },
+  "siteModeAllowlist": {
+    "message": "Apenas sites da lista"
+  },
+  "siteModeHint": {
+    "message": "A reformatação automática vem desativada por padrão. Ative-a acima e escolha os sites. As duas listas são mantidas ao mudar de modo."
+  },
+  "popupInAllowlist": {
+    "message": "Na lista de permitidos"
+  },
+  "popupNotInAllowlist": {
+    "message": "Fora da lista de permitidos"
+  },
+  "popupInDisablelist": {
+    "message": "Na lista de desativados"
+  },
+  "popupNotInDisablelist": {
+    "message": "Fora da lista de desativados"
+  },
+  "optAllowedSites": {
+    "message": "Sites ativos no modo de lista"
+  },
+  "optAllowedSitesHint": {
+    "message": "Gerencie estes sites com o botão «Neste site» no menu da extensão."
+  },
+  "optSettingsHeading": {
+    "message": "Ficheiro de definições"
+  },
+  "optSettingsHint": {
+    "message": "Exporta as opções da extensão, o idioma e ambas as listas de sites. Posições de leitura, conteúdo, resultados OCR e histórico ficam de fora. O tamanho e o tipo de letra permanecem neste perfil."
+  },
+  "optSettingsExport": {
+    "message": "Exportar definições"
+  },
+  "optSettingsImport": {
+    "message": "Importar definições"
+  },
+  "optSettingsReset": {
+    "message": "Repor definições"
+  },
+  "optSettingsExported": {
+    "message": "Ficheiro de definições descarregado."
+  },
+  "optSettingsImported": {
+    "message": "Importado. Alterado: {1}"
+  },
+  "optSettingsNone": {
+    "message": "nenhum"
+  },
+  "optSettingsResetConfirm": {
+    "message": "Repor todas as definições da extensão?"
+  },
+  "optSettingsResetDone": {
+    "message": "Definições repostas."
+  },
+  "popupConvertNote": {
+    "message": "Desativado por padrão. Ou clique com o botão direito em um link de documento e escolha «{1}»."
+  },
+  "popupGuide": {
+    "message": "Guia e ajuda"
+  },
+  "optIntro": {
+    "message": "Mostra os documentos (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) como HTML limpo e refluído, para que a função «Traduzir página» do próprio navegador funcione. Tudo roda localmente; a única coisa que se conecta à internet é o tradutor do próprio navegador - e só quando você pede."
+  },
+  "optReflowAuto": {
+    "message": "Reformatar documentos automaticamente"
+  },
+  "optReflowAutoHint": {
+    "message": "Intercepta automaticamente links para PDF, EPUB, MOBI, AZW3, FB2 e RTF. Quando desativado, eles abrem ou são baixados do jeito que o navegador normalmente faz - ou seja, de volta à estaca zero. (Outros formatos sempre abrem pelo seletor de arquivos.)"
+  },
+  "optSourceLangHint": {
+    "message": "Define {1} para que o navegador ofereça a tradução certa. A detecção automática funciona na maioria dos documentos (os EPUBs também usam o idioma declarado) - e acerta mais vezes do que erra."
+  },
+  "optOcrHint": {
+    "message": "Reconhece o texto dentro das imagens - nos seus documentos e pela opção do menu de contexto «Reconhecer e traduzir esta imagem» - e depois o traduz com o «Traduzir página» do navegador. O inglês funciona offline; os outros idiomas são baixados quando necessário e ficam guardados localmente."
+  },
+  "optNoSites": {
+    "message": "Nenhum"
+  },
+  "optDisabledSitesHint": {
+    "message": "Gerencie estes sites com o botão «Neste site» no menu da extensão."
+  },
+  "pagesLabel": {
+    "message": "Páginas"
+  },
+  "pageOcr": {
+    "message": "OCR de imagens"
+  },
+  "purposeOcr": {
+    "message": "Reconhece o texto nas imagens para que a tradução também o alcance."
+  },
+  "pageInterface": {
+    "message": "Interface"
+  },
+  "purposeInterface": {
+    "message": "O tamanho dos controles e do texto e como são usados."
+  },
+  "purposeAbout": {
+    "message": "O programa, sua versão, a ajuda e onde obter suporte."
+  },
+  "optUiSize": {
+    "message": "Tamanho da interface"
+  },
+  "optTextSize": {
+    "message": "Tamanho do texto"
+  },
+  "optInputProfile": {
+    "message": "Controles"
+  },
+  "optSizeCompact": {
+    "message": "Compacto"
+  },
+  "optSizeOrdinary": {
+    "message": "Normal"
+  },
+  "optSizeLarge": {
+    "message": "Grande"
+  },
+  "optSizeXlarge": {
+    "message": "Muito grande"
+  },
+  "optSizeHuge": {
+    "message": "Enorme"
+  },
+  "optInputAuto": {
+    "message": "Automático"
+  },
+  "optInputPointer": {
+    "message": "Mouse e teclado"
+  },
+  "optInputTouch": {
+    "message": "Toque"
+  },
+  "hintUiSize": {
+    "message": "Dimensiona juntos botões, opções, cabeçalhos e menu: texto, ícones, espaçamento e áreas de clique."
+  },
+  "hintTextSize": {
+    "message": "Amplia primeiro o texto e, com ele, o layout; os ícones crescem só moderadamente. Soma-se ao tamanho da interface."
+  },
+  "hintInputProfile": {
+    "message": "O modo de toque aumenta todas as áreas de clique. Automático escolhe uma vez ao abrir a janela e nunca muda durante o trabalho. Em um dispositivo com ambos, escolha aqui."
+  },
+  "helpOptLabel": {
+    "message": "Ajuda: {1}"
+  },
+  "aboutVersion": {
+    "message": "Versão"
+  },
+  "aboutAuthor": {
+    "message": "Autor"
+  },
+  "aboutLicence": {
+    "message": "Licença"
+  },
+  "grpSupport": {
+    "message": "Suporte e diagnóstico"
+  },
+  "grpResources": {
+    "message": "Recursos"
+  },
+  "grpRelated": {
+    "message": "Produtos relacionados"
+  },
+  "aboutLicenceLink": {
+    "message": "Texto da licença"
+  },
+  "aboutPrivacy": {
+    "message": "Privacidade"
+  },
+  "aboutRepo": {
+    "message": "Código-fonte"
+  },
+  "aboutReleases": {
+    "message": "Página de download"
+  },
+  "resOcrEngine": {
+    "message": "Reconhece o texto nas imagens"
+  },
+  "resMobi": {
+    "message": "Abre livros MOBI e AZW3"
+  },
+  "relPortal": {
+    "message": "Todos os projetos do mesmo autor"
+  },
+  "relOpen": {
+    "message": "Abrir"
+  },
+  "dlgConfirmTitle": {
+    "message": "Confirme"
+  },
+  "dlgCancel": {
+    "message": "Cancelar"
+  },
+  "dlgClose": {
+    "message": "Fechar"
+  },
+  "pageGeneral": {
+    "message": "Geral"
+  },
+  "purposeGeneral": {
+    "message": "Idioma, aspeto e quando os documentos sofrem refluxo."
+  },
+  "pageSites": {
+    "message": "Sites"
+  },
+  "purposeSites": {
+    "message": "Em que sites se aplica o refluxo automático e se os documentos podem carregar imagens externas."
+  },
+  "pageData": {
+    "message": "Dados"
+  },
+  "purposeData": {
+    "message": "Guarde, restaure ou reponha todas as definições da extensão num só ficheiro."
+  },
+  "optChromeTheme": {
+    "message": "Tema da interface"
+  },
+  "optThemeSystem": {
+    "message": "Do sistema"
+  },
+  "optChromeThemeHint": {
+    "message": "Cores desta página e da janela da barra de ferramentas. «Do sistema» acompanha a definição clara ou escura do navegador quando esta muda."
+  },
+  "helpOptReflow": {
+    "message": "Abre sozinho os documentos suportados no visualizador.\n\nAtivado: as ligações para PDF, EPUB, MOBI, AZW3, FB2 e RTF abrem como páginas com refluxo, nos sites escolhidos em «Sites». Desativado: o navegador trata-os como habitualmente; o item de converter do menu de contexto e a janela da barra de ferramentas continuam a converter um documento quando o pede."
+  },
+  "helpOptRemote": {
+    "message": "Permite que os documentos carreguem imagens da internet.\n\nDesativado: as imagens que um documento referencia na internet são bloqueadas, por isso ninguém sabe que o abriu; o visualizador oferece carregá-las para um único documento. Ativado: carregam em todos os documentos e os servidores delas veem o seu endereço e a hora."
+  },
+  "aboutNotices": {
+    "message": "Avisos de terceiros"
+  },
+  "optUpdatesNote": {
+    "message": "As atualizações chegam pela loja de extensões do navegador; a extensão nunca verifica por si só:"
+  },
+  "optResIntro": {
+    "message": "O que a extensão leva consigo e o que só transfere quando o pede. Nada mais é instalado nem contactado."
+  },
+  "resPdfjs": {
+    "message": "Abre ficheiros PDF"
+  },
+  "resOcrData": {
+    "message": "Dados de reconhecimento por idioma: o inglês está incluído, os restantes são descarregados quando o pede"
+  },
+  "resMarkdown": {
+    "message": "Lê ficheiros Markdown"
+  },
+  "resZip": {
+    "message": "Descomprime EPUB, bandas desenhadas e outros ficheiros baseados em ZIP"
+  },
+  "resJxl": {
+    "message": "Mostra imagens JPEG XL"
+  },
+  "resGlyphs": {
+    "message": "Os ícones da interface"
+  },
+  "relDesktop": {
+    "message": "A aplicação deste produto para Windows: converte os mesmos documentos em HTML, com tradução pelo Google ou por um Ollama local"
+  },
+  "relFiledo": {
+    "message": "Ficheiros secretos cifrados - a aplicação deste produto para Windows consegue lê-los"
+  },
+  "optSettingsImportConfirm": {
+    "message": "Substituir as definições atuais pelas de {1}? Isto altera: {2}."
+  },
+  "popupSiteNoSite": {
+    "message": "Este separador não é um site, por isso não há nenhum site para ativar."
+  },
+  "popupSiteNeedsReflow": {
+    "message": "Ative primeiro «{1}» acima; depois este botão define-o para este site."
+  },
+  "reportPrivacy": {
+    "message": "O ficheiro contém as definições e um resumo da última conversão. Reveja-o antes de partilhar."
+  },
+  "reportPreview": {
+    "message": "Pré-visualizar relatório"
+  },
+  "reportDownload": {
+    "message": "Descarregar ZIP"
+  },
+  "reportShare": {
+    "message": "Partilhar ficheiro"
+  },
+  "reportBuildFailed": {
+    "message": "Não foi possível preparar o diagnóstico. Tente novamente."
+  },
+  "reportShareFailed": {
+    "message": "A partilha está indisponível. Descarregue o ficheiro e anexe-o à mensagem."
+  },
+  "optDiagSaved": {
+    "message": "Diagnóstico descarregado. Anexe o ZIP à mensagem."
+  },
+  "btnSaveDiag": {
+    "message": "Rever o diagnóstico"
+  },
+  "reportFileFacts": {
+    "message": "{1} ({2} bytes)"
+  },
+  "reportCancel": {
+    "message": "Cancelar"
+  },
+  "vBookmarks": {
+    "message": "Favoritos"
+  },
+  "vBookmarkAdd": {
+    "message": "Adicionar favorito"
+  },
+  "vBookmarkLabel": {
+    "message": "Nome do favorito"
+  },
+  "vBookmarksEmpty": {
+    "message": "Ainda não há favoritos neste livro"
+  },
+  "vBookmarkPage": {
+    "message": "Página {1}"
+  },
+  "vBookmarkRename": {
+    "message": "Renomear"
+  },
+  "vBookmarkSave": {
+    "message": "Salvar"
+  },
+  "vBookmarkCancel": {
+    "message": "Cancelar"
+  },
+  "vBookmarkRemove": {
+    "message": "Remover"
+  },
+  "vBookmarkSaved": {
+    "message": "Favorito salvo"
+  },
+  "vBookmarkRenamed": {
+    "message": "Favorito renomeado"
+  },
+  "vBookmarkRemoved": {
+    "message": "Favorito removido"
+  },
+  "vBookmarkStorageError": {
+    "message": "Não foi possível salvar o favorito. O armazenamento do navegador está cheio ou indisponível."
+  },
+  "vBookmarkMoved": {
+    "message": "A posição deste favorito mudou após a reconversão (salvo na página {1})."
+  },
+  "vBookmarkGoNearest": {
+    "message": "Ir para a página {1}"
+  },
+  "vHideToolbar": {
+    "message": "Ocultar barra de ferramentas"
+  },
+  "vShowToolbar": {
+    "message": "Mostrar barra de ferramentas"
+  }
 }

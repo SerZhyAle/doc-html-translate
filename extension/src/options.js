@@ -77,6 +77,7 @@ function renderHosts(hosts, element, key) {
     name.textContent = h;
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.className = "uk-btn";
     const caption = document.createElement("span");
     caption.textContent = msg("optHostRemove", "Remove");
     btn.append(glyph("action.remove"), caption);

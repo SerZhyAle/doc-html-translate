@@ -135,7 +135,7 @@ func TestSitePitchCatalogOnTheLanding(t *testing.T) {
 // catalog title too, so the rewritten title is the same wording the crawler sees.
 func TestSitePitchCatalogInThePageStrings(t *testing.T) {
 	pitch := loadPitch(t)
-	raw := readRepoFile(t, "index.html")
+	raw := readSiteFile(t, "index.html")
 	for _, l := range []string{"en", "ru", "ua"} {
 		src := map[string]string{"en": "en", "ru": "ru", "ua": "uk"}[l]
 		want := pitch[src].Title

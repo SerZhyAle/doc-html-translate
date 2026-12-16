@@ -36,6 +36,11 @@ import { restoreRemote, REMOTE_MARK } from "./url-policy.js";
 import { parseFileParam } from "./site-host.js";
 import { setupReaderSearch } from "./reader-search.js";
 import {
+  bookmarkKey,
+  setupReaderBookmarks,
+  BOOKMARKS_KEY,
+} from "./bookmarks.js";
+import {
   readerKey,
   currentPosition,
   resolvePositionTarget,
@@ -148,8 +153,10 @@ function imageMime(data, name) {
 let revokeCurrent = null;
 let pdfTask = null; // the pdf.js loading task of the document being opened, until it settles
 let readerSearch = null;
+let readerBookmarks = null;
 function teardownCurrent() {
   if (readerSearch) readerSearch.reset();
+  if (readerBookmarks) readerBookmarks.reset();
   clearRemoteNotice();
   hideExportDialog();
   stopExportPreparation();
@@ -221,7 +228,7 @@ const isCurrent = (gen) => gen === docGen;
 // the plates are what makes a comic or a scan translatable - but a reader looking at the art
 // wants them out of the way, so the choice persists like the theme does. Mirrors the app's
 // dht_ocr toggle (docs/PARITY.md).
-const DEFAULT_PREFS = { size: 28, family: "serif", theme: null, ocrLayer: true, leading: null, width: null, dayTheme: null, nightTheme: null };
+const DEFAULT_PREFS = { size: 28, family: "serif", theme: null, ocrLayer: true, leading: null, width: null, dayTheme: null, nightTheme: null, barCollapsed: false };
 const NIGHT_THEMES = new Set(["dark", "night"]);
 let prefs = { ...DEFAULT_PREFS };
 let options = { ...DEFAULT_OPTIONS };
@@ -234,10 +241,11 @@ const FAMILIES = {
 
 async function loadPrefs() {
   try {
-    const got = await chrome.storage.local.get(["viewerPrefs", "options", POSITIONS_KEY]);
+    const got = await chrome.storage.local.get(["viewerPrefs", "options", POSITIONS_KEY, BOOKMARKS_KEY]);
     prefs = { ...DEFAULT_PREFS, ...(got.viewerPrefs || {}) };
     options = { ...DEFAULT_OPTIONS, ...(got.options || {}) };
     positions = got[POSITIONS_KEY] && typeof got[POSITIONS_KEY] === "object" ? got[POSITIONS_KEY] : {};
+    bookmarksStore = got[BOOKMARKS_KEY] && typeof got[BOOKMARKS_KEY] === "object" ? got[BOOKMARKS_KEY] : {};
   } catch { /* storage may be unavailable in odd contexts */ }
 }
 async function savePrefs() {
@@ -268,6 +276,12 @@ function applyPrefs() {
     ocrSlot.dataset.glyph = gid;
     ocrSlot.replaceChildren(glyph(gid));
   }
+  const barCollapsed = prefs.barCollapsed === true;
+  document.documentElement.classList.toggle("bar-collapsed", barCollapsed);
+  const collapseBtn = $("btn-bar-collapse");
+  const expandBtn = $("btn-bar-expand");
+  if (collapseBtn) collapseBtn.setAttribute("aria-expanded", barCollapsed ? "false" : "true");
+  if (expandBtn) expandBtn.setAttribute("aria-expanded", barCollapsed ? "false" : "true");
 }
 
 // revealOcrToggle shows the OCR layer control once the document actually has plates on it.
@@ -286,10 +300,12 @@ function revealOcrToggle() {
 // position is saved from the scroll handler, throttled, into chrome.storage.local.
 // Nothing leaves the device, and the offer never moves the reader by itself.
 let docKey = "";
+let docBookmarkKey = "";
 let docSourceName = "";
 let docSourceSize = 0;
 let docPages = 0;
 let positions = {};
+let bookmarksStore = {};
 let saveTimer = null;
 let saveDirty = false;
 let resumeBar = null;
@@ -301,6 +317,7 @@ function resetReadingPosition() {
   saveDirty = false;
   clearResumeBar();
   docKey = "";
+  docBookmarkKey = "";
   docSourceName = "";
   docSourceSize = 0;
   docPages = 0;
@@ -337,7 +354,7 @@ function maybeOfferResume() {
   const pos = positions[docKey];
   if (!pos || !(pos.page >= 1 && pos.page <= docPages)) return;
   if (pos.page === 1 && !pos.frag && (pos.off || 0) + (pos.secoff || 0) < 40) return;
-  const bar = el("div", "resume-notice");
+  const bar = el("div", "uk-notice uk-notice-info resume-notice");
   applyI18n(bar);
   bar.setAttribute("role", "status");
   const line = el("span", "notice-text");
@@ -707,12 +724,13 @@ function showNotice(titleText, bodyNodes) {
   // A notice while a load was running is how a failed load ends: the badge says so until the
   // tab navigates or the reader picks another file. Notices without a load (the empty state)
   // are not failures.
+  const wasFailure = loadInFlight;
   if (loadInFlight) { loadInFlight = false; reportJob({ t: "error" }); }
   recordRun({ error: titleText });
   $("btn-save-html").classList.add("hidden"); // nothing valid to save as HTML
   const content = $("content");
   content.replaceChildren();
-  const box = el("div", "notice");
+  const box = el("div", wasFailure ? "uk-notice uk-notice-error notice" : "uk-notice uk-notice-info notice");
   applyI18n(box);
   const h = el("h1");
   h.textContent = titleText;
@@ -858,7 +876,7 @@ function hideExportDialog() {
 
 function showExportDialog(extent, plan) {
   hideExportDialog();
-  const card = el("div", "export-dialog");
+  const card = el("div", "uk-dialog export-dialog");
   applyI18n(card);
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", t("btnSaveHtml", "Export HTML"));
@@ -912,7 +930,7 @@ function showExportDialog(extent, plan) {
       t(plan.reason.key, plan.reason.fallback, ...plan.reason.args));
     card.append(why);
   }
-  const row = answerRow(answers, "export-actions");
+  const row = answerRow(answers, "uk-answer-row export-actions");
   // INPUT-PARITY cancel: Esc on the card is its Cancel button. It stops here so the reader-search
   // panel's own Esc handler does not close that panel too.
   card.addEventListener("keydown", (event) => {
@@ -1366,10 +1384,13 @@ function applyViewerChromeI18n() {
   applyI18n(document.getElementById("status"));
   applyI18n(document.getElementById("toc"));
   applyI18n(document.getElementById("search-panel"));
+  applyI18n(document.getElementById("bookmarks-panel"));
   applyGlyphs(document.getElementById("toolbar"));
   applyGlyphs(document.getElementById("status"));
   // BUTTONS 2.0 section 4 rule 7: the tooltip names the supported shortcut (the chord is reader-search.js's).
-  $("btn-search").title = `${t("vSearch", "Search")} (${/Mac|iP(hone|ad|od)/.test(globalThis.navigator?.platform || "") ? "⌘" : "Ctrl"}+F)`;
+  // INPUT-CHORD 0.7 item Q: wrap macOS ⌘+F in LRI/PDI so neutral ⌘ stays left-to-right in RTL layouts.
+  const searchChord = /Mac|iP(hone|ad|od)/.test(globalThis.navigator?.platform || "") ? "\u2066\u2318+F\u2069" : "Ctrl+F";
+  $("btn-search").title = `${t("vSearch", "Search")} (${searchChord})`;
   document.title = t("viewerTitle", document.title);
 }
 
@@ -1392,6 +1413,43 @@ async function main() {
     scopeLabel: (scope) => scope === "book"
       ? t("vSearchBook", "whole book") : t("vSearchPage", "this page"),
     translate: t,
+    onRunOcr: async (scope, target) => {
+      const gen = docGen;
+      const root = $("content");
+      if (scope === "book" && pdfDoc) {
+        await ensurePageRendered(pdfTotal);
+        if (!isCurrent(gen)) return;
+      }
+      const scopeRoot = scope === "page" && target ? target : root;
+      const sections = scopeRoot.matches && scopeRoot.matches("section[data-page]")
+        ? [scopeRoot]
+        : [...scopeRoot.querySelectorAll("section[data-page]")];
+      for (const sec of sections) {
+        if (!isCurrent(gen)) return;
+        if (sec.dataset.pdfPage) await extractSectionImages(sec);
+        if (comicLoaders.has(sec)) await insertComicPage(sec);
+      }
+      if (!isCurrent(gen)) return;
+      registerImagesForOcr(scopeRoot, true);
+      const imgs = [...scopeRoot.querySelectorAll("img")].filter((img) => ocrQueued.has(img) && !ocrStarted.has(img));
+      for (const img of imgs) {
+        if (!isCurrent(gen)) return;
+        await ocrProcessImage(img);
+        await yieldToUI();
+      }
+    },
+  });
+  readerBookmarks = setupReaderBookmarks({
+    translate: t,
+    getContext: () => ({
+      bookKey: docBookmarkKey,
+      totalPages: docPages,
+      hasDoc: docPages > 0 && !!document.querySelector("#content section[data-page]"),
+    }),
+    ensurePageRendered,
+    getStore: () => bookmarksStore,
+    setStore: (next) => { bookmarksStore = next; },
+    persistStore: async (next) => { await chrome.storage.local.set({ [BOOKMARKS_KEY]: next }); },
   });
 
   // The viewer fetches arbitrary URLs with the extension's host access, so it must
@@ -1506,6 +1564,8 @@ function setPageTotal(total) {
   // before translation, for the same reason (docs/PARITY.md "Reading position").
   docPages = total > 0 ? total : 0;
   docKey = readerKey(sourceFileName(docSourceName), docSourceSize, document.title || "", docPages);
+  docBookmarkKey = bookmarkKey(sourceFileName(docSourceName), docSourceSize, document.title || "");
+  if (readerBookmarks) readerBookmarks.refresh();
 }
 
 // The formats read whole, held against the text-input budget before parsing (limits.js).
@@ -1829,7 +1889,10 @@ function openFilePicker() {
       await loadFromData(data, f.name.replace(/\.(pdf|epub|txt|rtf|html?|md|fb2|mobi|azw3|png|jpe?g|gif|bmp|webp|jxl)$/i, ""), f.name, gen);
     } catch (err) {
       if (!isCurrent(gen)) return;
-      showNotice(t("vReadFileFailTitle", "Couldn't read the file"), [para(err.message || String(err)), filePickerButton()]);
+      showNotice(t("vReadFileFailTitle", "Couldn't read the file"), [
+        para(t("vReadFileFailBody", "This file could not be read. Check that it is not damaged or locked by another program, then pick it again.")),
+        filePickerButton(),
+      ]);
     }
   };
   input.click();
@@ -1862,7 +1925,7 @@ function handleLoadError(err) {
 // form and resolve it from the input.
 function askPassword(updatePassword, reason) {
   const need = reason === pdfjsLib.PasswordResponses?.INCORRECT_PASSWORD;
-  const input = el("input");
+  const input = el("input", "uk-password");
   input.type = "password";
   input.placeholder = t("vPwdPlaceholder", "PDF password");
   const submit = answerButton(t("vBtnUnlock", "Unlock"));
@@ -2135,7 +2198,7 @@ async function allowRemoteAlways() {
 
 function offerRemoteContent(count) {
   clearRemoteNotice();
-  const bar = el("div", "remote-notice");
+  const bar = el("div", "uk-notice uk-notice-warning remote-notice");
   applyI18n(bar);
   bar.setAttribute("role", "status");
   const text = el("span", "notice-text");
@@ -2226,7 +2289,7 @@ function renderBook(book, fallbackTitle) {
   // translatable plates, so suppress the "no extractable text" banner.
   const ocrCovering = options.ocrImages && ocrTotal > 0;
   if (totalChars === 0 && !ocrCovering) {
-    const banner = el("div", "notice");
+    const banner = el("div", "uk-notice uk-notice-info notice");
     applyI18n(banner);
     const h = el("h1");
     h.textContent = t("vLittleTextTitle", "Little or no text found");
@@ -2265,7 +2328,7 @@ function warnIfNoText() {
   const ocrCovering = options.ocrImages && pdfImagesDeferred > 0;
   if ((totalChars === 0 || mostlyEmpty) && !ocrCovering) {
     const content = $("content");
-    const banner = el("div", "notice");
+    const banner = el("div", "uk-notice uk-notice-info notice");
     applyI18n(banner);
     const h = el("h1");
     h.textContent = t("vLittleTextTitle", "Little or no text found");
@@ -2412,6 +2475,16 @@ function wireToolbar() {
   });
   $("btn-ocr").addEventListener("click", () => {
     prefs.ocrLayer = prefs.ocrLayer === false; applyPrefs(); savePrefs();
+  });
+  const collapseBtn = $("btn-bar-collapse");
+  const expandBtn = $("btn-bar-expand");
+  if (collapseBtn) collapseBtn.addEventListener("click", () => {
+    prefs.barCollapsed = true; applyPrefs(); savePrefs();
+    if (expandBtn) expandBtn.focus();
+  });
+  if (expandBtn) expandBtn.addEventListener("click", () => {
+    prefs.barCollapsed = false; applyPrefs(); savePrefs();
+    if (collapseBtn) collapseBtn.focus();
   });
   $("page-jump").addEventListener("change", (e) => {
     const n = parseInt(e.target.value, 10);

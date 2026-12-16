@@ -160,7 +160,7 @@ func (p *browserProbe) sampleDOM(ctx context.Context) (map[string]any, error) {
 // platform-owned and opt-in; this method cannot inject into an unfocused foreign window.
 func (p *browserProbe) keyReaction(ctx context.Context, hwnd uintptr) (float64, error) {
 	var armed bool
-	const arm = `(()=>{if(window.__auditFocusCleanup)window.__auditFocusCleanup();window.__auditFocusPainted=false;const f=()=>requestAnimationFrame(()=>{window.__auditFocusPainted=true});document.addEventListener('focusin',f,{once:true});window.__auditFocusCleanup=()=>{document.removeEventListener('focusin',f);delete window.__auditFocusPainted;delete window.__auditFocusCleanup};return true})()`
+	const arm = `(()=>{if(window.__auditFocusCleanup)window.__auditFocusCleanup();if(document.activeElement&&document.activeElement!==document.body&&document.activeElement.blur)document.activeElement.blur();window.__auditFocusPainted=false;const f=()=>requestAnimationFrame(()=>{window.__auditFocusPainted=true});document.addEventListener('focusin',f,{once:true});window.__auditFocusCleanup=()=>{document.removeEventListener('focusin',f);delete window.__auditFocusPainted;delete window.__auditFocusCleanup};return true})()`
 	if err := p.evaluate(ctx, arm, &armed); err != nil {
 		return 0, err
 	}
@@ -188,4 +188,57 @@ func (p *browserProbe) keyReaction(ctx context.Context, hwnd uintptr) (float64, 
 		case <-time.After(time.Millisecond):
 		}
 	}
+}
+
+// navigate sends Page.navigate to targetURL and waits until document.readyState === 'complete'.
+func (p *browserProbe) navigate(ctx context.Context, targetURL string) error {
+	var res struct {
+		FrameID   string `json:"frameId"`
+		ErrorText string `json:"errorText"`
+	}
+	if err := p.call(ctx, "Page.navigate", map[string]any{"url": targetURL}, &res); err != nil {
+		return err
+	}
+	if res.ErrorText != "" {
+		return fmt.Errorf("cdp Page.navigate %s: %s", targetURL, res.ErrorText)
+	}
+	return p.waitCondition(ctx, `document.readyState === 'complete'`, 10*time.Second)
+}
+
+// waitCondition polls expression every 25 ms until it evaluates to boolean true or timeout elapses.
+func (p *browserProbe) waitCondition(ctx context.Context, expression string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for {
+		ok, err := p.evalBool(ctx, expression)
+		if err == nil && ok {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			if err != nil {
+				return fmt.Errorf("waitCondition(%s): %w", expression, err)
+			}
+			return fmt.Errorf("waitCondition(%s): timed out after %s", expression, timeout)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(25 * time.Millisecond):
+		}
+	}
+}
+
+func (p *browserProbe) evalBool(ctx context.Context, expression string) (bool, error) {
+	var v bool
+	if err := p.evaluate(ctx, expression, &v); err != nil {
+		return false, err
+	}
+	return v, nil
+}
+
+func (p *browserProbe) evalString(ctx context.Context, expression string) (string, error) {
+	var v string
+	if err := p.evaluate(ctx, expression, &v); err != nil {
+		return "", err
+	}
+	return v, nil
 }

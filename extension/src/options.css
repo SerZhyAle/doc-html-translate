@@ -20,17 +20,18 @@ body { overflow: hidden; }
 .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap) calc(10px * var(--s)); margin-bottom: var(--gap); }
 h1 { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0.02em; }
 .ver { font-size: var(--fs-note); color: var(--text-muted); }
-.shell { display: flex; flex: 1 1 auto; min-height: 0; gap: var(--gap-group); position: relative; }
+.uk-shell.shell { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 1 1 auto; min-height: 0; gap: var(--gap-group); position: relative; background: transparent; }
 
 /* SETTINGS-NAVIGATION 2 rule 1-3 and 7: one vertical page menu at the reading start, one level, a short name
    and a glyph each, one monochrome glyph treatment for the whole menu. The row is a navigation target, not a
    command button: its hit area and selected face run the whole row. Selection is a face, a heavier weight and
    an inline-start bar - never colour alone. */
-.rail { flex: 0 0 auto; width: max-content; min-width: calc(148px * var(--s)); max-width: calc(236px * var(--s)); overflow-y: auto; }
+.uk-rail.rail { flex: 0 0 auto; width: max-content; min-width: calc(148px * var(--s)); max-width: calc(236px * var(--s)); overflow-y: auto; background: transparent; border-inline-end: 0; padding: 0; }
 .rail-list { display: flex; flex-direction: column; gap: calc(2px * var(--s)); }
-.rail-item {
+.uk-nav-row.rail-item {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--gap);
   width: 100%;
   min-height: var(--tgt);
@@ -41,23 +42,24 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0.
   color: var(--text-primary);
   font-size: var(--fs);
   text-align: start;
-  justify-content: flex-start;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.rail-item:hover { background: var(--control-hover); }
-.rail-item:active { background: var(--control-pressed); }
-.rail-item[aria-selected="true"] {
+.uk-nav-row.rail-item:hover { background: var(--control-hover); }
+.uk-nav-row.rail-item:active { background: var(--control-pressed); }
+.uk-nav-row.rail-item[aria-selected="true"], .uk-nav-row.rail-item[aria-current="page"] {
   background: var(--accent-soft);
+  color: var(--text-primary);
   font-weight: 700;
   box-shadow: inset calc(3px * var(--s)) 0 0 var(--accent);
 }
-:root[dir="rtl"] .rail-item[aria-selected="true"] { box-shadow: inset calc(-3px * var(--s)) 0 0 var(--accent); }
-.rail-item > span:last-child { min-width: 0; }
+:root[dir="rtl"] .uk-nav-row.rail-item[aria-selected="true"], :root[dir="rtl"] .uk-nav-row.rail-item[aria-current="page"] { box-shadow: inset calc(-3px * var(--s)) 0 0 var(--accent); }
+.uk-nav-row.rail-item .uk-nav-caption { flex: 1 1 auto; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .rail-toggle { display: none; }
 .rail-scrim { display: none; }
-.pane {
+.uk-page.pane {
   flex: 1 1 auto;
+  display: block;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -70,12 +72,12 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0.
   margin: -4px;
 }
 .page[hidden] { display: none; }
-.page-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gap) var(--gap-group); margin-bottom: var(--gap-group); }
+.uk-page-header.page-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--gap) var(--gap-group); min-height: 0; padding: 0 0 calc(6px * var(--s)); border-bottom: 1px solid var(--border); margin-bottom: var(--gap-group); }
 .page-title { flex: 1 1 auto; min-width: 0; }
-h2 { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0.01em; }
+h2, .uk-page-header.page-head .uk-title { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0.01em; }
 .page-title .hint { margin-top: calc(2px * var(--s)); }
 .stitle { margin: var(--gap-group) 0 var(--gap); font-size: var(--fs-note); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
-.pane .field > select { min-width: min(100%, 14em); }
+.pane .field .uk-row-editor > select { min-width: min(100%, 14em); }
 .pane .field .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .saved { color: var(--text-primary); font-size: var(--fs-note); opacity: 0; transition: opacity 0.2s; }
 .saved.show { opacity: 1; }
@@ -101,7 +103,6 @@ ul.hosts li.none { color: var(--text-muted); }
 .about-links a { text-decoration: none; }
 .about-links a:hover, .res-table a:hover, .rel-table a:hover { text-decoration: underline; }
 .about-links .label { color: var(--text-muted); font-size: var(--fs-note); }
-#diag-review form { display: grid; gap: var(--gap); }
 #diag-preview { margin: 0; max-block-size: 30dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 #diag-review-status:empty { display: none; }
 .about-links a, .res-table a, .rel-table a { min-height: var(--tgt); display: inline-flex; align-items: center; gap: calc(4px * var(--s)); }
@@ -122,7 +123,9 @@ ul.hosts li.none { color: var(--text-muted); }
    text size (840 CSS px ordinary, wider as the interface grows). */
 @container win (max-width: 60em) {
   .rail-toggle { display: inline-flex; }
-  .rail {
+  .uk-shell.shell { grid-template-columns: minmax(0, 1fr); }
+  .uk-shell > .uk-page { grid-column: 1; }
+  .uk-rail.rail {
     position: absolute;
     z-index: 30;
     inset-block: 0;
@@ -139,7 +142,7 @@ ul.hosts li.none { color: var(--text-muted); }
 }
 
 @media (forced-colors: active) {
-  .rail-item[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .rail-item[aria-selected="true"] .glyph { color: HighlightText; }
-  .rail { border: 1px solid CanvasText; }
+  .uk-nav-row.rail-item[aria-selected="true"], .uk-nav-row.rail-item[aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .uk-nav-row.rail-item[aria-selected="true"] .glyph, .uk-nav-row.rail-item[aria-current="page"] .glyph { color: HighlightText; }
+  .uk-rail.rail { border: 1px solid CanvasText; }
 }

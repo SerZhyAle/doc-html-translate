@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Quick commit on the current branch, then push (unless -NoPush). Auto-generates a
   timestamp message when none is given. Port of the Android project's commit-push.ps1.
@@ -13,8 +13,8 @@
   scripts/build-local.ps1 (alias: a bl). No workflow fires on a branch push - every one
   fires on v* / ext-cws-v* / ext-edge-v* TAGS only - so a feature-branch push stays free.
 
-  A push of main is NOT local: GitHub Pages serves the product site from main's root, so the
-  push publishes every site page in the commit, ungated. The script refuses it unless
+  A push of main is NOT local: GitHub Pages deploys site/ via .github/workflows/pages.yml from main,
+  so the push publishes every site page in the commit. The script refuses it unless
   -PublishSite says that is the intent; commit with -NoPush (a cc) otherwise.
 
 .PARAMETER Message
@@ -45,7 +45,7 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
-# The branch GitHub Pages builds the site from (a static site from main's root).
+# The branch GitHub Pages deploys site/ from (.github/workflows/pages.yml).
 $siteBranch = 'main'
 
 # Auto-generate a commit message when none is provided (like the Android original).
@@ -58,7 +58,7 @@ if (-not $branch) { throw "Detached HEAD - checkout a branch before committing."
 
 # Decided before anything is staged, so a refusal leaves the working tree as it was.
 if (-not $NoPush -and $branch -eq $siteBranch -and -not $PublishSite) {
-    Write-Host "Refusing to push '$branch': GitHub Pages serves the site from it, so the push publishes the site, with no gate." -ForegroundColor Red
+    Write-Host "Refusing to push '$branch': GitHub Pages deploys site/ from it, so the push can publish the site." -ForegroundColor Red
     Write-Host "Commit only with -NoPush (a cc), or pass -PublishSite to push and publish." -ForegroundColor Red
     exit 1
 }
@@ -86,7 +86,7 @@ Write-Host "== push $branch -> origin ==" -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { throw "git push failed" }
 
 if ($branch -eq $siteBranch) {
-    Write-Host "Committed and pushed '$branch' - the Pages site rebuilds from it (no tag, no CI)." -ForegroundColor Yellow
+    Write-Host "Committed and pushed '$branch' - GitHub Pages deploys site/ via .github/workflows/pages.yml." -ForegroundColor Yellow
 } else {
     Write-Host "Committed and pushed '$branch' (branch push, no tag - no CI runs)." -ForegroundColor Green
 }

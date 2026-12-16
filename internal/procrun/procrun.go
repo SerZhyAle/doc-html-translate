@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -38,6 +39,12 @@ type Cmd struct {
 	Args []string
 	// Env entries are appended to the converter's own environment.
 	Env []string
+	// Stdin, when non-nil, streams bytes to the helper's standard input instead of staging a
+	// temporary file on disk.
+	Stdin io.Reader
+	// LowPriority asks the OS to schedule the helper below normal priority so multi-worker batch
+	// helpers (such as OCR) yield CPU and disk I/O completion to foreground and foreign work.
+	LowPriority bool
 	// Timeout is the deadline for this call; zero means only ctx bounds it.
 	Timeout time.Duration
 	// MaxStdout and MaxStderr cap the captured bytes; zero selects the defaults.
@@ -105,13 +112,14 @@ func Run(ctx context.Context, c Cmd) (Result, error) {
 	stderr := &cappedBuffer{limit: orDefault(c.MaxStderr, DefaultMaxStderr)}
 
 	cmd := exec.CommandContext(ctx, c.Path, c.Args...)
+	cmd.Stdin = c.Stdin
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	if len(c.Env) > 0 {
 		cmd.Env = append(os.Environ(), c.Env...)
 	}
 	cmd.WaitDelay = waitDelay
-	prepareTree(cmd)
+	prepareTree(cmd, c.LowPriority)
 
 	var mu sync.Mutex
 	var tree *processTree

@@ -272,4 +272,127 @@ func TestPipeRoundTripStatusShowOpenQuit(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("quit did not invoke afterSend hook")
 	}
+
+	// Verify APP-COMMANDS 0.6 rule 7 optional `command` and `verdict` members on --json responses.
+	for _, tc := range []struct {
+		name    string
+		raw     string
+		wantCmd string
+		wantVer string
+	}{
+		{"status", sc.out.String(), "status", VerdictDone},
+		{"show", sh.out.String(), "show", VerdictDone},
+		{"open", op.out.String(), "open", VerdictDone},
+		{"quit", qc.out.String(), "quit", VerdictDone},
+	} {
+		var r Response
+		if err := json.Unmarshal([]byte(strings.TrimSpace(tc.raw)), &r); err != nil {
+			t.Fatalf("%s --json invalid: %q (%v)", tc.name, tc.raw, err)
+		}
+		if r.SchemaVersion != SchemaVersion || r.Command != tc.wantCmd || r.Verdict != tc.wantVer {
+			t.Errorf("%s --json: schemaVersion=%d command=%q verdict=%q, want 1 %q %q", tc.name, r.SchemaVersion, r.Command, r.Verdict, tc.wantCmd, tc.wantVer)
+		}
+	}
+}
+
+func TestVerdictForResponseRule7AndContainerBand(t *testing.T) {
+	cases := []struct {
+		status string
+		exit   int
+		want   string
+	}{
+		{StatusDone, ExitDone, VerdictDone},
+		{StatusAccepted, ExitDone, VerdictDone},
+		{StatusFailed, ExitFailed, VerdictFailed},
+		{StatusFailed, 20, VerdictFailed},
+		{StatusFailed, 21, VerdictFailed},
+		{StatusRefused, ExitUsage, VerdictNotProven},
+		{StatusRefused, ExitNotFound, VerdictNotProven},
+		{StatusRefused, ExitPermission, VerdictNotProven},
+		{StatusRefused, ExitNotProven, VerdictNotProven},
+		{StatusBusy, ExitNotFound, VerdictNotProven},
+		{StatusFailed, ExitNotProven, VerdictNotProven},
+		{StatusFailed, 10, VerdictNotProven},
+		{StatusFailed, 11, VerdictNotProven},
+		{StatusFailed, 15, VerdictNotProven},
+		{StatusFailed, 22, VerdictNotProven},
+		{StatusFailed, 23, VerdictNotProven},
+		{StatusFailed, 24, VerdictNotProven},
+		{StatusFailed, 16, VerdictStopped},
+	}
+	for _, tc := range cases {
+		if got := VerdictForResponse(tc.status, tc.exit); got != tc.want {
+			t.Errorf("VerdictForResponse(%q, %d) = %q, want %q", tc.status, tc.exit, got, tc.want)
+		}
+	}
+}
+
+func TestResponseCommandAndVerdictOnRefusalAndNotRunning(t *testing.T) {
+	m, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &stubInstanceHandler{windowOpen: true}
+
+	// Valid pipe request carries canonical command and Done verdict.
+	reply, _ := HandlePipeRequest(context.Background(), m, h, "en", []byte(`{"schemaVersion":1,"requestId":"r-ok","command":"STATUS"}`))
+	var okResp Response
+	if err := json.Unmarshal(bytes.TrimSpace(reply), &okResp); err != nil {
+		t.Fatalf("invalid reply: %v", err)
+	}
+	if okResp.Command != "status" || okResp.Verdict != VerdictDone {
+		t.Errorf("ok reply: command=%q verdict=%q, want status / %q", okResp.Command, okResp.Verdict, VerdictDone)
+	}
+
+	// Refused pipe request carries command and Not proven verdict.
+	refReply, _ := HandlePipeRequest(context.Background(), m, h, "en", []byte(`{"schemaVersion":1,"requestId":"r-bad","command":"status","args":["--nope"]}`))
+	var refResp Response
+	if err := json.Unmarshal(bytes.TrimSpace(refReply), &refResp); err != nil {
+		t.Fatalf("invalid refusal reply: %v", err)
+	}
+	if refResp.Command != "status" || refResp.Verdict != VerdictNotProven {
+		t.Errorf("refusal reply: command=%q verdict=%q, want status / %q", refResp.Command, refResp.Verdict, VerdictNotProven)
+	}
+
+	// Unparseable line omits command and still emits Not proven verdict.
+	malReply, _ := HandlePipeRequest(context.Background(), m, h, "en", []byte("not json\n"))
+	var malResp Response
+	if err := json.Unmarshal(bytes.TrimSpace(malReply), &malResp); err != nil {
+		t.Fatalf("invalid malformed reply: %v", err)
+	}
+	if malResp.Command != "" || malResp.Verdict != VerdictNotProven {
+		t.Errorf("malformed reply: command=%q verdict=%q, want empty / %q", malResp.Command, malResp.Verdict, VerdictNotProven)
+	}
+
+	// Client-synthesized not-running status --json and oneshot quit --json.
+	pipeName, mutexName := uniqueTestPipeAndMutex()
+	var sc capture
+	senv := sc.env()
+	senv.PipeName = pipeName
+	senv.MutexName = mutexName
+	if handled, code := Front([]string{"status", "--json"}, senv); !handled || code != ExitNotFound {
+		t.Fatalf("status --json not running: handled=%v code=%d", handled, code)
+	}
+	var nrResp Response
+	if err := json.Unmarshal([]byte(strings.TrimSpace(sc.out.String())), &nrResp); err != nil {
+		t.Fatalf("status not-running --json invalid: %q (%v)", sc.out.String(), err)
+	}
+	if nrResp.Command != "status" || nrResp.Verdict != VerdictNotProven || nrResp.Reason != ReasonNotRunning {
+		t.Errorf("status not-running: command=%q verdict=%q reason=%q", nrResp.Command, nrResp.Verdict, nrResp.Reason)
+	}
+
+	var qc capture
+	qenv := qc.env()
+	qenv.PipeName = pipeName
+	qenv.MutexName = mutexName
+	if handled, code := Front([]string{"quit", "--json"}, qenv); !handled || code != ExitDone {
+		t.Fatalf("quit --json not running: handled=%v code=%d", handled, code)
+	}
+	var qResp Response
+	if err := json.Unmarshal([]byte(strings.TrimSpace(qc.out.String())), &qResp); err != nil {
+		t.Fatalf("quit not-running --json invalid: %q (%v)", qc.out.String(), err)
+	}
+	if qResp.Command != "quit" || qResp.Verdict != VerdictDone {
+		t.Errorf("quit not-running: command=%q verdict=%q", qResp.Command, qResp.Verdict)
+	}
 }

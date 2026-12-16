@@ -28,7 +28,8 @@ export async function siteChecks(report) {
         // the working tree's own files for those, so what is measured is this tree, not the published site
         await page.route(sitecheck.LIVE_BASE + '**', async (route) => {
           const rel = new URL(route.request().url()).pathname.replace('/doc-html-translate/', '');
-          const file = path.join(REPO, rel);
+          const baseDir = (rel.startsWith('assets/') || rel.startsWith('tools/store/')) ? REPO : path.join(REPO, 'site');
+          const file = path.join(baseDir, rel);
           if (fs.existsSync(file) && fs.statSync(file).isFile()) await route.fulfill({ path: file }); else await route.abort();
         });
         await page.goto(base + f, { waitUntil: 'load' });

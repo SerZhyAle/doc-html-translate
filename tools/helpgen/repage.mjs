@@ -25,7 +25,7 @@ const argv = process.argv.slice(2);
 const check = argv.includes('--check');
 
 const HELP = path.join(REPO, 'cmd', 'doc-html-ui', 'help');
-const MIRROR = path.join(REPO, 'help');
+const MIRROR = path.join(REPO, 'site', 'help');
 const MAP_PATH = path.join(HELP, 'help-map.json');
 // The same list as generate.mjs; the guard below refuses a copy deck or a capture set that disagrees with it.
 const PAGE_IDS = ['converter', 'settings', 'cost-question', 'secret-file-password', 'run-failed'];

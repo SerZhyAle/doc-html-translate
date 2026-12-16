@@ -6,8 +6,12 @@
 # ~/.claude/plugins/installed_plugins.json (sza@sza-unified-rules). Never fails a build
 # when the plugin is absent or the ledger write returns non-zero: reports a warning and continues.
 
+$script:ReleaseLedgerFileDoHelper = Join-Path $PSScriptRoot 'filedo-cli.ps1'
+if (Test-Path -LiteralPath $script:ReleaseLedgerFileDoHelper) { . $script:ReleaseLedgerFileDoHelper }
+
 function Find-ReleaseLedgerScript {
     $roots = @()
+    if ($env:SZA_HARNESS_ROOT) { $roots += (Split-Path -Parent (Split-Path -Parent $env:SZA_HARNESS_ROOT)) }
     if ($env:CLAUDE_PLUGIN_ROOT) { $roots += $env:CLAUDE_PLUGIN_ROOT }
     $record = Join-Path $HOME '.claude/plugins/installed_plugins.json'
     if (Test-Path -LiteralPath $record -PathType Leaf) {
@@ -47,7 +51,7 @@ function Invoke-ReleaseLedgerBuild {
     if (-not $RepoRoot) {
         $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
     }
-    $pwsh = (Get-Process -Id $PID).Path
+    $pwsh = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) { Get-FileDoProcessPath -ProcessId $PID } else { (Get-Process -Id $PID).Path }
     if (-not $pwsh -or -not (Test-Path -LiteralPath $pwsh)) { $pwsh = 'pwsh' }
     $argv = @('-NoProfile', '-File', $scriptPath, 'build', '-RepoRoot', $RepoRoot, '-Package', $Package, '-Kind', $Kind, '-Version', $Version)
     if ($Flavor)   { $argv += @('-Flavor', $Flavor) }

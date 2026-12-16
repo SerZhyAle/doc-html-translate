@@ -148,7 +148,7 @@ func TestHelpGraceStartsOnlyForARealPage(t *testing.T) {
 // three links and the help button. The two selects now live on the Interface page, once each.
 func TestHelpButtonIsTheOnlyAdditionToTheHeader(t *testing.T) {
 	start := strings.Index(uiHTML, `<div class="head"`)
-	end := strings.Index(uiHTML, `<div class="hint fail" id="cliWarn"`)
+	end := strings.Index(uiHTML, `<div class="uk-notice uk-notice-error" id="cliWarn"`)
 	if start < 0 || end < start {
 		t.Fatal("the header block of ui.html was not found")
 	}
@@ -180,7 +180,7 @@ func TestHelpButtonIsTheOnlyAdditionToTheHeader(t *testing.T) {
 		}
 	}
 	// the button is the LAST control of the header row and is pushed to its trailing end
-	if !strings.HasSuffix(strings.TrimSpace(header), "</svg></button>\n</div>") || !strings.Contains(header, `class="help-btn secondary head-help" id="btnHelp"`) {
+	if !strings.HasSuffix(strings.TrimSpace(header), "</svg></button>\n</div>") || !strings.Contains(header, `class="uk-btn uk-btn-flat uk-btn-icon help-btn secondary head-help" id="btnHelp"`) {
 		t.Error("the help button is not the trailing control of the header")
 	}
 	// the selects live on the Interface page, once each, with a visible caption

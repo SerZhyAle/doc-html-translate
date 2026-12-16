@@ -29,6 +29,9 @@ const (
 )
 
 // RunFakeIfAsked behaves as FileDO and exits when Env is set; otherwise it returns.
+// Every exit code it answers is the unified FileDO vocabulary of FDSEC-BEHAVIOUR 2.0
+// section 7.1 (the legacy digits 2-6 are gone: 10 usage, 20 credential, 21 damaged,
+// 22 unsupported, 11-15 the I/O split, 16 stopped, 1 kept as an unknown code).
 func RunFakeIfAsked() {
 	mode := os.Getenv(Env)
 	if mode == "" {
@@ -47,32 +50,33 @@ func run(mode string, args []string) int {
 	secret := os.Getenv(SecretVar)
 	// The converter passes FileDO's global --no-history first, so no history.json lands in the cwd.
 	if len(args) != 7 || args[0] != "--no-history" {
-		return 2
+		return 10
 	}
 	args = args[1:]
 	if args[1] != "unsecure" || args[2] != "to" || args[5] != "-y" {
-		return 2
+		return 10
 	}
 	switch args[4] {
 	case "pe:" + SecretVar:
 		if secret == "" {
-			return 2
+			return 10
 		}
 	case "p:":
 		if secret != "" {
-			return 2
+			return 10
 		}
 	default:
-		return 2
+		return 10
 	}
 	for _, a := range args {
 		if secret != "" && strings.Contains(a, secret) {
-			return 2
+			return 10
 		}
 	}
 	container, dir := args[0], args[3]
+	// The destination parent not found: 11, one of the I/O band that replaced the legacy 5.
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return 5
+		return 11
 	}
 
 	// What real FileDO leaks into its error stream; the converter must never forward it.
@@ -82,25 +86,35 @@ func run(mode string, args []string) int {
 	}
 	switch mode {
 	case "usage":
-		return leak(2)
+		return leak(10)
 	case "wrong":
 		if secret != RightPassword {
-			return leak(3)
+			return leak(20)
 		}
 		return write(container, dir, TrueName+".txt", txtBody)
 	case "damaged":
-		return leak(4)
+		return leak(21)
+	// The I/O band of FDSEC-BEHAVIOUR 2.0 section 7.1: 11 target missing, 12 permission,
+	// 13 space, 15 network - one mode per code, so the wrapper's switch is proven on each;
+	// 14 is covered by the destination-name modes below.
 	case "io":
-		return leak(5)
+		return leak(13)
+	case "io-missing":
+		return leak(11)
+	case "io-permission":
+		return leak(12)
+	case "io-net":
+		return leak(15)
 	case "destination-name":
-		// FDSEC-BEHAVIOUR 1.7 section 19: the human-readable (leaking) line first, then the closed
-		// token on a line of its own, with the CRLF a Windows FileDO writes, beside exit 5.
-		leak(5)
+		// FDSEC-BEHAVIOUR sections 18-19 (exit 14 since the 2.0 unified vocabulary, section 24):
+		// the human-readable (leaking) line first, then the closed token on a line of its own,
+		// with the CRLF a Windows FileDO writes.
+		leak(14)
 		fmt.Fprint(os.Stderr, "reason=destination-name\r\n")
-		return 5
+		return 14
 	case "destination-name-near":
 		// Lines that only look like the token: none of them may be read as it.
-		leak(5)
+		leak(14)
 		for _, l := range []string{
 			"Reason=destination-name", "reason=destination-name ", " reason=destination-name",
 			"reason=destination-name2", "reason=destination", "x reason=destination-name",
@@ -108,14 +122,18 @@ func run(mode string, args []string) int {
 		} {
 			fmt.Fprintln(os.Stderr, l)
 		}
-		return 5
+		return 14
 	case "destination-name-code":
 		// The token beside another exit code is not the destination cause.
-		leak(4)
+		leak(21)
 		fmt.Fprintln(os.Stderr, "reason=destination-name")
-		return 4
+		return 21
 	case "unsupported":
-		return leak(6)
+		return leak(22)
+	case "stopped":
+		// FDSEC-BEHAVIOUR 2.0: stopped by caller with no prior defect - a stop this app did
+		// not ask for, so the wrapper keeps it in the unexpected-stop class.
+		return leak(16)
 	case "crash":
 		return leak(1)
 	case "ok-txt":
@@ -129,11 +147,11 @@ func run(mode string, args []string) int {
 	case "ok-folder":
 		sub := filepath.Join(dir, TrueName)
 		if os.Mkdir(sub, 0o755) != nil {
-			return 5
+			return 12
 		}
 		return write(container, sub, "inside.txt", txtBody)
 	}
-	return 2
+	return 10
 }
 
 var txtBody = []byte("Chapter one\n\nHello from the secret file.\n")
@@ -141,7 +159,7 @@ var txtBody = []byte("Chapter one\n\nHello from the secret file.\n")
 func write(container, dir, name string, body []byte) int {
 	p := filepath.Join(dir, name)
 	if err := os.WriteFile(p, body, 0o600); err != nil {
-		return 5
+		return 12
 	}
 	fmt.Printf("OK %s -> %s (%s, %d B)\n", container, p, name, len(body))
 	return 0

@@ -20,9 +20,10 @@ const SearchIndexName = "dht-search-index.js"
 
 func WriteSearchIndex(book *epub.Book, outputDir string) error {
 	type page struct {
-		Href  string   `json:"href"`
-		Text  []string `json:"text"`
-		Plate []bool   `json:"plate"`
+		Href      string   `json:"href"`
+		Text      []string `json:"text"`
+		Plate     []bool   `json:"plate"`
+		ImageOnly bool     `json:"imageOnly,omitempty"`
 	}
 	var pages []page
 	for _, href := range book.SpineHrefs() {
@@ -38,8 +39,13 @@ func WriteSearchIndex(book *epub.Book, outputDir string) error {
 		if err != nil {
 			return err
 		}
-		texts, plates := searchableNodes(doc)
-		pages = append(pages, page{Href: epub.URLPath(full), Text: texts, Plate: plates})
+		texts, plates, hasImage := searchableNodes(doc)
+		pages = append(pages, page{
+			Href:      epub.URLPath(full),
+			Text:      texts,
+			Plate:     plates,
+			ImageOnly: len(texts) == 0 && hasImage,
+		})
 	}
 	encoded, err := json.Marshal(struct {
 		Key   string `json:"key"`
@@ -52,10 +58,13 @@ func WriteSearchIndex(book *epub.Book, outputDir string) error {
 }
 
 // searchableNodes mirrors the browser's text-node walk. Reader chrome and hidden
-// markup are excluded; OCR plates remain part of the document text.
-func searchableNodes(root *gohtml.Node) ([]string, []bool) {
-	var out []string
-	var plates []bool
+// markup are excluded; OCR plates remain part of the document text. hasImage is
+// true when at least one non-chrome document <img> is present, so callers can
+// detect whole image-only pages lacking searchable text.
+func searchableNodes(root *gohtml.Node) ([]string, []bool, bool) {
+	out := []string{}
+	plates := []bool{}
+	var hasImage bool
 	var walk func(*gohtml.Node, bool, bool)
 	walk = func(n *gohtml.Node, skip, plate bool) {
 		if n.Type == gohtml.ElementNode {
@@ -64,15 +73,18 @@ func searchableNodes(root *gohtml.Node) ([]string, []bool) {
 				skip = true
 			}
 			for _, a := range n.Attr {
-				if a.Key == "class" && (strings.Contains(" "+a.Val+" ", " dht-navbar ") || strings.Contains(" "+a.Val+" ", " dht-toolbar ")) {
+				if a.Key == "class" && (strings.Contains(" "+a.Val+" ", " dht-navbar ") || strings.Contains(" "+a.Val+" ", " dht-toolbar ") || strings.Contains(" "+a.Val+" ", " dht-search-panel ") || strings.Contains(" "+a.Val+" ", " dht-bookmarks-panel ")) {
 					skip = true
 				}
-				if a.Key == "class" && (strings.Contains(" "+a.Val+" ", " ocr-plate ") || strings.Contains(" "+a.Val+" ", " ocr-overlay ")) {
+				if a.Key == "class" && (strings.Contains(" "+a.Val+" ", " ocr-plate ") || strings.Contains(" "+a.Val+" ", " ocr-overlay ") || strings.Contains(" "+a.Val+" ", " ocr-box ") || strings.Contains(" "+a.Val+" ", " ocr-fig ")) {
 					plate = true
 				}
 				if a.Key == "hidden" || a.Key == "aria-hidden" && a.Val == "true" {
 					skip = true
 				}
+			}
+			if !skip && n.Data == "img" {
+				hasImage = true
 			}
 		}
 		if n.Type == gohtml.TextNode && !skip && strings.TrimSpace(n.Data) != "" {
@@ -84,7 +96,7 @@ func searchableNodes(root *gohtml.Node) ([]string, []bool) {
 		}
 	}
 	walk(root, false, false)
-	return out, plates
+	return out, plates, hasImage
 }
 
 const searchCSS = `<style id="dht-search-css">
@@ -134,7 +146,21 @@ func searchScript(bookKey, self, indexHref string) string {
 	s = strings.ReplaceAll(s, "__SELF__", jsString(self))
 	s = strings.ReplaceAll(s, "__INDEX__", jsString(indexHref))
 	s = strings.ReplaceAll(s, "__INDEX_FILE__", jsString(SearchIndexName))
-	labels := []string{"This page", "Whole book", "Matches: {1} - {2}", "OCR text plates", "Scanned pages need OCR text plates", "Enter text to search", "Searching whole book", "Search index unavailable", "showing first 500"}
+	labels := []string{
+		"This page",
+		"Whole book",
+		"Matches: {1} - {2}",
+		"OCR text plates",
+		"No matches found - {1}",
+		"Enter text to search",
+		"Searching whole book",
+		"Search index unavailable",
+		"showing first 500",
+		"This page is an image without recognized text. Convert again with image text recognition enabled.",
+		"No searchable text - pages are images without recognized text. Convert again with image text recognition enabled.",
+		"Unsearchable image pages: {1}",
+		"No matches in searchable text ({1} - unsearchable image pages: {2}). Convert again with image text recognition enabled.",
+	}
 	for i, label := range labels {
 		labels[i] = i18n.S(label)
 	}
@@ -150,15 +176,41 @@ var input=document.getElementById('dht-search-input'),scope=document.getElementB
 var status=document.getElementById('dht-search-status'),list=document.getElementById('dht-search-results');
 var marks=[],hits=[],serial=0,lang=document.documentElement.lang||undefined;
 var pageOpt=scope.querySelector('[value="page"]');if(!indexHref||!self){if(pageOpt)pageOpt.remove();scope.value='book';}
-function textNodes(){
- var root=document.body,walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+var skipSel='script,style,template,noscript,svg,nav,button,select,.dht-navbar,.dht-toolbar,.dht-search-panel,.dht-bookmarks-panel,[hidden],[aria-hidden="true"]';
+function textNodes(root){
+ var walker=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT);
  var nodes=[],n;
  while((n=walker.nextNode())){
   if(!n.nodeValue.trim())continue;
-  if(n.parentElement.closest('script,style,template,noscript,svg,nav,button,select,.dht-navbar,.dht-toolbar,.dht-search-panel,[hidden],[aria-hidden="true"]'))continue;
+  if(n.parentElement&&n.parentElement.closest(skipSel))continue;
   nodes.push(n);
  }
  return nodes;
+}
+function hasDocImage(root){
+ var imgs=(root||document.body).querySelectorAll('img');
+ for(var i=0;i<imgs.length;i++){if(!imgs[i].closest(skipSel))return true}
+ return false;
+}
+function localCoverage(){
+ var single=document.querySelector('main.dht-single');
+ if(single){
+  var total=0,imageOnly=0,hasText=false,hasImg=false,any=false;
+  var flush=function(){if(!any)return;total++;if(!hasText&&hasImg)imageOnly++;hasText=false;hasImg=false;any=false};
+  for(var c=single.firstChild;c;c=c.nextSibling){
+   if(c.nodeType===1&&c.matches('hr.dht-chapter-sep,hr.dht-page-sep')){flush();continue}
+   if(c.nodeType===3){if(c.nodeValue.trim()){any=true;hasText=true}continue}
+   if(c.nodeType===1){
+    if(c.matches(skipSel))continue;
+    any=true;
+    if(textNodes(c).length)hasText=true;
+    if(c.tagName==='IMG'||hasDocImage(c))hasImg=true;
+   }
+  }
+  flush();
+  if(total>0)return {total:total,imageOnly:imageOnly};
+ }
+ return {total:1,imageOnly:(textNodes(document.body).length===0&&hasDocImage(document.body))?1:0};
 }
 function fold(s){try{return s.toLocaleLowerCase(lang)}catch(e){return s.toLowerCase()}}
 // Lowering can change length (Turkic dotted I lowers to two code units under most locales),
@@ -173,7 +225,7 @@ function occurrences(s,q){var needle=fold(q);if(!needle)return[];var text='',map
 function clearMarks(){marks.forEach(function(m){if(m.isConnected)m.replaceWith(document.createTextNode(m.textContent))});marks=[];document.body.normalize()}
 function markLocal(q){clearMarks();var nodes=textNodes(),found=[],ordinal=0;
  nodes.forEach(function(node){var positions=occurrences(node.nodeValue,q),original=node.nodeValue;
-  positions.forEach(function(at){found.push({ordinal:ordinal++,context:original.slice(Math.max(0,at-35),Math.min(original.length,at+q.length+45)).trim(),plate:!!node.parentElement.closest('.ocr-plate,.ocr-overlay')})});
+  positions.forEach(function(at){found.push({ordinal:ordinal++,context:original.slice(Math.max(0,at-35),Math.min(original.length,at+q.length+45)).trim(),plate:!!node.parentElement.closest('.ocr-plate,.ocr-overlay,.ocr-box,.ocr-fig')})});
   var made=[];for(var i=positions.length-1;i>=0;i--){var range=document.createRange();range.setStart(node,positions[i]);range.setEnd(node,positions[i]+q.length);var mark=document.createElement('mark');mark.className='dht-search-hit';range.surroundContents(mark);made.unshift(mark)}marks.push.apply(marks,made);
  });return found;
 }
@@ -183,18 +235,30 @@ function open(i){if(!hits.length)return;cur=(i%hits.length+hits.length)%hits.len
  if(!hit.href||hit.href===self){choose(hit.ordinal);return}
  var url=new URL(hit.href,new URL(indexHref,location.href));url.searchParams.set('dhtq',input.value.trim());url.searchParams.set('dhtn',String(hit.ordinal));location.href=url.href;
 }
-function render(q,pages,local){list.replaceChildren();hits=[];cur=-1;var allPlate=true,hasPlates=local?!!document.querySelector('.ocr-plate,.ocr-overlay'):false;
- if(local){hits=local.map(function(x){return {href:self,ordinal:x.ordinal,context:x.context,plate:x.plate}});allPlate=hits.every(function(x){return x.plate})}
+function render(q,pages,local){list.replaceChildren();hits=[];cur=-1;var allPlate=true,cov;
+ if(local){hits=local.map(function(x){return {href:self,ordinal:x.ordinal,context:x.context,plate:x.plate}});allPlate=hits.every(function(x){return x.plate});cov=localCoverage()}
  else {
- hasPlates=pages.some(function(p){return p.plate&&p.plate.indexOf(true)>=0});
- pages.forEach(function(page){var ordinal=0;page.text.forEach(function(value,nodeIndex){
+ var imgOnly=0;
+ pages.forEach(function(page){if(page.imageOnly)imgOnly++;var ordinal=0;(page.text||[]).forEach(function(value,nodeIndex){
   occurrences(value,q).forEach(function(at){var context=value.slice(Math.max(0,at-35),Math.min(value.length,at+q.length+45)).trim();
    var plate=page.plate&&page.plate[nodeIndex];if(!plate)allPlate=false;
    hits.push({href:page.href,ordinal:ordinal++,context:context,plate:plate});
   });
- })})}
- status.textContent=words[2].replace('{1}',hits.length).replace('{2}',scope.value==='page'?words[0]:words[1])
-  +(hits.length&&allPlate?' ('+words[3]+')':'')+(!hits.length&&hasPlates?' ('+words[4]+')':'');
+ })});
+ cov={total:pages.length,imageOnly:imgOnly};
+ }
+ var scopeText=scope.value==='page'?words[0]:words[1];
+ if(hits.length){
+  status.textContent=words[2].replace('{1}',hits.length).replace('{2}',scopeText)
+   +(allPlate?' ('+words[3]+')':'')
+   +(cov.imageOnly>0?' ('+words[11].replace('{1}',cov.imageOnly)+')':'');
+ }else if(cov.imageOnly===0){
+  status.textContent=words[4].replace('{1}',scopeText);
+ }else if(cov.total>0&&cov.imageOnly===cov.total){
+  status.textContent=scope.value==='page'?words[9]:words[10];
+ }else{
+  status.textContent=words[12].replace('{1}',scopeText).replace('{2}',cov.imageOnly);
+ }
  hits.slice(0,500).forEach(function(hit,i){var li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='dht-result';b.textContent=(hit.href&&hit.href!==self?hit.href+' - ':'')+hit.context;b.addEventListener('click',function(){open(i)});li.append(b);list.append(li)});
  if(hits.length>500)status.textContent+='; '+words[8];
 }
@@ -211,11 +275,12 @@ document.getElementById('dht-search-close').addEventListener('click',function(){
 input.addEventListener('input',function(){clearTimeout(input._timer);input._timer=setTimeout(run,180)});scope.addEventListener('change',run);
 input.addEventListener('keydown',function(e){if(e.key!=='Enter')return;e.preventDefault();if(!hits.length){run();if(hits.length)open(0);return}open(cur+(e.shiftKey?-1:1))});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;button.setAttribute('aria-expanded','false');clearMarks();button.focus()}});
-// INPUT-PARITY section 4: search is Ctrl+F (Cmd+F on macOS, shown as ⌘+F by INPUT-CHORD rule 5) and puts the focus in the search field.
+// INPUT-PARITY section 4: search is Ctrl+F (Cmd+F on macOS, shown as ⌘+F by INPUT-CHORD rule 5,
+// LTR-isolated with LRI/PDI by INPUT-CHORD 0.7 item Q so RTL layouts keep ⌘+F left-to-right) and puts the focus in the search field.
 // Pressed again inside the field it passes through, so the browser's own find bar stays one press
 // away. A non-Latin layout types another letter on that key, so there its position stands in.
 var mac=/Mac|iP(hone|ad|od)/.test(navigator.platform||'');
-if(mac)button.title=button.title.replace('Ctrl+F','⌘+F');
+if(mac)button.title=button.title.replace('Ctrl+F','\u2066⌘+F\u2069');
 document.addEventListener('keydown',function(e){
  if(e.altKey||e.shiftKey||(mac?!e.metaKey||e.ctrlKey:!e.ctrlKey||e.metaKey))return;
  if(!(e.key==='f'||e.key==='F'||(e.code==='KeyF'&&!/^[a-z]$/i.test(e.key))))return;

@@ -71,7 +71,7 @@ func (r *Report) Code() int {
 const (
 	MapPath      = "cmd/doc-html-ui/help/help-map.json"
 	HelpDir      = "cmd/doc-html-ui/help"
-	MirrorDir    = "help"
+	MirrorDir    = "site/help"
 	UIPath       = "cmd/doc-html-ui/ui.html"
 	ServerPath   = "cmd/doc-html-ui/main.go"
 	BaselinePath = "configs/help-baseline.txt"
@@ -595,9 +595,9 @@ func (ps *pageSet) checkSiteLink(p *pageInfo, href string) {
 	if target == "" {
 		target = "index.html"
 	}
-	raw, err := os.ReadFile(filepath.Join(ps.root, filepath.FromSlash(target)))
+	raw, err := os.ReadFile(filepath.Join(ps.root, "site", filepath.FromSlash(target)))
 	if err != nil {
-		ps.r.fail("%s: the site address %s resolves to %s, which the tree does not serve", p.rel, href, target)
+		ps.r.fail("%s: the site address %s resolves to site/%s, which the tree does not serve", p.rel, href, target)
 		return
 	}
 	if frag != "" && !strings.Contains(string(raw), `id="`+frag+`"`) {

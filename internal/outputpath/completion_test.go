@@ -212,3 +212,21 @@ func TestMarkCompleteKeepsOwnership(t *testing.T) {
 		t.Fatalf("marker = %+v, err = %v", m, err)
 	}
 }
+
+// OCR-INVOCATION 1.3 Part 2 rule 2.1: -open-with and -viewer-path are execution-only
+// and must never enter completion options or trigger a rebuild.
+func TestOptionsForExcludesOpenWithAndViewerPath(t *testing.T) {
+	base := OptionsFor(config.Config{NoTranslate: true, SinglePage: true, SourceLang: "en", TargetLang: "ru", SplitSize: 5000})
+	withViewer := OptionsFor(config.Config{
+		NoTranslate: true,
+		SinglePage:  true,
+		SourceLang:  "en",
+		TargetLang:  "ru",
+		SplitSize:   5000,
+		OpenWith:    config.OpenWithViewer,
+		ViewerPath:  `C:\Apps\FastMediaSorter_LITE.exe`,
+	})
+	if base != withViewer {
+		t.Fatalf("OptionsFor changed with execution flags: %+v vs %+v", base, withViewer)
+	}
+}

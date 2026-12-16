@@ -109,3 +109,145 @@ test('Ctrl+F from inside the search field is left to the browser', () => {
   assert.equal(state.selected, selectedBefore);
   assert.equal(document.getElementById('search-panel').hidden, false);
 });
+
+function mountCoverageSearch(contentHtml, { onRunOcr } = {}) {
+  const { document, window } = parseHTML(`<!doctype html><html><body>
+    <button id="btn-search" type="button" aria-expanded="false">Search</button>
+    <section id="search-panel">
+      <input id="search-input" type="search">
+      <select id="search-scope">
+        <option value="page">This page</option>
+        <option value="book">Whole book</option>
+      </select>
+      <button id="search-close" type="button">Close</button>
+      <p id="search-status"></p>
+      <button id="search-ocr" type="button" hidden>Recognize text in images</button>
+      <ol id="search-results"></ol>
+    </section>
+    <main id="content">${contentHtml}</main></body></html>`);
+  globalThis.document = document;
+  globalThis.NodeFilter = window.NodeFilter || { SHOW_TEXT: 4 };
+  document.createRange = () => {
+    let startNode, startOffset, endOffset;
+    return {
+      setStart(n, o) { startNode = n; startOffset = o; },
+      setEnd(_n, o) { endOffset = o; },
+      surroundContents(mark) {
+        const text = startNode.nodeValue;
+        const before = text.slice(0, startOffset);
+        const mid = text.slice(startOffset, endOffset);
+        const after = text.slice(endOffset);
+        mark.textContent = mid;
+        const parent = startNode.parentNode;
+        if (before) parent.insertBefore(document.createTextNode(before), startNode);
+        parent.insertBefore(mark, startNode);
+        if (after) parent.insertBefore(document.createTextNode(after), startNode);
+        parent.removeChild(startNode);
+      },
+    };
+  };
+  const input = document.getElementById('search-input');
+  const scope = document.getElementById('search-scope');
+  const status = document.getElementById('search-status');
+  const ocrBtn = document.getElementById('search-ocr');
+  const results = document.getElementById('search-results');
+  const format = (tpl, ...args) => args.reduce((s, v, i) => s.replace(`{${i + 1}}`, String(v)), tpl);
+  setupReaderSearch({
+    root: document.getElementById('content'),
+    beforeWholeBook: async () => {},
+    scopeLabel: (v) => (v === 'book' ? 'Whole book' : 'This page'),
+    translate: (_k, fallback, ...args) => format(fallback, ...args),
+    onRunOcr,
+  });
+  let scopeValState = 'page';
+  Object.defineProperty(scope, 'value', {
+    configurable: true,
+    get: () => scopeValState,
+    set: (v) => { scopeValState = v; },
+  });
+  const runSearch = async (query, scopeVal = 'book') => {
+    input.value = query;
+    scope.value = scopeVal;
+    scope.dispatchEvent(new window.Event('change'));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { document, window, input, scope, status, ocrBtn, results, runSearch };
+}
+
+test('plain and illustrated text books show plain no-matches with no OCR hint', async () => {
+  const { status, ocrBtn, runSearch } = mountCoverageSearch(
+    `<section data-page="1"><div class="page-label">Page 1</div><p>Ordinary prose with picture.</p><img src="fig.png"></section>`,
+    { onRunOcr: async () => {} },
+  );
+  await runSearch('absent', 'book');
+  assert.equal(status.textContent, 'No matches found - Whole book');
+  assert.equal(ocrBtn.hidden, true);
+});
+
+test('all-image book explains missing searchable text and offers direct OCR button', async () => {
+  let ocrCalls = 0;
+  const { document, window, status, ocrBtn, results, runSearch } = mountCoverageSearch(
+    `<section data-page="1"><div class="page-label">Page 1</div><div class="pdf-page-pending"></div></section>
+     <section data-page="2"><div class="page-label">Page 2</div><img src="scan2.png"></section>`,
+    {
+      onRunOcr: async () => {
+        ocrCalls++;
+        const sec = document.querySelector('section[data-page="2"]');
+        const plate = document.createElement('span');
+        plate.className = 'ocr-plate';
+        plate.textContent = 'Target phrase on scan';
+        sec.append(plate);
+      },
+    },
+  );
+  await runSearch('Target', 'book');
+  assert.match(status.textContent, /No searchable text/);
+  assert.equal(ocrBtn.hidden, false);
+
+  // Clicking the direct OCR button runs OCR and re-runs the search automatically.
+  ocrBtn.dispatchEvent(new window.Event('click'));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(ocrCalls, 1);
+  assert.equal(results.querySelectorAll('li').length, 1);
+  assert.match(status.textContent, /Matches: 1 - Whole book/);
+  assert.match(status.textContent, /Unsearchable image pages: 1/);
+  assert.equal(ocrBtn.hidden, true);
+});
+
+test('mixed book reports partial coverage honestly and updates by scope', async () => {
+  const { document, status, ocrBtn, runSearch } = mountCoverageSearch(
+    `<section data-page="1"><div class="page-label">Page 1</div><p>Searchable chapter text.</p></section>
+     <section data-page="2"><div class="page-label">Page 2</div><img src="scan.png"></section>`,
+    { onRunOcr: async () => {} },
+  );
+  const sections = [...document.querySelectorAll('section[data-page]')];
+  sections[0].getBoundingClientRect = () => ({ top: 0 });
+  sections[1].getBoundingClientRect = () => ({ top: 500 });
+
+  // Existing word in whole-book scope: shows matches + unobtrusive partial coverage note.
+  await runSearch('Searchable', 'book');
+  assert.equal(status.textContent, 'Matches: 1 - Whole book (Unsearchable image pages: 1)');
+  assert.equal(ocrBtn.hidden, true);
+
+  // Missing word in whole-book scope: explains partial coverage + offers OCR button.
+  await runSearch('Missing', 'book');
+  assert.match(status.textContent, /No matches in searchable text \(Whole book - unsearchable image pages: 1\)/);
+  assert.equal(ocrBtn.hidden, false);
+
+  // Scope switched to current page (page 1, which has text): plain no-matches, no OCR button.
+  await runSearch('Missing', 'page');
+  assert.equal(status.textContent, 'No matches found - This page');
+  assert.equal(ocrBtn.hidden, true);
+
+  // Scroll to page 2 (image-only) and search current page: page-level image empty state + OCR button.
+  sections[0].getBoundingClientRect = () => ({ top: -500 });
+  sections[1].getBoundingClientRect = () => ({ top: 0 });
+  await runSearch('Missing', 'page');
+  assert.match(status.textContent, /This page is an image without recognized text/);
+  assert.equal(ocrBtn.hidden, false);
+
+  // Empty query keeps search bar uncluttered.
+  await runSearch('', 'book');
+  assert.equal(status.textContent, 'Enter text to search');
+  assert.equal(ocrBtn.hidden, true);
+});

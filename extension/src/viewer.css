@@ -83,7 +83,7 @@ body {
    offers, the export card and the status bar are chrome too: they take the same tokens, so their type and targets follow
    the interface scale and never the reader's own text size (--reader-size). */
 :root { --ui: 1; }
-#toolbar, #toc, #search-panel, #status, .notice, .remote-notice, .resume-notice, .export-dialog {
+#toolbar, #toc, #search-panel, #bookmarks-panel, #status, .notice, .remote-notice, .resume-notice, .export-dialog {
   --s: clamp(0.875, var(--ui), 2);
   --tgt: calc(32px * var(--s));
   --pad: calc(12px * var(--s));
@@ -94,7 +94,7 @@ body {
   --fs-note: calc(12px * var(--s));
 }
 @media (pointer: coarse) {
-  #toolbar, #toc, #search-panel, #status, .notice, .remote-notice, .resume-notice, .export-dialog {
+  #toolbar, #toc, #search-panel, #bookmarks-panel, #status, .notice, .remote-notice, .resume-notice, .export-dialog {
     --tgt: calc(48px * var(--s));
     --pad: calc(16px * var(--s));
     --glyph: calc(20px * var(--s));
@@ -112,6 +112,7 @@ body {
   align-items: stretch;
   flex-wrap: wrap;
   gap: var(--gap);
+  min-height: 0;
   padding: var(--gap) var(--pad);
   background: var(--bar-bg);
   color: var(--bar-fg);
@@ -131,6 +132,15 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+#toolbar .title:focus-visible,
+#toolbar .title:focus,
+#toolbar .title:hover {
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
 
 /* Controls travel in task groups (BUTTONS 2.0 section 4 rule 3): a group moves as one unit when it fits a line
    and wraps its own buttons when it is wider than the line. Rows flow from the reading start; nothing is
@@ -145,26 +155,26 @@ body {
 /* One command button: a rectangle with the baseline corner, a transparent (secondary) face with the theme's
    border, the glyph before the caption, content width plus padding - never stretched. A whole button wraps to
    the next row before its caption does; only a button that cannot fit alone wraps its caption and grows. */
-#toolbar button, #search-close,
+#toolbar button, #search-close, #bookmarks-panel button:not(.bm-jump),
 .notice button, .remote-notice button, .resume-notice button, .export-dialog button, #status-stop {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--gap);
   box-sizing: border-box; min-width: var(--tgt); min-height: var(--tgt); max-width: 100%;
   padding: calc(4px * var(--s)) var(--pad);
   font: inherit; font-size: var(--fs); line-height: 1.35; text-align: center; overflow-wrap: anywhere;
   color: var(--bar-fg); background: transparent;
-  border: 1px solid var(--border); border-radius: var(--radius);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: none;
   cursor: pointer;
 }
 /* A glyph-only button is the square target itself in pointer mode; under a coarse pointer it
    reveals its localized title beside the glyph without altering the accessible name (BUTTONS 2.3 section 9 D1). */
-#toolbar button.ico { padding: 0; }
+#toolbar button.ico { padding: 0; width: auto; }
 @media (pointer: coarse) {
-  #toolbar button.ico { padding: calc(4px * var(--s)) var(--pad); }
+  #toolbar button.ico { padding: calc(4px * var(--s)) var(--pad); width: auto; }
   #toolbar button.ico::after { content: attr(title); content: attr(title) / ""; }
 }
 /* Native editors keep their platform arrow and popup but take the target height; they are not buttons
    (BUTTONS section 6). */
-#toolbar select, #toolbar input, #search-panel select, #search-panel input {
+#toolbar select, #toolbar input, #search-panel select, #search-panel input, #bookmarks-panel input {
   box-sizing: border-box; min-width: var(--tgt); min-height: var(--tgt);
   padding: 0 var(--gap);
   font: inherit; font-size: var(--fs);
@@ -172,14 +182,19 @@ body {
   border: 1px solid var(--border); border-radius: var(--radius);
   cursor: pointer;
 }
+#toolbar select, #search-panel select {
+  appearance: auto; -webkit-appearance: auto;
+  background-image: none; background-color: transparent;
+  padding-inline-end: var(--gap);
+}
 /* The select's own face is transparent, so its popup list falls back to the system's face under the theme's
    ink - light text on white in the dark themes. The options carry the bar's face and ink instead. */
 #toolbar select option, #search-panel select option { background: var(--bar-bg); color: var(--bar-fg); }
-#toolbar button:hover, #toolbar select:hover, #toolbar input:hover, #search-close:hover,
+#toolbar button:hover, #toolbar select:hover, #toolbar input:hover, #search-close:hover, #search-ocr:hover, #bookmarks-panel button:hover, #bookmarks-panel input:hover,
 .notice button:hover, .remote-notice button:hover, .resume-notice button:hover, .export-dialog button:hover, #status-stop:hover { border-color: var(--accent); }
-#toolbar button:hover, #search-close:hover,
+#toolbar button:hover, #search-close:hover, #search-ocr:hover, #bookmarks-panel button:hover,
 .notice button:hover, .remote-notice button:hover, .resume-notice button:hover, .export-dialog button:hover, #status-stop:hover { background: rgba(127, 127, 127, 0.14); }
-#toolbar input[type="number"] { width: 4.5em; cursor: text; }
+#toolbar input[type="number"] { width: 4.5em; cursor: text; background: transparent; }
 /* Selected (a toggle that is on, a disclosure that is open): a distinct face, the accent border and an inset
    bar along the block end in the ink colour - a state a reader who cannot tell the hues apart still sees
    (BUTTONS 3 rule 5). The bar is an inset shadow, so no state moves a neighbour. */
@@ -203,6 +218,33 @@ body {
   color: var(--muted);
   text-decoration: none;
 }
+
+/* Collapsible reader toolbar (D2HTML-0284): mirrors the desktop reader's html.dht-bar-collapsed. */
+html.bar-collapsed #toolbar { display: none; }
+#btn-bar-expand {
+  display: none;
+  position: fixed;
+  top: 4px;
+  inset-inline-end: 8px;
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--tgt);
+  min-height: var(--tgt);
+  padding: 0;
+  background: var(--bar-bg);
+  color: var(--bar-fg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: var(--fs);
+  cursor: pointer;
+}
+html.bar-collapsed #btn-bar-expand { display: inline-flex; }
+#btn-bar-expand:hover { border-color: var(--accent); }
+#btn-bar-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media print { #btn-bar-expand { display: none !important; } }
 #toolbar .proj-link:hover { color: var(--link); text-decoration: underline; }
 [dir="rtl"] .glyph-mirror { transform: scaleX(-1); }
 
@@ -212,6 +254,7 @@ body {
 #toolbar :focus-visible,
 #toc :focus-visible,
 #search-panel :focus-visible,
+#bookmarks-panel :focus-visible,
 #status :focus-visible,
 .notice :focus-visible,
 .remote-notice :focus-visible,
@@ -265,6 +308,8 @@ body {
 #search-panel label { align-self:center; }
 #search-panel input { flex:1 1 100%;min-width:0;background:var(--bg);color:var(--fg);cursor:text; }
 #search-panel #search-status, #search-panel ol { flex:1 1 100%;margin:0; }
+#search-ocr { align-self:flex-start; }
+#search-ocr[hidden] { display:none; }
 #search-panel ol { padding-inline-start:1.5em; }
 #search-panel li { margin:0; }
 /* A result is a row of a list, not a command: it keeps its link look, fills its row and takes the target height. */
@@ -275,18 +320,44 @@ body {
 #content mark.reader-search-hit { background:#ffdc62!important;color:#191919!important;outline:1px solid #7b4a00; }
 #content mark.reader-search-current { background:#ff8b46!important;color:#191919!important;outline:3px solid #3156c9; }
 
+/* Bookmarks panel (D2HTML-0222): mirrors desktop .dht-bookmarks-panel under the toolbar. */
+#bookmarks-panel { position:fixed;z-index:30;inset-block-start:calc(var(--bar-h, 3.5em) + var(--gap) / 2);inset-inline-end:1em;width:min(30em,calc(100vw - 2em));max-height:75vh;overflow:auto;box-sizing:border-box;padding:1em;background:var(--bar-bg);color:var(--bar-fg);border:1px solid var(--border);box-shadow:0 8px 24px #0005;font:var(--fs)/1.4 "Segoe UI",system-ui,sans-serif; }
+#bookmarks-panel[hidden] { display:none; }
+#bookmarks-panel:not([hidden]) { display:flex;flex-direction:column;gap:var(--gap); }
+#bookmarks-panel .bm-head { display:flex;align-items:center;justify-content:space-between;gap:var(--gap); }
+#bookmarks-panel .bm-add { display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--gap); }
+#bookmarks-panel .bm-add[hidden] { display:none; }
+#bookmarks-panel input { flex:1 1 12em;min-width:0;background:var(--bg);color:var(--fg);cursor:text; }
+#bookmarks-panel button.primary { background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700;box-shadow:none; }
+#bookmarks-panel button.primary:hover { background:var(--link);border-color:var(--link); }
+#bookmarks-panel .bm-status { margin:0;font-size:var(--fs-note);color:var(--muted); }
+#bookmarks-panel .bm-status:empty { display:none; }
+#bookmarks-panel .bm-notice { display:flex;flex-direction:column;gap:var(--gap);padding:var(--gap);border:1px solid var(--border);border-inline-start:calc(3px * var(--s)) solid var(--accent);border-radius:var(--radius);background:var(--bg);color:var(--fg); }
+#bookmarks-panel .bm-notice[hidden] { display:none; }
+#bookmarks-panel .bm-notice-actions { display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--gap); }
+#bookmarks-panel .bm-empty { margin:0;color:var(--muted); }
+#bookmarks-panel .bm-empty[hidden] { display:none; }
+#bookmarks-panel .bm-list { list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--gap); }
+#bookmarks-panel .bm-item { display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--gap);padding-block-end:var(--gap);border-block-end:1px solid var(--border); }
+#bookmarks-panel .bm-item:last-child { padding-block-end:0;border-block-end:0; }
+#bookmarks-panel .bm-jump { flex:1 1 11em;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;box-sizing:border-box;min-height:var(--tgt);padding:calc(4px * var(--s)) var(--gap);background:transparent;color:var(--link);border:1px solid transparent;border-radius:var(--radius);text-align:start;font:inherit;cursor:pointer;overflow-wrap:anywhere; }
+#bookmarks-panel .bm-meta { font-size:var(--fs-note);color:var(--muted); }
+#bookmarks-panel .bm-actions { display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--gap); }
+#bookmarks-panel .bm-edit { display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--gap);flex:1 1 100%; }
+
 /* Forced colours and more contrast: the reader's own palette is replaced by the system's, so what a colour
    carried must survive in system colours - the selected face and the progress fill. */
 @media (forced-colors: active) {
   #toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   #progress-bar { forced-color-adjust: none; background: Highlight; }
   /* The accent face is replaced by the system's, so the one primary answer names its system pair itself. */
-  .notice button.primary, .remote-notice button.primary, .resume-notice button.primary, .export-dialog button.primary {
+  .notice button.primary, .remote-notice button.primary, .resume-notice button.primary, .export-dialog button.primary, #bookmarks-panel button.primary {
     forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight;
   }
 }
 @media (prefers-contrast: more) {
-  #toolbar button, #toolbar select, #toolbar input, #search-panel select, #search-panel input, #search-close,
+  #toolbar button, #toolbar select, #toolbar input, #search-panel select, #search-panel input, #search-close, #search-ocr,
+  #bookmarks-panel button:not(.bm-jump), #bookmarks-panel input, #bookmarks-panel .bm-notice,
   .notice button, .remote-notice button, .resume-notice button, .export-dialog button, #status-stop { border-color: currentColor; }
 }
 #toc .collapsed > ul { display: none; }
@@ -376,13 +447,17 @@ body {
   position: sticky;
   top: var(--bar-h, 3em);
   z-index: 10;
+  display: block;
+  min-height: 0;
   font-family: "Segoe UI", system-ui, sans-serif;
   font-size: var(--fs);
   color: var(--muted);
   background: var(--bar-bg);
+  border-top: 0;
   border-bottom: 1px solid var(--border);
   padding: calc(4px * var(--s)) var(--pad);
 }
+#status.uk-status-line > * + * { border-inline-start: 0; padding-inline-start: 0; }
 #progress-bar {
   height: 3px;
   background: var(--accent);
@@ -405,41 +480,50 @@ body {
 .notice-actions, .export-actions, .notice .pw-row {
   display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--gap); margin-top: var(--gap);
 }
+.uk-answer-row.export-actions {
+  justify-content: flex-start; border-top: 0; padding: 0; min-height: 0; gap: var(--gap);
+}
 .notice-actions > *, .export-actions > * { flex: 0 0 auto; }
 /* The primary rank: the theme's accent face with the paper colour as its ink - white text passes 4.5:1 on the light and
    sepia accents but lands at 3.1:1 on the dark and night accents, while --bg clears it on all four (5.0 / 5.0 / 5.5 /
    6.5); hovering takes the theme's link colour, which is darker on the light themes and lighter on the dark ones. */
 .notice button.primary, .remote-notice button.primary, .resume-notice button.primary, .export-dialog button.primary {
-  background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700;
+  background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; box-shadow: none;
 }
 .notice button.primary:hover, .remote-notice button.primary:hover, .resume-notice button.primary:hover, .export-dialog button.primary:hover {
   background: var(--link); border-color: var(--link);
 }
-.notice {
+.uk-notice.notice, .notice {
+  display: block;
   max-width: 42em;
   margin: 3em auto;
   padding: 1.4em 1.6em;
   border: 1px solid var(--border);
+  border-inline-start: calc(3px * var(--s)) solid var(--accent);
   border-radius: 10px;
   background: var(--bar-bg);
+  color: var(--fg);
 }
 .notice h1 { font-size: 1.2em; margin: 0 0 0.5em; }
 .notice input[type="password"] {
   box-sizing: border-box; flex: 1 1 12em; min-width: 0; min-height: var(--tgt); padding: 0 var(--gap);
   font: inherit; font-size: var(--fs); color: var(--fg); background: var(--bg);
-  border: 1px solid var(--border); border-radius: var(--radius);
+  border: 1px solid var(--border); border-radius: var(--radius); letter-spacing: normal;
 }
 
 /* ---- Remote content notice (url-policy.js parks remote images until allowed) ---- */
 /* In the flow above the document, so a reader who ignores it simply scrolls past; the message first, the answers
    in their own row below it. */
-.remote-notice, .resume-notice {
+.uk-notice.remote-notice, .uk-notice.resume-notice, .remote-notice, .resume-notice {
+  display: block;
   max-width: 42em;
   margin: 1em auto 0;
   padding: 0.7em 1em;
   border: 1px solid var(--border);
+  border-inline-start: calc(3px * var(--s)) solid var(--accent);
   border-radius: 10px;
   background: var(--bar-bg);
+  color: var(--fg);
 }
 .remote-notice .notice-text, .resume-notice .notice-text { display: block; }
 .remote-notice .notice-actions, .resume-notice .notice-actions { margin-top: 0.5em; }
@@ -456,9 +540,10 @@ img[data-dht-remote] {
 /* A fixed card under the toolbar, like the search panel: the reader can reach Export from deep
    in a long document, so the question about what the file would hold must be reachable there
    too, not at the top of a scrolled-away page. */
-.export-dialog {
+.uk-dialog.export-dialog, .export-dialog {
   /* Centred by equal insets and auto margins, not a 50% offset plus a -50% shift: the card
      carries the interface direction, and a translateX does not mirror with it. */
+  display: block;
   position: fixed; z-index: 30; inset-block-start: var(--bar-h, 3.5em); inset-inline: 0; margin-inline: auto;
   width: min(36em, calc(100vw - 2em));
   max-height: 75vh; overflow: auto;
@@ -490,16 +575,24 @@ img[data-dht-remote] {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* Sza.UiKit.Web 0.1.0 additive bridge (D2HTML-0184): binds kit colour roles to the four reader
+/* Sza.UiKit.Web 0.1.0 bridge: binds kit colour roles to the four reader
    themes derived from internal/appearance without touching the generated region above. */
 html[data-uk-profile] {
   --uk-surface-window: var(--bg);
   --uk-surface-raised: var(--bar-bg);
   --uk-surface-sunken: var(--bg);
+  --uk-control: transparent;
+  --uk-control-hover: rgba(127, 127, 127, 0.14);
   --uk-text-primary: var(--fg);
   --uk-text-muted: var(--muted);
   --uk-border: var(--border);
   --uk-accent: var(--accent);
+  --uk-accent-ink: var(--bg);
+  --uk-accent-ring: var(--accent);
   --uk-link: var(--link);
+  --uk-info: var(--accent);
+  --uk-info-tint: var(--bar-bg);
+  --uk-warning: var(--accent);
+  --uk-warning-tint: var(--bar-bg);
   --uk-hairline: var(--border);
 }

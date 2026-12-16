@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="uk" data-lang="ua" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <!-- l10n-source: docs.html sha256:6b933937d6c6a75e -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0f0a">
+  <link rel="canonical" href="https://serzhyale.github.io/doc-html-translate/docs.uk.html">
+  <link rel="alternate" hreflang="en" href="https://serzhyale.github.io/doc-html-translate/docs.html">
+  <link rel="alternate" hreflang="ru" href="https://serzhyale.github.io/doc-html-translate/docs.ru.html">
+  <link rel="alternate" hreflang="uk" href="https://serzhyale.github.io/doc-html-translate/docs.uk.html">
+  <link rel="alternate" hreflang="x-default" href="https://serzhyale.github.io/doc-html-translate/docs.html">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="doc-html-translate">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta property="og:url" content="https://serzhyale.github.io/doc-html-translate/docs.uk.html">
+  <meta property="og:title" content="doc-html-translate Документація">
+  <meta property="og:description" content="Швидка документація Doc-HTML-Translate: встановлення, запуск, прапорці та безкоштовний сценарій перекладу через Chrome.">
+  <meta property="og:image" content="https://serzhyale.github.io/doc-html-translate/assets/social-card-1200x630.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Логотип doc-html-translate і рядок: перетворіть будь-яку книгу, документ чи комікс на локальну вебсторінку та перекладіть її засобами браузера">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="doc-html-translate Документація">
+  <meta name="twitter:description" content="Швидка документація Doc-HTML-Translate: встановлення, запуск, прапорці та безкоштовний сценарій перекладу через Chrome.">
+  <meta name="twitter:image" content="https://serzhyale.github.io/doc-html-translate/assets/social-card-1200x630.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "doc-html-translate Документація",
+    "url": "https://serzhyale.github.io/doc-html-translate/docs.uk.html",
+    "inLanguage": "uk",
+    "description": "Швидка документація Doc-HTML-Translate: встановлення, запуск, прапорці та безкоштовний сценарій перекладу через Chrome.",
+    "image": "https://serzhyale.github.io/doc-html-translate/assets/social-card-1200x630.png",
+    "author": { "@type": "Person", "name": "SerZhyAle" },
+    "isPartOf": { "@type": "WebSite", "name": "doc-html-translate", "url": "https://serzhyale.github.io/doc-html-translate/" }
+  }
+  </script>
+  <link rel="icon" href="assets/doc-html-translate.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+(function(){try{
+  var t=localStorage.getItem('sza-theme');
+  if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+  document.documentElement.setAttribute('data-theme',t);
+  var l=localStorage.getItem('sza-lang');
+  if(l==='uk')l='ua';
+  if(l!=='ru'&&l!=='en'&&l!=='ua'){var n=(navigator.language||'en').toLowerCase();l=n.indexOf('ru')==0?'ru':n.indexOf('uk')==0?'ua':'en';}
+  document.documentElement.setAttribute('data-lang',l);
+}catch(e){}})();
+  </script>
+  <script>document.documentElement.setAttribute('data-lang','ua');</script>
+  <link rel="stylesheet" href="assets/sza-kit.css">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    .docs-pair{display:grid;grid-template-columns:1fr;gap:1.25rem;margin:1rem 0}
+    @media(min-width:960px){.docs-pair{grid-template-columns:repeat(2,1fr)}}
+    .docs-pair .card:hover{transform:none}
+    .prose .card h2{margin-top:0}
+    .prose .commands{margin:.6rem 0}
+    .copybox .cmt{color:var(--muted)}
+    .small{color:var(--muted);font-size:.88rem}
+  </style>
+  <title>doc-html-translate Документація</title>
+  <meta name="description" content="Швидка документація Doc-HTML-Translate: встановлення, запуск, прапорці та безкоштовний сценарій перекладу через Chrome.">
+</head>
+<body>
+  <a class="skip-link" href="#top">До змісту</a>
+  <div class="bg-blobs" aria-hidden="true"><i class="blob blob-1"></i><i class="blob blob-2"></i><i class="blob blob-3"></i></div>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="doc-html-translate"><span class="brand-mark" aria-hidden="true"><span>DOC<br>HTML</span></span><span>doc-html-translate<span class="dot">.</span></span></a>
+    <div class="seg" role="group" aria-label="Мова">
+      <a href="docs.ru.html" hreflang="ru" data-set-lang="ru">RU</a><a href="docs.html" hreflang="en" data-set-lang="en">EN</a><a href="docs.uk.html" hreflang="uk" data-set-lang="ua" aria-current="true">UA</a>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button" aria-label="Світла тема" title="Світла тема"><span class="gi gi-theme" aria-hidden="true"></span></button>
+    <nav class="site-nav" aria-label="Основна навігація"><a class="btn btn-primary btn-sm" href="index.html#get">Встановлення</a></nav>
+  </header>
+
+  <main class="container prose" id="top" tabindex="-1">
+    <section class="hero">
+      <span class="eyebrow">Документація</span>
+      <h1>Швидке локальне читання книг і безкоштовний переклад у Chrome</h1>
+      <p class="lead">Конвертуйте EPUB/PDF та інші формати у локальні HTML-сторінки, потім читайте у Chrome і перекладайте вбудованим перекладачем браузера. Без API-ключа, без підписки і без зайвих церемоній.</p>
+      <p class="meta"><a href="./">Головна</a> · <a href="extension.html">Розширення</a> · <a href="#subject-index">Предметний покажчик</a> · <a href="#glossary">Глосарій</a> · <a href="https://github.com/SerZhyAle/doc-html-translate" target="_blank" rel="noopener">Репозиторій на GitHub</a></p>
+    </section>
+
+    <section id="editions">
+      <h2>Іпостасі - усі способи користуватися</h2>
+      <p>Doc-HTML-Translate існує в кількох іпостасях; у них спільний конвертер і спільна ідея - віддати браузеру чистий HTML і дати йому перекласти. Обирай, що зручніше.</p>
+      <ul>
+        <li><strong>Настільний застосунок</strong> - дві програми на одному конвертері: <code>doc-html-translate.exe</code>, конвертер командного рядка та обробник файлових асоціацій Windows (його прапорці описані на цій сторінці), і <code>doc-html-ui.exe</code>, віконний інтерфейс з усіма прапорцями нижче: вибір файлу, drag &amp; drop і тумблер «обробник за замовчуванням» (за бажанням, типово вимкнено).</li>
+        <li><strong>Застосунок із Microsoft Store</strong> - той самий настільний застосунок (GUI + CLI) як авто-оновлюваний MSIX з підписом Store: <a href="https://apps.microsoft.com/detail/9PMHSWQPR6V1" target="_blank" rel="noopener">Microsoft Store</a>.</li>
+        <li><strong>Розширення для браузера</strong> - перемальовує документи (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML, CBZ/CBT-комікси) у чистий HTML прямо в браузері, щоб вбудований <em>«Перекласти сторінку»</em> працював на них без встановлення застосунку: <a href="https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic" target="_blank" rel="noopener">Chrome Web Store</a> · <a href="https://microsoftedge.microsoft.com/addons/detail/document-page-translator/anokfnnfiboaccbbpfkdaphejnkkhajh" target="_blank" rel="noopener">Edge Add-ons</a> · <a href="extension.html">сторінка розширення</a>.</li>
+      </ul>
+    </section>
+
+    <div class="docs-pair">
+      <article class="card" id="workflow">
+        <h2>Сконвертуйте книжку і читайте її в перекладі безкоштовно</h2>
+        <p>Перетворіть документ на локальну HTML-книжку, відкрийте її в Chrome і довірте переклад вбудованому перекладу сторінок Chrome. Зрештою ви читаєте книжку своєю мовою, з навігацією та змістом, а ключа API і платних викликів дорогою немає.</p>
+        <dl class="req">
+          <dt>Доступно в</dt><dd><span class="pills"><span class="pill">Настільний застосунок</span><span class="pill">Застосунок із Microsoft Store</span></span></dd>
+          <dt>Знадобиться</dt><dd>Windows і Chrome з вбудованим перекладом сторінки (<em>Перекласти сторінку</em>). <a href="extension.html">Розширення для браузера</a> дає той самий результат просто в браузері, без застосунку.</dd>
+        </dl>
+        <ol class="steps">
+          <li>Відкрийте <strong>doc-html-ui</strong>, перетягніть файл у вікно й натисніть <strong>Конвертувати</strong>. Зручніше командний рядок? Запустіть одну з команд:
+            <figure class="shot"><img src="tools/store/gui-uk.png" width="1366" height="768" loading="lazy" alt="Вікно doc-html-ui: поле для документа, кнопка «Конвертувати» і вибір перекладу, обрано Chrome (безкоштовно)"><figcaption>Крок 1 - перетягніть файл у вікно застосунку й натисніть «Конвертувати».</figcaption></figure>
+            <div class="commands">
+              <div class="copybox" data-copy="doc-html-translate.exe &quot;book.epub&quot;">doc-html-translate.exe "book.epub"<button class="copy" type="button">Копіювати</button></div>
+              <div class="copybox" data-copy="doc-html-translate.exe &quot;book.pdf&quot;"><span class="cmt"># або </span>doc-html-translate.exe "book.pdf"<button class="copy" type="button">Копіювати</button></div>
+            </div>
+          </li>
+          <li>Сконвертована книжка відкриється в браузері сама (якщо не задано <code>-noopen</code>).
+            <figure class="shot"><img src="tools/store/table-of-contents-uk.png" width="1366" height="768" loading="lazy" alt="Сконвертована книжка в браузері: перша сторінка «Аліси в Країні чудес» під панеллю читалки"><figcaption>Крок 2 - сконвертована книжка відкривається в браузері.</figcaption></figure>
+          </li>
+          <li>У меню самого браузера виберіть <em>Перекласти сторінку</em> і вкажіть свою мову.</li>
+        </ol>
+        <div class="note"><span class="tag">Результат</span><p>Книжка читається в браузері вашою мовою. Сконвертовані сторінки лежать у теці поруч із вихідним файлом (або у вибраній вами теці), тож відкрити їх знову можна без нової конвертації.</p></div>
+        <p class="related"><span class="lbl">Пов'язане:</span> <a href="#flags">Основні прапорці</a> · <a href="#formats">Підтримувані формати</a> · <a href="#quick-start">Зберіть конвертер командного рядка й запустіть його з рушієм перекладу</a></p>
+      </article>
+
+      <article class="card" id="quick-start">
+        <h2>Зберіть конвертер командного рядка й запустіть його з рушієм перекладу</h2>
+        <p>Зберіть <code>doc-html-translate.exe</code> із вихідного коду й запустіть його з терміналу в потрібному режимі. Зрештою вийде сконвертована книжка, а якщо ви обрали рушій - ще й перекладена під час конвертації.</p>
+        <dl class="req">
+          <dt>Доступно в</dt><dd><span class="pills"><span class="pill">Настільний застосунок</span></span></dd>
+          <dt>Знадобиться</dt><dd>Go, щоб зібрати з вихідного коду (готовому релізу нічого не потрібно). Для <code>-google</code> потрібен збережений ключ Google Cloud Translation API; для <code>-ollama</code> - запущена локальна служба Ollama з вибраною моделлю.</dd>
+        </dl>
+        <ol class="steps">
+          <li>Зберіть програму. Пропустіть цей крок, якщо завантажили готовий реліз.
+            <div class="commands">
+              <div class="copybox" data-copy="go build -tags nodynamic -o build/doc-html-translate.exe ./cmd/doc-html-translate"><span class="tok">go</span> build -tags nodynamic -o build/doc-html-translate.exe ./cmd/doc-html-translate<button class="copy" type="button">Копіювати</button></div>
+            </div>
+          </li>
+          <li>Запустіть її в потрібному режимі. Звичайна конвертація - це команда з <a href="#workflow">рекомендованого сценарію</a>; ці додають прапорець:
+            <div class="commands">
+              <div class="copybox" data-copy="doc-html-translate.exe -notranslate &quot;book.epub&quot;">doc-html-translate.exe -notranslate "book.epub"<span class="cmt cmt-end">   # явний режим без перекладу</span><button class="copy" type="button">Копіювати</button></div>
+              <div class="copybox" data-copy="doc-html-translate.exe -src en -dst uk &quot;book.epub&quot;">doc-html-translate.exe -src en -dst uk "book.epub"<button class="copy" type="button">Копіювати</button></div>
+              <div class="copybox" data-copy="doc-html-translate.exe -google &quot;book.epub&quot;">doc-html-translate.exe -google "book.epub"<button class="copy" type="button">Копіювати</button></div>
+              <div class="copybox" data-copy="doc-html-translate.exe -ollama &quot;book.epub&quot;">doc-html-translate.exe -ollama "book.epub"<button class="copy" type="button">Копіювати</button></div>
+            </div>
+          </li>
+        </ol>
+        <div class="note"><span class="tag">Результат</span><p>Книжка сконвертована поруч із вихідним файлом і відкривається в браузері. З <code>-google</code> або <code>-ollama</code> вона перекладається під час конвертації.</p></div>
+        <p class="related"><span class="lbl">Пов'язане:</span> <a href="#flags">Основні прапорці</a> · <a href="#external-tools">Додаткові зовнішні інструменти</a> · <a href="#workflow">Сконвертуйте книжку і читайте її в перекладі безкоштовно</a></p>
+      </article>
+    </div>
+
+    <section id="reference">
+      <h2>Розділ довідки</h2>
+      <div class="sec-tools"><button class="btn btn-ghost btn-sm" type="button" data-sec="open">Розгорнути все</button><button class="btn btn-ghost btn-sm" type="button" data-sec="close">Згорнути все</button></div>
+
+      <details class="sec" id="formats">
+        <summary><span class="secnum">01</span><h3>Підтримувані формати</h3></summary>
+        <p>EPUB, PDF, TXT, Markdown, FB2, RTF, HTML, MOBI, AZW3 і комікси CBZ/CBR/CB7/CBT. Набір, відверто кажучи, пристойний.</p>
+        <div class="pills"><span class="pill">EPUB</span><span class="pill">PDF</span><span class="pill">TXT</span><span class="pill">Markdown</span><span class="pill">FB2</span><span class="pill">RTF</span><span class="pill">HTML</span><span class="pill">MOBI / AZW3</span><span class="pill">CBZ / CBR / CB7 / CBT</span></div>
+        <p>А ще <strong>комікси</strong> (CBZ / CBR / CB7 / CBT): це контейнер зі сторінками-картинками без текстового шару, він відкривається сторінка за сторінкою з примусово ввімкненим OCR, тому текст у «бульбашках» розпізнається і лягає перекладними плашками поверх кожної сторінки. CBZ і CBT не потребують нічого додатково; CBR і CB7 потребують встановленого <a href="https://www.7-zip.org" target="_blank" rel="noopener">7-Zip</a> (той самий прийом із зовнішнім інструментом, що й MOBI з Calibre).</p>
+        <p>А ще <strong>одиночна картинка</strong> (PNG, JPG, JPEG, WebP, GIF, BMP, TIFF, JPEG XL (.jxl)): застосунок розпізнає на ній текст і накладає його перекладними плашками поверх зображення, щоб вбудований переклад сторінки в Chrome/Edge працював прямо на картинці - той самий шар тексту, що робить розширення для браузера. Потрібен OCR-рушій <strong>Tesseract</strong> (див. <code>-ocr-lang</code>).</p>
+        <p>Зображення JPEG XL (.jxl) локально перетворюються вбудованим декодером на PNG перед показом та OCR, зокрема всередині книг і коміксів. Прозорість зберігається; для анімованого JPEG XL використовується перший відображуваний кадр. Додаткова програма для зображень або кодек браузера не потрібні.</p>
+        <p class="small">MOBI та AZW3: потрібен встановлений <a href="https://calibre-ebook.com" target="_blank" rel="noopener">Calibre</a>. Комікси CBR і CB7: потрібен встановлений <a href="https://www.7-zip.org" target="_blank" rel="noopener">7-Zip</a> (CBZ і CBT не потребують нічого додатково). Файли з DRM не підтримуються - конвертер поважає замки, які не вміє зламувати.</p>
+        <p class="small">Звичайний текст (.txt) декодується за провідними байтами - мітка порядку байтів UTF-8/UTF-16, потім коректний UTF-8, потім застаріла кирилична кодова сторінка (Windows-1251, KOI8-R, CP866) за детекцією - тож .txt із часів DOS або збережений у Notepad як «Unicode» читається текстом, а не «кракозябрами». Нечитаний бінарник (.docx, .djvu чи архів коміксу без 7-Zip) відхиляється з назвою формату, а не перетворюється на сміттєвий документ.</p>
+      </details>
+
+      <details class="sec" id="reading">
+        <summary><span class="secnum">02</span><h3>Зручність читання</h3></summary>
+        <p>У згенерований HTML вбудовано невеликий клієнтський шар для читання - сервер няньчити не треба, спокійно працює через <code>file://</code>:</p>
+        <ul>
+          <li><strong>Теми читання</strong> - перемикач у навбарі (і на <code>index.html</code>) циклить Light / Sepia / Dark / Night. Вибір зберігається в <code>localStorage</code> і застосовується на кожній сторінці.</li>
+          <li><strong>Позиція читання</strong> - прокручування зберігається для кожної книги, тож застосунок памʼятає, де ви зупинилися, навіть коли ви самі вже не памʼятаєте. На <code>index.html</code> з'являється посилання «Continue reading» на останню відкриту сторінку, а в навбарі - тонкий індикатор прогресу по всій книзі, що показує відсоток при наведенні або з клавіатури.</li>
+          <li><strong>Зручність читання</strong> - міжрядковий інтервал і ширина колонки обираються в тому ж навбарі й запам'ятовуються разом із темою, але набирають чинності лише після вибору. Кнопка нічного режиму одним кліком змінює світлу тему на темну й назад, кнопка скидання повертає розмір тексту до початкового, а стрілки та пробіл гортають сторінки біля країв прокрутки - так само, як PageUp/PageDown. Для коміксів і сканів є режим <strong>«За шириною вікна»</strong>: сторінка заповнює вікно без підбору відсотків.</li>
+          <li><strong>Пошук</strong> - пошукова панель навбара знаходить фразу на поточній сторінці або в усій книзі, а <kbd>Ctrl</kbd>+<kbd>F</kbd> відкриває її з курсором у полі (повторне натискання в полі поступається вбудованому пошуку браузера); багатосторінковий випуск несе локальний індекс, тож пошук по книзі працює на <code>file://</code>. Результати показують рядки контексту, вибраний збіг підсвічуюється, а розпізнаний OCR-текст над зображеннями можна шукати там, де розпізнавання його дало - у сторінок без тексту збігів немає.</li>
+          <li><strong>Ліміт витрат</strong> - для платних рушіїв прапорець <code>-max-cost N</code> перетворює оцінку вартості (символи / 1e6 * $20) на жорсткий ліміт до відправлення: якщо оцінка перевищує N, переклад пропускається, а книга все одно збирається без перекладу.</li>
+        </ul>
+        <p class="small">Односторінковий документ зберігає безперервне читання й показує компактний зміст, якщо у книзі є авторська навігація, закладки PDF або заголовки.</p>
+      </details>
+
+      <details class="sec" id="external-tools">
+        <summary><span class="secnum">03</span><h3>Додаткові зовнішні інструменти</h3></summary>
+        <p>Застосунок працює одразу для EPUB, TXT, FB2, RTF, HTML, Markdown. Інструменти нижче суто опціональні - ставте їх, лише якщо хочете повну підтримку зображень PDF та додаткових форматів.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Інструмент</th><th>Призначення</th><th>Потрібен для</th><th>Як встановити</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>pdftotext</strong><br><span class="small">(Xpdf / Poppler)</span></td>
+                <td>Якісне вилучення тексту з PDF - краще обробляє складні шрифти, лігатури, багатоколонковий макет</td>
+                <td>PDF-файли - необов'язково, при відсутності використовується вбудований fallback</td>
+                <td><a href="https://www.xpdfreader.com/download.html" target="_blank" rel="noopener">xpdfreader.com</a> → «Xpdf tools»<br>або вже входить до <a href="https://git-scm.com" target="_blank" rel="noopener">Git for Windows</a></td>
+              </tr>
+              <tr>
+                <td><strong>ffmpeg</strong></td>
+                <td>Конвертує JPEG 2000 зображення (.jpx) з PDF у JPEG - браузери й у 2026 році ввічливо відмовляються показувати JPEG 2000</td>
+                <td>PDF-файли із зображеннями у форматі JPEG2000 (поширено в комерційних PDF)</td>
+                <td><a href="https://www.gyan.dev/ffmpeg/builds/" target="_blank" rel="noopener">gyan.dev/ffmpeg</a> → «release essentials»<br>або <code>winget install ffmpeg</code></td>
+              </tr>
+              <tr>
+                <td><strong>Calibre</strong></td>
+                <td>Конвертує MOBI / AZW3 у EPUB перед обробкою</td>
+                <td>Обов'язковий для підтримки форматів MOBI та AZW3</td>
+                <td><a href="https://calibre-ebook.com/download_windows" target="_blank" rel="noopener">calibre-ebook.com</a></td>
+              </tr>
+              <tr>
+                <td><strong>7-Zip</strong></td>
+                <td>Розпаковує комікси CBR (RAR) і CB7 (7z) у сторінки-картинки</td>
+                <td>Комікси CBR і CB7 - CBZ і CBT не потребують нічого додатково</td>
+                <td><a href="https://www.7-zip.org" target="_blank" rel="noopener">7-zip.org</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Без <strong>pdftotext</strong>: використовується вбудований Go-рідер PDF (дещо нижча якість). Без <strong>ffmpeg</strong>: зображення JPEG2000 у PDF не відображатимуться в браузері. Без <strong>Calibre</strong>: файли MOBI/AZW3 не відкриваються. Без <strong>7-Zip</strong>: комікси CBR/CB7 не відкриваються.</p>
+      </details>
+
+      <details class="sec" id="flags">
+        <summary><span class="secnum">04</span><h3>Основні прапорці</h3></summary>
+        <p class="small">Усі опціональні. Значення за замовчуванням розумні, тож цю таблицю можна ігнорувати, доки не зʼявиться власна думка.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Прапорець</th><th>За замовчуванням</th><th>Опис</th></tr></thead>
+            <tbody>
+              <tr><td><code>-notranslate</code></td><td>false</td><td>Лише конвертація, без перекладу</td></tr>
+              <tr><td><code>-noopen</code></td><td>false</td><td>Не відкривати браузер автоматично</td></tr>
+              <tr><td><code>-open-with</code></td><td>browser</td><td>Де відкривати готовий результат: <code>browser</code> (типово) або <code>viewer</code> (Fast Media Sorter &amp; Sharing)</td></tr>
+              <tr><td><code>-viewer-path</code></td><td>порожньо</td><td>Повний шлях до <code>FastMediaSorter_LITE.exe</code> при <code>-open-with viewer</code> (необов'язково)</td></tr>
+              <tr><td><code>-google</code></td><td>false</td><td>Переклад через Google Cloud Translation API (потрібен збережений ключ API; платний, див. <code>-max-cost</code>)</td></tr>
+              <tr><td><code>-ollama</code></td><td>false</td><td>Локальний переклад Ollama (потрібна запущена локальна служба Ollama з вибраною моделлю)</td></tr>
+              <tr><td><code>-free</code></td><td>false</td><td>Синонім <code>-ollama</code></td></tr>
+              <tr><td><code>-ollama-model</code></td><td>gemma3:12b</td><td>Назва моделі Ollama</td></tr>
+              <tr><td><code>-ollama-parallel</code></td><td>1</td><td>Кількість паралельних запитів</td></tr>
+              <tr><td><code>-ollama-ctx</code></td><td>8192</td><td>Розмір контексту Ollama</td></tr>
+              <tr><td><code>-ocr</code></td><td>false</td><td>Розпізнати текст на зображеннях документа (OCR) і накласти його зверху справжнім перекладним HTML (потрібен Tesseract)</td></tr>
+              <tr><td><code>-ocr-lang</code></td><td>(-src)</td><td>Мова(и) OCR, напр. eng або eng+rus. Якщо не задано - береться з -src (інакше eng), і застосунок перевіряє писемність сторінки: є дані для неї - мова додається, а не замінюється (rus+eng); немає - сторінка лишається без плашок, а в лог іде рядок із потрібним пакетом. Заданий прапорець цю перевірку вимикає</td></tr>
+              <tr><td><code>-ocr-langs</code></td><td>false</td><td>Показати встановлені/доступні мови OCR і вийти</td></tr>
+              <tr><td><code>-ocr-download</code></td><td>empty</td><td>Завантажити мовний пакет OCR (напр. -ocr-download rus) і вийти</td></tr>
+              <tr><td><code>-max-cost</code></td><td>0</td><td>Перервати платний переклад до відправлення, якщо оцінка вартості в USD перевищує N. Якщо сумніваєтеся, 0 (без ліміту) - цілком гідний вибір</td></tr>
+              <tr><td><code>-split</code></td><td>5000</td><td>Розбиття сторінок за кількістю символів, 0 вимикає</td></tr>
+              <tr><td><code>-toc-depth</code></td><td>0</td><td>Глибина вкладеності змісту на index.html, 0 = без обмежень, 1 = лише розділи</td></tr>
+              <tr><td><code>-multipage</code></td><td>false</td><td>Робити кілька HTML-сторінок зі змістом замість однієї типової сторінки</td></tr>
+              <tr><td><code>-folder</code></td><td>empty</td><td>Папка для результату</td></tr>
+              <tr><td><code>-src</code></td><td>en</td><td>Мова джерела</td></tr>
+              <tr><td><code>-dst</code></td><td>ru</td><td>Мова перекладу</td></tr>
+              <tr><td><code>-ui-lang</code></td><td>(системна)</td><td>Мова інтерфейсу: en ru uk de it es fr pt ar hi bn ur zh. Порожньо - мова Windows</td></tr>
+              <tr><td><code>-force</code></td><td>false</td><td>Перезібрати навіть якщо output вже існує</td></tr>
+              <tr><td><code>-register</code></td><td>false</td><td>За бажанням зробити застосунок обробником за замовчуванням для EPUB, PDF та інших підтримуваних файлів (типово вимкнено; та сама кнопка-тумблер у застосунку doc-html-ui). Перший запуск питає і без згоди нічого не записує.</td></tr>
+              <tr><td><code>-unregister</code></td><td>false</td><td>Зняти асоціацію обробника за замовчуванням (пункт правого кліку <svg class="ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22 18v-2H8V4h2L7 1 4 4h2v2H2v2h4v8c0 1.1.9 2 2 2h8v2h-2l3 3 3-3h-2v-2h4zM10 8h6v6h2V8c0-1.1-.9-2-2-2h-6v2z"/></svg>«Convert to HTML» і «Відкрити за допомогою» залишаються).</td></tr>
+              <tr><td><code>-register-openwith</code></td><td>false</td><td>Додати застосунок до списку Windows «Відкрити за допомогою» і пункт правого кліку <svg class="ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22 18v-2H8V4h2L7 1 4 4h2v2H2v2h4v8c0 1.1.9 2 2 2h8v2h-2l3 3 3-3h-2v-2h4zM10 8h6v6h2V8c0-1.1-.9-2-2-2h-6v2z"/></svg>«Convert to HTML» без призначення обробником за замовчуванням. Застосунок doc-html-ui пропонує те саме перемикачем у розділі «Інтеграція з Windows» і питанням під час першого запуску; сам по собі він нічого не додає.</td></tr>
+              <tr><td><code>-report</code></td><td>false</td><td>Запакувати нещодавні журнали запусків і зведення про оточення в архів для автора, надрукувати шлях до нього та вийти</td></tr>
+              <tr><td><code>-fdsec-password-env</code></td><td>(порожньо)</td><td>Для секретного файлу FileDO (<code>.fd-sec</code>): <strong>ім'я</strong> змінної середовища з його паролем, для запусків без участі людини - не сам пароль. Консоль і вікно застосунку запитують пароль самі.</td></tr>
+              <tr><td><code>-v</code></td><td>false</td><td>Докладний вивід</td></tr>
+              <tr><td><code>-version</code></td><td>false</td><td>Показати версію і вийти</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">Усі опції вище доступні й у графічному застосунку <strong>doc-html-ui</strong> - вибір файлу, drag &amp; drop, глибина змісту, ліміт вартості та тумблер «обробник за замовчуванням» (за бажанням, типово вимкнено). На сторінці <strong>Windows</strong> кожен пункт Провідника вмикається окремо: «Convert to HTML» у меню правого кліку для документів і коміксів, та сама команда для зображень і «Відкрити за допомогою» для тих і тих. Команда може спершу відкрити вікно, щоб ви вибрали теку результату, переклад і мови розпізнавання; доки ви не ввімкнете пункт, у Windows нічого не додається. У збірці Microsoft Store саме GUI - запускана точка входу, а подвійний клік по файлу досі запускає конвертер з командного рядка.</p>
+        <p class="small">Під час конвертації GUI показує поточний етап поруч із кнопками запуску та скасування. Кількість сторінок або зображень показується, коли відома загальна кількість; відсоток і час, що залишився, не вгадуються. Подробиці лишаються в журналі, а підсумок розрізняє повторне відкриття, попередження, скасування та помилку.</p>
+      </details>
+
+      <details class="sec" id="logs">
+        <summary><span class="secnum">05</span><h3>Надішліть авторові журнали невдалої конвертації</h3></summary>
+        <p>Коли конвертація йде не так, опису з пам'яті зазвичай не досить, щоб відтворити проблему. Програма зберігає нещодавні журнали запусків на диску - до 20 запусків або 20 МБ, найстаріші видаляються першими, - тож їх можна запакувати в один архів для автора і за годину, і після падіння програми.</p>
+        <dl class="req">
+          <dt>Доступно в</dt><dd><span class="pills"><span class="pill">Настільний застосунок</span><span class="pill">Застосунок із Microsoft Store</span><span class="pill">Розширення для браузера</span></span></dd>
+          <dt>Знадобиться</dt><dd>Поштова програма - для готового листа. У розширення для браузера немає сховища журналів, і воно копіює коротке зведення (див. нижче).</dd>
+        </dl>
+        <ol class="steps">
+          <li>Відкрийте сторінку <strong>Про програму</strong> застосунку <strong>doc-html-ui</strong>, її групу <strong>Підтримка та діагностика</strong>, і натисніть <strong>Надіслати журнали авторові</strong>. Відкриває перевірку очищеного архіву. Перевірте назву, розмір і вміст. У списку позначено скорочені та пропущені журнали.
+            <figure class="shot"><img src="tools/store/docs-about-uk.png" width="668" height="155" loading="lazy" alt="Група «Підтримка та діагностика» на сторінці «Про програму» в doc-html-ui: посилання для зворотного зв'язку, кількість збережених журналів і кнопки «Надіслати журнали авторові» та «Очистити журнали»"><figcaption>Група «Підтримка та діагностика» на сторінці «Про програму». Кнопка «Відкрити архів» з'являється поруч із «Надіслати журнали авторові», коли архів уже є.</figcaption></figure>
+          </li>
+          <li>Прикріпіть архів до цього листа й натисніть «Надіслати». Сама програма нічого не надсилає.</li>
+        </ol>
+        <p>Архів пишеться в <code>%LOCALAPPDATA%\doc-html-translate\reports\</code> і містить рівно чотири речі:</p>
+        <ul>
+          <li><strong>environment.txt</strong> - факти, які читає програма, по рядку <code>KEY=value</code> на кожен: версія схеми, версія, видання, платформа, мова інтерфейсу, чи знайдено Tesseract і які мови OCR встановлено, типова модель Ollama, а також рядок <code>logs_left_out</code> з їх кількістю, якщо ліміт розміру залишив частину журналів запусків поза архівом. Завжди англійською, щоб автор читав один формат.</li>
+          <li><strong>report.txt</strong> - ті самі факти підписаними рядками, для людини.</li>
+          <li><strong>settings.json</strong> - налаштування, з якими йшов останній запуск, без вашої теки виводу і списку нещодавніх документів.</li>
+          <li><strong>logs/</strong> - нещодавні журнали запусків, свіжі першими. Журнал, що не ввійшов через ліміт розміру, зберігає своє ім'я файлу, а замість тексту в ньому один рядок з його розміром. Журнал одного запуску обмежено 5 МБ: у довшого запуску лишаються початок і кінець, а один рядок повідомляє, скільки середини вирізано.</li>
+        </ul>
+        <p>Увесь вміст проходить через редагування: будь-яке значення, схоже на ключ, токен, пароль чи ключ Google API, перетворюється на <code>&lt;redacted&gt;</code>, а ваші теки згортаються до <code>%USERPROFILE%</code> і <code>%LOCALAPPDATA%</code>. <strong class="claim">Імена й назви ваших документів нікуди не йдуть</strong> - ім'я файлу або назва замінюється на <code>&lt;document&gt;</code>, лишається тільки формат; якщо важливо, яка це книга, назвіть її в листі. Ключа Google API в архіві немає ніколи; автоматичний тест не дасть йому туди потрапити. Розмір архіву обмежено 15 МБ: найстаріші журнали відкидаються першими, і вам повідомляють, скільки їх не вмістилося.</p>
+        <p>Кнопка <strong>Відкрити пошту</strong> відкриває чернетку з вкладенням, якщо поштова програма це підтримує. Інакше прикріпіть архів з теки або вставте його з буфера обміну, якщо він доступний. Якщо пошту не налаштовано або архів більший за 15 МіБ, збережіть його й додайте вручну. Скасування перевірки видаляє тимчасовий архів.</p>
+        <p>У командному рядку той самий архів збирає прапорець <code>-report</code>, друкуючи, куди він ліг.</p>
+        <p><strong>Перевірка звіту</strong> в розділі «Про розширення» показує розмір файлу та вміст зведення. Поділіться файлом через браузер, якщо він це підтримує, або натисніть <strong>Завантажити ZIP</strong> і прикріпіть файл до листа. <strong>Скопіювати діагностику</strong> копіює те саме зведення у форматі JSON. Воно містить налаштування програми й відомості про останню конвертацію, без тексту документа та назв сайтів.</p>
+        <div class="note"><span class="tag">Результат</span><p>Очищений архів можна залишити на диску або надіслати. Доставкою керує вибрана вами програма.</p></div>
+        <p class="related"><span class="lbl">Пов'язане:</span> <a href="#flags">Основні прапорці</a> (<code>-report</code>) · <a href="privacy.html">Конфіденційність</a></p>
+      </details>
+
+      <details class="sec" id="secret-files">
+        <summary><span class="secnum">06</span><h3>Відкрийте секретний файл FileDO (.fd-sec) і сконвертуйте те, що всередині</h3></summary>
+        <p>Файл <code>.fd-sec</code> - це <strong class="claim">секретний файл FileDO</strong>. Застосунок запитає пароль, розшифрує файл встановленим на комп'ютері FileDO і сконвертує документ чи зображення всередині так само, як оригінал. Зрештою поруч із вашими документами лежить звичайна HTML-книжка.</p>
+        <dl class="req">
+          <dt>Доступно в</dt><dd><span class="pills"><span class="pill">Настільний застосунок</span><span class="pill">Застосунок із Microsoft Store</span></span></dd>
+          <dt>Знадобиться</dt><dd>FileDO, встановлений на комп'ютері (<code>winget install SerZhyAle.FileDO</code>, Microsoft Store або інсталятор чи portable-збірка FileDO), і пароль файлу. Розширення для браузера секретні файли не відкриває.</dd>
+        </dl>
+        <ol class="steps">
+          <li>Відкрийте його, як будь-який інший документ: з командного рядка, вибором або перетягуванням у вікно, з черги чи списку нещодавніх або пунктом <svg class="ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22 18v-2H8V4h2L7 1 4 4h2v2H2v2h4v8c0 1.1.9 2 2 2h8v2h-2l3 3 3-3h-2v-2h4zM10 8h6v6h2V8c0-1.1-.9-2-2-2h-6v2z"/></svg><em>Convert to HTML</em> контекстного меню. За байтами не видно, що всередині, тому застосунок лише припускає секретний файл. Спершу, нічого не питаючи, він з'ясовує, чи результат уже готовий (незмінений файл відкривається повторно взагалі без пароля), чи встановлено FileDO і чи підходить розмір файлу під формат.</li>
+          <li>Введіть пароль у маскованому полі й натисніть <strong>Відкрити</strong> - один раз на всю чергу; консоль питає без відображення. Порожній пароль відкриває лише файл, зроблений без пароля: це маскування, а не таємність.
+            <figure class="shot"><img src="tools/store/docs-password-uk.png" width="560" height="244" loading="lazy" alt="Вікно пароля doc-html-ui для секретного файлу FileDO: маскований рядок «Пароль» і кнопки «Відкрити» та «Скасувати»"><figcaption>Питання про пароль секретного файлу, введення маскується.</figcaption></figure>
+          </li>
+        </ol>
+        <p>Потім застосунок розшифровує файл <strong class="claim">встановленим на комп'ютері FileDO</strong> в одну приватну теку всередині тимчасової теки, конвертує документ чи зображення всередині точно так само, як оригінал, і видаляє розшифровану копію, щойно її прочитано. Копія, що лишилася після збою, видаляється під час наступного запуску.</p>
+        <p>Для запусків без участі людини вкажіть змінну середовища з паролем: <code>-fdsec-password-env ІМ'Я</code> - ім'я змінної, не сам пароль.</p>
+        <p class="small">Відмова з окремим повідомленням у кожному випадку: секретний файл із текою всередині, з іншим секретним файлом, з типом, який застосунок не конвертує, неправильний пароль (повідомлення називає всі три причини: неправильний пароль, це не секретний файл або його змінено), пошкоджений файл і надто старий FileDO для такого виду секретного файлу (оновіть його).</p>
+        <div class="note"><span class="tag">Результат</span><p>Результат називається за іменем секретного файлу й <strong class="claim">не зашифрований</strong> - він лежить поруч із вашими документами, як будь-яка інша конвертація. Пароль передається лише локальному FileDO і ніде не зберігається, не записується в журнал, не надсилається та не показується в командному рядку.</p></div>
+        <p class="related"><span class="lbl">Пов'язане:</span> <a href="privacy.html">Конфіденційність</a> · <a href="#flags">Основні прапорці</a> (<code>-fdsec-password-env</code>) · <a href="#formats">Підтримувані формати</a></p>
+      </details>
+
+      <details class="sec" id="cli-reference">
+        <summary><span class="secnum">07</span><h3>Коди виходу, змінні середовища та межі</h3></summary>
+        <p>Що повертає командний рядок, які змінні середовища він читає і що відхиляє - для скриптів і запусків без нагляду.</p>
+        <h4>Коди виходу</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Код</th><th>Значення</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>0</code></td><td>Готово.</td></tr>
+              <tr><td><code>1</code></td><td>Хибні аргументи.</td></tr>
+              <tr><td><code>2</code></td><td>Помилка введення-виведення.</td></tr>
+              <tr><td><code>3</code></td><td>Документ не вдалося розібрати.</td></tr>
+              <tr><td><code>4</code></td><td>Переклад не вдався, зупинився на півдорозі або не почався, бо обраний рушій недоступний - немає ключа Google, Ollama не запущена. Книгу все одно зібрано й відкрито, текст мовою оригіналу; частковий переклад повідомляє <code>перекладено частково, N з M сторінок</code>, а сегмент, який рушій повернув порожнім, вважається неперекладеним.</td></tr>
+              <tr><td><code>130</code></td><td>Перервано через Ctrl+C. Наступний запуск збере результат заново.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>Змінні середовища</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Змінна</th><th>Що робить</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>DOCHT_TESSERACT</code></td><td>Повний шлях до програми Tesseract для шару тексту OCR. Застосунок дивиться сюди насамперед, потім шукає <code>tesseract\tesseract.exe</code> поруч із собою, потім <code>PATH</code>. Якщо нічого не знайдено, конвертація все одно завершується, без шару тексту, а в журналі лишається підказка.</td></tr>
+              <tr><td><code>DOCHT_TOOL_TIMEOUT_SCALE</code></td><td>Множник для строків зовнішніх програм (pdftotext, Tesseract, Calibre, 7-Zip, ffmpeg/ImageMagick), які зростають із розміром вхідного файлу. На повільній машині чи для надто важкого файлу <code>set DOCHT_TOOL_TIMEOUT_SCALE=3</code> дає втричі більше часу.</td></tr>
+              <tr><td><code>DOCHT_FILEDO</code></td><td>Повний шлях до FileDO для секретних файлів (<code>.fd-sec</code>). Береться як є, замість пошуку в <code>PATH</code> і в теках встановлення.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>Межі вхідних даних</h4>
+        <ul>
+          <li>На вхід потрібен файл документа: теку або файл нульового розміру відхилено ще до будь-якого запису. Друга конвертація в той самий результат, поки йде перша, відхиляється, а не змішується з нею.</li>
+          <li>Зображення декодується, лише якщо його заголовок оголошує не більше 100 мегапікселів і не більше 32768 пікселів на сторону: більший TIFF відхиляється з повідомленням, де названо межу, а більша картинка на сторінці все одно показується як є, і Tesseract читає її без добору кольору плашок і повторних проходів.</li>
+          <li>Архів (EPUB, CBZ, CBT, CBR, CB7) перевіряється за списком вмісту до розпакування: не більше 20000 записів і 4 ГБ у розпакованому вигляді, інакше його відхилено; окремий файл понад 100 МБ в EPUB або сторінка коміксу понад 200 МБ пропускається з попередженням, де названо файл. CBR/CB7 спершу перелічуються через 7-Zip, і розпаковуються лише прийняті сторінки. Символьні посилання всередині архіву ніколи не розіменовуються.</li>
+          <li>Документ TXT, Markdown, FB2, RTF або HTML понад 100 МБ відхиляється до читання з повідомленням, де названо межу.</li>
+          <li>Розширення для браузера застосовує ті самі межі для архівів і документів.</li>
+        </ul>
+        <h4>Запис про власника теки результату</h4>
+        <p>У кожній теці результату лежить прихований запис про власника (<code>.doc-html-translate.json</code>). Конвертер перевикористовує, перезбирає (<code>-force</code>) або видаляє після збою лише теку, яку сам створив для цього ж документа. Вашу власну теку з тим самим ім'ям, що й книга, він не чіпає ніколи: результат тоді потрапляє до сусідньої, наприклад <code>book (pdf)</code>. Так само розводяться <code>book.epub</code> і <code>book.pdf</code>, що лежать поруч.</p>
+        <p class="related"><span class="lbl">Пов'язане:</span> <a href="#flags">Основні прапорці</a> · <a href="#external-tools">Зовнішні інструменти</a> · <a href="#secret-files">Секретні файли FileDO (.fd-sec)</a></p>
+      </details>
+    </section>
+
+    <section id="subject-index">
+      <h2>Предметний покажчик</h2>
+      <ul class="subject-index">
+        <li><a href="#external-tools">7-Zip - див. Зовнішні інструменти</a></li>
+        <li><a href="#external-tools">Calibre - див. Зовнішні інструменти</a></li>
+        <li><a href="#editions">CLI</a></li>
+        <li><a href="#external-tools">ffmpeg</a></li>
+        <li><a href="#secret-files">Секретні файли FileDO (.fd-sec)</a></li>
+        <li><a href="#flags">Google Cloud, переклад (-google)</a></li>
+        <li><a href="#flags">OCR (-ocr, -ocr-lang)</a></li>
+        <li><a href="#flags">Ollama (-ollama)</a></li>
+        <li><a href="#external-tools">pdftotext</a></li>
+        <li><a href="#glossary">Глосарій</a></li>
+        <li><a href="#flags">Глибина змісту (-toc-depth)</a></li>
+        <li><a href="#logs">Журнали, надсилання авторові</a></li>
+        <li><a href="#cli-reference">Запис про власника теки результату</a></li>
+        <li><a href="#cli-reference">Змінні середовища (DOCHT_)</a></li>
+        <li><a href="#external-tools">Зовнішні інструменти</a></li>
+        <li><a href="#formats">Зображення (шар тексту OCR)</a></li>
+        <li><a href="#editions">Іпостасі застосунку</a></li>
+        <li><a href="#cli-reference">Коди виходу</a></li>
+        <li><a href="#formats">Кодування TXT</a></li>
+        <li><a href="#formats">Комікси (CBZ, CBR, CB7, CBT)</a></li>
+        <li><a href="#workflow">Конвертація файлу</a></li>
+        <li><a href="#reading">Ліміт витрат (-max-cost)</a></li>
+        <li><a href="#cli-reference">Межі вхідних даних</a></li>
+        <li><a href="#flags">Мова інтерфейсу (-ui-lang)</a></li>
+        <li><a href="#editions">Настільний застосунок</a></li>
+        <li><a href="#flags">Обробник за замовчуванням (-register)</a></li>
+        <li><a href="#workflow">Переклад книжки безкоштовно</a></li>
+        <li><a href="#links">Посилання і завантаження</a></li>
+        <li><a href="#reading">Позиція читання</a></li>
+        <li><a href="#flags">Прапорці</a></li>
+        <li><a href="#formats">Підтримувані формати</a></li>
+        <li><a href="#flags">Поділ на сторінки (-split)</a></li>
+        <li><a href="#reference">Розділ довідки</a></li>
+        <li><a href="#editions">Розширення для браузера - див. Іпостасі застосунку</a></li>
+        <li><a href="#reading">Теми читання</a></li>
+        <li><a href="#editions">Застосунок із Microsoft Store</a></li>
+        <li><a href="#quick-start">Швидкий старт</a></li>
+      </ul>
+    </section>
+
+    <section id="glossary">
+      <h2>Глосарій</h2>
+      <dl class="glossary">
+        <dt>Конвертація</dt>
+        <dd>Перетворення документа (EPUB, PDF, FB2, архіву коміксу, зображення, ..) на теку локальних HTML-сторінок з <code>index.html</code>, навігацією і змістом. Головна робота застосунку; нічого не вивантажується в мережу.</dd>
+        <dt>Переклад сторінки</dt>
+        <dd>Безкоштовний спосіб читати своєю мовою: відкрийте сконвертований <code>index.html</code> у Chrome або Edge і скористайтеся вбудованим перекладом сторінки. Google Cloud і Ollama - необов'язкові рушії, що перекладають уже під час конвертації.</dd>
+        <dt>Шар тексту (OCR)</dt>
+        <dd>Текст, який Tesseract розпізнав на картинці - скані, сторінці коміксу, окремому зображенні, - покладений поверх неї плашками, які можна перекласти, щоб переклад сторінки працював просто на картинці.</dd>
+        <dt>Плашка</dt>
+        <dd>Один блок шару тексту. Вона закриває літери, які замінює; кнопка в шапці ховає всі плашки, щоб побачити малюнок під ними.</dd>
+        <dt>Настільний застосунок</dt>
+        <dd>Версія для Windows: <code>doc-html-ui.exe</code> (вікно) і <code>doc-html-translate.exe</code> (командний рядок), портативно або з Microsoft Store.</dd>
+        <dt>CLI</dt>
+        <dd>Конвертер командного рядка <code>doc-html-translate.exe</code>. Кожне налаштування - прапорець із розділу «Основні прапорці».</dd>
+        <dt>Розширення для браузера</dt>
+        <dd>Версія для Chromium із Chrome Web Store та Edge Add-ons: конвертує документ просто у вкладці браузера, без настільного застосунку.</dd>
+        <dt>Застосунок із Microsoft Store</dt>
+        <dd>Настільний застосунок як пакет MSIX з підписом Store, що оновлюється сам.</dd>
+        <dt>Обробник за замовчуванням</dt>
+        <dd>Програма, яку Windows запускає подвійним клацанням на файлі. Застосунок стає нею для EPUB, PDF та інших підтримуваних файлів лише з вашої згоди.</dd>
+        <dt>Зміст</dt>
+        <dd>Багаторівневий список розділів на <code>index.html</code>, побудований за структурою самої книжки.</dd>
+        <dt>Ліміт витрат</dt>
+        <dd>Межа вартості для платних рушіїв перекладу: якщо оцінка вища, переклад пропускається, а книжка все одно створюється.</dd>
+        <dt>Tesseract</dt>
+        <dd>Відкритий рушій OCR, який застосунок викликає для тексту на картинках; без нього шару тексту немає.</dd>
+      </dl>
+    </section>
+
+    <section id="links">
+      <h2>Завантаження застосунку</h2>
+      <ul>
+        <li><a href="https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic" target="_blank" rel="noopener">Розширення для браузера (Chrome Web Store)</a> · <a href="extension.html">сторінка розширення</a></li>
+        <li><a href="https://apps.microsoft.com/detail/9PMHSWQPR6V1" target="_blank" rel="noopener">Застосунок із Microsoft Store (MSIX)</a></li>
+        <li><a href="https://github.com/SerZhyAle/doc-html-translate/releases/latest" target="_blank" rel="noopener">Завантажити останній реліз</a> · <a href="install-trust.html?lang=uk">«Windows protected your PC»? Що натиснути</a></li>
+        <li><a href="help/uk/">Довідка вікна</a> - сторінки, які вікно застосунку відкриває за F1 або кнопкою <code>?</code></li>
+      </ul>
+    </section>
+
+    <div class="note"><div class="tag">Мови інтерфейсу</div><p>Інтерфейс застосунку та розширення доступний 13 мовами: <span dir="ltr">en ru uk de it es fr pt ar hi bn ur zh</span>. Англійська, російська та українська вичитані автором; решта десять перекладені машинно й не вичитані - виправлення надсилайте на <a href="mailto:sza@ukr.net">sza@ukr.net</a>.</p></div>
+
+    <div class="note"><div class="tag">Пов’язаний інструмент</div><p>Для окремих зображень, сканів і медіа, які потрібно переглянути чи відсортувати, підійде <a href="https://serzhyale.github.io/FastMediaSorter_Lite/" target="_blank" rel="noopener">Fast Media Sorter &amp; Sharing for Windows</a>. Він доповнює цей інструмент, а не замінює його.</p></div>
+  </main>
+
+  <footer class="site-footer"><div class="container"><h2>Інші інструменти SZA</h2><div class="tools-grid"><a href="https://serzhyale.github.io/FastMediaSorter_mob_v2/" target="_blank" rel="noopener"><b>Fast Media Sorter &amp; Organizer</b><span>Android media sorter</span></a><a href="https://serzhyale.github.io/FastMediaSorter_Lite/" target="_blank" rel="noopener"><b>Fast Media Sorter &amp; Sharing for Windows</b><span>Windows media and file manager</span></a><a href="https://serzhyale.github.io/FastMediaSorter_WEB/" target="_blank" rel="noopener"><b>FastMediaSorter for Web</b><span>Browser media sorter</span></a><a href="https://serzhyale.github.io/CyrFlip/" target="_blank" rel="noopener"><b>CyrFlip</b><span>Windows layout fixer</span></a><a href="https://serzhyale.github.io/FileDO/" target="_blank" rel="noopener"><b>FileDO</b><span>Windows storage CLI</span></a><a href="https://serzhyale.github.io/StreamsPlayer/" target="_blank" rel="noopener"><b>STREAMS Player</b><span>Windows stream player</span></a><a href="https://serzhyale.github.io/StreamsPlayer_Android/" target="_blank" rel="noopener"><b>StreamsPlayer</b><span>Android and Wear OS stream player</span></a><a href="https://serzhyale.github.io/OneClickRunner/" target="_blank" rel="noopener"><b>OneClickRunner</b><span>Windows tray launcher</span></a><a href="https://serzhyale.github.io/universal-agent-kit/" target="_blank" rel="noopener"><b>Universal Agent Kit</b><span>AI-dev methodology</span></a><a href="https://serzhyale.github.io/DeviceInfo_Android/" target="_blank" rel="noopener"><b>DeviceInfo</b><span>Android and Wear OS device information</span></a><a href="https://serzhyale.github.io/Tourist_Android/" target="_blank" rel="noopener"><b>Tourist</b><span>Android and Wear OS hiking kit</span></a><a href="https://serzhyale.github.io/Filler_Android/" target="_blank" rel="noopener"><b>Filler</b><span>Android and Wear OS storage filler</span></a><a href="https://knc.sza.od.ua/" target="_blank" rel="noopener"><b>KnC: Kryvavitsa and the Monster</b><span>Turn-based survival puzzle</span></a><a href="https://serzhyale.github.io/sza-windows-suite/" target="_blank" rel="noopener"><b>SZA Windows Suite</b><span>Windows application catalog and installer</span></a><a href="https://sza.od.ua" target="_blank" rel="noopener"><b>SZA</b><span>Portfolio</span></a></div><div class="footer-bottom"><span>© 2026 <a href="https://sza.od.ua">Serhii Zhyhunenko</a></span><span><a href="https://sza.od.ua">sza.od.ua</a> · <a href="https://github.com/SerZhyAle">SerZhyAle на GitHub</a> · <a href="mailto:sza@ukr.net">sza@ukr.net</a> · <a href="https://github.com/SerZhyAle/doc-html-translate/issues">GitHub Issues</a> · <a href="support.html">Підтримка</a></span></div></div></footer>
+  <button class="to-top" id="toTop" type="button" aria-label="Scroll to top" title="Scroll to top"><svg class="glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z"/></svg></button>
+  <script>window.SITE={strings:{
+    ua:{title:'doc-html-translate Документація',desc:'Швидка документація Doc-HTML-Translate: встановлення, запуск, прапорці та безкоштовний сценарій перекладу через Chrome.',copied:'Скопійовано',toLight:'Світла тема',toDark:'Темна тема',toTop:'На початок сторінки',expand:'Розгорнути все',collapse:'Згорнути все'}}};</script>
+  <script src="assets/site.js"></script>
+</body>
+</html>

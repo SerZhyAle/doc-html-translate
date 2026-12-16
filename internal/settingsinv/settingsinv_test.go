@@ -88,7 +88,7 @@ func TestTheRepositoryPasses(t *testing.T) {
 	for _, f := range r.Failures {
 		t.Error(f)
 	}
-	if r.Settings < 20 || r.Context != 6 || r.Flags < 15 {
+	if r.Settings < 20 || r.Context != 7 || r.Flags < 15 {
 		t.Errorf("the counts look wrong: %+v", r)
 	}
 }

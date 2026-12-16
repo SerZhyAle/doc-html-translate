@@ -24,9 +24,12 @@ type cpuCounter struct {
 	Image  string // executable file name only; never a command line or a full path
 }
 
-// cpuSource reads the per-process CPU counters. It is a variable so the sustained-load logic is
-// testable without waiting five real seconds; production uses the platform reader.
-var cpuSource = processCPUTimes
+// cpuSource and desktopCheckSource are variables so unit tests can run without live desktop or
+// waiting on host CPU noise; production uses the platform readers.
+var (
+	cpuSource          = processCPUTimes
+	desktopCheckSource = desktopUnlocked
+)
 
 type validityWatch struct {
 	stop     chan struct{}
@@ -47,6 +50,13 @@ type validityWatch struct {
 	previous map[int]cpuCounter
 	streak   map[int]int
 	last     time.Time
+
+	// Planned sleep/lock window (S12): suppresses gap/lock invalidations while the stand
+	// itself drives a sleep or session lock/disconnect transition.
+	plannedSleepLock   bool
+	plannedGraceUntil  time.Time
+	resetLast          bool
+	plannedSleepEvents int
 }
 
 func newValidityWatch(now time.Time, declared []string) *validityWatch {
@@ -78,12 +88,7 @@ func startValidityWatch(declared []string) *validityWatch {
 			case <-v.stop:
 				return
 			case now := <-tick.C:
-				if now.Sub(v.last) > 2*time.Second {
-					v.add("validity monitor gap above 2 s (sleep or probe stall)")
-				}
-				if err := desktopUnlocked(); err != nil {
-					v.add("desktop locked or secure desktop unavailable")
-				}
+				v.checkTickEnvironment(now, desktopCheckSource())
 				current, err := cpuSource()
 				if err != nil {
 					v.add("foreign CPU probe failed: " + err.Error())
@@ -178,6 +183,72 @@ func (v *validityWatch) add(reason string) {
 }
 
 func (v *validityWatch) exclude(pid int) { v.mu.Lock(); v.excluded[pid] = true; v.mu.Unlock() }
+
+func (v *validityWatch) setPlannedSleepLock(allow bool) {
+	if v == nil {
+		return
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.plannedSleepLock = allow
+	if !allow {
+		v.resetLast = true
+		v.plannedGraceUntil = time.Now().Add(2500 * time.Millisecond)
+	}
+}
+
+func (v *validityWatch) isPlannedAt(now time.Time) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.plannedSleepLock || (!v.plannedGraceUntil.IsZero() && now.Before(v.plannedGraceUntil))
+}
+
+func (v *validityWatch) consumeResetLast() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.resetLast {
+		return false
+	}
+	v.resetLast = false
+	return true
+}
+
+func (v *validityWatch) notePlannedSleepEvent() {
+	v.mu.Lock()
+	v.plannedSleepEvents++
+	v.mu.Unlock()
+}
+
+func (v *validityWatch) plannedEvents() int {
+	if v == nil {
+		return 0
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.plannedSleepEvents
+}
+
+// checkTickEnvironment evaluates one monitor tick's gap and desktop-lock checks.
+func (v *validityWatch) checkTickEnvironment(now time.Time, lockErr error) {
+	if v.consumeResetLast() {
+		v.last = now
+	}
+	planned := v.isPlannedAt(now)
+	if now.Sub(v.last) > 2*time.Second {
+		if planned {
+			v.notePlannedSleepEvent()
+		} else {
+			v.add("validity monitor gap above 2 s (sleep or probe stall)")
+		}
+	}
+	if lockErr != nil {
+		if planned {
+			v.notePlannedSleepEvent()
+		} else {
+			v.add("desktop locked or secure desktop unavailable")
+		}
+	}
+}
 
 func (v *validityWatch) finish() []string {
 	close(v.stop)

@@ -29,6 +29,7 @@ func scratchNotesSource(records ...string) string {
 }
 
 func TestReleaseNotesOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir, git := scratchRepo(t, "release-notes.ps1", "lib/verdict.ps1")
 	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
@@ -39,8 +40,8 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	older := scratchNotesRecord("26.0101.0900", "2026-01-01", "Older.", "Старее.", "Старіше.")
 
 	w("docs/release-notes.json", scratchNotesSource(newer, older))
-	w("release-notes.html", scratchNotesPage)
-	w(".sza-canon.json", `{"site":{"pages":["release-notes.html"]}}`)
+	w("site/release-notes.html", scratchNotesPage)
+	w(".sza-canon.json", `{"site":{"root":"site","pages":["release-notes.html"]}}`)
 	git("add", "-A")
 	git("commit", "-q", "-m", "x")
 	run("a clone with no release tags", 2, "release-notes: COULD NOT VERIFY", "no app release tags")
@@ -50,7 +51,7 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	git("tag", "ext-cws-v26.0301.0000") // the extension's tags are not releases of the app
 	run("the page is not rendered yet", 1, "release-notes: FAIL", "is not the render")
 	run("-Render fills the block, then the check passes", 0, "release-notes: PASS", "", "-Render")
-	page := readScratch(t, dir, "release-notes.html")
+	page := readScratch(t, dir, "site/release-notes.html")
 	for _, want := range []string{`id="v26-0201-1000"`, `<ul data-l="ua">`, `<li>Новіше.</li>`, `releases/tag/v26.0101.0900`, "Файли"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the render lacks %q:\n%s", want, page)
@@ -64,13 +65,13 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("a clone without local-only .sza-canon.json discovers tracked pages", 0, "release-notes: PASS", "")
-	w(".sza-canon.json", `{"site":{"pages":["release-notes.html"]}}`)
-	w("release-notes.html", strings.ReplaceAll(page, "\n", "\r\n"))
+	w(".sza-canon.json", `{"site":{"root":"site","pages":["release-notes.html"]}}`)
+	w("site/release-notes.html", strings.ReplaceAll(page, "\n", "\r\n"))
 	run("a Windows CRLF checkout is the same render", 0, "release-notes: PASS", "")
-	w("release-notes.html", strings.ReplaceAll(strings.Replace(page, "<li>Newer.</li>", "<li>Changed on Windows.</li>", 1), "\n", "\r\n"))
+	w("site/release-notes.html", strings.ReplaceAll(strings.Replace(page, "<li>Newer.</li>", "<li>Changed on Windows.</li>", 1), "\n", "\r\n"))
 	run("CRLF does not hide a content edit", 1, "release-notes: FAIL", "is not the render")
 
-	w("release-notes.html", strings.Replace(page, "<li>Newer.</li>", "<li>Newer, by hand.</li>", 1))
+	w("site/release-notes.html", strings.Replace(page, "<li>Newer.</li>", "<li>Newer, by hand.</li>", 1))
 	run("a rendered block edited by hand", 1, "release-notes: FAIL", "is not the render")
 	run("-Render restores it", 0, "release-notes: PASS", "", "-Render")
 
@@ -82,8 +83,8 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	git("tag", "-d", "v26.0201.1000")
 	run("a page still renders an untagged newest record", 1, "release-notes: FAIL", "is not the render")
 	run("-Render omits untagged newest record from pages", 0, "release-notes: PASS", "not rendered to pages", "-Render")
-	if strings.Contains(readScratch(t, dir, "release-notes.html"), "26.0201.1000") {
-		t.Fatalf("untagged newest record must not remain rendered on release-notes.html")
+	if strings.Contains(readScratch(t, dir, "site/release-notes.html"), "26.0201.1000") {
+		t.Fatalf("untagged newest record must not remain rendered on site/release-notes.html")
 	}
 	run("the newest record without its tag is only prep when not rendered", 0, "release-notes: PASS", "not rendered to pages")
 	git("tag", "-d", "v26.0101.0900")
@@ -118,7 +119,7 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	// The label's {version}, the landing's block and the extension's version (ticket E0111, F29, F67, F15).
 	w("docs/release-notes.json", strings.Replace(scratchNotesSource(newer, older), `"en":"Downloads"`, `"en":"Downloads for {version}"`, 1))
 	run("-Render names the version in each link", 0, "release-notes: PASS", "", "-Render")
-	if page := readScratch(t, dir, "release-notes.html"); !strings.Contains(page, "Downloads for 26.0201.1000") || !strings.Contains(page, "Downloads for 26.0101.0900") {
+	if page := readScratch(t, dir, "site/release-notes.html"); !strings.Contains(page, "Downloads for 26.0201.1000") || !strings.Contains(page, "Downloads for 26.0101.0900") {
 		t.Errorf("the link label does not name its record's version:\n%s", page)
 	}
 	notesWith := func(extra string) string {
@@ -126,9 +127,9 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	}
 	w("docs/release-notes.json", scratchNotesSource(newer, older))
 	run("-Render restores the page", 0, "release-notes: PASS", "", "-Render")
-	w(".sza-canon.json", `{"site":{"pages":["release-notes.html","landing.html"]}}`)
+	w(".sza-canon.json", `{"site":{"root":"site","pages":["release-notes.html","landing.html"]}}`)
 	landing := "<main>\n    <!-- release-notes:begin whatsnew -->\n    <!-- release-notes:end whatsnew -->\n<a>Chrome Web Store<span data-rf=\"extension\"></span></a>\n</main>\n"
-	w("landing.html", landing)
+	w("site/landing.html", landing)
 	w("docs/release-notes.json", notesWith(`"whatsNew":{"en":"New in {version}","ru":"Новое в {version}","uk":"Нове в {version}"},`))
 	run("a page shows the extension's version and the source records none", 1, "release-notes: FAIL", "no tagged extension release")
 	full := notesWith(`"whatsNew":{"en":"New in {version}","ru":"Новое в {version}","uk":"Нове в {version}"},"extension":{"version":"26.1021.41"},`)
@@ -139,7 +140,7 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	git("tag", "ext-edge-v26.1021.41")
 	run("the landing is not rendered yet", 1, "release-notes: FAIL", "its release facts are not the render")
 	run("-Render fills the landing", 0, "release-notes: PASS", "", "-Render")
-	rendered := readScratch(t, dir, "landing.html")
+	rendered := readScratch(t, dir, "site/landing.html")
 	for _, want := range []string{`<span data-rf="extension"> v26.1021.41</span>`, `New in 26.0201.1000`, `<ul data-l="ua">`, `<li>Новіше.</li>`} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("the landing's render lacks %q:\n%s", want, rendered)
@@ -149,25 +150,25 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 		t.Errorf("the landing's block holds an older record:\n%s", rendered)
 	}
 	run("a clean second run of the landing", 0, "release-notes: PASS", "")
-	w("landing.html", strings.Replace(rendered, "v26.1021.41", "v9.9.9", 1))
+	w("site/landing.html", strings.Replace(rendered, "v26.1021.41", "v9.9.9", 1))
 	run("a version typed by hand beside a store button", 1, "release-notes: FAIL", "its release facts are not the render")
-	w("landing.html", strings.Replace(rendered, "<li>Newer.</li>", "<li>Newer, by hand.</li>", 1))
+	w("site/landing.html", strings.Replace(rendered, "<li>Newer.</li>", "<li>Newer, by hand.</li>", 1))
 	run("the landing's block edited by hand", 1, "release-notes: FAIL", "its release facts are not the render")
-	w("landing.html", rendered)
+	w("site/landing.html", rendered)
 	w("docs/release-notes.json", strings.Replace(full, "26.1021.41", "26.0702.1342", 1))
 	run("an extension version the stores refuse", 1, "release-notes: FAIL", "integer shape")
 	w("docs/release-notes.json", notesWith(`"extension":{"version":"26.1021.41"},`))
-	w("landing.html", landing)
+	w("site/landing.html", landing)
 	run("a landing block with no heading in the source", 1, "release-notes: FAIL", "whatsNew.en")
-	w(".sza-canon.json", `{"site":{"pages":["release-notes.html"]}}`)
-	if err := os.Remove(filepath.Join(dir, "landing.html")); err != nil {
+	w(".sza-canon.json", `{"site":{"root":"site","pages":["release-notes.html"]}}`)
+	if err := os.Remove(filepath.Join(dir, "site", "landing.html")); err != nil {
 		t.Fatal(err)
 	}
 
 	w("docs/release-notes.json", scratchNotesSource(newer, older))
-	w("release-notes.html", "<main></main>\n")
+	w("site/release-notes.html", "<main></main>\n")
 	run("a page with no markers", 1, "release-notes: FAIL", "must carry exactly one")
-	if err := os.Remove(filepath.Join(dir, "release-notes.html")); err != nil {
+	if err := os.Remove(filepath.Join(dir, "site", "release-notes.html")); err != nil {
 		t.Fatal(err)
 	}
 	run("no page", 2, "release-notes: COULD NOT VERIFY", "")
@@ -193,7 +194,7 @@ func TestReleaseNotesPageMatchesSource(t *testing.T) {
 	if len(src.Releases) == 0 {
 		t.Fatal("docs/release-notes.json holds no release record")
 	}
-	page := readRepoFile(t, "release-notes.html")
+	page := readSiteFile(t, "release-notes.html")
 	for _, r := range src.Releases {
 		id := `id="v` + strings.ReplaceAll(r.Version, ".", "-") + `"`
 		if !strings.Contains(page, id) {
@@ -203,4 +204,83 @@ func TestReleaseNotesPageMatchesSource(t *testing.T) {
 	if got := strings.Count(page, `<section class="release"`); got != len(src.Releases) {
 		t.Errorf("release-notes.html has %d release sections, the source has %d records; run scripts/release-notes.ps1 -Render", got, len(src.Releases))
 	}
+}
+
+func TestReleaseNotesExtensionPrep(t *testing.T) {
+	t.Parallel()
+	pwsh := findPwsh(t)
+	dir, git := scratchRepo(t, "release-notes.ps1", "lib/verdict.ps1")
+	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
+	run := func(what string, code int, prefix, fragment string, args ...string) string {
+		t.Helper()
+		gotCode, last, out := runScript(t, pwsh, dir, filepath.Join(dir, "scripts", "release-notes.ps1"), args...)
+		if gotCode != code || !strings.HasPrefix(last, prefix) {
+			t.Fatalf("%s: exit %d, last line %q; want exit %d, prefix %q\n%s", what, gotCode, last, code, prefix, out)
+		}
+		if fragment != "" && !strings.Contains(out, fragment) {
+			t.Fatalf("%s: the output does not name %q\n%s", what, fragment, out)
+		}
+		return out
+	}
+
+	rec := scratchNotesRecord("26.0201.1000", "2026-02-01", "Newer.", "Новее.", "Новіше.")
+	notesWithExt := func(ver string) string {
+		return fmt.Sprintf(`{"schema":1,"link":{"en":"Downloads","ru":"Файлы","uk":"Файли"},"whatsNew":{"en":"New in {version}","ru":"Новое в {version}","uk":"Нове в {version}"},"extension":{"version":%q},"releases":[%s]}`, ver, rec)
+	}
+	landing := "<main>\n    <!-- release-notes:begin whatsnew -->\n    <!-- release-notes:end whatsnew -->\n<a>Chrome Web Store<span data-rf=\"extension\"></span></a>\n</main>\n"
+
+	w("docs/release-notes.json", notesWithExt("26.1021.41"))
+	w("site/release-notes.html", scratchNotesPage)
+	w("site/landing.html", landing)
+	w(".sza-canon.json", `{"site":{"root":"site","pages":["release-notes.html","landing.html"]}}`)
+	git("add", "-A")
+	git("commit", "-q", "-m", "x")
+	git("tag", "v26.0201.1000")
+	// Include two prior releases whose lexicographic order ("26.926.2322" > "26.1021.41") disagrees with numeric tuple order.
+	git("tag", "ext-cws-v26.926.2322")
+	git("tag", "ext-edge-v26.926.2322")
+	git("tag", "ext-cws-v26.1021.41")
+	git("tag", "ext-edge-v26.1021.41")
+
+	run("render baseline dual-tagged extension version", 0, "release-notes: PASS", "", "-Render")
+	rendered := readScratch(t, dir, "site/landing.html")
+	if !strings.Contains(rendered, `<span data-rf="extension"> v26.1021.41</span>`) {
+		t.Fatalf("expected numeric max 26.1021.41 on landing, got:\n%s", rendered)
+	}
+
+	// 1. Untagged newer extension.version passes check as prep while keeping 26.1021.41 on site pages.
+	w("docs/release-notes.json", notesWithExt("26.1216.1249"))
+	out := run("untagged newer extension.version passes in preparation", 0, "release-notes: PASS", "extension release in preparation")
+	if !strings.Contains(out, "keeping v26.1021.41") {
+		t.Errorf("expected keeping v26.1021.41 in output, got:\n%s", out)
+	}
+	w("site/landing.html", strings.Replace(rendered, "v26.1021.41", "v26.1216.1249", 1))
+	run("site page showing untagged extension version fails", 1, "release-notes: FAIL", "its release facts are not the render")
+	run("-Render restores latest fully-tagged extension version on site page", 0, "release-notes: PASS", "", "-Render")
+	restored := readScratch(t, dir, "site/landing.html")
+	if strings.Contains(restored, "26.1216.1249") || !strings.Contains(restored, `<span data-rf="extension"> v26.1021.41</span>`) {
+		t.Fatalf("untagged version must not remain rendered on site/landing.html:\n%s", restored)
+	}
+
+	// 2. Partial single-store tag still stays in preparation keeping prior dual-tagged version.
+	git("tag", "ext-cws-v26.1216.1249")
+	partialOut := run("single-store tagged extension.version stays in preparation", 0, "release-notes: PASS", "extension release in preparation")
+	if !strings.Contains(partialOut, "ext-edge-v26.1216.1249") || !strings.Contains(partialOut, "keeping v26.1021.41") {
+		t.Errorf("expected missing edge tag and keeping v26.1021.41, got:\n%s", partialOut)
+	}
+
+	// 3. Tagging the second store requires -Render and updates site pages to the new version.
+	git("tag", "ext-edge-v26.1216.1249")
+	run("dual-tagged extension.version before -Render fails site check", 1, "release-notes: FAIL", "its release facts are not the render")
+	run("-Render updates site page once both tags exist", 0, "release-notes: PASS", "", "-Render")
+	updated := readScratch(t, dir, "site/landing.html")
+	if !strings.Contains(updated, `<span data-rf="extension"> v26.1216.1249</span>`) {
+		t.Fatalf("expected updated v26.1216.1249 on landing after both tags, got:\n%s", updated)
+	}
+
+	// 4. Setting extension.version older than a tagged extension release fails.
+	w("docs/release-notes.json", notesWithExt("26.1021.41"))
+	run("extension.version older than tagged extension release fails", 1, "release-notes: FAIL", "older than tagged extension release")
+	w("docs/release-notes.json", notesWithExt("26.1100.100"))
+	run("untagged extension.version older than tagged extension release fails", 1, "release-notes: FAIL", "older than tagged extension release")
 }

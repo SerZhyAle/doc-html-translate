@@ -95,7 +95,10 @@
     "message": "डाउनलोड हो रहा है",
     "description": "Button label while a language pack downloads."
   },
-  "ocrPackMissing": {"message":"एक्सटेंशन की ओसीआर भाषा सेटिंग में {1} फिर से डाउनलोड करें।","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
+  "ocrPackMissing": {
+    "message": "एक्सटेंशन की ओसीआर भाषा सेटिंग में {1} फिर से डाउनलोड करें।",
+    "description": "Action when a previously downloaded OCR language is missing. {1} is the language."
+  },
   "ocrInstalled": {
     "message": "स्थापित",
     "description": "Marks an OCR language as already installed."
@@ -435,6 +438,9 @@
   "vReadFileFailTitle": {
     "message": "फ़ाइल नहीं पढ़ी जा सकी"
   },
+  "vReadFileFailBody": {
+    "message": "यह फ़ाइल पढ़ी नहीं जा सकी। जांचें कि यह क्षतिग्रस्त न हो या किसी अन्य प्रोग्राम द्वारा लॉक न की गई हो, फिर इसे दोबारा चुनें।"
+  },
   "vPwdTitle": {
     "message": "पासवर्ड आवश्यक"
   },
@@ -684,40 +690,115 @@
   "ariaCollapse": {
     "message": "संक्षिप्त करें",
     "description": "Accessible name of an open table-of-contents branch's chevron (nav.collapse)."
-  }
-,
-  "vSearch": {"message":"खोजें"},
-  "vSearchText": {"message":"पाठ खोजें"},
-  "vSearchScope": {"message":"दायरा"},
-  "vSearchPage": {"message":"यह पृष्ठ"},
-  "vSearchBook": {"message":"पूरी किताब"},
-  "vSearchClose": {"message":"बंद करें"},
-  "vSearchPrompt": {"message":"खोजने के लिए पाठ दर्ज करें"},
-  "vSearchWorking": {"message":"खोज जारी है…"},
-  "vSearchCount": {"message":"{1} परिणाम — {2}"},
-  "vSearchPlates": {"message":"OCR पाठ"},
-  "vSearchNoText": {"message":"स्कैन किए गए पृष्ठों के लिए OCR पाठ चाहिए"},
-  "vExportPartialLine": {"message":"आंशिक निर्यात: दस्तावेज़ में {1} पृष्ठ हैं, और फ़ाइल में पृष्ठ 1-{2} आएँगे।"},
-  "vExportPrepareHint": {"message":"पहले शेष पृष्ठों को व्यूअर में ही तैयार करता है, फिर पूरी फ़ाइल सहेजता है। आप इसे कभी भी रोक सकते हैं।"},
-  "vExportPrepareBtn": {"message":"सभी {1} पृष्ठ तैयार करें"},
-  "vExportPartialBtn": {"message":"आंशिक निर्यात ({1} पृष्ठ)"},
-  "vExportCancel": {"message":"रद्द करें"},
-  "vExportImpossibleLine": {"message":"इस दस्तावेज़ का पूर्ण निर्यात संभव नहीं है: {1}."},
-  "vExportReasonPages": {"message":"शेष {1} पृष्ठ तैयार करना {2} की सीमा से अधिक है"},
-  "vExportReasonBytes": {"message":"पूरी फ़ाइल लगभग {1} की होगी - जो ब्राउज़र टैब भरोसेमंद ढंग से सँभालता है उससे अधिक"},
-  "vExportReasonStalled": {"message":"शेष पृष्ठ बनाए नहीं जा सके"},
-  "vExportPreparing": {"message":"पृष्ठ {1} / {2} तैयार हो रहा है.."},
-  "vExportStop": {"message":"रद्द करें"},
-  "vExportStopped": {"message":"तैयारी रुक गई - कुछ नहीं सहेजा गया"},
-  "vStatusSaving": {"message":"HTML सहेजा जा रहा है.."},
-  "vSavedCompletePages": {"message":"सहेजा गया - पूर्ण, सभी {1} पृष्ठ"},
-  "vSavedCompleteDoc": {"message":"सहेजा गया - पूरा दस्तावेज़"},
-
-  "vExportPartialLineComic": {"message":"आंशिक निर्यात: फ़ाइल में {2} में से {1} पृष्ठ आएँगे।"},
-
-  "vResumeAt": {"message":"पढ़ना पृष्ठ {1} से जारी रखें?"},
-  "vResumeContinue": {"message":"पढ़ना जारी रखें"},
-  "vResumeReset": {"message":"फिर से शुरू करें"},
+  },
+  "vSearch": {
+    "message": "खोजें"
+  },
+  "vSearchText": {
+    "message": "पाठ खोजें"
+  },
+  "vSearchScope": {
+    "message": "दायरा"
+  },
+  "vSearchPage": {
+    "message": "यह पृष्ठ"
+  },
+  "vSearchBook": {
+    "message": "पूरी किताब"
+  },
+  "vSearchClose": {
+    "message": "बंद करें"
+  },
+  "vSearchPrompt": {
+    "message": "खोजने के लिए पाठ दर्ज करें"
+  },
+  "vSearchWorking": {
+    "message": "खोज जारी है…"
+  },
+  "vSearchCount": {
+    "message": "{1} परिणाम — {2}"
+  },
+  "vSearchPlates": {
+    "message": "OCR पाठ"
+  },
+  "vSearchNoMatches": {
+    "message": "कोई परिणाम नहीं मिला - {1}"
+  },
+  "vSearchAllImagesPage": {
+    "message": "यह पृष्ठ बिना पहचाने गए पाठ वाली एक छवि है। इसमें खोजने के लिए छवियों में पाठ पहचानें।"
+  },
+  "vSearchAllImagesBook": {
+    "message": "खोजने योग्य पाठ नहीं है - पृष्ठ बिना पहचाने गए पाठ वाली छवियाँ हैं। इनमें खोजने के लिए छवियों में पाठ पहचानें।"
+  },
+  "vSearchPartialImages": {
+    "message": "न खोजे जा सकने वाले छवि पृष्ठ: {1}"
+  },
+  "vSearchMixedNone": {
+    "message": "खोजने योग्य पाठ में कोई परिणाम नहीं मिला ({1} - न खोजे जा सकने वाले छवि पृष्ठ: {2})। इनमें खोजने के लिए छवियों में पाठ पहचानें।"
+  },
+  "vSearchRunOcr": {
+    "message": "छवियों में पाठ पहचानें"
+  },
+  "vSearchOcrRunning": {
+    "message": "पाठ पहचाना जा रहा है.."
+  },
+  "vExportPartialLine": {
+    "message": "आंशिक निर्यात: दस्तावेज़ में {1} पृष्ठ हैं, और फ़ाइल में पृष्ठ 1-{2} आएँगे।"
+  },
+  "vExportPrepareHint": {
+    "message": "पहले शेष पृष्ठों को व्यूअर में ही तैयार करता है, फिर पूरी फ़ाइल सहेजता है। आप इसे कभी भी रोक सकते हैं।"
+  },
+  "vExportPrepareBtn": {
+    "message": "सभी {1} पृष्ठ तैयार करें"
+  },
+  "vExportPartialBtn": {
+    "message": "आंशिक निर्यात ({1} पृष्ठ)"
+  },
+  "vExportCancel": {
+    "message": "रद्द करें"
+  },
+  "vExportImpossibleLine": {
+    "message": "इस दस्तावेज़ का पूर्ण निर्यात संभव नहीं है: {1}."
+  },
+  "vExportReasonPages": {
+    "message": "शेष {1} पृष्ठ तैयार करना {2} की सीमा से अधिक है"
+  },
+  "vExportReasonBytes": {
+    "message": "पूरी फ़ाइल लगभग {1} की होगी - जो ब्राउज़र टैब भरोसेमंद ढंग से सँभालता है उससे अधिक"
+  },
+  "vExportReasonStalled": {
+    "message": "शेष पृष्ठ बनाए नहीं जा सके"
+  },
+  "vExportPreparing": {
+    "message": "पृष्ठ {1} / {2} तैयार हो रहा है.."
+  },
+  "vExportStop": {
+    "message": "रद्द करें"
+  },
+  "vExportStopped": {
+    "message": "तैयारी रुक गई - कुछ नहीं सहेजा गया"
+  },
+  "vStatusSaving": {
+    "message": "HTML सहेजा जा रहा है.."
+  },
+  "vSavedCompletePages": {
+    "message": "सहेजा गया - पूर्ण, सभी {1} पृष्ठ"
+  },
+  "vSavedCompleteDoc": {
+    "message": "सहेजा गया - पूरा दस्तावेज़"
+  },
+  "vExportPartialLineComic": {
+    "message": "आंशिक निर्यात: फ़ाइल में {2} में से {1} पृष्ठ आएँगे।"
+  },
+  "vResumeAt": {
+    "message": "पढ़ना पृष्ठ {1} से जारी रखें?"
+  },
+  "vResumeContinue": {
+    "message": "पढ़ना जारी रखें"
+  },
+  "vResumeReset": {
+    "message": "फिर से शुरू करें"
+  },
   "ariaNightMode": {
     "message": "नाइट मोड",
     "description": "Accessible name of the night-mode quick toggle. Same words as the desktop reader."
@@ -754,106 +835,361 @@
     "message": "पूरी चौड़ाई",
     "description": "Column width option: no width cap. Same words as the desktop reader."
   },
-  "siteModeLabel": {"message": "साइट मोड"},
-  "siteModeAll": {"message": "अक्षम साइटों को छोड़कर सभी साइटें"},
-  "siteModeAllowlist": {"message": "केवल सूचीबद्ध साइटें"},
-  "siteModeHint": {"message": "स्वचालित रीफ़्लो डिफ़ॉल्ट रूप से बंद है। इसे ऊपर चालू करें और साइटें चुनें। मोड बदलने पर दोनों सूचियाँ बनी रहती हैं।"},
-  "popupInAllowlist": {"message": "अनुमति सूची में"},
-  "popupNotInAllowlist": {"message": "अनुमति सूची में नहीं"},
-  "popupInDisablelist": {"message": "बंद सूची में"},
-  "popupNotInDisablelist": {"message": "बंद सूची में नहीं"},
-  "optAllowedSites": {"message": "केवल सूचीबद्ध साइटों वाले मोड में चालू साइटें"},
-  "optAllowedSitesHint": {"message": "पॉपअप में «इस साइट पर» स्विच से इन्हें प्रबंधित करें।"},
-  "optSettingsHeading": {"message": "सेटिंग फ़ाइल"},
-  "optSettingsHint": {"message": "एक्सटेंशन विकल्प, इंटरफ़ेस भाषा और दोनों साइट सूचियाँ निर्यात होती हैं। पढ़ने की स्थिति, दस्तावेज़ सामग्री, OCR परिणाम और इतिहास शामिल नहीं हैं। पाठ आकार और फ़ॉन्ट इसी ब्राउज़र प्रोफ़ाइल में रहते हैं।"},
-  "optSettingsExport": {"message": "सेटिंग निर्यात करें"},
-  "optSettingsImport": {"message": "सेटिंग आयात करें"},
-  "optSettingsReset": {"message": "सेटिंग रीसेट करें"},
-  "optSettingsExported": {"message": "सेटिंग फ़ाइल डाउनलोड हुई।"},
-  "optSettingsImported": {"message": "आयात हुआ। बदला: {1}"},
-  "optSettingsNone": {"message": "कुछ नहीं"},
-  "optSettingsResetConfirm": {"message": "सभी एक्सटेंशन सेटिंग रीसेट करें?"},
-  "optSettingsResetDone": {"message": "सेटिंग रीसेट हुई।"},
-  "popupConvertNote": {"message": "डिफ़ॉल्ट रूप से बंद। या किसी दस्तावेज़ के लिंक पर राइट-क्लिक करें और “{1}” चुनें।"},
-  "popupGuide": {"message": "गाइड और सहायता"},
-  "optIntro": {"message": "दस्तावेज़ों (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) को साफ़, पुनर्प्रवाहित HTML के रूप में दिखाता है, ताकि ब्राउज़र की अंतर्निहित “पेज का अनुवाद करें” सुविधा काम करे। सब कुछ स्थानीय रूप से चलता है; इंटरनेट से केवल ब्राउज़र का अपना अनुवादक जुड़ता है - और वह भी तभी जब आप कहें।"},
-  "optReflowAuto": {"message": "दस्तावेज़ों को स्वचालित रूप से रीफ़्लो करें"},
-  "optReflowAutoHint": {"message": "PDF, EPUB, MOBI, AZW3, FB2 और RTF लिंक को अपने-आप पकड़ता है। बंद होने पर वे वैसे ही खुलते या डाउनलोड होते हैं जैसे ब्राउज़र सामान्य रूप से करता है - यानी सब पहले जैसा। (अन्य फ़ॉर्मैट हमेशा फ़ाइल चयनकर्ता से खुलते हैं।)"},
-  "optSourceLangHint": {"message": "{1} सेट करता है ताकि ब्राउज़र सही अनुवाद सुझाए। स्वतः पहचान ज़्यादातर दस्तावेज़ों के लिए काम करती है (EPUB अपनी घोषित भाषा भी इस्तेमाल करते हैं) - और अक्सर सही अनुमान लगाती है।"},
-  "optOcrHint": {"message": "चित्रों के भीतर का पाठ पहचानता है - आपके दस्तावेज़ों में, और राइट-क्लिक मेनू के “इस चित्र का पाठ पहचानें और अनुवाद करें” से - फिर ब्राउज़र के “पेज का अनुवाद करें” से उसका अनुवाद होता है। अंग्रेज़ी ऑफ़लाइन काम करती है; अन्य भाषाएँ ज़रूरत पड़ने पर डाउनलोड होकर स्थानीय रूप से सहेजी जाती हैं।"},
-  "optNoSites": {"message": "कोई नहीं"},
-  "optDisabledSitesHint": {"message": "पॉपअप में “इस साइट पर” स्विच से इन्हें प्रबंधित करें।"},
-  "pagesLabel": {"message": "पृष्ठ"},
-  "pageOcr": {"message": "छवि OCR"},
-  "purposeOcr": {"message": "चित्रों में लिखे पाठ को पहचानता है ताकि अनुवाद उन तक भी पहुँचे।"},
-  "pageInterface": {"message": "इंटरफ़ेस"},
-  "purposeInterface": {"message": "नियंत्रणों और पाठ का आकार तथा उन्हें चलाने का तरीका।"},
-  "purposeAbout": {"message": "प्रोग्राम, उसका संस्करण, सहायता और सहायता कहाँ मिलेगी।"},
-  "optUiSize": {"message": "इंटरफ़ेस का आकार"},
-  "optTextSize": {"message": "पाठ का आकार"},
-  "optInputProfile": {"message": "नियंत्रण"},
-  "optSizeCompact": {"message": "सघन"},
-  "optSizeOrdinary": {"message": "सामान्य"},
-  "optSizeLarge": {"message": "बड़ा"},
-  "optSizeXlarge": {"message": "बहुत बड़ा"},
-  "optSizeHuge": {"message": "विशाल"},
-  "optInputAuto": {"message": "स्वचालित"},
-  "optInputPointer": {"message": "माउस और कीबोर्ड"},
-  "optInputTouch": {"message": "टच"},
-  "hintUiSize": {"message": "बटन, विकल्प, शीर्षक और मेनू को एक साथ बड़ा-छोटा करता है - पाठ, आइकन, दूरियाँ और क्लिक के क्षेत्र।"},
-  "hintTextSize": {"message": "पहले पाठ को बड़ा करता है और उसके साथ लेआउट को; आइकन केवल थोड़े बढ़ते हैं। यह इंटरफ़ेस के आकार के साथ जुड़ता है।"},
-  "hintInputProfile": {"message": "टच हर क्लिक क्षेत्र को बड़ा करता है। स्वचालित विंडो खुलने पर एक बार चुनता है और काम के दौरान कभी नहीं बदलता। दोनों वाले उपकरण पर यहाँ चुनें।"},
-  "helpOptLabel": {"message": "सहायता: {1}"},
-  "aboutVersion": {"message": "संस्करण"},
-  "aboutAuthor": {"message": "लेखक"},
-  "aboutLicence": {"message": "लाइसेंस"},
-  "grpSupport": {"message": "सहायता और निदान"},
-  "grpResources": {"message": "संसाधन"},
-  "grpRelated": {"message": "संबंधित उत्पाद"},
-  "aboutLicenceLink": {"message": "लाइसेंस का पाठ"},
-  "aboutPrivacy": {"message": "गोपनीयता"},
-  "aboutRepo": {"message": "स्रोत कोड"},
-  "aboutReleases": {"message": "डाउनलोड पृष्ठ"},
-  "resOcrEngine": {"message": "चित्रों में पाठ पहचानता है"},
-  "resMobi": {"message": "MOBI और AZW3 पुस्तकें खोलता है"},
-  "relPortal": {"message": "इसी लेखक की सभी परियोजनाएँ"},
-  "relOpen": {"message": "खोलें"},
-  "dlgConfirmTitle": {"message": "कृपया पुष्टि करें"},
-  "dlgCancel": {"message": "रद्द करें"},
-  "dlgClose": {"message": "बंद करें"},
-  "pageGeneral": {"message": "सामान्य"},
-  "purposeGeneral": {"message": "भाषा, रूप-रंग और दस्तावेज़ों का पुनर्प्रवाह कब हो।"},
-  "pageSites": {"message": "साइटें"},
-  "purposeSites": {"message": "किन साइटों पर स्वचालित पुनर्प्रवाह लागू हो, और क्या दस्तावेज़ बाहरी चित्र लोड कर सकें।"},
-  "pageData": {"message": "डेटा"},
-  "purposeData": {"message": "एक ही फ़ाइल में सभी एक्सटेंशन सेटिंग का बैकअप लें, उन्हें बहाल करें या रीसेट करें।"},
-  "optChromeTheme": {"message": "इंटरफ़ेस थीम"},
-  "optThemeSystem": {"message": "सिस्टम"},
-  "optChromeThemeHint": {"message": "इस पेज और टूलबार पॉपअप के रंग। “सिस्टम” ब्राउज़र की हल्की या गहरी सेटिंग का बदलते ही अनुसरण करता है।"},
-  "helpOptReflow": {"message": "समर्थित दस्तावेज़ों को अपने-आप व्यूअर में खोलता है।\n\nचालू: PDF, EPUB, MOBI, AZW3, FB2 और RTF के लिंक “साइटें” में चुनी गई साइटों पर पुनर्प्रवाहित पेज के रूप में खुलते हैं। बंद: ब्राउज़र उन्हें सामान्य रूप से संभालता है; राइट-क्लिक का कन्वर्ट विकल्प और टूलबार पॉपअप आपके कहने पर फिर भी एक दस्तावेज़ बदल देते हैं।"},
-  "helpOptRemote": {"message": "दस्तावेज़ों को इंटरनेट से चित्र लोड करने देता है।\n\nबंद: दस्तावेज़ जिन चित्रों से इंटरनेट पर जुड़ता है वे ब्लॉक होते हैं, इसलिए किसी को पता नहीं चलता कि आपने उसे खोला; व्यूअर उन्हें एक दस्तावेज़ के लिए लोड करने का विकल्प देता है। चालू: वे हर दस्तावेज़ के लिए लोड होते हैं, और उनके सर्वर आपका पता और समय देखते हैं।"},
-  "aboutNotices": {"message": "तृतीय-पक्ष सूचनाएँ"},
-  "optUpdatesNote": {"message": "अपडेट आपके ब्राउज़र के एक्सटेंशन स्टोर से आते हैं; एक्सटेंशन खुद कभी जाँच नहीं करता:"},
-  "optResIntro": {"message": "एक्सटेंशन अपने भीतर क्या रखता है और क्या केवल आपके कहने पर लाता है। इसके अलावा कुछ इंस्टॉल नहीं होता और किसी से संपर्क नहीं किया जाता।"},
-  "resPdfjs": {"message": "PDF फ़ाइलें खोलता है"},
-  "resOcrData": {"message": "हर भाषा का पहचान डेटा: अंग्रेज़ी साथ में है, बाकी आपके कहने पर डाउनलोड होती हैं"},
-  "resMarkdown": {"message": "Markdown फ़ाइलें पढ़ता है"},
-  "resZip": {"message": "EPUB, कॉमिक्स और अन्य ZIP-आधारित फ़ाइलें खोलता है"},
-  "resJxl": {"message": "JPEG XL चित्र दिखाता है"},
-  "resGlyphs": {"message": "इंटरफ़ेस के आइकन"},
-  "relDesktop": {"message": "इस उत्पाद का Windows ऐप: वही दस्तावेज़ HTML में बदलता है, Google या स्थानीय Ollama से अनुवाद के साथ"},
-  "relFiledo": {"message": "एन्क्रिप्टेड गुप्त फ़ाइलें - इस उत्पाद का Windows ऐप उन्हें पढ़ सकता है"},
-  "optSettingsImportConfirm": {"message": "क्या आपकी मौजूदा सेटिंग को {1} की सेटिंग से बदलना है? इनमें बदलाव होगा: {2}।"},
-  "popupSiteNoSite": {"message": "यह टैब कोई वेबसाइट नहीं है, इसलिए बदलने के लिए कोई साइट नहीं है।"},
-  "popupSiteNeedsReflow": {"message": "पहले ऊपर “{1}” चालू करें; फिर यह स्विच इसे इस साइट के लिए तय करता है।"},
-  "reportPrivacy": {"message": "इस फ़ाइल में ऐप सेटिंग्स और पिछले रूपांतरण का सारांश है। साझा करने से पहले इसे देखें।"},
-  "reportPreview": {"message": "रिपोर्ट का पूर्वावलोकन"},
-  "reportDownload": {"message": "ZIP डाउनलोड करें"},
-  "reportShare": {"message": "फ़ाइल साझा करें"},
-  "reportBuildFailed": {"message": "रिपोर्ट तैयार नहीं हो सकी। फिर कोशिश करें।"},
-  "reportShareFailed": {"message": "साझा करना उपलब्ध नहीं है। फ़ाइल डाउनलोड करके संदेश में संलग्न करें।"},
-  "optDiagSaved": {"message": "रिपोर्ट डाउनलोड हुई। ZIP को संदेश में संलग्न करें।"},
-  "btnSaveDiag": {"message": "रिपोर्ट की समीक्षा करें"},
-  "reportFileFacts": {"message": "{1} ({2} बाइट)"},
-  "reportCancel": {"message": "रद्द करें"}
+  "siteModeLabel": {
+    "message": "साइट मोड"
+  },
+  "siteModeAll": {
+    "message": "अक्षम साइटों को छोड़कर सभी साइटें"
+  },
+  "siteModeAllowlist": {
+    "message": "केवल सूचीबद्ध साइटें"
+  },
+  "siteModeHint": {
+    "message": "स्वचालित रीफ़्लो डिफ़ॉल्ट रूप से बंद है। इसे ऊपर चालू करें और साइटें चुनें। मोड बदलने पर दोनों सूचियाँ बनी रहती हैं।"
+  },
+  "popupInAllowlist": {
+    "message": "अनुमति सूची में"
+  },
+  "popupNotInAllowlist": {
+    "message": "अनुमति सूची में नहीं"
+  },
+  "popupInDisablelist": {
+    "message": "बंद सूची में"
+  },
+  "popupNotInDisablelist": {
+    "message": "बंद सूची में नहीं"
+  },
+  "optAllowedSites": {
+    "message": "केवल सूचीबद्ध साइटों वाले मोड में चालू साइटें"
+  },
+  "optAllowedSitesHint": {
+    "message": "पॉपअप में «इस साइट पर» स्विच से इन्हें प्रबंधित करें।"
+  },
+  "optSettingsHeading": {
+    "message": "सेटिंग फ़ाइल"
+  },
+  "optSettingsHint": {
+    "message": "एक्सटेंशन विकल्प, इंटरफ़ेस भाषा और दोनों साइट सूचियाँ निर्यात होती हैं। पढ़ने की स्थिति, दस्तावेज़ सामग्री, OCR परिणाम और इतिहास शामिल नहीं हैं। पाठ आकार और फ़ॉन्ट इसी ब्राउज़र प्रोफ़ाइल में रहते हैं।"
+  },
+  "optSettingsExport": {
+    "message": "सेटिंग निर्यात करें"
+  },
+  "optSettingsImport": {
+    "message": "सेटिंग आयात करें"
+  },
+  "optSettingsReset": {
+    "message": "सेटिंग रीसेट करें"
+  },
+  "optSettingsExported": {
+    "message": "सेटिंग फ़ाइल डाउनलोड हुई।"
+  },
+  "optSettingsImported": {
+    "message": "आयात हुआ। बदला: {1}"
+  },
+  "optSettingsNone": {
+    "message": "कुछ नहीं"
+  },
+  "optSettingsResetConfirm": {
+    "message": "सभी एक्सटेंशन सेटिंग रीसेट करें?"
+  },
+  "optSettingsResetDone": {
+    "message": "सेटिंग रीसेट हुई।"
+  },
+  "popupConvertNote": {
+    "message": "डिफ़ॉल्ट रूप से बंद। या किसी दस्तावेज़ के लिंक पर राइट-क्लिक करें और “{1}” चुनें।"
+  },
+  "popupGuide": {
+    "message": "गाइड और सहायता"
+  },
+  "optIntro": {
+    "message": "दस्तावेज़ों (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) को साफ़, पुनर्प्रवाहित HTML के रूप में दिखाता है, ताकि ब्राउज़र की अंतर्निहित “पेज का अनुवाद करें” सुविधा काम करे। सब कुछ स्थानीय रूप से चलता है; इंटरनेट से केवल ब्राउज़र का अपना अनुवादक जुड़ता है - और वह भी तभी जब आप कहें।"
+  },
+  "optReflowAuto": {
+    "message": "दस्तावेज़ों को स्वचालित रूप से रीफ़्लो करें"
+  },
+  "optReflowAutoHint": {
+    "message": "PDF, EPUB, MOBI, AZW3, FB2 और RTF लिंक को अपने-आप पकड़ता है। बंद होने पर वे वैसे ही खुलते या डाउनलोड होते हैं जैसे ब्राउज़र सामान्य रूप से करता है - यानी सब पहले जैसा। (अन्य फ़ॉर्मैट हमेशा फ़ाइल चयनकर्ता से खुलते हैं।)"
+  },
+  "optSourceLangHint": {
+    "message": "{1} सेट करता है ताकि ब्राउज़र सही अनुवाद सुझाए। स्वतः पहचान ज़्यादातर दस्तावेज़ों के लिए काम करती है (EPUB अपनी घोषित भाषा भी इस्तेमाल करते हैं) - और अक्सर सही अनुमान लगाती है।"
+  },
+  "optOcrHint": {
+    "message": "चित्रों के भीतर का पाठ पहचानता है - आपके दस्तावेज़ों में, और राइट-क्लिक मेनू के “इस चित्र का पाठ पहचानें और अनुवाद करें” से - फिर ब्राउज़र के “पेज का अनुवाद करें” से उसका अनुवाद होता है। अंग्रेज़ी ऑफ़लाइन काम करती है; अन्य भाषाएँ ज़रूरत पड़ने पर डाउनलोड होकर स्थानीय रूप से सहेजी जाती हैं।"
+  },
+  "optNoSites": {
+    "message": "कोई नहीं"
+  },
+  "optDisabledSitesHint": {
+    "message": "पॉपअप में “इस साइट पर” स्विच से इन्हें प्रबंधित करें।"
+  },
+  "pagesLabel": {
+    "message": "पृष्ठ"
+  },
+  "pageOcr": {
+    "message": "छवि OCR"
+  },
+  "purposeOcr": {
+    "message": "चित्रों में लिखे पाठ को पहचानता है ताकि अनुवाद उन तक भी पहुँचे।"
+  },
+  "pageInterface": {
+    "message": "इंटरफ़ेस"
+  },
+  "purposeInterface": {
+    "message": "नियंत्रणों और पाठ का आकार तथा उन्हें चलाने का तरीका।"
+  },
+  "purposeAbout": {
+    "message": "प्रोग्राम, उसका संस्करण, सहायता और सहायता कहाँ मिलेगी।"
+  },
+  "optUiSize": {
+    "message": "इंटरफ़ेस का आकार"
+  },
+  "optTextSize": {
+    "message": "पाठ का आकार"
+  },
+  "optInputProfile": {
+    "message": "नियंत्रण"
+  },
+  "optSizeCompact": {
+    "message": "सघन"
+  },
+  "optSizeOrdinary": {
+    "message": "सामान्य"
+  },
+  "optSizeLarge": {
+    "message": "बड़ा"
+  },
+  "optSizeXlarge": {
+    "message": "बहुत बड़ा"
+  },
+  "optSizeHuge": {
+    "message": "विशाल"
+  },
+  "optInputAuto": {
+    "message": "स्वचालित"
+  },
+  "optInputPointer": {
+    "message": "माउस और कीबोर्ड"
+  },
+  "optInputTouch": {
+    "message": "टच"
+  },
+  "hintUiSize": {
+    "message": "बटन, विकल्प, शीर्षक और मेनू को एक साथ बड़ा-छोटा करता है - पाठ, आइकन, दूरियाँ और क्लिक के क्षेत्र।"
+  },
+  "hintTextSize": {
+    "message": "पहले पाठ को बड़ा करता है और उसके साथ लेआउट को; आइकन केवल थोड़े बढ़ते हैं। यह इंटरफ़ेस के आकार के साथ जुड़ता है।"
+  },
+  "hintInputProfile": {
+    "message": "टच हर क्लिक क्षेत्र को बड़ा करता है। स्वचालित विंडो खुलने पर एक बार चुनता है और काम के दौरान कभी नहीं बदलता। दोनों वाले उपकरण पर यहाँ चुनें।"
+  },
+  "helpOptLabel": {
+    "message": "सहायता: {1}"
+  },
+  "aboutVersion": {
+    "message": "संस्करण"
+  },
+  "aboutAuthor": {
+    "message": "लेखक"
+  },
+  "aboutLicence": {
+    "message": "लाइसेंस"
+  },
+  "grpSupport": {
+    "message": "सहायता और निदान"
+  },
+  "grpResources": {
+    "message": "संसाधन"
+  },
+  "grpRelated": {
+    "message": "संबंधित उत्पाद"
+  },
+  "aboutLicenceLink": {
+    "message": "लाइसेंस का पाठ"
+  },
+  "aboutPrivacy": {
+    "message": "गोपनीयता"
+  },
+  "aboutRepo": {
+    "message": "स्रोत कोड"
+  },
+  "aboutReleases": {
+    "message": "डाउनलोड पृष्ठ"
+  },
+  "resOcrEngine": {
+    "message": "चित्रों में पाठ पहचानता है"
+  },
+  "resMobi": {
+    "message": "MOBI और AZW3 पुस्तकें खोलता है"
+  },
+  "relPortal": {
+    "message": "इसी लेखक की सभी परियोजनाएँ"
+  },
+  "relOpen": {
+    "message": "खोलें"
+  },
+  "dlgConfirmTitle": {
+    "message": "कृपया पुष्टि करें"
+  },
+  "dlgCancel": {
+    "message": "रद्द करें"
+  },
+  "dlgClose": {
+    "message": "बंद करें"
+  },
+  "pageGeneral": {
+    "message": "सामान्य"
+  },
+  "purposeGeneral": {
+    "message": "भाषा, रूप-रंग और दस्तावेज़ों का पुनर्प्रवाह कब हो।"
+  },
+  "pageSites": {
+    "message": "साइटें"
+  },
+  "purposeSites": {
+    "message": "किन साइटों पर स्वचालित पुनर्प्रवाह लागू हो, और क्या दस्तावेज़ बाहरी चित्र लोड कर सकें।"
+  },
+  "pageData": {
+    "message": "डेटा"
+  },
+  "purposeData": {
+    "message": "एक ही फ़ाइल में सभी एक्सटेंशन सेटिंग का बैकअप लें, उन्हें बहाल करें या रीसेट करें।"
+  },
+  "optChromeTheme": {
+    "message": "इंटरफ़ेस थीम"
+  },
+  "optThemeSystem": {
+    "message": "सिस्टम"
+  },
+  "optChromeThemeHint": {
+    "message": "इस पेज और टूलबार पॉपअप के रंग। “सिस्टम” ब्राउज़र की हल्की या गहरी सेटिंग का बदलते ही अनुसरण करता है।"
+  },
+  "helpOptReflow": {
+    "message": "समर्थित दस्तावेज़ों को अपने-आप व्यूअर में खोलता है।\n\nचालू: PDF, EPUB, MOBI, AZW3, FB2 और RTF के लिंक “साइटें” में चुनी गई साइटों पर पुनर्प्रवाहित पेज के रूप में खुलते हैं। बंद: ब्राउज़र उन्हें सामान्य रूप से संभालता है; राइट-क्लिक का कन्वर्ट विकल्प और टूलबार पॉपअप आपके कहने पर फिर भी एक दस्तावेज़ बदल देते हैं।"
+  },
+  "helpOptRemote": {
+    "message": "दस्तावेज़ों को इंटरनेट से चित्र लोड करने देता है।\n\nबंद: दस्तावेज़ जिन चित्रों से इंटरनेट पर जुड़ता है वे ब्लॉक होते हैं, इसलिए किसी को पता नहीं चलता कि आपने उसे खोला; व्यूअर उन्हें एक दस्तावेज़ के लिए लोड करने का विकल्प देता है। चालू: वे हर दस्तावेज़ के लिए लोड होते हैं, और उनके सर्वर आपका पता और समय देखते हैं।"
+  },
+  "aboutNotices": {
+    "message": "तृतीय-पक्ष सूचनाएँ"
+  },
+  "optUpdatesNote": {
+    "message": "अपडेट आपके ब्राउज़र के एक्सटेंशन स्टोर से आते हैं; एक्सटेंशन खुद कभी जाँच नहीं करता:"
+  },
+  "optResIntro": {
+    "message": "एक्सटेंशन अपने भीतर क्या रखता है और क्या केवल आपके कहने पर लाता है। इसके अलावा कुछ इंस्टॉल नहीं होता और किसी से संपर्क नहीं किया जाता।"
+  },
+  "resPdfjs": {
+    "message": "PDF फ़ाइलें खोलता है"
+  },
+  "resOcrData": {
+    "message": "हर भाषा का पहचान डेटा: अंग्रेज़ी साथ में है, बाकी आपके कहने पर डाउनलोड होती हैं"
+  },
+  "resMarkdown": {
+    "message": "Markdown फ़ाइलें पढ़ता है"
+  },
+  "resZip": {
+    "message": "EPUB, कॉमिक्स और अन्य ZIP-आधारित फ़ाइलें खोलता है"
+  },
+  "resJxl": {
+    "message": "JPEG XL चित्र दिखाता है"
+  },
+  "resGlyphs": {
+    "message": "इंटरफ़ेस के आइकन"
+  },
+  "relDesktop": {
+    "message": "इस उत्पाद का Windows ऐप: वही दस्तावेज़ HTML में बदलता है, Google या स्थानीय Ollama से अनुवाद के साथ"
+  },
+  "relFiledo": {
+    "message": "एन्क्रिप्टेड गुप्त फ़ाइलें - इस उत्पाद का Windows ऐप उन्हें पढ़ सकता है"
+  },
+  "optSettingsImportConfirm": {
+    "message": "क्या आपकी मौजूदा सेटिंग को {1} की सेटिंग से बदलना है? इनमें बदलाव होगा: {2}।"
+  },
+  "popupSiteNoSite": {
+    "message": "यह टैब कोई वेबसाइट नहीं है, इसलिए बदलने के लिए कोई साइट नहीं है।"
+  },
+  "popupSiteNeedsReflow": {
+    "message": "पहले ऊपर “{1}” चालू करें; फिर यह स्विच इसे इस साइट के लिए तय करता है।"
+  },
+  "reportPrivacy": {
+    "message": "इस फ़ाइल में ऐप सेटिंग्स और पिछले रूपांतरण का सारांश है। साझा करने से पहले इसे देखें।"
+  },
+  "reportPreview": {
+    "message": "रिपोर्ट का पूर्वावलोकन"
+  },
+  "reportDownload": {
+    "message": "ZIP डाउनलोड करें"
+  },
+  "reportShare": {
+    "message": "फ़ाइल साझा करें"
+  },
+  "reportBuildFailed": {
+    "message": "रिपोर्ट तैयार नहीं हो सकी। फिर कोशिश करें।"
+  },
+  "reportShareFailed": {
+    "message": "साझा करना उपलब्ध नहीं है। फ़ाइल डाउनलोड करके संदेश में संलग्न करें।"
+  },
+  "optDiagSaved": {
+    "message": "रिपोर्ट डाउनलोड हुई। ZIP को संदेश में संलग्न करें।"
+  },
+  "btnSaveDiag": {
+    "message": "रिपोर्ट की समीक्षा करें"
+  },
+  "reportFileFacts": {
+    "message": "{1} ({2} बाइट)"
+  },
+  "reportCancel": {
+    "message": "रद्द करें"
+  },
+  "vBookmarks": {
+    "message": "बुकमार्क"
+  },
+  "vBookmarkAdd": {
+    "message": "बुकमार्क जोड़ें"
+  },
+  "vBookmarkLabel": {
+    "message": "बुकमार्क का नाम"
+  },
+  "vBookmarksEmpty": {
+    "message": "इस किताब में अभी कोई बुकमार्क नहीं है"
+  },
+  "vBookmarkPage": {
+    "message": "पृष्ठ {1}"
+  },
+  "vBookmarkRename": {
+    "message": "नाम बदलें"
+  },
+  "vBookmarkSave": {
+    "message": "सहेजें"
+  },
+  "vBookmarkCancel": {
+    "message": "रद्द करें"
+  },
+  "vBookmarkRemove": {
+    "message": "हटाएँ"
+  },
+  "vBookmarkSaved": {
+    "message": "बुकमार्क सहेजा गया"
+  },
+  "vBookmarkRenamed": {
+    "message": "बुकमार्क का नाम बदला गया"
+  },
+  "vBookmarkRemoved": {
+    "message": "बुकमार्क हटाया गया"
+  },
+  "vBookmarkStorageError": {
+    "message": "बुकमार्क सहेजा नहीं जा सका। ब्राउज़र स्टोरेज भरा हुआ है या उपलब्ध नहीं है।"
+  },
+  "vBookmarkMoved": {
+    "message": "पुनः रूपांतरण के बाद इस बुकमार्क का स्थान बदल गया है (पृष्ठ {1} पर सहेजा गया)।"
+  },
+  "vBookmarkGoNearest": {
+    "message": "पृष्ठ {1} पर जाएँ"
+  },
+  "vHideToolbar": {
+    "message": "टूलबार छिपाएँ"
+  },
+  "vShowToolbar": {
+    "message": "टूलबार दिखाएँ"
+  }
 }

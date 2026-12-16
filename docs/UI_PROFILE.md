@@ -40,21 +40,23 @@ never follows a pointer or touch event. The Interface page exposes **Interface s
 **Controls** (Automatic, Mouse and keyboard, Touch); `?size=`, `?text=`, `?input=` and `?page=` are read-only
 overrides for the check tooling and never touch the saved choice.
 
-| Token | Pointer profile | Touch profile |
-| --- | --- | --- |
-| Ordinary single-line height and hit-target baseline | 32 | 48 |
-| Horizontal padding per side | 12 | 16 |
-| Caption glyph tier | 16 | 20 |
-| Glyph-to-caption gap, button gap | 8 | 8 |
-| Corner radius, border | 4, 1 | 4, 1 |
-| Checkbox square (visible) | 20 | 24 |
-| Group header hit height | 32 | 48 |
-| Rail row hit height | 32 | 48 |
+| Token | Compact desktop (default) | Ordinary pointer | Touch |
+| --- | --- | --- | --- |
+| Ordinary single-line height and hit-target baseline | 24 | 32 | 48 |
+| Horizontal padding per side | 8 | 12 | 16 |
+| Caption glyph tier | 16 | 16 | 20 |
+| Glyph-to-caption gap, button gap | 8 | 8 | 8 |
+| Corner radius, border | 2, 1 | 4, 1 | 4, 1 |
+| Checkbox square (visible) | 14 | 16 | 24 |
+| Body text baseline | 12 | 13 | 12 (inherits profile) |
+| Group header hit height | 24 | 32 | 48 |
+| Rail row hit height | 24 | 32 | 48 |
 
 - **Supported interface scales:** compact 0.875, ordinary 1, large 1.25, extra large 1.5, huge 2. The resolver
   clamps `--ui` to 0.875 .. 2, so an unknown value never produces a zero-size or unboundedly shrinking target.
-- **Declared smallest targets (measured, UI-SIZING 2.4):** 28 x 28 CSS px for the pointer profile and 42 x 42
-  CSS px for the touch profile, both at compact scale (0.875 of 32 and of 48). Ordinary targets are 32 and 48.
+- **Declared smallest targets (measured, UI-SIZING 2.4):** 21 x 21 CSS px in the compact desktop default (`0.875` of
+  24), 28 x 28 CSS px under `data-uk-profile="ordinary"` (`0.875` of 32), and 42 x 42 CSS px in the touch profile
+  (`0.875` of 48). The browser extension keeps `data-uk-profile="ordinary"` (32 / 48 targets, 28 / 42 floors; see section 3).
 - **Text enlargement:** 1, 1.25, 1.5, 2; it grows text and layout first. **Glyph bounds:** a companion glyph
   grows at half the text multiplier (`--gm` = 1 + (text - 1) / 2), so at the largest text a 16 px glyph is 24 px
   (ordinary scale); the interface scale multiplies glyphs fully.
@@ -81,8 +83,7 @@ focus; the glyph carries the meaning (`state.ok` affirmative, `state.warning` ca
 **The drop zone is a drop target, not a command button** - a content card whose click is a convenience
 (recorded 2026-10-11 and kept).
 
-**Boolean options.** Ten options in the desktop launcher (`cmd/doc-html-ui/ui.html`: three on `convert`, six across `ocr` and `windows`, one on `about`), plus three on the extension options page and three in the extension popup, use the `.opt` component: a leading vector checkbox (20 / 24 visible, hit
-area 32 / 48 by padding that a negative margin takes back), a heading label that is the activation region, the
+**Boolean options.** Ten options in the desktop launcher (`cmd/doc-html-ui/ui.html`: three on `convert`, six across `ocr` and `windows`, one on `about`), plus three on the extension options page and three in the extension popup, use the `.uk-check` / `.opt` component: a leading vector checkbox (launcher: 14 compact / 16 ordinary / 24 touch visible, hit area 24 / 32 / 48; extension: 20 / 24 visible, hit area 32 / 48 by padding that a negative margin takes back), a heading label that is the activation region, the explanation below as the checkbox's description, optional local help. Local help exists only where the visible
 explanation below as the checkbox's description, optional local help. Local help exists only where the visible
 explanation is not enough - the OCR overlay and the default-handler option; every other option omits it
 (BOOLEAN-OPTION 4.1). The short hover/focus summary and the full explanation are one dictionary string (summary,
@@ -97,7 +98,7 @@ page has four groups, and the design record chooses the plain stacked layout.
 order and by these stable ids: `convert` (the work and the run parameters), `ollama`, `ocr`, `windows` (absent in
 the packaged build), `interface` (the theme, the interface language, the interface and text size, the controls),
 `advanced`, `about` (last). The rail glyph treatment is **monochrome**, one glyph and one short name per destination. A
-window narrower than 60 text-em (about 780 CSS px at the ordinary scale, wider as the interface grows) keeps the
+window narrower than 60 text-em (about 720 CSS px in the compact desktop profile, or 780 CSS px under ordinary at the ordinary scale, wider as the interface grows) keeps the
 same menu as a start-side drawer opened from the header's Pages button; choosing a page, the scrim or Escape
 closes it and focus returns to the button. Selecting a page never resizes the window, moves the rail, discards
 an edit, commits a value or runs an operation; the page and each page's viewport are remembered by stable ids.
@@ -266,8 +267,10 @@ instead of showing them), a real installed extension in Chrome or Edge, and the 
 from the reader chrome (R1) the owner's decision on the Ctrl+wheel page zoom (Q8, resolved: custom zoom removed in slice Z), the touch naming route for glyph-only buttons (Q9, route D1 implemented in ticket E0150; `tools/uicheck` runtime proof owed at the next release), the reader's help route (Q10, confirmed none; version link opens documentation on site), and the viewer's toolbar measured
 on PDF, EPUB and comic loads (only an FB2 document and a stubbed `chrome.*` were measured; the notices were opened on a CBZ,
 a Markdown book and a broken PDF); the site's
-remaining items (in-tree 2026-12-03 under ticket D2HTML-0177: vendored `b784a1b0` of `PAGE-STYLE` 3.14 into `assets/sza-kit.css` and both `help/` copies, switched all 26 site pages to `Manrope` + `Golos Text` per `PAGE-STYLE` 3.13, adapted `assets/site.css` for 3.12 header alignment, collapsible groups and block-scrolling copybox, and updated `tools/sitecheck` header `I0b` measurement; `#themeBtn` icon-only conversion of `PAGE-STYLE` 3.14 is tracked by ticket D2HTML-0181; release pre-flight still owes `node tools/helpgen/generate.mjs`, `node tools/sitecheck/run.mjs --tree` and `node tools/uicheck/run.mjs --only site`), the owner's physical pass, the
+remaining items (in-tree under D2HTML-0177 and D2HTML-0214: the `PAGE-STYLE` 3.16 reference kit (`40061d69`) is vendored in `assets/sza-kit.css` and both help copies; all 26 site pages use `Manrope` + `Golos Text` per 3.13; `assets/site.css` carries the 3.12 header alignment, collapsible-group and block-scrolling copybox adaptations; `tools/sitecheck` measures header `I0b`; `#themeBtn` icon-only conversion of 3.14 is in D2HTML-0181; release pre-flight still owes `node tools/helpgen/generate.mjs`, `node tools/sitecheck/run.mjs --tree` and `node tools/uicheck/run.mjs --only site`), the owner's physical pass, the
 ten machine-translated locales' review of the new strings, and the closing proof of the catalog's adoption rows, which
 already describe all four surfaces as `partial`. The final date of the plan is 2026-12-31.
 
 **Shared web UI kit (`Sza.UiKit.Web` 0.1.0, D2HTML-0184, 2026-12-11).** Vendored `tokens.css`, `glyphs.css`, `sza-uikit.css`, `sza-uikit.js`, `sza-uikit.mjs`, `VERSION.json`, `LICENSE.txt`, and `COVERAGE.md` (`tokenSource`: `Sza.UiKit` `0.3.0`, `PAGE-STYLE` `3.15`) byte-for-byte into `cmd/doc-html-ui/uikit/` (served at `/uikit/`) and `extension/src/uikit/`. Integrated additively via `data-uk-profile="ordinary"`, `--uk-scale` + `--uk-*` bridges to the existing `light-dark()` (`ui.html`) and `internal/appearance` (`ui-sizing.css`, `viewer.css`) palettes, and 13-language `SzaUiKit.strings` sync on `cmd/doc-html-ui/ui.html` and `extension/src/{options,popup,viewer,save,ocr}.html` (`extension/src/ocr-host.html` excluded as UI-less WASM recognizer host). Static/targeted Go and Node tests pass; `node tools/uicheck/run.mjs` and `node tools/helpgen/generate.mjs` remain `RELEASE` items.
+
+**Accepted compact desktop profile and shared palette implementation (`D2HTML-0202`, `D2HTML-0211`..`D2HTML-0213`, 2026-12-12).** Following the 2026-12-10/11 consolidation round (`WINDOWS-UI` 0.16, `APP-BEHAVIOUR` 0.16, `APP-SETTINGS` 0.10, `APP-STYLE` 0.16, `BUTTONS` 2.5, `COLLAPSIBLE-GROUP` 1.4, `SETTINGS-NAVIGATION` 2.8, `CONTEXT-HELP` 0.9, `ICON-SET` 0.51, `ICON-RENDER` 0.29, `INPUT-CHORD` 0.7, `PRODUCT-IDENTITY` 0.13), `D2HTML-0212` implemented the desktop GUI migration (`cmd/doc-html-ui/ui.html` on `data-uk-profile="compact"`, the `Sza.UiKit 0.3.0` colour palette, and `.uk-*` / `<sza-dialog>` component forms while preserving `--uk-scale`, `data-uk-profile`, and `D2HTML-0203` start-aligned rail rows across all 13 languages and RTL), and `D2HTML-0213` implemented the MV3 extension forms migration (`extension/src/{options,popup,viewer,save,ocr}.html` on `.uk-*` / `<sza-dialog>` keeping `data-uk-profile="ordinary"` and `internal/appearance` parity). Generated reader chrome (`internal/htmlgen`) stays out of scope; release-tier browser runs (`node tools/uicheck/run.mjs`, `node tools/helpgen/generate.mjs`, `./scripts/test.ps1`, `./scripts/test-extension.ps1`) wait for the next release pre-flight.

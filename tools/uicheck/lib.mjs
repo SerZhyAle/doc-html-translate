@@ -13,7 +13,7 @@ export const { loadPlaywright, launchBrowser, demoProfile, startApp } = helpgen;
 // The declared scale range of UI-SIZING (docs: ticket 119 INDEX, decision D5) and the declared smallest targets.
 export const SCALE = { compact: 0.875, ordinary: 1, large: 1.25, xlarge: 1.5, huge: 2 };
 export const TEXT = { ordinary: 1, large: 1.25, xlarge: 1.5, huge: 2 };
-export const TARGET = { pointer: 32, touch: 48 }; // ordinary baselines; compact scales them (28 / 42)
+export const TARGET = { pointer: 24, touch: 48 }; // compact pointer baseline (24) / touch baseline (48)
 
 // ---- the report ----------------------------------------------------------------------------------------
 export class Report {

@@ -277,10 +277,11 @@ func (ps *PipeServer) handleConnection(h windows.Handle, serverSID string, serve
 	}
 
 	if serverElevated && !clientElevated {
-		reqID := extractRequestID(line)
+		reqID, reqCmd := extractRequestMeta(line)
 		reply := encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     reqID,
+			Command:       reqCmd,
 			Status:        StatusRefused,
 			ExitCode:      ExitPermission,
 			Reason:        ReasonElevation,
@@ -297,14 +298,15 @@ func (ps *PipeServer) handleConnection(h windows.Handle, serverSID string, serve
 	return hook
 }
 
-func extractRequestID(line []byte) string {
+func extractRequestMeta(line []byte) (requestID, command string) {
 	var partial struct {
 		RequestID string `json:"requestId"`
+		Command   string `json:"command"`
 	}
 	if json.Unmarshal(bytes.TrimRight(line, "\r\n"), &partial) == nil {
-		return partial.RequestID
+		return partial.RequestID, strings.TrimSpace(partial.Command)
 	}
-	return ""
+	return "", ""
 }
 
 func checkPipeClient(h windows.Handle, serverSID string, serverSession uint32) (allowed bool, elevated bool) {
@@ -453,21 +455,21 @@ func dialAndExchange(pipeName, mutexName string, req Request, deliveryBound, com
 	if mutexName != "" {
 		exists, _ := mutexExists(mutexName)
 		if !exists {
-			return notRunningResponse(req.RequestID, lang)
+			return notRunningResponse(req.RequestID, req.Command, lang)
 		}
 	}
 
 	h, connectErr := connectPipeBounded(pipeName, deliveryBound)
 	if connectErr != nil {
 		if errors.Is(connectErr, windows.ERROR_ACCESS_DENIED) {
-			return elevationResponse(req.RequestID, lang)
+			return elevationResponse(req.RequestID, req.Command, lang)
 		}
 		if mutexName != "" {
 			if exists, _ := mutexExists(mutexName); !exists {
-				return notRunningResponse(req.RequestID, lang)
+				return notRunningResponse(req.RequestID, req.Command, lang)
 			}
 		}
-		return busyResponse(req.RequestID, lang)
+		return busyResponse(req.RequestID, req.Command, lang)
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
 	return exchangeOnPipe(h, req, deliveryBound, completionBound, false, allowFg, lang)
@@ -484,7 +486,7 @@ func dialColdAndExchange(pipeName, mutexName string, req Request, deadline time.
 	for {
 		rem := time.Until(deadline)
 		if rem <= 0 {
-			return timeoutResponse(req.RequestID, lang)
+			return timeoutResponse(req.RequestID, req.Command, lang)
 		}
 		slice := 50 * time.Millisecond
 		if rem < slice {
@@ -496,7 +498,7 @@ func dialColdAndExchange(pipeName, mutexName string, req Request, deadline time.
 			break
 		}
 		if errors.Is(connectErr, windows.ERROR_ACCESS_DENIED) {
-			return elevationResponse(req.RequestID, lang)
+			return elevationResponse(req.RequestID, req.Command, lang)
 		}
 		if proc != nil && proc.Exited() {
 			exists, accessDenied := mutexExists(mutexName)
@@ -514,7 +516,7 @@ func dialColdAndExchange(pipeName, mutexName string, req Request, deadline time.
 				break
 			}
 			if exists2, _ := mutexExists(mutexName); !exists2 {
-				return errorResponse(req.RequestID, lang)
+				return errorResponse(req.RequestID, req.Command, lang)
 			}
 		}
 		if !errors.Is(connectErr, windows.ERROR_PIPE_BUSY) && !errors.Is(connectErr, windows.ERROR_FILE_NOT_FOUND) {
@@ -531,7 +533,7 @@ func dialColdAndExchange(pipeName, mutexName string, req Request, deadline time.
 
 	rem := time.Until(deadline)
 	if rem <= 0 {
-		return timeoutResponse(req.RequestID, lang)
+		return timeoutResponse(req.RequestID, req.Command, lang)
 	}
 	writeBound := DeliveryBound
 	clamped := false
@@ -559,7 +561,9 @@ func exchangeOnPipe(h windows.Handle, req Request, writeBound, readBound time.Du
 		return Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       req.Command,
 			Status:        StatusRefused,
+			Verdict:       VerdictNotProven,
 			ExitCode:      ExitUsage,
 			Reason:        ReasonTooLarge,
 			Message:       i18n.T(lang, msgTooLarge),
@@ -570,27 +574,27 @@ func exchangeOnPipe(h windows.Handle, req Request, writeBound, readBound time.Du
 	if err := writeOverlapped(h, reqBytes, writeBound, 0); err != nil {
 		if errors.Is(err, syscall.ETIME) || errors.Is(err, windows.ERROR_SEM_TIMEOUT) {
 			if writeClampedToDeadline || time.Until(readDeadline) <= 0 {
-				return timeoutResponse(req.RequestID, lang)
+				return timeoutResponse(req.RequestID, req.Command, lang)
 			}
-			return busyResponse(req.RequestID, lang)
+			return busyResponse(req.RequestID, req.Command, lang)
 		}
-		return olderInstanceResponse(req.RequestID, lang)
+		return olderInstanceResponse(req.RequestID, req.Command, lang)
 	}
 
 	rem := time.Until(readDeadline)
 	if rem <= 0 {
-		return timeoutResponse(req.RequestID, lang)
+		return timeoutResponse(req.RequestID, req.Command, lang)
 	}
 	rawReply, timedOut, ok := readOverlappedLineStatus(h, rem, 0)
 	if timedOut {
-		return timeoutResponse(req.RequestID, lang)
+		return timeoutResponse(req.RequestID, req.Command, lang)
 	}
 	if !ok {
-		return olderInstanceResponse(req.RequestID, lang)
+		return olderInstanceResponse(req.RequestID, req.Command, lang)
 	}
 	var resp Response
 	if err := json.Unmarshal(bytes.TrimRight(rawReply, "\r\n"), &resp); err != nil || resp.SchemaVersion < 1 || resp.RequestID != req.RequestID {
-		return olderInstanceResponse(req.RequestID, lang)
+		return olderInstanceResponse(req.RequestID, req.Command, lang)
 	}
 	return resp
 }

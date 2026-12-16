@@ -128,3 +128,28 @@ test("each page loads the boot script first and its module last, with no inline 
     assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/, `${file}: an inline script`);
   }
 });
+
+test("options and popup use Sza.UiKit.Web component forms", () => {
+  assert.ok(options.querySelector(".uk-shell .uk-rail .uk-nav-row .uk-nav-caption"));
+  assert.ok(options.querySelector(".uk-shell .uk-page"));
+  for (const page of OPTIONS_PAGES) {
+    assert.ok(options.querySelector(`#page-${page} .uk-page-header .uk-title`), `${page}: .uk-page-header`);
+  }
+  for (const g of options.querySelectorAll("details")) {
+    assert.ok(g.classList.contains("uk-group"));
+    assert.ok(g.querySelector(":scope > summary > .uk-tri"));
+    assert.ok(g.querySelector(":scope > .uk-group-body"));
+  }
+  assert.ok(options.querySelectorAll(".uk-row .uk-row-caption").length >= 6);
+  assert.ok(options.querySelectorAll(".uk-check .uk-checkbox.opt-box").length === 3);
+  assert.ok(options.querySelectorAll("button.uk-btn").length >= 5);
+  const diag = options.querySelector("sza-dialog#diag-review.uk-dialog-overlay");
+  assert.ok(diag && diag.querySelector(".uk-dialog .uk-answer-row"));
+
+  assert.ok(popup.querySelector(".uk-page-header .uk-title"));
+  assert.ok(popup.querySelector(".uk-notice#tab-state"));
+  assert.ok(popup.querySelector("#open-pdf.uk-btn.uk-btn-primary"));
+  assert.equal(popup.querySelectorAll(".uk-check .uk-checkbox.opt-box").length, 3);
+  const popupGroup = popup.querySelector("details#popupOcrLangs.uk-group");
+  assert.ok(popupGroup && popupGroup.querySelector(":scope > summary > .uk-tri") && popupGroup.querySelector(":scope > .uk-group-body"));
+});

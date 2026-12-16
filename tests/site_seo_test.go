@@ -65,7 +65,7 @@ func TestSiteSEOLengths(t *testing.T) {
 			}
 		}
 
-		for _, m := range siteStringRe.FindAllStringSubmatch(readRepoFile(t, strings.Split(p, "/")...), -1) {
+		for _, m := range siteStringRe.FindAllStringSubmatch(readSiteFile(t, p), -1) {
 			if s := unquoteJS(m[2]); utf8.RuneCountInString(s) > maxTitleRunes {
 				t.Errorf("%s: SITE.strings.%s.title is %d characters, the limit is %d: %q", p, m[1], utf8.RuneCountInString(s), maxTitleRunes, s)
 			}
@@ -83,7 +83,7 @@ func TestSiteSEOLengths(t *testing.T) {
 func TestSiteSEOStringsAreRead(t *testing.T) {
 	for _, p := range inPageTrioPages {
 		got := map[string]bool{}
-		for _, m := range siteStringRe.FindAllStringSubmatch(readRepoFile(t, p), -1) {
+		for _, m := range siteStringRe.FindAllStringSubmatch(readSiteFile(t, p), -1) {
 			got[m[1]] = true
 		}
 		for _, l := range []string{"en", "ru", "ua"} {
@@ -94,7 +94,7 @@ func TestSiteSEOStringsAreRead(t *testing.T) {
 	}
 	for _, c := range localeLandings {
 		p := c + "/index.html"
-		if m := siteStringRe.FindStringSubmatch(readRepoFile(t, c, "index.html")); m == nil || m[1] != "page" || m[3] == "" {
+		if m := siteStringRe.FindStringSubmatch(readSiteFile(t, p)); m == nil || m[1] != "page" || m[3] == "" {
 			t.Errorf("%s: SITE.strings.page title and desc were not read", p)
 		}
 	}
@@ -124,7 +124,7 @@ func TestSiteJSONLDInLanguage(t *testing.T) {
 		expected[c+"/index.html"] = []string{c}
 	}
 	for page, want := range expected {
-		raw := readRepoFile(t, strings.Split(page, "/")...)
+		raw := readSiteFile(t, page)
 		m := ldRe.FindStringSubmatch(raw)
 		if m == nil {
 			t.Errorf("%s: missing <script type=\"application/ld+json\"> block", page)

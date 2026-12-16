@@ -218,6 +218,10 @@ func (e shellEvents) otherEvents() int {
 	return total
 }
 
+// allowKeyInject gates input-injection probes (P3 key-to-reaction and P6 keyboard-hook);
+// off by default so a stand run uninvoked never types at the owner.
+var allowKeyInject = false
+
 // auditWindowMarker is the title substring the app's visible window carries (the browser window
 // the GUI host opens is titled DOC-HTML-UI; the host itself owns no window - strategic
 // section 4). Overridable for tests and stand-in windows.

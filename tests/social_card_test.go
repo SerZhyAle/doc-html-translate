@@ -1,6 +1,6 @@
 package tests
 
-// Social-card guards (ticket 111, phase 03). One generator, tools/store/make-social-card.ps1, renders the
+// Social-card guards (ticket 111, phase 03). One generator, scripts/store/make-social-card.ps1, renders the
 // Open Graph card and the GitHub repository preview; a card of the wrong size is cropped or refused by the
 // platforms, and GitHub rejects a preview of 1 MB or more. The dimensions are declared in the file names.
 
@@ -26,7 +26,7 @@ func TestSocialCardSizes(t *testing.T) {
 		path := filepath.Join("..", "assets", c.file)
 		f, err := os.Open(path)
 		if err != nil {
-			t.Fatalf("%s: %v - run tools/store/make-social-card.ps1", c.file, err)
+			t.Fatalf("%s: %v - run scripts/store/make-social-card.ps1", c.file, err)
 		}
 		cfg, err := png.DecodeConfig(f)
 		f.Close()

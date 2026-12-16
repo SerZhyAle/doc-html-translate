@@ -146,7 +146,9 @@ const singleContentsCSS = `<style id="dht-contents-css">
   /* APP-STYLE section 5: the panel's black shadow and the links' grey hover tint stay outside
      the palette on purpose - neutral overlays that carry no text, so one value reads on all four
      reading themes while the words keep their themed colours. */
+  .dht-contents { display: none; }
   .dht-contents[hidden] { display: none; }
+  html.dht-js .dht-contents:not([hidden]) { display: block; }
   /* The panel hangs under the sticky bar at the bar's real height (--dht-bar-h, set by the reader script):
      the bar wraps onto several lines in a narrow window, and a fixed offset would leave it covering the
      panel's head. */

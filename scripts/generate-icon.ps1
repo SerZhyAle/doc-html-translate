@@ -5,21 +5,22 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# The one generator of PRODUCT-IDENTITY 0.1 (docs/contracts/PRODUCT-IDENTITY.md): every picture of the
+# The one generator of PRODUCT-IDENTITY 0.1 (dev/contracts/PRODUCT-IDENTITY.md): every picture of the
 # product is drawn from the one mark (internal/iconart/mark.go) and the vendored glyphs (ICON-RENDER rule 9).
 #   1. go run ./tools/icongen - the master and its reduced forms as SVG (assets/identity/master), the help-page
 #      head, the program ICO and its favicon copies, the Explorer verb and document-type ICOs, the extension's
 #      action icons, the Microsoft Store display images (tools/store/logos) and the social card's mark;
-#   2. tools/store/make-social-card.ps1 - the Open Graph card and the GitHub social preview, composed from that mark;
-#   3. tools/store/make-chrome-promo.ps1 - the Chrome tile from the mark and extension screenshot;
+#   2. scripts/store/make-social-card.ps1 - the Open Graph card and the GitHub social preview, composed from that mark;
+#   3. scripts/store/make-chrome-promo.ps1 - the Chrome tile from the mark, the store name and the formats;
 #   4. go run ./tools/icongen -manifest - assets/identity/identity-manifest.json, every picture with its SHA-256.
 # All are render targets - tests/icons_test.go fails when an icon drifts from this output, and the catalog's
 # reference checker (PRODUCT-IDENTITY reference Test-ProductIdentity.ps1 in the shared contracts catalog) fails when a file drifts from
 # the manifest. Rerun this after a store screenshot or the demo is regenerated: the manifest records their hashes too.
-# The MSIX logos are drawn into the package by msix/build-msix.ps1 (icongen -msix). The help pages inline the head
+# The MSIX logos are drawn into the package by publishing/msix/build-msix.ps1 (icongen -msix). The help pages inline the head
 # picture: run node tools/helpgen/repage.mjs after a change of the mark.
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 Push-Location $repoRoot
 try {
     # A caller may have left GOOS/GOARCH set for a cross build; the generator runs here.
@@ -30,8 +31,8 @@ try {
     try {
         go run ./tools/icongen | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "icongen failed" }
-        & (Join-Path $repoRoot "tools/store/make-social-card.ps1") | Out-Null
-        & (Join-Path $repoRoot "tools/store/make-chrome-promo.ps1") | Out-Null
+        & (Join-Path $repoRoot "scripts/store/make-social-card.ps1") | Out-Null
+        & (Join-Path $repoRoot "scripts/store/make-chrome-promo.ps1") | Out-Null
         go run ./tools/icongen -manifest | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "icongen -manifest failed" }
     } finally {
@@ -46,8 +47,8 @@ $program = Join-Path $repoRoot "assets/doc-html-translate.ico"
 if ($Output) {
     $dest = if ([IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $repoRoot $Output }
     if ([IO.Path]::GetFullPath($dest) -ne [IO.Path]::GetFullPath($program)) {
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-        Copy-Item $program $dest -Force
+        New-FileDoDirectory -Path (Split-Path -Parent $dest)
+        Copy-FileDoItem -Source $program -Destination $dest -Replace -Permanent
     }
 }
 

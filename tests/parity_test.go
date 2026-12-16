@@ -878,7 +878,7 @@ func TestParityOCRFontFit(t *testing.T) {
 	clusterGo := readRepoFile(t, "internal", "ocr", "tesseract.go")
 	clusterJS := readRepoFile(t, "extension", "src", "ocr-cluster.js")
 	for _, c := range []struct{ what, src, re string }{
-		{"overlay.go sizes the font from fontBasis", goSrc, `pct\(fontBasis\(b\), w\)\*fontFitFactor`},
+		{"overlay.go sizes the font from fontBasis", goSrc, `pct\(fontBasis\(b\), w\)\s*\*\s*fontFitFactor`},
 		{"overlay.go fontBasis prefers TypeH", goSrc, `if b\.TypeH > 0 \{\s+return b\.TypeH\s+\}\s+return b\.LineH`},
 		{"ocr-plates.js sizes the font from fontBasis", plateSrc, `\(fontBasis\(b\) / width\) \* 100 \* FONT_FIT`},
 		{"ocr-plates.js fontBasis prefers typeHeight", plateSrc, `b\.typeHeight > 0 \? b\.typeHeight : b\.lineHeight`},

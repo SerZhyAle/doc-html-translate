@@ -39,6 +39,8 @@ A path that contains spaces needs quotes.
     	Ollama model name (default "gemma3:12b")
   -ollama-parallel int
     	concurrent batch requests (set OLLAMA_NUM_PARALLEL=N on Ollama side too) (default 1)
+  -open-with string
+    	where to open the finished result: browser (default) or viewer (Fast Media Sorter & Sharing) (default "browser")
   -register
     	register app as document handler in HKCU
   -register-openwith
@@ -58,5 +60,7 @@ A path that contains spaces needs quotes.
   -v	verbose output - more than you ever wanted to know
   -version
     	print version and exit
+  -viewer-path string
+    	full path to FastMediaSorter_LITE.exe when -open-with viewer is used (optional)
 
 Author: Serhii Zhyhunenko - https://sza.od.ua

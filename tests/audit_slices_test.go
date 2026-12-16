@@ -68,6 +68,7 @@ func holder(t *testing.T, m auditManifest) map[string]string {
 }
 
 func TestAuditSlicesPartition(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir, git := scratchRepo(t, "audit-slices.ps1", "lib/verdict.ps1")
 	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
@@ -192,6 +193,7 @@ func TestAuditSlicesPartition(t *testing.T) {
 }
 
 func TestAuditSlicesSummary(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir, git := scratchRepo(t, "audit-slices.ps1", "lib/verdict.ps1")
 	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
@@ -227,7 +229,7 @@ func TestAuditSlicesSummary(t *testing.T) {
 	done()
 	w("plan/34/FINDINGS.md", "# Findings\n\n## Re-check of the 2026-09-24 register\n\n- P1 - still fixed - S02 - a.go:3\n\n"+
 		"## New findings\n\n- P25 - high - conf - a new thing - one/a.go:5 - #07\n- P26 - low - conf - a nit - one/a.go:9 - -\n")
-	w("DEV/plan/07_2026-09-26_a-new-thing.md", "# A new thing\n\n**Status:** Draft\n")
+	w("PLAN/07_2026-09-26_a-new-thing.md", "# A new thing\n\n**Status:** Draft\n")
 	run("every slice closed, re-checked, triaged", 0, "audit-slices: PASS (campaign closed: 4 slices, 2 findings)", "ticket #07 07_2026-09-26_a-new-thing - Draft", "-Summary")
 
 	w("plan/34/FINDINGS.md", readScratch(t, dir, "plan/34/FINDINGS.md")+"- P27 - crit - plaus - untriaged - two/b.go:2 - -\n")

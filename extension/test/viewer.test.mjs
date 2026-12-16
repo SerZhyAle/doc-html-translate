@@ -164,7 +164,7 @@ test("viewer controls and notices use the interface language while book text kee
       async () => new Response("The morning was bright and the streets were quiet.\n\nThe book begins here."),
     );
     assert.equal(document.documentElement.lang, "en");
-    for (const id of ["toolbar", "status", "toc", "search-panel"]) {
+    for (const id of ["toolbar", "status", "toc", "search-panel", "bookmarks-panel"]) {
       assert.equal(document.getElementById(id).lang, "ru", `${id} language`);
     }
     assert.equal(content.getAttribute("lang"), null, "the book inherits the document language");
@@ -954,4 +954,74 @@ test("btn-ocr draws view.text-layer when on and view.text-layer--off when toggle
   btn.click();
   assert.equal(btn.getAttribute("aria-pressed"), "true");
   assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
+});
+
+test("macOS search shortcut tooltip isolates ⌘+F left-to-right (INPUT-CHORD 0.7 item Q)", () => {
+  const src = fs.readFileSync(new URL("../src/viewer.js", import.meta.url), "utf8");
+  assert.match(src, /\\u2066\\u2318\+F\\u2069/);
+});
+
+test("local bookmarks persist across reloads, isolate across books, and stay deleted after remove", async () => {
+  delete storedData.bookBookmarks;
+  const bookA = "Chapter One\n\nAlpha passage worth remembering.\n";
+  const bookB = "Chapter One\n\nBeta book has its own shelf.\n";
+
+  // Open Book A, add a bookmark with custom label.
+  const first = await openViewer(
+    "?file=https%3A%2F%2Fbooks.test%2Fbook-a.txt",
+    async () => new Response(bookA, { status: 200 }),
+  );
+  first.document.getElementById("btn-bookmarks").click();
+  assert.equal(first.document.getElementById("bookmarks-empty").hidden, false);
+  first.document.getElementById("bookmarks-input").value = "Alpha note";
+  first.document.getElementById("bookmarks-add-form").dispatchEvent(new window.Event("submit", { cancelable: true }));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(first.document.querySelectorAll("#bookmarks-list .bm-item").length, 1);
+
+  // Reopen Book A in a fresh viewer -> bookmark survives reload.
+  const reopened = await openViewer(
+    "?file=https%3A%2F%2Fbooks.test%2Fbook-a.txt",
+    async () => new Response(bookA, { status: 200 }),
+  );
+  reopened.document.getElementById("btn-bookmarks").click();
+  assert.equal(reopened.document.querySelectorAll("#bookmarks-list .bm-item").length, 1);
+  assert.equal(reopened.document.querySelector("#bookmarks-list .bm-jump span").textContent, "Alpha note");
+
+  // Open Book B -> none of Book A's bookmarks appear there.
+  const other = await openViewer(
+    "?file=https%3A%2F%2Fbooks.test%2Fbook-b.txt",
+    async () => new Response(bookB, { status: 200 }),
+  );
+  other.document.getElementById("btn-bookmarks").click();
+  assert.equal(other.document.querySelectorAll("#bookmarks-list .bm-item").length, 0);
+  assert.equal(other.document.getElementById("bookmarks-empty").hidden, false);
+
+  // Reopen Book A, remove the bookmark, reload -> stays removed.
+  const delPass = await openViewer(
+    "?file=https%3A%2F%2Fbooks.test%2Fbook-a.txt",
+    async () => new Response(bookA, { status: 200 }),
+  );
+  delPass.document.getElementById("btn-bookmarks").click();
+  const rmBtn = [...delPass.document.querySelectorAll("#bookmarks-list button")].find((b) => b.textContent === "Remove");
+  rmBtn.click();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(delPass.document.querySelectorAll("#bookmarks-list .bm-item").length, 0);
+
+  const afterDel = await openViewer(
+    "?file=https%3A%2F%2Fbooks.test%2Fbook-a.txt",
+    async () => new Response(bookA, { status: 200 }),
+  );
+  afterDel.document.getElementById("btn-bookmarks").click();
+  assert.equal(afterDel.document.querySelectorAll("#bookmarks-list .bm-item").length, 0);
+  delete storedData.bookBookmarks;
+});
+
+test("viewer toolbar title is keyboard-focusable and expands without hover (INPUT-PARITY rule 1)", () => {
+  const { document } = parseHTML(VIEWER_HTML);
+  const titleEl = document.getElementById("doc-title");
+  assert.ok(titleEl, "missing #doc-title");
+  assert.equal(titleEl.getAttribute("tabindex"), "0");
+  const css = fs.readFileSync(path.join(root, "src", "viewer.css"), "utf8");
+  assert.match(css, /#toolbar \.title:focus-visible/);
+  assert.match(css, /overflow-wrap:\s*anywhere/);
 });

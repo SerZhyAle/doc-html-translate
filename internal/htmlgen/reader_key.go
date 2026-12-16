@@ -29,3 +29,25 @@ func readerKey(book *epub.Book) string {
 	}
 	return book.ReaderKey
 }
+
+// BookmarkKey derives the split-independent id that namespaces a book's local
+// bookmarks in localStorage. Unlike ReaderKey it omits the split page count so
+// re-converting the same source book with different page splits keeps saved
+// bookmarks attached to the book and lets the reader surface a recovery notice
+// when a target page or anchor moved. Built from the source file name, byte
+// size, and pre-translation title using FNV-1a 64-bit, matching extension/src/bookmarks.js.
+func BookmarkKey(sourceName string, sourceSize int64, title string) string {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%s\x00%d\x00%s", sourceName, sourceSize, title)
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// bookmarkKey returns the book's bookmark key, deriving and caching it on first
+// use so chapter pages (written before translation) and index.html (written
+// after translation) always agree on the same key.
+func bookmarkKey(book *epub.Book) string {
+	if book.BookmarkKey == "" {
+		book.BookmarkKey = BookmarkKey("", 0, book.Title)
+	}
+	return book.BookmarkKey
+}

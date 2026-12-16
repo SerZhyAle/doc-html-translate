@@ -37,11 +37,18 @@ func (a App) Run() (int, error) {
 	// Explicit opt-in: become the default handler for all supported types, and make
 	// sure the non-destructive right-click entry exists too.
 	if a.cfg.Register {
-		reg, err := windowsreg.RegisterHandler()
+		var reg windowsreg.Registration
+		var err, menuErr error
+		windowsreg.Batch(func() {
+			reg, err = windowsreg.RegisterHandler()
+			if err != nil {
+				return
+			}
+			_, menuErr = windowsreg.RegisterContextMenu()
+		})
 		if err != nil {
 			return 1, err
 		}
-		_, menuErr := windowsreg.RegisterContextMenu()
 		printSplash()
 		printIntegrationErrors(nil, menuErr)
 		printDefaultHandlerResult(reg)
@@ -59,8 +66,12 @@ func (a App) Run() (int, error) {
 		fmt.Println(i18n.S("  Supported file types: %s", strings.Join(append(append([]string(nil), windowsreg.SupportedExtensions...), windowsreg.ShellOnlyExtensions...), " ")))
 		fmt.Println()
 		if promptAddShellEntries() {
-			_, openWithErr := windowsreg.RegisterOpenWith()
-			added, menuErr := windowsreg.RegisterContextMenu()
+			var openWithErr, menuErr error
+			var added []string
+			windowsreg.Batch(func() {
+				_, openWithErr = windowsreg.RegisterOpenWith()
+				added, menuErr = windowsreg.RegisterContextMenu()
+			})
 			printFirstRunRegistered(added)
 			printIntegrationErrors(openWithErr, menuErr)
 		} else {
@@ -82,11 +93,18 @@ func (a App) Run() (int, error) {
 	// Non-destructive: add the app to the "Open with" list and the right-click menu
 	// without becoming the default handler. Scriptable; prints its result and exits.
 	if a.cfg.RegisterOpenWith {
-		advertised, err := windowsreg.RegisterOpenWith()
+		var advertised []string
+		var err, menuErr error
+		windowsreg.Batch(func() {
+			advertised, err = windowsreg.RegisterOpenWith()
+			if err != nil {
+				return
+			}
+			_, menuErr = windowsreg.RegisterContextMenu()
+		})
 		if err != nil {
 			return 1, err
 		}
-		_, menuErr := windowsreg.RegisterContextMenu()
 		printIntegrationErrors(nil, menuErr)
 		fmt.Println(`Added to the Windows "Open with" list and right-click menu for:`)
 		for _, ext := range advertised {
@@ -159,6 +177,8 @@ func (a App) Run() (int, error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	context.AfterFunc(ctx, stop)
+	ctx, stopCancel := watchCancel(ctx)
+	defer stopCancel()
 	return pipeline.NewRunner(a.cfg).RunContext(ctx)
 }
 

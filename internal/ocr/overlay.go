@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 
 	"doc-html-translate/internal/appearance"
 	"doc-html-translate/internal/fsutil"
@@ -386,14 +387,16 @@ func localImageFile(baseDir, src string) string {
 }
 
 // ocrWorkers is how many Tesseract processes to keep in flight. Each one is essentially
-// single-threaded, so the pool is what uses the machine. NumCPU-2 leaves the desktop (and
-// the GUI streaming this log) a core to breathe rather than stalling the whole machine to
-// finish a background conversion slightly sooner; the ceiling stops a very wide server
-// from launching a process per core, where the per-process startup and the disk reads
-// stop paying for themselves.
+// single-threaded (OMP_THREAD_LIMIT=1), so the pool is what uses multiple cores. Half the logical
+// CPUs capped at 6 leaves headroom for the OS, NTFS journal flushes (H10), and the GUI streaming
+// this log rather than saturating CPU and disk queues with 16 concurrent helper processes.
 func ocrWorkers() int {
-	const maxWorkers = 16
-	n := runtime.NumCPU() - 2
+	return ocrWorkersFor(runtime.NumCPU())
+}
+
+func ocrWorkersFor(cpus int) int {
+	const maxWorkers = 6
+	n := cpus / 2
 	if n > maxWorkers {
 		n = maxWorkers
 	}
@@ -550,7 +553,7 @@ func wrapImage(img *gohtml.Node, res Result, srcImg image.Image) {
 	wrap.AppendChild(img)
 
 	for _, b := range res.Blocks {
-		style := percentStyle(b, res.Width, res.Height)
+		style, baseCqw := percentStyleAndBase(b, res.Width, res.Height)
 		attrs := []gohtml.Attribute{{Key: "class", Val: "ocr-box"}}
 		if srcImg != nil {
 			// How the plate hides the source (conceal.go): the fill below, a gradient rebuilt from
@@ -559,7 +562,7 @@ func wrapImage(img *gohtml.Node, res Result, srcImg image.Image) {
 			ring := measureRing(srcImg, b)
 			mode, conf := decideMode(ring)
 			paint := maskPlateBounds(b, mode, res.Width, res.Height)
-			style = percentStyle(paint, res.Width, res.Height)
+			style, baseCqw = percentStyleAndBase(paint, res.Width, res.Height)
 			if mode == ModeMask {
 				style += ";border-radius:0"
 			}
@@ -576,6 +579,9 @@ func wrapImage(img *gohtml.Node, res Result, srcImg image.Image) {
 				}
 				style += ";background:" + bg + ";color:" + ink
 			}
+		}
+		if baseCqw > 0 {
+			attrs = append(attrs, gohtml.Attribute{Key: "data-ocr-cqw", Val: fmt.Sprintf("%.2f", baseCqw)})
 		}
 		if leftAligned(b) {
 			style += ";text-align:left;justify-content:flex-start"
@@ -632,13 +638,116 @@ const fontFitFactor = 0.92
 // word-height median, not the line box (OCR-OVERLAY rule 5, OCR-PIPELINE amendment 1.4 B); a block
 // that carries none falls back to its line height.
 func percentStyle(b Block, w, h int) string {
+	style, _ := percentStyleAndBase(b, w, h)
+	return style
+}
+
+func percentStyleAndBase(b Block, w, h int) (string, float64) {
 	if w <= 0 || h <= 0 {
-		return ""
+		return "", 0
 	}
+	baseCqw := pct(fontBasis(b), w) * fontFitFactor
+	staticCqw := fitStaticFontCqw(b.Text, b.X1-b.X0, b.Y1-b.Y0, w, baseCqw)
 	return fmt.Sprintf(
 		"left:%.2f%%;top:%.2f%%;width:%.2f%%;min-height:%.2f%%;font-size:%.2fcqw",
-		pct(b.X0, w), pct(b.Y0, h), pct(b.X1-b.X0, w), pct(b.Y1-b.Y0, h), pct(fontBasis(b), w)*fontFitFactor,
-	)
+		pct(b.X0, w), pct(b.Y0, h), pct(b.X1-b.X0, w), pct(b.Y1-b.Y0, h), staticCqw,
+	), baseCqw
+}
+
+// fitStaticFontCqw shrinks the written cqw font size when needed so the recognized text fits
+// inside its plate box even when page scripts do not run (OCR-INVOCATION 1.3 Part 1 item J.3).
+// The original baseCqw travels alongside in data-ocr-cqw so ocrScript still fits and grows from
+// the exact same baseline when scripts are enabled. Mirrors ocr-plates.js fitStaticFontCqw.
+func fitStaticFontCqw(text string, boxW, boxH, imgW int, baseCqw float64) float64 {
+	if boxW <= 0 || boxH <= 0 || imgW <= 0 || baseCqw <= 0 || strings.TrimSpace(text) == "" {
+		return baseCqw
+	}
+	bw, bh := float64(boxW), float64(boxH)
+	basePx := baseCqw * float64(imgW) / 100.0
+	if staticPlateFits(text, bw, bh, basePx) {
+		return baseCqw
+	}
+	floorPx := max(4.0, basePx*0.25)
+	if floorPx > basePx {
+		floorPx = basePx
+	}
+	lo, hi := floorPx, basePx
+	best := floorPx
+	for i := 0; i < 16; i++ {
+		mid := (lo + hi) / 2
+		if staticPlateFits(text, bw, bh, mid) {
+			best = mid
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return best / float64(imgW) * 100.0
+}
+
+func staticPlateFits(text string, boxW, boxH, fs float64) bool {
+	if fs <= 0 {
+		return false
+	}
+	// .ocr-box carries padding:0.08em 0.28em and line-height:1.1; add conservative slack for
+	// Segoe UI / Arial metric differences and container scaling.
+	availW := boxW - 0.62*fs
+	availH := boxH - 0.20*fs
+	lineH := 1.16 * fs
+	if availW <= 0 || availH < lineH {
+		return false
+	}
+	spaceW := 0.32 * fs
+	lines := 0
+	for _, para := range strings.Split(text, "\n") {
+		words := strings.Fields(para)
+		if len(words) == 0 {
+			lines++
+			continue
+		}
+		lines++
+		curW := 0.0
+		for _, word := range words {
+			ww := estimateWordWidth(word, fs)
+			if ww > availW {
+				return false
+			}
+			if curW == 0 {
+				curW = ww
+			} else if curW+spaceW+ww <= availW {
+				curW += spaceW + ww
+			} else {
+				lines++
+				curW = ww
+			}
+		}
+	}
+	return float64(lines)*lineH <= availH
+}
+
+func estimateWordWidth(word string, fs float64) float64 {
+	total := 0.0
+	for _, r := range word {
+		total += estimateRuneEm(r) * fs
+	}
+	return total
+}
+
+func estimateRuneEm(r rune) float64 {
+	switch {
+	case r == ' ':
+		return 0.32
+	case strings.ContainsRune("ilI1jtfr.,:;!|'\"()[]", r):
+		return 0.40
+	case strings.ContainsRune("WMmw@%&ЖШЩЮФЫжшщюфы", r):
+		return 0.98
+	case (r >= 0x2E80 && r <= 0x9FFF) || (r >= 0xAC00 && r <= 0xD7AF) || (r >= 0xF900 && r <= 0xFAFF) || (r >= 0xFF00 && r <= 0xFFEF):
+		return 1.05
+	case unicode.IsUpper(r) || (r >= '0' && r <= '9') || r == '#' || r == '$' || r == '?':
+		return 0.76
+	default:
+		return 0.62
+	}
 }
 
 func pct(v, total int) float64 {

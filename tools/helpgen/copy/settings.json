@@ -63,13 +63,15 @@
     {
       "id": "advanced", "glyph": "action.adjust", "shot": "advanced", "sel": "#page-advanced", "pin": "gt",
       "nameKey": "pageAdvanced",
-      "one": { "en": "Splitting the book into chunks, the depth of the contents and a cost limit.", "ru": "Разбивка книги на блоки, глубина оглавления и предел стоимости.", "uk": "Розбивка книги на блоки, глибина змісту й межа вартості." },
+      "one": { "en": "Splitting the book into chunks, the depth of the contents, a cost limit and the program that opens results.", "ru": "Разбивка книги на блоки, глубина оглавления, предел стоимости и программа для открытия результатов.", "uk": "Розбивка книги на блоки, глибина змісту, межа вартості та програма для відкриття результатів." },
       "items": [
         { "nameKey": "lblSplitSize", "oneKey": "hintSplit" },
         { "nameKeys": ["lblTocDepth", "lblMaxCost"], "oneKey": "hintTocCost" },
+        { "nameKey": "lblOpenWith", "oneKey": "hintOpenWith" },
+        { "nameKey": "lblViewerPath", "oneKey": "hintViewerPath" },
         { "nameKey": "guideLink", "oneKey": "guideLinkTitle" }
       ],
-      "why": { "en": "The defaults suit almost every book; change them only when a book is huge, its contents are too deep, or you want a ceiling on a paid translation.", "ru": "Значения по умолчанию подходят почти любой книге; меняйте их, только если книга огромна, оглавление слишком глубокое или нужен потолок для платного перевода.", "uk": "Значення за замовчуванням підходять майже будь-якій книзі; змінюйте їх, лише якщо книга величезна, зміст надто глибокий або потрібна стеля для платного перекладу." },
+      "why": { "en": "The defaults suit almost every book; change them when a book is huge, its contents are too deep, you want a ceiling on a paid translation, or you want results opened in Fast Media Sorter & Sharing.", "ru": "Значения по умолчанию подходят почти любой книге; меняйте их, если книга огромна, оглавление слишком глубокое, нужен потолок для платного перевода или результаты нужно открывать в Fast Media Sorter & Sharing.", "uk": "Значення за замовчуванням підходять майже будь-якій книзі; змінюйте їх, якщо книга величезна, зміст надто глибокий, потрібна стеля для платного перекладу або результати потрібно відкривати у Fast Media Sorter & Sharing." },
       "next": { "en": "A value is used by the next conversion and shows in the command line.", "ru": "Значение используется со следующей конвертации и видно в командной строке.", "uk": "Значення використовується з наступної конвертації й видно в командному рядку." },
       "undo": { "en": "Set the field back to 0.", "ru": "Верните в поле 0.", "uk": "Поверніть у полі 0." }
     },

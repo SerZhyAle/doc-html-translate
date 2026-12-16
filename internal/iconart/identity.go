@@ -82,10 +82,10 @@ func identitySurfaces(root string) ([]surfaceFile, error) {
 		{surface: "web.favicon-ico", path: "assets/doc-html-translate.ico"},
 		{surface: "site.identity", path: "assets/doc-html-translate.ico"},
 		{surface: "web.og-image", path: "assets/social-card-1200x630.png"},
+		{surface: "web.og-image", path: "assets/extension-shot1-en.png", source: "extension/scripts/make-screenshots.mjs - captured from the real extension", licence: ownWork},
 		{surface: "github.social-preview", path: "assets/social-card-1280x640.png"},
-		{surface: "ext.chrome.promo-small", path: "extension/store/chrome-promo-small.png"},
 		{surface: "help.head", path: HelpHeadSVGPath},
-		{surface: "web.favicon-ico", path: "help/favicon.ico"},
+		{surface: "web.favicon-ico", path: "site/help/favicon.ico"},
 		{surface: "web.favicon-ico", path: "cmd/doc-html-ui/help/favicon.ico"},
 		{surface: "other.social-mark", path: SocialMarkPath, source: "generated from the master by " + Generator + " (the plate of the social card)", licence: ownWork},
 		{surface: "hub.card", path: HubCardPath},
@@ -93,6 +93,7 @@ func identitySurfaces(root string) ([]surfaceFile, error) {
 	for _, s := range ExtensionSizes {
 		rows = append(rows, surfaceFile{surface: "ext.chrome.icon", path: fmt.Sprintf("extension/icons/icon%d.png", s)})
 	}
+	rows = append(rows, surfaceFile{surface: "ext.edge.logo", path: "tools/store/logos/tile-300x300.png"})
 	for _, l := range StoreLogos {
 		rows = append(rows, surfaceFile{surface: "store.ms.logo", path: l.Path})
 	}
@@ -104,7 +105,7 @@ func identitySurfaces(root string) ([]surfaceFile, error) {
 		rows = append(rows, surfaceFile{surface: msixSurface(path.Base(o.Path)), path: o.Path})
 	}
 	// Section 3.2 rule 16: every other image the product ships, with its origin.
-	demo := "tools/store/make-demo.ps1 - a recording of the real build in headless Chrome"
+	demo := "scripts/store/make-demo.ps1 - a recording of the real build in headless Chrome"
 	rows = append(rows,
 		surfaceFile{surface: "other.demo-video", path: "assets/demo.mp4", source: demo, licence: ownWork},
 		surfaceFile{surface: "other.demo-gif", path: "assets/demo.gif", source: demo, licence: ownWork},
@@ -113,11 +114,11 @@ func identitySurfaces(root string) ([]surfaceFile, error) {
 	return rows, nil
 }
 
-// screenshotDirs are the store screenshot folders (PRODUCT-IDENTITY rule 7), each with the
-// script that takes them from the real build.
+// screenshotDirs are the tracked store screenshot folders (PRODUCT-IDENTITY rule 7), each with the
+// script that takes them from the real build. extension/store/ is gitignored local-only store
+// marketing (REPO-LAYOUT 0.13 rule 8), so only tracked public assets enter the committed manifest.
 var screenshotDirs = []struct{ dir, surface, source string }{
-	{"tools/store", "other.store-screenshot", "tools/store/make-screenshot.ps1 - captured from the real build"},
-	{"extension/store/screenshots", "other.ext-screenshot", "extension/scripts/make-screenshots.mjs - captured from the real extension"},
+	{"tools/store", "other.store-screenshot", "scripts/store/make-screenshot.ps1 - captured from the real build"},
 }
 
 type manifestMaster struct {

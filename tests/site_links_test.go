@@ -104,7 +104,7 @@ func TestSiteInternalLinksResolve(t *testing.T) {
 				continue
 			}
 			checked++
-			if !repoPathExists(file) {
+			if !repoPathExists(siteServedPath(file)) {
 				t.Errorf("%s: %q lands on %s, which the site does not serve", p, r.raw, file)
 				continue
 			}
@@ -124,7 +124,7 @@ func TestSiteInternalLinksResolve(t *testing.T) {
 // Pages is served over https only; a plain http reference is mixed content or a downgrade.
 func TestSiteNoPlainHTTP(t *testing.T) {
 	for _, p := range sitePages() {
-		if strings.Contains(readRepoFile(t, strings.Split(p, "/")...), "http://") {
+		if strings.Contains(readSiteFile(t, p), "http://") {
 			t.Errorf("%s carries an http:// reference; use https://", p)
 		}
 	}
@@ -170,7 +170,7 @@ func languageQueryPages() []string { return append(append([]string{}, inPageTrio
 func TestSitePagesReadTheLanguageQuery(t *testing.T) {
 	script := regexp.MustCompile(`(?s)<script>(.*?)</script>`)
 	for _, p := range languageQueryPages() {
-		src := readRepoFile(t, p)
+		src := readSiteFile(t, p)
 		var reader string
 		for _, m := range script.FindAllStringSubmatch(src[:strings.Index(src, "</head>")], -1) {
 			if strings.Contains(m[1], "location.search") {
@@ -197,7 +197,7 @@ func TestSiteEmitsTheCanonicalLanguageQuery(t *testing.T) {
 			continue
 		}
 		seen[f] = true
-		if m := legacy.FindString(readRepoFile(t, strings.Split(f, "/")...)); m != "" {
+		if m := legacy.FindString(readSiteFile(t, f)); m != "" {
 			t.Errorf("%s writes %q; the canonical spelling is ?lang= (docs/SITE_ADDRESSES.md, policy 6)", f, m)
 		}
 	}
@@ -225,7 +225,7 @@ func TestSiteCarriesTheVisitorLanguageToEveryInPagePage(t *testing.T) {
 		t.Error("assets/site.js CARRY does not name the landing address ./")
 	}
 	for _, p := range languageQueryPages() {
-		if !strings.Contains(readRepoFile(t, p), "'data-lang-src','query'") {
+		if !strings.Contains(readSiteFile(t, p), "'data-lang-src','query'") {
 			t.Errorf("%s: the head reader does not mark a query-selected language (data-lang-src), so site.js cannot carry it", p)
 		}
 	}
@@ -234,7 +234,7 @@ func TestSiteCarriesTheVisitorLanguageToEveryInPagePage(t *testing.T) {
 // SITE-STRUCTURE 0.4 rule 3: capability-matrix.html must not be an orphan, and its three
 // language variants link to each other via an active-state language switcher.
 func TestSiteCapabilityMatrixReachableAndLinked(t *testing.T) {
-	indexBody := readRepoFile(t, "index.html")
+	indexBody := readSiteFile(t, "index.html")
 	for _, target := range []string{"capability-matrix.html", "capability-matrix.ru.html", "capability-matrix.uk.html"} {
 		if !strings.Contains(indexBody, `href="`+target+`"`) {
 			t.Errorf("index.html does not link %s (orphan under SITE-STRUCTURE 0.4 rule 3)", target)
@@ -249,7 +249,7 @@ func TestSiteCapabilityMatrixReachableAndLinked(t *testing.T) {
 		{"capability-matrix.uk.html", `<a href="capability-matrix.uk.html" hreflang="uk" data-set-lang="ua" aria-current="true">UA</a>`},
 	}
 	for _, m := range matrixPages {
-		body := readRepoFile(t, m.file)
+		body := readSiteFile(t, m.file)
 		for _, target := range []string{"capability-matrix.html", "capability-matrix.ru.html", "capability-matrix.uk.html"} {
 			if !strings.Contains(body, `href="`+target+`"`) {
 				t.Errorf("%s: missing sibling language link to %s", m.file, target)

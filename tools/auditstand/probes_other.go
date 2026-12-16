@@ -38,3 +38,5 @@ func setKeyInject(bool) {}
 
 // freeBytes refuses off Windows.
 func freeBytes(string) (uint64, error) { return 0, errNotWindows }
+
+func hostPageToken([]byte) (string, error) { return "", errNotWindows }

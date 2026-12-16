@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -224,5 +225,36 @@ func TestDeclaredControlStillEnablesScenes(t *testing.T) {
 	got := latestControl(e)
 	if got == nil || strings.Join(got.DeclaredLoad, ",") != "qemu-system-x86_64.exe" {
 		t.Fatalf("latest control = %+v, want the declared control with its declaration", got)
+	}
+}
+
+func TestValidityPlannedSleepLock(t *testing.T) {
+	t0 := time.Unix(1_700_000_000, 0)
+	v := newValidityWatch(t0, nil)
+
+	// Planned sleep/lock tolerates both >2s monitor gap and desktop lock.
+	v.setPlannedSleepLock(true)
+	v.checkTickEnvironment(t0.Add(6*time.Second), errors.New("desktop locked"))
+	if len(v.reasons) != 0 {
+		t.Fatalf("planned sleep/lock must not invalidate run: %v", v.reasons)
+	}
+	if got := v.plannedEvents(); got != 2 {
+		t.Fatalf("plannedEvents = %d, want 2", got)
+	}
+
+	// Ending planned window resets baseline timestamp on next tick so post-resume tick passes.
+	v.setPlannedSleepLock(false)
+	v.mu.Lock()
+	v.plannedGraceUntil = time.Time{} // clear wall-clock grace for synthetic clock test
+	v.mu.Unlock()
+	v.checkTickEnvironment(t0.Add(7*time.Second), nil)
+	if len(v.reasons) != 0 {
+		t.Fatalf("first post-resume tick must not report gap: %v", v.reasons)
+	}
+
+	// Unplanned gap or lock outside the planned window still invalidates.
+	v.checkTickEnvironment(t0.Add(11*time.Second), errors.New("unexpected lock"))
+	if len(v.reasons) != 2 {
+		t.Fatalf("unplanned gap + lock must invalidate, got reasons=%v", v.reasons)
 	}
 }

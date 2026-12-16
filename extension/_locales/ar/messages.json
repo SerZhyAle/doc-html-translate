@@ -95,7 +95,10 @@
     "message": "جارٍ التنزيل",
     "description": "Button label while a language pack downloads."
   },
-  "ocrPackMissing": {"message":"أعد تنزيل {1} من إعدادات لغات التعرّف على النص في الإضافة.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
+  "ocrPackMissing": {
+    "message": "أعد تنزيل {1} من إعدادات لغات التعرّف على النص في الإضافة.",
+    "description": "Action when a previously downloaded OCR language is missing. {1} is the language."
+  },
   "ocrInstalled": {
     "message": "مثبت",
     "description": "Marks an OCR language as already installed."
@@ -435,6 +438,9 @@
   "vReadFileFailTitle": {
     "message": "تعذّرت قراءة الملف"
   },
+  "vReadFileFailBody": {
+    "message": "تعذّرت قراءة هذا الملف. تأكد من أنه غير تالف وغير مقفل بواسطة برنامج آخر، ثم اختره مرة أخرى."
+  },
   "vPwdTitle": {
     "message": "كلمة المرور مطلوبة"
   },
@@ -684,40 +690,115 @@
   "ariaCollapse": {
     "message": "طي",
     "description": "Accessible name of an open table-of-contents branch's chevron (nav.collapse)."
-  }
-,
-  "vSearch": {"message":"بحث"},
-  "vSearchText": {"message":"البحث في النص"},
-  "vSearchScope": {"message":"النطاق"},
-  "vSearchPage": {"message":"هذه الصفحة"},
-  "vSearchBook": {"message":"الكتاب كله"},
-  "vSearchClose": {"message":"إغلاق"},
-  "vSearchPrompt": {"message":"أدخل النص للبحث"},
-  "vSearchWorking": {"message":"جارٍ البحث…"},
-  "vSearchCount": {"message":"{1} نتيجة — {2}"},
-  "vSearchPlates": {"message":"نص التعرف الضوئي"},
-  "vSearchNoText": {"message":"تحتاج الصفحات الممسوحة إلى نص التعرف الضوئي"},
-  "vExportPartialLine": {"message":"تصدير جزئي: المستند فيه {1} صفحة، والملف سيشمل الصفحات من 1 إلى {2}."},
-  "vExportPrepareHint": {"message":"يجهّز الصفحات المتبقية في العارض أولاً ثم يحفظ ملفاً كاملاً. يمكنك إيقافه في أي وقت."},
-  "vExportPrepareBtn": {"message":"تجهيز كل الصفحات ({1})"},
-  "vExportPartialBtn": {"message":"تصدير جزئي ({1} صفحة)"},
-  "vExportCancel": {"message":"إلغاء"},
-  "vExportImpossibleLine": {"message":"لا يمكن التصدير الكامل لهذا المستند: {1}."},
-  "vExportReasonPages": {"message":"تجهيز الصفحات المتبقية البالغ عددها {1} يتجاوز الحد {2}"},
-  "vExportReasonBytes": {"message":"سيبلغ الملف الكامل نحو {1} - وهو أكثر مما تحتمله علامة التبويب موثوقاً"},
-  "vExportReasonStalled": {"message":"تعذّر عرض الصفحات المتبقية"},
-  "vExportPreparing": {"message":"تجهيز الصفحة {1} من {2}.."},
-  "vExportStop": {"message":"إلغاء"},
-  "vExportStopped": {"message":"توقف التجهيز - لم يُحفظ شيء"},
-  "vStatusSaving": {"message":"جارٍ حفظ HTML.."},
-  "vSavedCompletePages": {"message":"تم الحفظ - كامل، كل الصفحات ({1})"},
-  "vSavedCompleteDoc": {"message":"تم الحفظ - المستند كاملاً"},
-
-  "vExportPartialLineComic": {"message":"تصدير جزئي: الملف سيشمل {1} من أصل {2} صفحة."},
-
-  "vResumeAt": {"message":"متابعة القراءة من الصفحة {1}؟"},
-  "vResumeContinue": {"message":"متابعة القراءة"},
-  "vResumeReset": {"message":"البدء من جديد"},
+  },
+  "vSearch": {
+    "message": "بحث"
+  },
+  "vSearchText": {
+    "message": "البحث في النص"
+  },
+  "vSearchScope": {
+    "message": "النطاق"
+  },
+  "vSearchPage": {
+    "message": "هذه الصفحة"
+  },
+  "vSearchBook": {
+    "message": "الكتاب كله"
+  },
+  "vSearchClose": {
+    "message": "إغلاق"
+  },
+  "vSearchPrompt": {
+    "message": "أدخل النص للبحث"
+  },
+  "vSearchWorking": {
+    "message": "جارٍ البحث…"
+  },
+  "vSearchCount": {
+    "message": "{1} نتيجة — {2}"
+  },
+  "vSearchPlates": {
+    "message": "نص التعرف الضوئي"
+  },
+  "vSearchNoMatches": {
+    "message": "لم يتم العثور على نتائج - {1}"
+  },
+  "vSearchAllImagesPage": {
+    "message": "هذه الصفحة صورة بلا نص متعرف عليه. تعرف على النص في الصور للبحث فيها."
+  },
+  "vSearchAllImagesBook": {
+    "message": "لا يوجد نص قابل للبحث - الصفحات صور بلا نص متعرف عليه. تعرف على النص في الصور للبحث فيها."
+  },
+  "vSearchPartialImages": {
+    "message": "صفحات صور غير قابلة للبحث: {1}"
+  },
+  "vSearchMixedNone": {
+    "message": "لا توجد نتائج في النص القابل للبحث ({1} - صفحات صور غير قابلة للبحث: {2}). تعرف على النص في الصور للبحث فيها."
+  },
+  "vSearchRunOcr": {
+    "message": "التعرف على النص في الصور"
+  },
+  "vSearchOcrRunning": {
+    "message": "جارٍ التعرف على النص.."
+  },
+  "vExportPartialLine": {
+    "message": "تصدير جزئي: المستند فيه {1} صفحة، والملف سيشمل الصفحات من 1 إلى {2}."
+  },
+  "vExportPrepareHint": {
+    "message": "يجهّز الصفحات المتبقية في العارض أولاً ثم يحفظ ملفاً كاملاً. يمكنك إيقافه في أي وقت."
+  },
+  "vExportPrepareBtn": {
+    "message": "تجهيز كل الصفحات ({1})"
+  },
+  "vExportPartialBtn": {
+    "message": "تصدير جزئي ({1} صفحة)"
+  },
+  "vExportCancel": {
+    "message": "إلغاء"
+  },
+  "vExportImpossibleLine": {
+    "message": "لا يمكن التصدير الكامل لهذا المستند: {1}."
+  },
+  "vExportReasonPages": {
+    "message": "تجهيز الصفحات المتبقية البالغ عددها {1} يتجاوز الحد {2}"
+  },
+  "vExportReasonBytes": {
+    "message": "سيبلغ الملف الكامل نحو {1} - وهو أكثر مما تحتمله علامة التبويب موثوقاً"
+  },
+  "vExportReasonStalled": {
+    "message": "تعذّر عرض الصفحات المتبقية"
+  },
+  "vExportPreparing": {
+    "message": "تجهيز الصفحة {1} من {2}.."
+  },
+  "vExportStop": {
+    "message": "إلغاء"
+  },
+  "vExportStopped": {
+    "message": "توقف التجهيز - لم يُحفظ شيء"
+  },
+  "vStatusSaving": {
+    "message": "جارٍ حفظ HTML.."
+  },
+  "vSavedCompletePages": {
+    "message": "تم الحفظ - كامل، كل الصفحات ({1})"
+  },
+  "vSavedCompleteDoc": {
+    "message": "تم الحفظ - المستند كاملاً"
+  },
+  "vExportPartialLineComic": {
+    "message": "تصدير جزئي: الملف سيشمل {1} من أصل {2} صفحة."
+  },
+  "vResumeAt": {
+    "message": "متابعة القراءة من الصفحة {1}؟"
+  },
+  "vResumeContinue": {
+    "message": "متابعة القراءة"
+  },
+  "vResumeReset": {
+    "message": "البدء من جديد"
+  },
   "ariaNightMode": {
     "message": "الوضع الليلي",
     "description": "Accessible name of the night-mode quick toggle. Same words as the desktop reader."
@@ -754,106 +835,361 @@
     "message": "العرض الكامل",
     "description": "Column width option: no width cap. Same words as the desktop reader."
   },
-  "siteModeLabel": {"message": "وضع المواقع"},
-  "siteModeAll": {"message": "كل المواقع باستثناء المعطلة"},
-  "siteModeAllowlist": {"message": "المواقع المدرجة فقط"},
-  "siteModeHint": {"message": "إعادة التنسيق التلقائية معطلة افتراضيًا. فعّلها أعلاه ثم اختر المواقع. يبقى كلا القائمتين عند تغيير الوضع."},
-  "popupInAllowlist": {"message": "ضمن قائمة السماح"},
-  "popupNotInAllowlist": {"message": "خارج قائمة السماح"},
-  "popupInDisablelist": {"message": "ضمن قائمة التعطيل"},
-  "popupNotInDisablelist": {"message": "خارج قائمة التعطيل"},
-  "optAllowedSites": {"message": "المواقع المفعلة في وضع المواقع المدرجة فقط"},
-  "optAllowedSitesHint": {"message": "أدر هذه المواقع من مفتاح «على هذا الموقع» في النافذة المنبثقة."},
-  "optSettingsHeading": {"message": "ملف الإعدادات"},
-  "optSettingsHint": {"message": "يصدّر خيارات الإضافة ولغة الواجهة وقائمتي المواقع. لا يشمل مواضع القراءة أو محتوى المستندات أو نتائج التعرف الضوئي أو السجل. يبقى حجم النص والخط في ملف المتصفح هذا."},
-  "optSettingsExport": {"message": "تصدير الإعدادات"},
-  "optSettingsImport": {"message": "استيراد الإعدادات"},
-  "optSettingsReset": {"message": "إعادة ضبط الإعدادات"},
-  "optSettingsExported": {"message": "تم تنزيل ملف الإعدادات."},
-  "optSettingsImported": {"message": "تم الاستيراد. التغييرات: {1}"},
-  "optSettingsNone": {"message": "لا شيء"},
-  "optSettingsResetConfirm": {"message": "إعادة جميع إعدادات الإضافة إلى الافتراضي؟"},
-  "optSettingsResetDone": {"message": "تمت إعادة ضبط الإعدادات."},
-  "popupConvertNote": {"message": "متوقف افتراضيًا. أو انقر بزر الماوس الأيمن على رابط مستند واختر «{1}»."},
-  "popupGuide": {"message": "الدليل والمساعدة"},
-  "optIntro": {"message": "يعرض المستندات (PDF وEPUB وMOBI وAZW3 وFB2 وRTF وTXT وMarkdown وHTML) بصيغة HTML نظيفة ومعاد تدفقها، لكي تعمل ميزة «ترجمة الصفحة» المضمنة في المتصفح. يجري كل شيء محليًا؛ الشيء الوحيد الذي يتصل بالإنترنت هو مترجم المتصفح نفسه - وفقط عندما تطلب منه ذلك."},
-  "optReflowAuto": {"message": "إعادة تدفق المستندات تلقائيًا"},
-  "optReflowAutoHint": {"message": "يعترض تلقائيًا روابط PDF وEPUB وMOBI وAZW3 وFB2 وRTF. عند إيقافه، تُفتح أو تُنزَّل بالطريقة المعتادة للمتصفح - أي نعود إلى نقطة البداية. (تُفتح الصيغ الأخرى دائمًا عبر منتقي الملفات.)"},
-  "optSourceLangHint": {"message": "يضبط {1} لكي يعرض المتصفح الترجمة الصحيحة. يعمل الكشف التلقائي مع معظم المستندات (تستخدم ملفات EPUB أيضًا لغتها المعلنة) - ويصيب في أغلب الأحيان."},
-  "optOcrHint": {"message": "يتعرف على النص داخل الصور - في مستنداتك ومن خلال عنصر القائمة السياقية «تعرف على هذه الصورة وترجمها» - ثم يترجمه بميزة «ترجمة الصفحة» في المتصفح. تعمل الإنجليزية دون اتصال؛ وتُنزَّل اللغات الأخرى عند الحاجة وتُحفظ محليًا."},
-  "optNoSites": {"message": "لا يوجد"},
-  "optDisabledSitesHint": {"message": "أدر هذه المواقع من مفتاح «في هذا الموقع» في النافذة المنبثقة."},
-  "pagesLabel": {"message": "الصفحات"},
-  "pageOcr": {"message": "التعرف على نص الصور"},
-  "purposeOcr": {"message": "التعرف على النص داخل الصور ليصل إليه الترجمة أيضًا."},
-  "pageInterface": {"message": "الواجهة"},
-  "purposeInterface": {"message": "حجم عناصر التحكم والنص وطريقة استخدامها."},
-  "purposeAbout": {"message": "البرنامج وإصداره والمساعدة ومكان الحصول على الدعم."},
-  "optUiSize": {"message": "حجم الواجهة"},
-  "optTextSize": {"message": "حجم النص"},
-  "optInputProfile": {"message": "التحكم"},
-  "optSizeCompact": {"message": "مضغوط"},
-  "optSizeOrdinary": {"message": "عادي"},
-  "optSizeLarge": {"message": "كبير"},
-  "optSizeXlarge": {"message": "كبير جدًا"},
-  "optSizeHuge": {"message": "ضخم"},
-  "optInputAuto": {"message": "تلقائي"},
-  "optInputPointer": {"message": "الفأرة ولوحة المفاتيح"},
-  "optInputTouch": {"message": "اللمس"},
-  "hintUiSize": {"message": "يغيّر حجم الأزرار والخيارات والعناوين والقائمة معًا: النص والأيقونات والمسافات ومناطق النقر."},
-  "hintTextSize": {"message": "يكبّر النص أولًا ومعه التخطيط؛ وتكبر الأيقونات باعتدال فقط. ويُضاف إلى حجم الواجهة."},
-  "hintInputProfile": {"message": "اللمس يكبّر كل منطقة نقر. الوضع التلقائي يختار مرة واحدة عند فتح النافذة ولا يتغير أثناء العمل. على جهاز يدعم الاثنين اختر هنا."},
-  "helpOptLabel": {"message": "مساعدة: {1}"},
-  "aboutVersion": {"message": "الإصدار"},
-  "aboutAuthor": {"message": "المؤلف"},
-  "aboutLicence": {"message": "الترخيص"},
-  "grpSupport": {"message": "الدعم والتشخيص"},
-  "grpResources": {"message": "الموارد"},
-  "grpRelated": {"message": "منتجات ذات صلة"},
-  "aboutLicenceLink": {"message": "نص الترخيص"},
-  "aboutPrivacy": {"message": "الخصوصية"},
-  "aboutRepo": {"message": "الشيفرة المصدرية"},
-  "aboutReleases": {"message": "صفحة التنزيل"},
-  "resOcrEngine": {"message": "يتعرف على النص في الصور"},
-  "resMobi": {"message": "يفتح كتب MOBI وAZW3"},
-  "relPortal": {"message": "جميع مشاريع المؤلف نفسه"},
-  "relOpen": {"message": "فتح"},
-  "dlgConfirmTitle": {"message": "يرجى التأكيد"},
-  "dlgCancel": {"message": "إلغاء"},
-  "dlgClose": {"message": "إغلاق"},
-  "pageGeneral": {"message": "عام"},
-  "purposeGeneral": {"message": "اللغة والمظهر ومتى تُطبَّق إعادة التدفق على المستندات."},
-  "pageSites": {"message": "المواقع"},
-  "purposeSites": {"message": "المواقع التي تُطبَّق عليها إعادة التدفق التلقائية، وهل يجوز للمستندات تحميل الصور الخارجية."},
-  "pageData": {"message": "البيانات"},
-  "purposeData": {"message": "احفظ جميع إعدادات الإضافة أو استعدها أو أعد ضبطها في ملف واحد."},
-  "optChromeTheme": {"message": "مظهر الواجهة"},
-  "optThemeSystem": {"message": "النظام"},
-  "optChromeThemeHint": {"message": "ألوان هذه الصفحة والنافذة المنبثقة في شريط الأدوات. يتبع «النظام» إعداد المتصفح الفاتح أو الداكن فور تغيّره."},
-  "helpOptReflow": {"message": "يفتح المستندات المدعومة في العارض تلقائيًا.\n\nمفعّل: تُفتح روابط PDF وEPUB وMOBI وAZW3 وFB2 وRTF كصفحات معاد تدفقها، على المواقع المحددة في «المواقع». معطّل: يتعامل المتصفح معها كالمعتاد؛ ويظل عنصر التحويل في قائمة النقر الأيمن والنافذة المنبثقة في شريط الأدوات يحوّلان مستندًا واحدًا عند طلبك."},
-  "helpOptRemote": {"message": "يسمح للمستندات بتحميل الصور من الإنترنت.\n\nمعطّل: تُحظر الصور التي يشير إليها المستند على الإنترنت، فلا يعرف أحد أنك فتحته؛ ويعرض العارض تحميلها لمستند واحد. مفعّل: تُحمَّل لكل مستند، وترى خوادمها عنوانك ووقت الطلب."},
-  "aboutNotices": {"message": "إشعارات الجهات الخارجية"},
-  "optUpdatesNote": {"message": "تصل التحديثات عبر متجر إضافات المتصفح؛ ولا تتحقق الإضافة منها بنفسها أبدًا:"},
-  "optResIntro": {"message": "ما تحمله الإضافة في داخلها وما لا تجلبه إلا عند طلبك. لا يُثبَّت شيء آخر ولا يُتَّصل بأي جهة أخرى."},
-  "resPdfjs": {"message": "يفتح ملفات PDF"},
-  "resOcrData": {"message": "بيانات التعرّف لكل لغة: الإنجليزية مدمجة وتُنزَّل بقية اللغات عند طلبك"},
-  "resMarkdown": {"message": "يقرأ ملفات Markdown"},
-  "resZip": {"message": "يفك ضغط EPUB والقصص المصوّرة وغيرها من الملفات المبنية على ZIP"},
-  "resJxl": {"message": "يعرض صور JPEG XL"},
-  "resGlyphs": {"message": "أيقونات الواجهة"},
-  "relDesktop": {"message": "تطبيق هذا المنتج لنظام Windows: يحوّل المستندات نفسها إلى HTML، مع ترجمة عبر Google أو Ollama محلي"},
-  "relFiledo": {"message": "ملفات سرية مشفّرة - يستطيع تطبيق هذا المنتج لنظام Windows قراءتها"},
-  "optSettingsImportConfirm": {"message": "هل تريد استبدال إعداداتك الحالية بالإعدادات الموجودة في {1}؟ سيتغيّر: {2}."},
-  "popupSiteNoSite": {"message": "هذا التبويب ليس موقعًا إلكترونيًا، فلا يوجد موقع لتبديله."},
-  "popupSiteNeedsReflow": {"message": "فعّل «{1}» أعلاه أولًا؛ بعدها يضبط هذا المفتاح الإعداد لهذا الموقع."},
-  "reportPrivacy": {"message": "يحتوي الملف على إعدادات التطبيق وملخص آخر تحويل. راجعه قبل المشاركة."},
-  "reportPreview": {"message": "معاينة التقرير"},
-  "reportDownload": {"message": "تنزيل ZIP"},
-  "reportShare": {"message": "مشاركة الملف"},
-  "reportBuildFailed": {"message": "تعذّر إعداد التقرير. حاول مجددًا."},
-  "reportShareFailed": {"message": "المشاركة غير متاحة. نزّل الملف وأرفقه برسالتك."},
-  "optDiagSaved": {"message": "نُزّل التقرير. أرفق ملف ZIP برسالتك."},
-  "btnSaveDiag": {"message": "مراجعة التشخيص"},
-  "reportFileFacts": {"message": "{1} ({2} بايت)"},
-  "reportCancel": {"message": "إلغاء"}
+  "siteModeLabel": {
+    "message": "وضع المواقع"
+  },
+  "siteModeAll": {
+    "message": "كل المواقع باستثناء المعطلة"
+  },
+  "siteModeAllowlist": {
+    "message": "المواقع المدرجة فقط"
+  },
+  "siteModeHint": {
+    "message": "إعادة التنسيق التلقائية معطلة افتراضيًا. فعّلها أعلاه ثم اختر المواقع. يبقى كلا القائمتين عند تغيير الوضع."
+  },
+  "popupInAllowlist": {
+    "message": "ضمن قائمة السماح"
+  },
+  "popupNotInAllowlist": {
+    "message": "خارج قائمة السماح"
+  },
+  "popupInDisablelist": {
+    "message": "ضمن قائمة التعطيل"
+  },
+  "popupNotInDisablelist": {
+    "message": "خارج قائمة التعطيل"
+  },
+  "optAllowedSites": {
+    "message": "المواقع المفعلة في وضع المواقع المدرجة فقط"
+  },
+  "optAllowedSitesHint": {
+    "message": "أدر هذه المواقع من مفتاح «على هذا الموقع» في النافذة المنبثقة."
+  },
+  "optSettingsHeading": {
+    "message": "ملف الإعدادات"
+  },
+  "optSettingsHint": {
+    "message": "يصدّر خيارات الإضافة ولغة الواجهة وقائمتي المواقع. لا يشمل مواضع القراءة أو محتوى المستندات أو نتائج التعرف الضوئي أو السجل. يبقى حجم النص والخط في ملف المتصفح هذا."
+  },
+  "optSettingsExport": {
+    "message": "تصدير الإعدادات"
+  },
+  "optSettingsImport": {
+    "message": "استيراد الإعدادات"
+  },
+  "optSettingsReset": {
+    "message": "إعادة ضبط الإعدادات"
+  },
+  "optSettingsExported": {
+    "message": "تم تنزيل ملف الإعدادات."
+  },
+  "optSettingsImported": {
+    "message": "تم الاستيراد. التغييرات: {1}"
+  },
+  "optSettingsNone": {
+    "message": "لا شيء"
+  },
+  "optSettingsResetConfirm": {
+    "message": "إعادة جميع إعدادات الإضافة إلى الافتراضي؟"
+  },
+  "optSettingsResetDone": {
+    "message": "تمت إعادة ضبط الإعدادات."
+  },
+  "popupConvertNote": {
+    "message": "متوقف افتراضيًا. أو انقر بزر الماوس الأيمن على رابط مستند واختر «{1}»."
+  },
+  "popupGuide": {
+    "message": "الدليل والمساعدة"
+  },
+  "optIntro": {
+    "message": "يعرض المستندات (PDF وEPUB وMOBI وAZW3 وFB2 وRTF وTXT وMarkdown وHTML) بصيغة HTML نظيفة ومعاد تدفقها، لكي تعمل ميزة «ترجمة الصفحة» المضمنة في المتصفح. يجري كل شيء محليًا؛ الشيء الوحيد الذي يتصل بالإنترنت هو مترجم المتصفح نفسه - وفقط عندما تطلب منه ذلك."
+  },
+  "optReflowAuto": {
+    "message": "إعادة تدفق المستندات تلقائيًا"
+  },
+  "optReflowAutoHint": {
+    "message": "يعترض تلقائيًا روابط PDF وEPUB وMOBI وAZW3 وFB2 وRTF. عند إيقافه، تُفتح أو تُنزَّل بالطريقة المعتادة للمتصفح - أي نعود إلى نقطة البداية. (تُفتح الصيغ الأخرى دائمًا عبر منتقي الملفات.)"
+  },
+  "optSourceLangHint": {
+    "message": "يضبط {1} لكي يعرض المتصفح الترجمة الصحيحة. يعمل الكشف التلقائي مع معظم المستندات (تستخدم ملفات EPUB أيضًا لغتها المعلنة) - ويصيب في أغلب الأحيان."
+  },
+  "optOcrHint": {
+    "message": "يتعرف على النص داخل الصور - في مستنداتك ومن خلال عنصر القائمة السياقية «تعرف على هذه الصورة وترجمها» - ثم يترجمه بميزة «ترجمة الصفحة» في المتصفح. تعمل الإنجليزية دون اتصال؛ وتُنزَّل اللغات الأخرى عند الحاجة وتُحفظ محليًا."
+  },
+  "optNoSites": {
+    "message": "لا يوجد"
+  },
+  "optDisabledSitesHint": {
+    "message": "أدر هذه المواقع من مفتاح «في هذا الموقع» في النافذة المنبثقة."
+  },
+  "pagesLabel": {
+    "message": "الصفحات"
+  },
+  "pageOcr": {
+    "message": "التعرف على نص الصور"
+  },
+  "purposeOcr": {
+    "message": "التعرف على النص داخل الصور ليصل إليه الترجمة أيضًا."
+  },
+  "pageInterface": {
+    "message": "الواجهة"
+  },
+  "purposeInterface": {
+    "message": "حجم عناصر التحكم والنص وطريقة استخدامها."
+  },
+  "purposeAbout": {
+    "message": "البرنامج وإصداره والمساعدة ومكان الحصول على الدعم."
+  },
+  "optUiSize": {
+    "message": "حجم الواجهة"
+  },
+  "optTextSize": {
+    "message": "حجم النص"
+  },
+  "optInputProfile": {
+    "message": "التحكم"
+  },
+  "optSizeCompact": {
+    "message": "مضغوط"
+  },
+  "optSizeOrdinary": {
+    "message": "عادي"
+  },
+  "optSizeLarge": {
+    "message": "كبير"
+  },
+  "optSizeXlarge": {
+    "message": "كبير جدًا"
+  },
+  "optSizeHuge": {
+    "message": "ضخم"
+  },
+  "optInputAuto": {
+    "message": "تلقائي"
+  },
+  "optInputPointer": {
+    "message": "الفأرة ولوحة المفاتيح"
+  },
+  "optInputTouch": {
+    "message": "اللمس"
+  },
+  "hintUiSize": {
+    "message": "يغيّر حجم الأزرار والخيارات والعناوين والقائمة معًا: النص والأيقونات والمسافات ومناطق النقر."
+  },
+  "hintTextSize": {
+    "message": "يكبّر النص أولًا ومعه التخطيط؛ وتكبر الأيقونات باعتدال فقط. ويُضاف إلى حجم الواجهة."
+  },
+  "hintInputProfile": {
+    "message": "اللمس يكبّر كل منطقة نقر. الوضع التلقائي يختار مرة واحدة عند فتح النافذة ولا يتغير أثناء العمل. على جهاز يدعم الاثنين اختر هنا."
+  },
+  "helpOptLabel": {
+    "message": "مساعدة: {1}"
+  },
+  "aboutVersion": {
+    "message": "الإصدار"
+  },
+  "aboutAuthor": {
+    "message": "المؤلف"
+  },
+  "aboutLicence": {
+    "message": "الترخيص"
+  },
+  "grpSupport": {
+    "message": "الدعم والتشخيص"
+  },
+  "grpResources": {
+    "message": "الموارد"
+  },
+  "grpRelated": {
+    "message": "منتجات ذات صلة"
+  },
+  "aboutLicenceLink": {
+    "message": "نص الترخيص"
+  },
+  "aboutPrivacy": {
+    "message": "الخصوصية"
+  },
+  "aboutRepo": {
+    "message": "الشيفرة المصدرية"
+  },
+  "aboutReleases": {
+    "message": "صفحة التنزيل"
+  },
+  "resOcrEngine": {
+    "message": "يتعرف على النص في الصور"
+  },
+  "resMobi": {
+    "message": "يفتح كتب MOBI وAZW3"
+  },
+  "relPortal": {
+    "message": "جميع مشاريع المؤلف نفسه"
+  },
+  "relOpen": {
+    "message": "فتح"
+  },
+  "dlgConfirmTitle": {
+    "message": "يرجى التأكيد"
+  },
+  "dlgCancel": {
+    "message": "إلغاء"
+  },
+  "dlgClose": {
+    "message": "إغلاق"
+  },
+  "pageGeneral": {
+    "message": "عام"
+  },
+  "purposeGeneral": {
+    "message": "اللغة والمظهر ومتى تُطبَّق إعادة التدفق على المستندات."
+  },
+  "pageSites": {
+    "message": "المواقع"
+  },
+  "purposeSites": {
+    "message": "المواقع التي تُطبَّق عليها إعادة التدفق التلقائية، وهل يجوز للمستندات تحميل الصور الخارجية."
+  },
+  "pageData": {
+    "message": "البيانات"
+  },
+  "purposeData": {
+    "message": "احفظ جميع إعدادات الإضافة أو استعدها أو أعد ضبطها في ملف واحد."
+  },
+  "optChromeTheme": {
+    "message": "مظهر الواجهة"
+  },
+  "optThemeSystem": {
+    "message": "النظام"
+  },
+  "optChromeThemeHint": {
+    "message": "ألوان هذه الصفحة والنافذة المنبثقة في شريط الأدوات. يتبع «النظام» إعداد المتصفح الفاتح أو الداكن فور تغيّره."
+  },
+  "helpOptReflow": {
+    "message": "يفتح المستندات المدعومة في العارض تلقائيًا.\n\nمفعّل: تُفتح روابط PDF وEPUB وMOBI وAZW3 وFB2 وRTF كصفحات معاد تدفقها، على المواقع المحددة في «المواقع». معطّل: يتعامل المتصفح معها كالمعتاد؛ ويظل عنصر التحويل في قائمة النقر الأيمن والنافذة المنبثقة في شريط الأدوات يحوّلان مستندًا واحدًا عند طلبك."
+  },
+  "helpOptRemote": {
+    "message": "يسمح للمستندات بتحميل الصور من الإنترنت.\n\nمعطّل: تُحظر الصور التي يشير إليها المستند على الإنترنت، فلا يعرف أحد أنك فتحته؛ ويعرض العارض تحميلها لمستند واحد. مفعّل: تُحمَّل لكل مستند، وترى خوادمها عنوانك ووقت الطلب."
+  },
+  "aboutNotices": {
+    "message": "إشعارات الجهات الخارجية"
+  },
+  "optUpdatesNote": {
+    "message": "تصل التحديثات عبر متجر إضافات المتصفح؛ ولا تتحقق الإضافة منها بنفسها أبدًا:"
+  },
+  "optResIntro": {
+    "message": "ما تحمله الإضافة في داخلها وما لا تجلبه إلا عند طلبك. لا يُثبَّت شيء آخر ولا يُتَّصل بأي جهة أخرى."
+  },
+  "resPdfjs": {
+    "message": "يفتح ملفات PDF"
+  },
+  "resOcrData": {
+    "message": "بيانات التعرّف لكل لغة: الإنجليزية مدمجة وتُنزَّل بقية اللغات عند طلبك"
+  },
+  "resMarkdown": {
+    "message": "يقرأ ملفات Markdown"
+  },
+  "resZip": {
+    "message": "يفك ضغط EPUB والقصص المصوّرة وغيرها من الملفات المبنية على ZIP"
+  },
+  "resJxl": {
+    "message": "يعرض صور JPEG XL"
+  },
+  "resGlyphs": {
+    "message": "أيقونات الواجهة"
+  },
+  "relDesktop": {
+    "message": "تطبيق هذا المنتج لنظام Windows: يحوّل المستندات نفسها إلى HTML، مع ترجمة عبر Google أو Ollama محلي"
+  },
+  "relFiledo": {
+    "message": "ملفات سرية مشفّرة - يستطيع تطبيق هذا المنتج لنظام Windows قراءتها"
+  },
+  "optSettingsImportConfirm": {
+    "message": "هل تريد استبدال إعداداتك الحالية بالإعدادات الموجودة في {1}؟ سيتغيّر: {2}."
+  },
+  "popupSiteNoSite": {
+    "message": "هذا التبويب ليس موقعًا إلكترونيًا، فلا يوجد موقع لتبديله."
+  },
+  "popupSiteNeedsReflow": {
+    "message": "فعّل «{1}» أعلاه أولًا؛ بعدها يضبط هذا المفتاح الإعداد لهذا الموقع."
+  },
+  "reportPrivacy": {
+    "message": "يحتوي الملف على إعدادات التطبيق وملخص آخر تحويل. راجعه قبل المشاركة."
+  },
+  "reportPreview": {
+    "message": "معاينة التقرير"
+  },
+  "reportDownload": {
+    "message": "تنزيل ZIP"
+  },
+  "reportShare": {
+    "message": "مشاركة الملف"
+  },
+  "reportBuildFailed": {
+    "message": "تعذّر إعداد التقرير. حاول مجددًا."
+  },
+  "reportShareFailed": {
+    "message": "المشاركة غير متاحة. نزّل الملف وأرفقه برسالتك."
+  },
+  "optDiagSaved": {
+    "message": "نُزّل التقرير. أرفق ملف ZIP برسالتك."
+  },
+  "btnSaveDiag": {
+    "message": "مراجعة التشخيص"
+  },
+  "reportFileFacts": {
+    "message": "{1} ({2} بايت)"
+  },
+  "reportCancel": {
+    "message": "إلغاء"
+  },
+  "vBookmarks": {
+    "message": "الإشارات المرجعية"
+  },
+  "vBookmarkAdd": {
+    "message": "إضافة إشارة مرجعية"
+  },
+  "vBookmarkLabel": {
+    "message": "اسم الإشارة المرجعية"
+  },
+  "vBookmarksEmpty": {
+    "message": "لا توجد إشارات مرجعية في هذا الكتاب بعد"
+  },
+  "vBookmarkPage": {
+    "message": "الصفحة {1}"
+  },
+  "vBookmarkRename": {
+    "message": "إعادة التسمية"
+  },
+  "vBookmarkSave": {
+    "message": "حفظ"
+  },
+  "vBookmarkCancel": {
+    "message": "إلغاء"
+  },
+  "vBookmarkRemove": {
+    "message": "إزالة"
+  },
+  "vBookmarkSaved": {
+    "message": "تم حفظ الإشارة المرجعية"
+  },
+  "vBookmarkRenamed": {
+    "message": "تمت إعادة تسمية الإشارة المرجعية"
+  },
+  "vBookmarkRemoved": {
+    "message": "تمت إزالة الإشارة المرجعية"
+  },
+  "vBookmarkStorageError": {
+    "message": "تعذر حفظ الإشارة المرجعية. مساحة تخزين المتصفح ممتلئة أو غير متاحة."
+  },
+  "vBookmarkMoved": {
+    "message": "تغير موضع هذه الإشارة المرجعية بعد إعادة التحويل (محفوظة في الصفحة {1})."
+  },
+  "vBookmarkGoNearest": {
+    "message": "الانتقال إلى الصفحة {1}"
+  },
+  "vHideToolbar": {
+    "message": "إخفاء شريط الأدوات"
+  },
+  "vShowToolbar": {
+    "message": "إظهار شريط الأدوات"
+  }
 }

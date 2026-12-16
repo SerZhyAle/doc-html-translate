@@ -380,6 +380,48 @@
       }
     },
     {
+      "id": "family-type-knc",
+      "concept": "Footer family-map Type label for KnC: Kryvavitsa and the Monster (SITE-FAMILY-MAP 1.22).",
+      "glossary": false,
+      "scope": "footer",
+      "forms": {
+        "en": { "use": "Turn-based survival puzzle" },
+        "ru": { "use": "Пошаговая головоломка на выживание" },
+        "uk": { "use": "Покрокова головоломка на виживання" },
+        "de": { "use": "Rundenbasiertes Überlebensrätsel" },
+        "it": { "use": "Rompicapo di sopravvivenza a turni" },
+        "es": { "use": "Rompecabezas de supervivencia por turnos" },
+        "fr": { "use": "Casse-tête de survie au tour par tour" },
+        "pt": { "use": "Quebra-cabeças de sobrevivência por turnos" },
+        "ar": { "use": "لغز بقاء بنظام الأدوار" },
+        "hi": { "use": "टर्न-आधारित सर्वाइवल पहेली" },
+        "bn": { "use": "টার্ন-ভিত্তিক সারভাইভাল ধাঁধা" },
+        "ur": { "use": "باری پر مبنی بقا کی پہیلی" },
+        "zh": { "use": "回合制生存解谜游戏" }
+      }
+    },
+    {
+      "id": "family-type-sza-windows-suite",
+      "concept": "Footer family-map Type label for SZA Windows Suite (SITE-FAMILY-MAP 1.23).",
+      "glossary": false,
+      "scope": "footer",
+      "forms": {
+        "en": { "use": "Windows application catalog and installer" },
+        "ru": { "use": "Каталог и установщик приложений для Windows" },
+        "uk": { "use": "Каталог і встановлювач застосунків для Windows" },
+        "de": { "use": "Anwendungskatalog und Installer für Windows" },
+        "it": { "use": "Catalogo e programma di installazione per Windows" },
+        "es": { "use": "Catálogo e instalador de aplicaciones para Windows" },
+        "fr": { "use": "Catalogue et installateur d'applications pour Windows" },
+        "pt": { "use": "Catálogo e instalador de aplicações para Windows" },
+        "ar": { "use": "دليل ومثبّت تطبيقات لنظام Windows" },
+        "hi": { "use": "Windows एप्लिकेशन कैटलॉग और इंस्टॉलर" },
+        "bn": { "use": "Windows অ্যাপ্লিকেশন ক্যাটালগ ও ইনস্টলার" },
+        "ur": { "use": "Windows ایپلیکیشن کیٹلاگ اور انسٹالر" },
+        "zh": { "use": "Windows 应用目录与安装程序" }
+      }
+    },
+    {
       "id": "family-type-sza-portfolio",
       "concept": "Footer family-map Type label for SZA portfolio link (SITE-FAMILY-MAP 1.12).",
       "glossary": false,

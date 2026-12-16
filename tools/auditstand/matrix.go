@@ -109,7 +109,7 @@ type naRow struct {
 	reason string
 }
 
-// naRegister holds N1-N6 verbatim.
+// naRegister holds N1-N7 verbatim.
 var naRegister = []naRow{
 	{"N1", "S02/S03x3", "the CLI conversion path has no hooks/clipboard/broadcast mechanism (statically verified, register 2026-09-24 areas G/P); the cell scores the sub-probes that do apply: disk, network, locks"},
 	{"N2", "S08x2", "the audit never spends money; the fake-key and cost-guard refusal paths are the measurable surface; the paid success path is n/a for the whole campaign"},
@@ -117,6 +117,7 @@ var naRegister = []naRow{
 	{"N4", "S14x5", "a storm deliberately loads the UI past readability; scoring understandability under a storm would find the storm, not the product"},
 	{"N5", "S15x5", "big inputs drive no interface decision; the refusal message readability is scored under property 2 of the same scene and property 5 of S16"},
 	{"N6", "S17x5", "an unattended idle has no user present; the update-check understanding cells are covered by S11/S18 property 5 probes"},
+	{"N7", "S13x1..4", "dropped per owner decision 8 (2026-10-30): loopback RDP is unsupported on Windows 11 single-session Hyper-V VM STAGING (fDenyTSConnections=1, mstsc forbids 127.0.0.1 loopback, RDP logon requires the owner password which agents never handle); session disconnect/reconnect is exercised in S12"},
 }
 
 // matrixCell is one scene x property cell with its budget references, as strategic section 5.2
@@ -151,7 +152,7 @@ func buildMatrix() []matrixCell {
 		{"S10", [5]string{"H4", "H8", "H10", "H13", "H14"}},
 		{"S11", [5]string{"H3", "H8", "H9,H10,H11,H12", "H13", "H14"}},
 		{"S12", [5]string{"H1,H2,H3", "H8", "H9,H10", "H13", "H14"}},
-		{"S13", [5]string{"H1,H2,H3", "H8", "H9,H12", "H13", naRegister[2].id}},
+		{"S13", [5]string{naRegister[6].id, naRegister[6].id, naRegister[6].id, naRegister[6].id, naRegister[2].id}},
 		{"S14", [5]string{"H1,H2,H3", "H8", "H9,H10,H11,H12", "H13", naRegister[3].id}},
 		{"S15", [5]string{"H1,H2,H3", "H8", "H9,H10", "H13", naRegister[4].id}},
 		{"S16", [5]string{"H1,H2,H3", "H8", "H9,H10", "H13", "H14"}},

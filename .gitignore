@@ -2,7 +2,7 @@
 # scripts/build.ps1 (Install-EngTessdata provisions the pinned, digest-verified copy).
 # D2HTML-0191: the tracked build/tessdata/eng.traineddata was untracked - the build recreates it.
 /build/
-# Historical winget-pkgs manifest copies live in microsoft/winget-pkgs; the live source is winget/.
+# Historical winget-pkgs manifest copies live in microsoft/winget-pkgs; the live source is publishing/winget/.
 # D2HTML-0191: the three copied versions under manifests/ were removed - nothing in the tree reads them.
 /manifests/
 temp/
@@ -10,7 +10,7 @@ temp/
 *.test
 coverage.out
 *.exe
-# Local-only agent instructions, config, memory, workflows and portfolio glue (REPO-LAYOUT 0.12 rule 8, RELEASE-LEDGER 0.3 rule 1).
+# Local-only agent instructions, config, memory, workflows and portfolio glue (REPO-LAYOUT 0.13 rule 8, RELEASE-LEDGER 0.5 rule 1).
 /CLAUDE.md
 /AGENTS.md
 /GEMINI.md
@@ -18,6 +18,9 @@ coverage.out
 /.agents/
 /.codex/
 /.gemini/
+/.vscode/
+/extension/store/
+/publishing/store/
 /memory/
 /.sza-canon.json
 /.sza-profile.json
@@ -34,6 +37,7 @@ coverage.out
 /.secrets/
 /test_media/
 /tools/harness.ps1
+/scripts/harness.ps1
 /DOCUMENT_REGISTRY.jsonl
 spec-catalog.jsonl
 spec-catalog-archive.jsonl
@@ -86,5 +90,5 @@ extension/*.traineddata
 *secret*
 # ..except the in-app help of the FileDO password dialog: a published page, not a secret (CONTEXT-HELP rules 12, 15).
 !cmd/doc-html-ui/help/*/secret-file-password*
-!help/*/secret-file-password*
+!site/help/*/secret-file-password*
 !tools/helpgen/copy/secret-file-password.json

@@ -51,7 +51,7 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		// Run 1: the cold conversion. First output bar of H5 measured on the pipeline's own
 		// first line.
 		r1, err := env.execApp(ctx, rec.Binaries["app"].Path,
-			[]string{src, "-noopen", "-folder", out1},
+			[]string{src, "-noopen", "-ui-lang", "en", "-folder", out1},
 			execOptions{ProfileDir: profile, Dir: canaryDir}, rec.Canary)
 		if err != nil {
 			return rec, err
@@ -72,7 +72,7 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		// Run 2: reopen through the completion record. The log line names the reuse; the wall
 		// time is the number H5's reuse form compares against the ping round trip.
 		r2, err := env.execApp(ctx, rec.Binaries["app"].Path,
-			[]string{src, "-noopen", "-folder", out1},
+			[]string{src, "-noopen", "-ui-lang", "en", "-folder", out1},
 			execOptions{ProfileDir: profile, Dir: canaryDir}, rec.Canary)
 		if err != nil {
 			return rec, err
@@ -89,7 +89,7 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 
 		// Run 3: -force rebuilds, and says so.
 		r3, err := env.execApp(ctx, rec.Binaries["app"].Path,
-			[]string{src, "-noopen", "-force", "-folder", out1},
+			[]string{src, "-noopen", "-ui-lang", "en", "-force", "-folder", out1},
 			execOptions{ProfileDir: profile, Dir: canaryDir}, rec.Canary)
 		if err != nil {
 			return rec, err
@@ -115,9 +115,12 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		citizenCtx, cancel := context.WithCancel(ctx)
 		done := make(chan struct{})
 		var wg sync.WaitGroup
-		for _, name := range []string{"P6.fsync-writer", "P6.http-fetch", "P6.message-latency"} {
+		for _, name := range cliCitizenProbes {
 			p, ok := probeByName(name)
 			if !ok {
+				continue
+			}
+			if avail, _ := p.available(); !avail {
 				continue
 			}
 			wg.Add(1)
@@ -133,7 +136,7 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		}
 		// One conversion runs while the citizens measure.
 		r4, err := env.execApp(ctx, rec.Binaries["app"].Path,
-			[]string{src, "-noopen", "-force", "-folder", filepath.Join(runDir, fmt.Sprintf("out-c%d-citizen", cycle))},
+			[]string{src, "-noopen", "-ui-lang", "en", "-force", "-folder", filepath.Join(runDir, fmt.Sprintf("out-c%d-citizen", cycle))},
 			execOptions{ProfileDir: profile, Dir: canaryDir}, rec.Canary)
 		cancel()
 		go func() { wg.Wait(); close(done) }()
@@ -158,17 +161,14 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 			Budgets:  []budgetVerdict{h5},
 			Evidence: fmt.Sprintf("runs 1-4 of cycle %d; marker present: %v", cycle, markerOK),
 		})
-		// Property 3: disk/network/message citizen latencies against control.
+		// Property 3: foreign clipboard/focus (H9) and disk/network/message (H10) citizen
+		// latencies against control.
 		if len(citizenMs) > 0 {
-			cell := cellResult{Scene: "S03", Property: propNoSystemBlocking, State: "open", Evidence: "citizen probes overlap a forced rebuild"}
-			for _, name := range []string{"P6.fsync-writer", "P6.http-fetch", "P6.message-latency"} {
-				m := summarize(name, citizenMs[name])
-				rec.Measurements = append(rec.Measurements, m)
-				b := findBudget("H10")
-				verdict := budgetCheck(b, fmt.Sprintf("p95 %.2f ms", m.P95Ms), m.P95Ms, ctrl, name)
-				cell.Budgets = append(cell.Budgets, verdict)
-			}
-			rec.Cells = append(rec.Cells, cell)
+			rec.Cells = append(rec.Cells, cellResult{
+				Scene: "S03", Property: propNoSystemBlocking, State: "open",
+				Budgets:  citizenBudgets(rec, citizenMs, ctrl),
+				Evidence: "citizen probes overlap a forced rebuild",
+			})
 		}
 
 		// Temp residue (the leak cell's consistency half): the redirected temp must be empty.
@@ -191,6 +191,7 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		hits, where := countCanary(scan, rec.Canary)
 		appendNote(rec, "cycle %d: temp residue %d file(s) under redirected temp; canary hits %d %v",
 			cycle, len(residue), hits, where)
+		appendS03OutcomeCells(rec, cycle, residue, hits, where, reused, forced)
 	}
 
 	dir := env.runDir(rec.RunID)
@@ -198,6 +199,65 @@ func runSceneS03(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		return rec, err
 	}
 	return rec, nil
+}
+
+// appendS03OutcomeCells writes the cycle's property 2, 4 and 5 cells from what the cycle already
+// measured: the outcome checks and the canary scan (H8), the redirected temp residue (H13), and
+// whether the reuse and the forced rebuild were each announced by their own line (H14 - the CLI
+// reuse path's "announced"; the lines are diagnostic log lines and carry no locale).
+func appendS03OutcomeCells(rec *record, cycle int, residue []string, canaryHits int, canaryWhere []string, reused, forced bool) {
+	var cycleChecks []outcomeCheck
+	for _, oc := range rec.OutcomeChecks {
+		if strings.HasPrefix(oc.Injection, "S03-") {
+			cycleChecks = append(cycleChecks, oc)
+		}
+	}
+	if n := len(cycleChecks); n > 3 {
+		cycleChecks = cycleChecks[n-3:]
+	}
+	named := len(cycleChecks) == 3
+	for _, oc := range cycleChecks {
+		named = named && oc.NamedOutcome && oc.BoundaryLogFound && oc.StateConsistent
+	}
+	rec.Cells = append(rec.Cells,
+		cellResult{
+			Scene: "S03", Property: propWrappedErrors, State: "open",
+			Budgets: []budgetVerdict{{
+				ID: "H8", Verdict: passFail(named && canaryHits == 0),
+				Observed: fmt.Sprintf("%d/3 outcomes named with their line and consistent state; canary hits %d %v", countNamed(cycleChecks), canaryHits, canaryWhere),
+				Limit:    findBudget("H8").limit,
+			}},
+			Evidence: fmt.Sprintf("cycle %d first conversion, reopen, forced rebuild", cycle),
+		},
+		cellResult{
+			Scene: "S03", Property: propLeaks, State: "open",
+			Budgets: []budgetVerdict{{
+				ID: "H13", Verdict: passFail(len(residue) == 0),
+				Observed: fmt.Sprintf("temp residue %d file(s) under the redirected temp after four runs", len(residue)),
+				Limit:    findBudget("H13").limit,
+			}},
+			Evidence: fmt.Sprintf("cycle %d redirected temp walk", cycle),
+		},
+		cellResult{
+			Scene: "S03", Property: propUnderstand, State: "open",
+			Budgets: []budgetVerdict{{
+				ID: "H14", Verdict: passFail(reused && forced),
+				Observed: fmt.Sprintf("reuse announced: %v; forced rebuild announced: %v (distinct lines)", reused, forced),
+				Limit:    findBudget("H14").limit,
+			}},
+			Evidence: fmt.Sprintf("cycle %d reopen and -force run lines", cycle),
+		},
+	)
+}
+
+func countNamed(ocs []outcomeCheck) int {
+	n := 0
+	for _, oc := range ocs {
+		if oc.NamedOutcome && oc.BoundaryLogFound && oc.StateConsistent {
+			n++
+		}
+	}
+	return n
 }
 
 // findBudget returns a budget by id.

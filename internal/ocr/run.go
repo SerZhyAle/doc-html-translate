@@ -1,8 +1,11 @@
 package ocr
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"os"
 	"runtime/debug"
 
 	"doc-html-translate/internal/logging"
@@ -10,23 +13,49 @@ import (
 )
 
 // tesseractEnv is the environment every Tesseract process gets on top of ours. The worker pool
-// already runs one process per spare core (ocrWorkers), so OpenMP's own threads inside each
+// already runs multiple processes in parallel (ocrWorkers), so OpenMP's own threads inside each
 // process would multiply that by the core count again and oversubscribe the machine.
 var tesseractEnv = []string{"OMP_THREAD_LIMIT=1"}
+
+// execTesseract is the hook recognizePass calls; a variable only so tests can verify stdin
+// staging and zero-temp-file behaviour without shelling out to a real Tesseract binary.
+var execTesseract = runTesseractInput
 
 // runTesseract runs one Tesseract call through the shared runner, with a deadline taken from
 // budget and the size of input (the image being read, or "" for a call that reads none).
 func runTesseract(ctx context.Context, budget procrun.Budget, bin, input string, args []string) (procrun.Result, error) {
+	return runTesseractInput(ctx, budget, bin, input, nil, args)
+}
+
+// runTesseractInput runs Tesseract with optional stdin image bytes (or a streamed file when
+// args[0] == "stdin" and stdinData == nil), avoiding temp-file writes in %TEMP%. Children run at
+// LowPriority so batch OCR yields promptly to foreground and foreign disk/UI work.
+func runTesseractInput(ctx context.Context, budget procrun.Budget, bin, input string, stdinData []byte, args []string) (procrun.Result, error) {
+	var stdin io.Reader
 	timeout := budget.For(0)
-	if input != "" {
+	switch {
+	case stdinData != nil:
+		stdin = bytes.NewReader(stdinData)
+		timeout = budget.For(int64(len(stdinData)))
+	case input != "" && len(args) > 0 && args[0] == "stdin":
+		f, err := os.Open(input)
+		if err != nil {
+			return procrun.Result{}, err
+		}
+		defer func() { _ = f.Close() }()
+		stdin = f
+		timeout = budget.ForFile(input)
+	case input != "":
 		timeout = budget.ForFile(input)
 	}
 	return procrun.Run(ctx, procrun.Cmd{
-		Tool:    "tesseract",
-		Path:    bin,
-		Args:    args,
-		Env:     tesseractEnv,
-		Timeout: timeout,
+		Tool:        "tesseract",
+		Path:        bin,
+		Args:        args,
+		Env:         tesseractEnv,
+		Stdin:       stdin,
+		LowPriority: true,
+		Timeout:     timeout,
 	})
 }
 

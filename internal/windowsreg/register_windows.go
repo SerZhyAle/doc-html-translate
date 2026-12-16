@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -56,6 +58,7 @@ type regKey interface {
 	SetStringValue(name, value string) error
 	GetStringValue(name string) (string, uint32, error)
 	DeleteValue(name string) error
+	Stat() (*registry.KeyInfo, error)
 	Close() error
 }
 
@@ -79,9 +82,10 @@ var (
 // Explorer nor opens a Settings window.
 var (
 	// Without SHCNE_ASSOCCHANGED Explorer keeps showing the old icons and handler until it
-	// restarts, so a correct write still looks like a failure.
+	// restarts, so a correct write still looks like a failure. SHCNF_FLUSHNOWAIT flushes the
+	// shell event buffer asynchronously without blocking the caller on Explorer's delivery.
 	notifyAssocChanged = func() {
-		_, _, _ = procSHChangeNotify.Call(shcneAssocChanged, shcnfIDList, 0, 0)
+		_, _, _ = procSHChangeNotify.Call(shcneAssocChanged, shcnfIDList|shcnfFlushNoWait, 0, 0)
 	}
 	openSettings = func() error {
 		verb, _ := windows.UTF16PtrFromString("open")
@@ -95,7 +99,95 @@ var procSHChangeNotify = windows.NewLazySystemDLL("shell32.dll").NewProc("SHChan
 const (
 	shcneAssocChanged = 0x08000000
 	shcnfIDList       = 0x0000
+	shcnfFlushNoWait  = 0x2000
 )
+
+// notifyCooldown coalesces rapid in-process SHCNE_ASSOCCHANGED bursts (for example, repeated
+// GUI toggles) so Explorer's shell-notification pump is not saturated by back-to-back broadcasts.
+var (
+	notifyCooldown     = 500 * time.Millisecond
+	notifyMu           sync.Mutex
+	notifyBatchDepth   int
+	notifyBatchPending bool
+	notifyLastSent     time.Time
+	notifyTimer        *time.Timer
+)
+
+// Batch coalesces any SHCNE_ASSOCCHANGED notifications triggered during fn into a single
+// notification when the outermost Batch returns. Nested Batch calls are supported.
+func Batch(fn func()) {
+	notifyMu.Lock()
+	notifyBatchDepth++
+	notifyMu.Unlock()
+
+	defer func() {
+		notifyMu.Lock()
+		notifyBatchDepth--
+		shouldNotify := notifyBatchDepth == 0 && notifyBatchPending
+		if shouldNotify {
+			notifyBatchPending = false
+		}
+		notifyMu.Unlock()
+		if shouldNotify {
+			scheduleAssocNotify()
+		}
+	}()
+
+	fn()
+}
+
+func scheduleAssocNotify() {
+	notifyMu.Lock()
+	if notifyBatchDepth > 0 {
+		notifyBatchPending = true
+		notifyMu.Unlock()
+		return
+	}
+	cooldown := notifyCooldown
+	if cooldown <= 0 {
+		notifyLastSent = time.Now()
+		fn := notifyAssocChanged
+		notifyMu.Unlock()
+		fn()
+		return
+	}
+	now := time.Now()
+	if notifyLastSent.IsZero() || now.Sub(notifyLastSent) >= cooldown {
+		if notifyTimer != nil {
+			notifyTimer.Stop()
+			notifyTimer = nil
+		}
+		notifyLastSent = now
+		fn := notifyAssocChanged
+		notifyMu.Unlock()
+		fn()
+		return
+	}
+	if notifyTimer == nil {
+		wait := cooldown - now.Sub(notifyLastSent)
+		notifyTimer = time.AfterFunc(wait, func() {
+			notifyMu.Lock()
+			notifyTimer = nil
+			notifyLastSent = time.Now()
+			fn := notifyAssocChanged
+			notifyMu.Unlock()
+			fn()
+		})
+	}
+	notifyMu.Unlock()
+}
+
+func resetNotifyCoalescer() {
+	notifyMu.Lock()
+	if notifyTimer != nil {
+		notifyTimer.Stop()
+		notifyTimer = nil
+	}
+	notifyBatchDepth = 0
+	notifyBatchPending = false
+	notifyLastSent = time.Time{}
+	notifyMu.Unlock()
+}
 
 // backupValue holds, inside Software\Classes\<ext>, the per-user handler that was the
 // default before RegisterHandler replaced it, so Unregister can hand the type back.
@@ -130,7 +222,7 @@ func (c *changeTracker) set(k regKey, name, value string) error {
 // notifyIfChanged is deferred by every writer: a partial write still changed something.
 func (c *changeTracker) notifyIfChanged() {
 	if c.changed {
-		notifyAssocChanged()
+		scheduleAssocNotify()
 	}
 }
 
@@ -141,6 +233,17 @@ func RegisterHandler() (Registration, error) {
 	exePath, err := os.Executable()
 	if err != nil {
 		return Registration{}, fmt.Errorf("resolve executable path: %w", err)
+	}
+	return RegisterHandlerFor(exePath)
+}
+
+// RegisterHandlerFor registers exePath as the HKCU default handler for all SupportedExtensions
+// without touching Explorer context-menu or "Open with" entries. The GUI uses it to point file
+// associations at the bundled converter executable while keeping Explorer integration under its
+// own toggle.
+func RegisterHandlerFor(exePath string) (Registration, error) {
+	if strings.TrimSpace(exePath) == "" {
+		return Registration{}, fmt.Errorf("resolve executable path: empty path")
 	}
 	var w changeTracker
 	defer w.notifyIfChanged()
@@ -698,7 +801,8 @@ func Unregister() ([]string, error) {
 
 	var released, failed []string
 	for _, ext := range SupportedExtensions {
-		k, err := openKey(`Software\Classes\`+ext, registry.QUERY_VALUE|registry.SET_VALUE)
+		keyPath := `Software\Classes\` + ext
+		k, err := openKey(keyPath, registry.QUERY_VALUE|registry.SET_VALUE)
 		if errors.Is(err, registry.ErrNotExist) {
 			continue // never associated - nothing to release
 		}
@@ -707,12 +811,25 @@ func Unregister() ([]string, error) {
 			continue
 		}
 		ok, err := releaseExtension(k)
+		empty := false
+		if err == nil && ok {
+			if info, statErr := k.Stat(); statErr == nil && info.SubKeyCount == 0 && info.ValueCount == 0 {
+				empty = true
+			}
+		}
 		k.Close()
+		if ok {
+			w.changed = true
+		}
+		if empty {
+			if delErr := deleteKey(keyPath); delErr != nil && !errors.Is(delErr, registry.ErrNotExist) {
+				err = delErr
+			}
+		}
 		switch {
 		case err != nil:
 			failed = append(failed, ext)
 		case ok:
-			w.changed = true
 			released = append(released, ext)
 		}
 	}

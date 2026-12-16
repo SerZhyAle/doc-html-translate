@@ -20,7 +20,7 @@ One row per declared permission, and, for the app, which has no permission manif
 | `ext-offscreen` | extension | `permission:offscreen` | extension/manifest.json, permissions | the OCR engine for OCR every image on this page runs in one offscreen document, created for a run and closed when it ends | no | nowhere at request time - the browser shows no prompt for it; the sentence is on the store privacy forms and the privacy pages |
 | `ext-contextmenus` | extension | `permission:contextMenus` | extension/manifest.json, permissions | OCR & translate this image, on an image; OCR every image on this page, on a page; Save media file for translation, on a page, a picture, a video, an audio player or a frame; Convert with doc-html-translate, on a document link or page | no | the browser shows no prompt for it; the menu items themselves are the visible use |
 | `ext-storage` | extension | `permission:storage` | extension/manifest.json, permissions | the settings: the viewer on or off, globally and per site; reading preferences; the interface language; whether remote images may load; the summary of the most recent document that Copy diagnostics reads | no | the browser shows no prompt for it; the sentence is on the store privacy forms and the privacy pages |
-| `app-msix-runfulltrust` | app | `msix:runFullTrust` | msix/AppxManifest.xml, Capabilities (Store package only) | the whole desktop app runs as a full-trust Win32 program: every capability row below depends on it | no | the Store shows Windows' own line for it on the listing; the justification goes to Partner Center certification |
+| `app-msix-runfulltrust` | app | `msix:runFullTrust` | publishing/msix/AppxManifest.xml, Capabilities (Store package only) | the whole desktop app runs as a full-trust Win32 program: every capability row below depends on it | no | the Store shows Windows' own line for it on the listing; the justification goes to Partner Center certification |
 | `app-read-documents` | app | `capability:read-opened-documents` | no permission manifest: the Win32 process reads what the user opens (MSIX: under runFullTrust) | every format extractor reads the file the user opens or drops on the app | no | no prompt: the user opens the file |
 | `app-open-browser` | app | `capability:open-browser` | no permission manifest: ShellExecute of the converted index.html, and the GUI's app window | the converted book opens in the default browser; the desktop GUI shows its window as a browser app window | no | no prompt: opening the result is the command's visible outcome |
 | `app-run-helpers` | app | `capability:run-helper-programs` | no permission manifest: child processes through internal/procrun | the bundled pdftotext for PDF text; Tesseract for OCR, Calibre for MOBI and AZW3, 7-Zip for CBR and CB7, ffmpeg or ImageMagick for some PDF images, FileDO for .fd-sec secret files - each only where the user installed it | no | no prompt: a missing helper is named in the run's own message |
@@ -69,8 +69,8 @@ Every source file under these roots that contains a network primitive is the evi
 
 It is proven against the dependency set, not against the wording of a page: `go.sum` and `extension/package-lock.json` are read in full and every module or package name is matched against the denylist in the source. The claim is stated in:
 
-- `privacy.html`
-- `extension-privacy.html`
+- `site/privacy.html`
+- `site/extension-privacy.html`
 - `extension/store/PRIVACY.md`
 - `extension/store/LISTING.md`
 
@@ -89,21 +89,21 @@ Every non-test Go file under `cmd/**/*.go` and `internal/**/*.go` is read for a 
 
 ## 5. The public forms rendered from these rows
 
-- `privacy.html`, block `app-access` (html-lists): `app-msix-runfulltrust`, `app-read-documents`, `app-open-browser`, `net-app-gui-server`, `net-app-command-pipe`, `net-app-google`, `net-app-ollama`, `net-app-ocr-languages`, `net-app-update-check`, `app-explorer-registration`, `app-run-helpers`, `app-filedo-secret-files`, `net-app-report-mail`
-- `privacy.html`, block `app-writes` (html-lists): `app-write-output`, `app-user-folder`
-- `privacy.html`, block `site-origins` (html-lists): `net-site-fonts`
-- `extension-privacy.html`, block `site-origins` (html-lists): `net-site-fonts`
-- `install-trust.html`, block `site-origins` (html-lists): `net-site-fonts`
-- `extension-privacy.html`, block `ext-network` (html-lists): `net-ext-document`, `net-ext-images`, `net-ext-remote-content`, `net-ext-save-media`, `net-ext-ocr-languages`, `net-ext-report-share`
-- `extension-privacy.html`, block `ext-permissions` (html-lists): `ext-declarativenetrequest`, `ext-host-all-urls`, `ext-scripting`, `ext-offscreen`, `ext-contextmenus`, `ext-storage`
+- `site/privacy.html`, block `app-access` (html-lists): `app-msix-runfulltrust`, `app-read-documents`, `app-open-browser`, `net-app-gui-server`, `net-app-command-pipe`, `net-app-google`, `net-app-ollama`, `net-app-ocr-languages`, `net-app-update-check`, `app-explorer-registration`, `app-run-helpers`, `app-filedo-secret-files`, `net-app-report-mail`
+- `site/privacy.html`, block `app-writes` (html-lists): `app-write-output`, `app-user-folder`
+- `site/privacy.html`, block `site-origins` (html-lists): `net-site-fonts`
+- `site/extension-privacy.html`, block `site-origins` (html-lists): `net-site-fonts`
+- `site/install-trust.html`, block `site-origins` (html-lists): `net-site-fonts`
+- `site/extension-privacy.html`, block `ext-network` (html-lists): `net-ext-document`, `net-ext-images`, `net-ext-remote-content`, `net-ext-save-media`, `net-ext-ocr-languages`, `net-ext-report-share`
+- `site/extension-privacy.html`, block `ext-permissions` (html-lists): `ext-declarativenetrequest`, `ext-host-all-urls`, `ext-scripting`, `ext-offscreen`, `ext-contextmenus`, `ext-storage`
 - `extension/store/PRIVACY.md`, block `ext-network` (md-list): `net-ext-document`, `net-ext-images`, `net-ext-remote-content`, `net-ext-save-media`, `net-ext-ocr-languages`, `net-ext-report-share`
 - `extension/store/PRIVACY.md`, block `ext-permissions` (md-list): `ext-declarativenetrequest`, `ext-host-all-urls`, `ext-scripting`, `ext-offscreen`, `ext-contextmenus`, `ext-storage`
 - `extension/store/LISTING.md`, block `ext-justifications` (md-justifications): `ext-declarativenetrequest`, `ext-host-all-urls`, `ext-scripting`, `ext-offscreen`, `ext-contextmenus`, `ext-storage`
-- `msix/README.md`, block `msix-justification` (md-fence): `app-msix-runfulltrust`
+- `publishing/msix/README.md`, block `msix-justification` (md-fence): `app-msix-runfulltrust`
 
 ## 6. How this is kept true
 
-- A permission added to `extension/manifest.json` or a capability added to `msix/AppxManifest.xml` without a row fails the check, and so does a row naming something no manifest declares.
+- A permission added to `extension/manifest.json` or a capability added to `publishing/msix/AppxManifest.xml` without a row fails the check, and so does a row naming something no manifest declares.
 - Every row names its consumers and cites the code that consumes it; a citation the code no longer contains fails the check. A shown string a row cites must still be in the strings file it names.
 - A new network call site under the roots above fails the check until a row or a not-network reason covers it.
 - An analytics, crash-reporting or advertising dependency entering either dependency set fails the check while section 3 claims none.

@@ -95,7 +95,10 @@
     "message": "Wird geladen",
     "description": "Button label while a language pack downloads."
   },
-  "ocrPackMissing": {"message":"Laden Sie {1} in den OCR-Spracheinstellungen der Erweiterung erneut herunter.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
+  "ocrPackMissing": {
+    "message": "Laden Sie {1} in den OCR-Spracheinstellungen der Erweiterung erneut herunter.",
+    "description": "Action when a previously downloaded OCR language is missing. {1} is the language."
+  },
   "ocrInstalled": {
     "message": "installiert",
     "description": "Marks an OCR language as already installed."
@@ -435,6 +438,9 @@
   "vReadFileFailTitle": {
     "message": "Datei konnte nicht gelesen werden"
   },
+  "vReadFileFailBody": {
+    "message": "Diese Datei konnte nicht gelesen werden. Prüfen Sie, ob sie nicht beschädigt oder von einem anderen Programm gesperrt ist, und wählen Sie sie dann erneut aus."
+  },
   "vPwdTitle": {
     "message": "Passwort erforderlich"
   },
@@ -684,40 +690,115 @@
   "ariaCollapse": {
     "message": "Zuklappen",
     "description": "Accessible name of an open table-of-contents branch's chevron (nav.collapse)."
-  }
-,
-  "vSearch": {"message":"Suche"},
-  "vSearchText": {"message":"Text suchen"},
-  "vSearchScope": {"message":"Bereich"},
-  "vSearchPage": {"message":"Diese Seite"},
-  "vSearchBook": {"message":"Ganzes Buch"},
-  "vSearchClose": {"message":"Schließen"},
-  "vSearchPrompt": {"message":"Suchtext eingeben"},
-  "vSearchWorking": {"message":"Suche läuft…"},
-  "vSearchCount": {"message":"{1} Treffer — {2}"},
-  "vSearchPlates": {"message":"OCR-Textfelder"},
-  "vSearchNoText": {"message":"Gescannte Seiten benötigen OCR-Textfelder"},
-  "vExportPartialLine": {"message":"Teilexport: das Dokument hat {1} Seiten, und die Datei würde die Seiten 1-{2} enthalten."},
-  "vExportPrepareHint": {"message":"Bereitet zuerst die übrigen Seiten direkt im Viewer vor, speichert dann die vollständige Datei. Lässt sich jederzeit stoppen."},
-  "vExportPrepareBtn": {"message":"Alle {1} Seiten vorbereiten"},
-  "vExportPartialBtn": {"message":"Teilexport ({1} Seiten)"},
-  "vExportCancel": {"message":"Abbrechen"},
-  "vExportImpossibleLine": {"message":"Ein vollständiger Export ist für dieses Dokument nicht möglich: {1}."},
-  "vExportReasonPages": {"message":"das Vorbereiten der übrigen {1} Seiten übersteigt die Grenze von {2}"},
-  "vExportReasonBytes": {"message":"die vollständige Datei würde etwa {1} groß - mehr als ein Browser-Tab zuverlässig hält"},
-  "vExportReasonStalled": {"message":"die übrigen Seiten ließen sich nicht rendern"},
-  "vExportPreparing": {"message":"Seite {1} von {2} wird vorbereitet.."},
-  "vExportStop": {"message":"Abbrechen"},
-  "vExportStopped": {"message":"Vorbereitung gestoppt - nichts gespeichert"},
-  "vStatusSaving": {"message":"HTML wird gespeichert.."},
-  "vSavedCompletePages": {"message":"Gespeichert - vollständig, alle {1} Seiten"},
-  "vSavedCompleteDoc": {"message":"Gespeichert - das vollständige Dokument"},
-
-  "vExportPartialLineComic": {"message":"Teilexport: die Datei würde {1} von {2} Seiten enthalten."},
-
-  "vResumeAt": {"message":"Weiterlesen ab Seite {1}?"},
-  "vResumeContinue": {"message":"Weiterlesen"},
-  "vResumeReset": {"message":"Von vorn beginnen"},
+  },
+  "vSearch": {
+    "message": "Suche"
+  },
+  "vSearchText": {
+    "message": "Text suchen"
+  },
+  "vSearchScope": {
+    "message": "Bereich"
+  },
+  "vSearchPage": {
+    "message": "Diese Seite"
+  },
+  "vSearchBook": {
+    "message": "Ganzes Buch"
+  },
+  "vSearchClose": {
+    "message": "Schließen"
+  },
+  "vSearchPrompt": {
+    "message": "Suchtext eingeben"
+  },
+  "vSearchWorking": {
+    "message": "Suche läuft…"
+  },
+  "vSearchCount": {
+    "message": "{1} Treffer — {2}"
+  },
+  "vSearchPlates": {
+    "message": "OCR-Textfelder"
+  },
+  "vSearchNoMatches": {
+    "message": "Keine Treffer gefunden - {1}"
+  },
+  "vSearchAllImagesPage": {
+    "message": "Diese Seite ist ein Bild ohne erkannten Text. Erkennen Sie Text in Bildern, um sie zu durchsuchen."
+  },
+  "vSearchAllImagesBook": {
+    "message": "Kein durchsuchbarer Text - die Seiten sind Bilder ohne erkannten Text. Erkennen Sie Text in Bildern, um sie zu durchsuchen."
+  },
+  "vSearchPartialImages": {
+    "message": "Nicht durchsuchbare Bildseiten: {1}"
+  },
+  "vSearchMixedNone": {
+    "message": "Keine Treffer im durchsuchbaren Text ({1} - nicht durchsuchbare Bildseiten: {2}). Erkennen Sie Text in Bildern, um sie zu durchsuchen."
+  },
+  "vSearchRunOcr": {
+    "message": "Text in Bildern erkennen"
+  },
+  "vSearchOcrRunning": {
+    "message": "Text wird erkannt.."
+  },
+  "vExportPartialLine": {
+    "message": "Teilexport: das Dokument hat {1} Seiten, und die Datei würde die Seiten 1-{2} enthalten."
+  },
+  "vExportPrepareHint": {
+    "message": "Bereitet zuerst die übrigen Seiten direkt im Viewer vor, speichert dann die vollständige Datei. Lässt sich jederzeit stoppen."
+  },
+  "vExportPrepareBtn": {
+    "message": "Alle {1} Seiten vorbereiten"
+  },
+  "vExportPartialBtn": {
+    "message": "Teilexport ({1} Seiten)"
+  },
+  "vExportCancel": {
+    "message": "Abbrechen"
+  },
+  "vExportImpossibleLine": {
+    "message": "Ein vollständiger Export ist für dieses Dokument nicht möglich: {1}."
+  },
+  "vExportReasonPages": {
+    "message": "das Vorbereiten der übrigen {1} Seiten übersteigt die Grenze von {2}"
+  },
+  "vExportReasonBytes": {
+    "message": "die vollständige Datei würde etwa {1} groß - mehr als ein Browser-Tab zuverlässig hält"
+  },
+  "vExportReasonStalled": {
+    "message": "die übrigen Seiten ließen sich nicht rendern"
+  },
+  "vExportPreparing": {
+    "message": "Seite {1} von {2} wird vorbereitet.."
+  },
+  "vExportStop": {
+    "message": "Abbrechen"
+  },
+  "vExportStopped": {
+    "message": "Vorbereitung gestoppt - nichts gespeichert"
+  },
+  "vStatusSaving": {
+    "message": "HTML wird gespeichert.."
+  },
+  "vSavedCompletePages": {
+    "message": "Gespeichert - vollständig, alle {1} Seiten"
+  },
+  "vSavedCompleteDoc": {
+    "message": "Gespeichert - das vollständige Dokument"
+  },
+  "vExportPartialLineComic": {
+    "message": "Teilexport: die Datei würde {1} von {2} Seiten enthalten."
+  },
+  "vResumeAt": {
+    "message": "Weiterlesen ab Seite {1}?"
+  },
+  "vResumeContinue": {
+    "message": "Weiterlesen"
+  },
+  "vResumeReset": {
+    "message": "Von vorn beginnen"
+  },
   "ariaNightMode": {
     "message": "Nachtmodus",
     "description": "Accessible name of the night-mode quick toggle. Same words as the desktop reader."
@@ -754,106 +835,361 @@
     "message": "Volle Breite",
     "description": "Column width option: no width cap. Same words as the desktop reader."
   },
-  "siteModeLabel": {"message": "Website-Modus"},
-  "siteModeAll": {"message": "Alle Websites außer deaktivierten"},
-  "siteModeAllowlist": {"message": "Nur aufgeführte Websites"},
-  "siteModeHint": {"message": "Automatischer Textumbruch ist standardmäßig aus. Aktivieren Sie ihn oben und wählen Sie die Websites. Beide Listen bleiben beim Wechsel erhalten."},
-  "popupInAllowlist": {"message": "In der Zulassungsliste"},
-  "popupNotInAllowlist": {"message": "Nicht in der Zulassungsliste"},
-  "popupInDisablelist": {"message": "In der Sperrliste"},
-  "popupNotInDisablelist": {"message": "Nicht in der Sperrliste"},
-  "optAllowedSites": {"message": "Websites mit Textumbruch im Modus „Nur aufgeführte Websites“"},
-  "optAllowedSitesHint": {"message": "Verwalten Sie diese über den Schalter „Auf dieser Website“ im Popup."},
-  "optSettingsHeading": {"message": "Einstellungsdatei"},
-  "optSettingsHint": {"message": "Exportiert Erweiterungsoptionen, Oberflächensprache und beide Websitelisten. Lesepositionen, Dokumentinhalt, OCR-Ergebnisse und Verlauf sind ausgeschlossen. Textgröße und Schrift bleiben in diesem Browserprofil."},
-  "optSettingsExport": {"message": "Einstellungen exportieren"},
-  "optSettingsImport": {"message": "Einstellungen importieren"},
-  "optSettingsReset": {"message": "Einstellungen zurücksetzen"},
-  "optSettingsExported": {"message": "Einstellungsdatei heruntergeladen."},
-  "optSettingsImported": {"message": "Importiert. Geändert: {1}"},
-  "optSettingsNone": {"message": "keine"},
-  "optSettingsResetConfirm": {"message": "Alle Erweiterungseinstellungen zurücksetzen?"},
-  "optSettingsResetDone": {"message": "Einstellungen zurückgesetzt."},
-  "popupConvertNote": {"message": "Standardmäßig aus. Oder klicken Sie mit der rechten Maustaste auf einen Dokumentlink und wählen Sie „{1}“."},
-  "popupGuide": {"message": "Anleitung & Hilfe"},
-  "optIntro": {"message": "Stellt Dokumente (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) als sauberes, umgebrochenes HTML dar, damit die eingebaute Browserfunktion „Seite übersetzen“ funktioniert. Alles läuft lokal; ins Netz geht nur der Übersetzer des Browsers selbst - und nur, wenn Sie ihn darum bitten."},
-  "optReflowAuto": {"message": "Dokumente automatisch umbrechen"},
-  "optReflowAutoHint": {"message": "Fängt Links auf PDF, EPUB, MOBI, AZW3, FB2 und RTF automatisch ab. Wenn aus, öffnen oder laden sie sich so, wie der Browser es normalerweise tut - also alles wie vorher. (Andere Formate öffnen sich immer über die Dateiauswahl.)"},
-  "optSourceLangHint": {"message": "Setzt {1}, damit der Browser die richtige Übersetzung anbietet. Die automatische Erkennung funktioniert bei den meisten Dokumenten (EPUBs nutzen zusätzlich ihre angegebene Sprache) - und liegt öfter richtig als falsch."},
-  "optOcrHint": {"message": "Erkennt Text in Bildern - in Ihren Dokumenten und über den Kontextmenüeintrag „Dieses Bild per OCR lesen und übersetzen“ - und übersetzt ihn dann mit der Browserfunktion „Seite übersetzen“. Englisch funktioniert offline; andere Sprachen werden bei Bedarf geladen und lokal gespeichert."},
-  "optNoSites": {"message": "Keine"},
-  "optDisabledSitesHint": {"message": "Verwalten Sie diese über den Schalter „Auf dieser Website“ im Popup."},
-  "pagesLabel": {"message": "Seiten"},
-  "pageOcr": {"message": "Bild-OCR"},
-  "purposeOcr": {"message": "Text in Bildern erkennen, damit die Übersetzung ihn auch erreicht."},
-  "pageInterface": {"message": "Oberfläche"},
-  "purposeInterface": {"message": "Wie groß Bedienelemente und Text sind und wie sie bedient werden."},
-  "purposeAbout": {"message": "Das Programm, seine Version, Hilfe und wo es Unterstützung gibt."},
-  "optUiSize": {"message": "Oberflächengröße"},
-  "optTextSize": {"message": "Textgröße"},
-  "optInputProfile": {"message": "Bedienung"},
-  "optSizeCompact": {"message": "Kompakt"},
-  "optSizeOrdinary": {"message": "Normal"},
-  "optSizeLarge": {"message": "Groß"},
-  "optSizeXlarge": {"message": "Sehr groß"},
-  "optSizeHuge": {"message": "Riesig"},
-  "optInputAuto": {"message": "Automatisch"},
-  "optInputPointer": {"message": "Maus und Tastatur"},
-  "optInputTouch": {"message": "Touch"},
-  "hintUiSize": {"message": "Skaliert Schaltflächen, Optionen, Kopfzeilen und Menü gemeinsam - Text, Symbole, Abstände und Klickflächen."},
-  "hintTextSize": {"message": "Vergrößert zuerst den Text und mit ihm das Layout; die Symbole wachsen nur mäßig. Wirkt zusätzlich zur Oberflächengröße."},
-  "hintInputProfile": {"message": "Touch macht jede Klickfläche größer. Automatisch wählt einmal beim Öffnen des Fensters und ändert sich während der Arbeit nie. Auf einem Gerät mit beidem hier wählen."},
-  "helpOptLabel": {"message": "Hilfe: {1}"},
-  "aboutVersion": {"message": "Version"},
-  "aboutAuthor": {"message": "Autor"},
-  "aboutLicence": {"message": "Lizenz"},
-  "grpSupport": {"message": "Support und Diagnose"},
-  "grpResources": {"message": "Ressourcen"},
-  "grpRelated": {"message": "Verwandte Produkte"},
-  "aboutLicenceLink": {"message": "Lizenztext"},
-  "aboutPrivacy": {"message": "Datenschutz"},
-  "aboutRepo": {"message": "Quellcode"},
-  "aboutReleases": {"message": "Download-Seite"},
-  "resOcrEngine": {"message": "Erkennt Text in Bildern"},
-  "resMobi": {"message": "Öffnet MOBI- und AZW3-Bücher"},
-  "relPortal": {"message": "Alle Projekte desselben Autors"},
-  "relOpen": {"message": "Öffnen"},
-  "dlgConfirmTitle": {"message": "Bitte bestätigen"},
-  "dlgCancel": {"message": "Abbrechen"},
-  "dlgClose": {"message": "Schließen"},
-  "pageGeneral": {"message": "Allgemein"},
-  "purposeGeneral": {"message": "Sprache, Erscheinungsbild und wann Dokumente umgebrochen werden."},
-  "pageSites": {"message": "Websites"},
-  "purposeSites": {"message": "Auf welchen Websites der automatische Umbruch gilt und ob Dokumente externe Bilder laden dürfen."},
-  "pageData": {"message": "Daten"},
-  "purposeData": {"message": "Alle Erweiterungseinstellungen in einer Datei sichern, wiederherstellen oder zurücksetzen."},
-  "optChromeTheme": {"message": "Oberflächendesign"},
-  "optThemeSystem": {"message": "System"},
-  "optChromeThemeHint": {"message": "Farben dieser Seite und des Popups in der Symbolleiste. „System“ folgt der hellen oder dunklen Einstellung des Browsers, sobald sie sich ändert."},
-  "helpOptReflow": {"message": "Öffnet unterstützte Dokumente von selbst im Viewer.\n\nAn: Links auf PDF, EPUB, MOBI, AZW3, FB2 und RTF öffnen sich als umgebrochene Seiten, auf den unter „Websites“ gewählten Seiten. Aus: Der Browser behandelt sie wie gewohnt; der Rechtsklick-Eintrag zum Umwandeln und das Popup in der Symbolleiste wandeln ein einzelnes Dokument weiterhin auf Wunsch um."},
-  "helpOptRemote": {"message": "Erlaubt Dokumenten, Bilder aus dem Internet zu laden.\n\nAus: Bilder, die ein Dokument aus dem Internet verlinkt, werden blockiert, sodass niemand erfährt, dass Sie es geöffnet haben; der Viewer bietet an, sie für ein einzelnes Dokument zu laden. An: Sie werden für jedes Dokument geladen, und deren Server sehen Ihre Adresse und die Uhrzeit."},
-  "aboutNotices": {"message": "Hinweise zu Drittanbieter-Komponenten"},
-  "optUpdatesNote": {"message": "Updates kommen über den Erweiterungsshop Ihres Browsers; die Erweiterung prüft nie von selbst:"},
-  "optResIntro": {"message": "Was die Erweiterung enthält und was sie nur auf Ihren Wunsch lädt. Sonst wird nichts installiert und nichts kontaktiert."},
-  "resPdfjs": {"message": "Öffnet PDF-Dateien"},
-  "resOcrData": {"message": "Erkennungsdaten je Sprache: Englisch ist eingebaut, die übrigen werden auf Wunsch geladen"},
-  "resMarkdown": {"message": "Liest Markdown-Dateien"},
-  "resZip": {"message": "Entpackt EPUB, Comics und andere ZIP-basierte Dateien"},
-  "resJxl": {"message": "Zeigt JPEG-XL-Bilder"},
-  "resGlyphs": {"message": "Die Symbole der Oberfläche"},
-  "relDesktop": {"message": "Die Windows-App dieses Produkts: wandelt dieselben Dokumente in HTML um, mit Übersetzung über Google oder ein lokales Ollama"},
-  "relFiledo": {"message": "Verschlüsselte Geheimdateien - die Windows-App dieses Produkts kann sie lesen"},
-  "optSettingsImportConfirm": {"message": "Aktuelle Einstellungen durch die aus {1} ersetzen? Das ändert: {2}."},
-  "popupSiteNoSite": {"message": "Dieser Tab ist keine Website, also gibt es keine Website zum Umschalten."},
-  "popupSiteNeedsReflow": {"message": "Schalten Sie oben zuerst „{1}“ ein; dann gilt dieser Schalter für diese Website."},
-  "reportPrivacy": {"message": "Die Datei enthält App-Einstellungen und eine Zusammenfassung der letzten Konvertierung. Prüfen Sie sie vor dem Teilen."},
-  "reportPreview": {"message": "Bericht ansehen"},
-  "reportDownload": {"message": "ZIP herunterladen"},
-  "reportShare": {"message": "Datei teilen"},
-  "reportBuildFailed": {"message": "Der Diagnosebericht konnte nicht erstellt werden. Versuchen Sie es erneut."},
-  "reportShareFailed": {"message": "Teilen ist nicht verfügbar. Laden Sie die Datei herunter und hängen Sie sie an Ihre Nachricht an."},
-  "optDiagSaved": {"message": "Diagnosebericht heruntergeladen. Hängen Sie die ZIP-Datei an Ihre Nachricht an."},
-  "btnSaveDiag": {"message": "Diagnosebericht prüfen"},
-  "reportFileFacts": {"message": "{1} ({2} Byte)"},
-  "reportCancel": {"message": "Abbrechen"}
+  "siteModeLabel": {
+    "message": "Website-Modus"
+  },
+  "siteModeAll": {
+    "message": "Alle Websites außer deaktivierten"
+  },
+  "siteModeAllowlist": {
+    "message": "Nur aufgeführte Websites"
+  },
+  "siteModeHint": {
+    "message": "Automatischer Textumbruch ist standardmäßig aus. Aktivieren Sie ihn oben und wählen Sie die Websites. Beide Listen bleiben beim Wechsel erhalten."
+  },
+  "popupInAllowlist": {
+    "message": "In der Zulassungsliste"
+  },
+  "popupNotInAllowlist": {
+    "message": "Nicht in der Zulassungsliste"
+  },
+  "popupInDisablelist": {
+    "message": "In der Sperrliste"
+  },
+  "popupNotInDisablelist": {
+    "message": "Nicht in der Sperrliste"
+  },
+  "optAllowedSites": {
+    "message": "Websites mit Textumbruch im Modus „Nur aufgeführte Websites“"
+  },
+  "optAllowedSitesHint": {
+    "message": "Verwalten Sie diese über den Schalter „Auf dieser Website“ im Popup."
+  },
+  "optSettingsHeading": {
+    "message": "Einstellungsdatei"
+  },
+  "optSettingsHint": {
+    "message": "Exportiert Erweiterungsoptionen, Oberflächensprache und beide Websitelisten. Lesepositionen, Dokumentinhalt, OCR-Ergebnisse und Verlauf sind ausgeschlossen. Textgröße und Schrift bleiben in diesem Browserprofil."
+  },
+  "optSettingsExport": {
+    "message": "Einstellungen exportieren"
+  },
+  "optSettingsImport": {
+    "message": "Einstellungen importieren"
+  },
+  "optSettingsReset": {
+    "message": "Einstellungen zurücksetzen"
+  },
+  "optSettingsExported": {
+    "message": "Einstellungsdatei heruntergeladen."
+  },
+  "optSettingsImported": {
+    "message": "Importiert. Geändert: {1}"
+  },
+  "optSettingsNone": {
+    "message": "keine"
+  },
+  "optSettingsResetConfirm": {
+    "message": "Alle Erweiterungseinstellungen zurücksetzen?"
+  },
+  "optSettingsResetDone": {
+    "message": "Einstellungen zurückgesetzt."
+  },
+  "popupConvertNote": {
+    "message": "Standardmäßig aus. Oder klicken Sie mit der rechten Maustaste auf einen Dokumentlink und wählen Sie „{1}“."
+  },
+  "popupGuide": {
+    "message": "Anleitung & Hilfe"
+  },
+  "optIntro": {
+    "message": "Stellt Dokumente (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) als sauberes, umgebrochenes HTML dar, damit die eingebaute Browserfunktion „Seite übersetzen“ funktioniert. Alles läuft lokal; ins Netz geht nur der Übersetzer des Browsers selbst - und nur, wenn Sie ihn darum bitten."
+  },
+  "optReflowAuto": {
+    "message": "Dokumente automatisch umbrechen"
+  },
+  "optReflowAutoHint": {
+    "message": "Fängt Links auf PDF, EPUB, MOBI, AZW3, FB2 und RTF automatisch ab. Wenn aus, öffnen oder laden sie sich so, wie der Browser es normalerweise tut - also alles wie vorher. (Andere Formate öffnen sich immer über die Dateiauswahl.)"
+  },
+  "optSourceLangHint": {
+    "message": "Setzt {1}, damit der Browser die richtige Übersetzung anbietet. Die automatische Erkennung funktioniert bei den meisten Dokumenten (EPUBs nutzen zusätzlich ihre angegebene Sprache) - und liegt öfter richtig als falsch."
+  },
+  "optOcrHint": {
+    "message": "Erkennt Text in Bildern - in Ihren Dokumenten und über den Kontextmenüeintrag „Dieses Bild per OCR lesen und übersetzen“ - und übersetzt ihn dann mit der Browserfunktion „Seite übersetzen“. Englisch funktioniert offline; andere Sprachen werden bei Bedarf geladen und lokal gespeichert."
+  },
+  "optNoSites": {
+    "message": "Keine"
+  },
+  "optDisabledSitesHint": {
+    "message": "Verwalten Sie diese über den Schalter „Auf dieser Website“ im Popup."
+  },
+  "pagesLabel": {
+    "message": "Seiten"
+  },
+  "pageOcr": {
+    "message": "Bild-OCR"
+  },
+  "purposeOcr": {
+    "message": "Text in Bildern erkennen, damit die Übersetzung ihn auch erreicht."
+  },
+  "pageInterface": {
+    "message": "Oberfläche"
+  },
+  "purposeInterface": {
+    "message": "Wie groß Bedienelemente und Text sind und wie sie bedient werden."
+  },
+  "purposeAbout": {
+    "message": "Das Programm, seine Version, Hilfe und wo es Unterstützung gibt."
+  },
+  "optUiSize": {
+    "message": "Oberflächengröße"
+  },
+  "optTextSize": {
+    "message": "Textgröße"
+  },
+  "optInputProfile": {
+    "message": "Bedienung"
+  },
+  "optSizeCompact": {
+    "message": "Kompakt"
+  },
+  "optSizeOrdinary": {
+    "message": "Normal"
+  },
+  "optSizeLarge": {
+    "message": "Groß"
+  },
+  "optSizeXlarge": {
+    "message": "Sehr groß"
+  },
+  "optSizeHuge": {
+    "message": "Riesig"
+  },
+  "optInputAuto": {
+    "message": "Automatisch"
+  },
+  "optInputPointer": {
+    "message": "Maus und Tastatur"
+  },
+  "optInputTouch": {
+    "message": "Touch"
+  },
+  "hintUiSize": {
+    "message": "Skaliert Schaltflächen, Optionen, Kopfzeilen und Menü gemeinsam - Text, Symbole, Abstände und Klickflächen."
+  },
+  "hintTextSize": {
+    "message": "Vergrößert zuerst den Text und mit ihm das Layout; die Symbole wachsen nur mäßig. Wirkt zusätzlich zur Oberflächengröße."
+  },
+  "hintInputProfile": {
+    "message": "Touch macht jede Klickfläche größer. Automatisch wählt einmal beim Öffnen des Fensters und ändert sich während der Arbeit nie. Auf einem Gerät mit beidem hier wählen."
+  },
+  "helpOptLabel": {
+    "message": "Hilfe: {1}"
+  },
+  "aboutVersion": {
+    "message": "Version"
+  },
+  "aboutAuthor": {
+    "message": "Autor"
+  },
+  "aboutLicence": {
+    "message": "Lizenz"
+  },
+  "grpSupport": {
+    "message": "Support und Diagnose"
+  },
+  "grpResources": {
+    "message": "Ressourcen"
+  },
+  "grpRelated": {
+    "message": "Verwandte Produkte"
+  },
+  "aboutLicenceLink": {
+    "message": "Lizenztext"
+  },
+  "aboutPrivacy": {
+    "message": "Datenschutz"
+  },
+  "aboutRepo": {
+    "message": "Quellcode"
+  },
+  "aboutReleases": {
+    "message": "Download-Seite"
+  },
+  "resOcrEngine": {
+    "message": "Erkennt Text in Bildern"
+  },
+  "resMobi": {
+    "message": "Öffnet MOBI- und AZW3-Bücher"
+  },
+  "relPortal": {
+    "message": "Alle Projekte desselben Autors"
+  },
+  "relOpen": {
+    "message": "Öffnen"
+  },
+  "dlgConfirmTitle": {
+    "message": "Bitte bestätigen"
+  },
+  "dlgCancel": {
+    "message": "Abbrechen"
+  },
+  "dlgClose": {
+    "message": "Schließen"
+  },
+  "pageGeneral": {
+    "message": "Allgemein"
+  },
+  "purposeGeneral": {
+    "message": "Sprache, Erscheinungsbild und wann Dokumente umgebrochen werden."
+  },
+  "pageSites": {
+    "message": "Websites"
+  },
+  "purposeSites": {
+    "message": "Auf welchen Websites der automatische Umbruch gilt und ob Dokumente externe Bilder laden dürfen."
+  },
+  "pageData": {
+    "message": "Daten"
+  },
+  "purposeData": {
+    "message": "Alle Erweiterungseinstellungen in einer Datei sichern, wiederherstellen oder zurücksetzen."
+  },
+  "optChromeTheme": {
+    "message": "Oberflächendesign"
+  },
+  "optThemeSystem": {
+    "message": "System"
+  },
+  "optChromeThemeHint": {
+    "message": "Farben dieser Seite und des Popups in der Symbolleiste. „System“ folgt der hellen oder dunklen Einstellung des Browsers, sobald sie sich ändert."
+  },
+  "helpOptReflow": {
+    "message": "Öffnet unterstützte Dokumente von selbst im Viewer.\n\nAn: Links auf PDF, EPUB, MOBI, AZW3, FB2 und RTF öffnen sich als umgebrochene Seiten, auf den unter „Websites“ gewählten Seiten. Aus: Der Browser behandelt sie wie gewohnt; der Rechtsklick-Eintrag zum Umwandeln und das Popup in der Symbolleiste wandeln ein einzelnes Dokument weiterhin auf Wunsch um."
+  },
+  "helpOptRemote": {
+    "message": "Erlaubt Dokumenten, Bilder aus dem Internet zu laden.\n\nAus: Bilder, die ein Dokument aus dem Internet verlinkt, werden blockiert, sodass niemand erfährt, dass Sie es geöffnet haben; der Viewer bietet an, sie für ein einzelnes Dokument zu laden. An: Sie werden für jedes Dokument geladen, und deren Server sehen Ihre Adresse und die Uhrzeit."
+  },
+  "aboutNotices": {
+    "message": "Hinweise zu Drittanbieter-Komponenten"
+  },
+  "optUpdatesNote": {
+    "message": "Updates kommen über den Erweiterungsshop Ihres Browsers; die Erweiterung prüft nie von selbst:"
+  },
+  "optResIntro": {
+    "message": "Was die Erweiterung enthält und was sie nur auf Ihren Wunsch lädt. Sonst wird nichts installiert und nichts kontaktiert."
+  },
+  "resPdfjs": {
+    "message": "Öffnet PDF-Dateien"
+  },
+  "resOcrData": {
+    "message": "Erkennungsdaten je Sprache: Englisch ist eingebaut, die übrigen werden auf Wunsch geladen"
+  },
+  "resMarkdown": {
+    "message": "Liest Markdown-Dateien"
+  },
+  "resZip": {
+    "message": "Entpackt EPUB, Comics und andere ZIP-basierte Dateien"
+  },
+  "resJxl": {
+    "message": "Zeigt JPEG-XL-Bilder"
+  },
+  "resGlyphs": {
+    "message": "Die Symbole der Oberfläche"
+  },
+  "relDesktop": {
+    "message": "Die Windows-App dieses Produkts: wandelt dieselben Dokumente in HTML um, mit Übersetzung über Google oder ein lokales Ollama"
+  },
+  "relFiledo": {
+    "message": "Verschlüsselte Geheimdateien - die Windows-App dieses Produkts kann sie lesen"
+  },
+  "optSettingsImportConfirm": {
+    "message": "Aktuelle Einstellungen durch die aus {1} ersetzen? Das ändert: {2}."
+  },
+  "popupSiteNoSite": {
+    "message": "Dieser Tab ist keine Website, also gibt es keine Website zum Umschalten."
+  },
+  "popupSiteNeedsReflow": {
+    "message": "Schalten Sie oben zuerst „{1}“ ein; dann gilt dieser Schalter für diese Website."
+  },
+  "reportPrivacy": {
+    "message": "Die Datei enthält App-Einstellungen und eine Zusammenfassung der letzten Konvertierung. Prüfen Sie sie vor dem Teilen."
+  },
+  "reportPreview": {
+    "message": "Bericht ansehen"
+  },
+  "reportDownload": {
+    "message": "ZIP herunterladen"
+  },
+  "reportShare": {
+    "message": "Datei teilen"
+  },
+  "reportBuildFailed": {
+    "message": "Der Diagnosebericht konnte nicht erstellt werden. Versuchen Sie es erneut."
+  },
+  "reportShareFailed": {
+    "message": "Teilen ist nicht verfügbar. Laden Sie die Datei herunter und hängen Sie sie an Ihre Nachricht an."
+  },
+  "optDiagSaved": {
+    "message": "Diagnosebericht heruntergeladen. Hängen Sie die ZIP-Datei an Ihre Nachricht an."
+  },
+  "btnSaveDiag": {
+    "message": "Diagnosebericht prüfen"
+  },
+  "reportFileFacts": {
+    "message": "{1} ({2} Byte)"
+  },
+  "reportCancel": {
+    "message": "Abbrechen"
+  },
+  "vBookmarks": {
+    "message": "Lesezeichen"
+  },
+  "vBookmarkAdd": {
+    "message": "Lesezeichen hinzufügen"
+  },
+  "vBookmarkLabel": {
+    "message": "Lesezeichenname"
+  },
+  "vBookmarksEmpty": {
+    "message": "Noch keine Lesezeichen in diesem Buch"
+  },
+  "vBookmarkPage": {
+    "message": "Seite {1}"
+  },
+  "vBookmarkRename": {
+    "message": "Umbenennen"
+  },
+  "vBookmarkSave": {
+    "message": "Speichern"
+  },
+  "vBookmarkCancel": {
+    "message": "Abbrechen"
+  },
+  "vBookmarkRemove": {
+    "message": "Entfernen"
+  },
+  "vBookmarkSaved": {
+    "message": "Lesezeichen gespeichert"
+  },
+  "vBookmarkRenamed": {
+    "message": "Lesezeichen umbenannt"
+  },
+  "vBookmarkRemoved": {
+    "message": "Lesezeichen entfernt"
+  },
+  "vBookmarkStorageError": {
+    "message": "Das Lesezeichen konnte nicht gespeichert werden. Der Browserspeicher ist voll oder nicht verfügbar."
+  },
+  "vBookmarkMoved": {
+    "message": "Die Stelle dieses Lesezeichens hat sich nach der erneuten Konvertierung verschoben (gespeichert auf Seite {1})."
+  },
+  "vBookmarkGoNearest": {
+    "message": "Zu Seite {1} springen"
+  },
+  "vHideToolbar": {
+    "message": "Symbolleiste ausblenden"
+  },
+  "vShowToolbar": {
+    "message": "Symbolleiste einblenden"
+  }
 }

@@ -19,6 +19,10 @@ func RegisterHandler() (Registration, error) {
 	return Registration{}, errUnsupported
 }
 
+func RegisterHandlerFor(string) (Registration, error) {
+	return Registration{}, errUnsupported
+}
+
 func RegisterOpenWith() ([]string, error) {
 	return nil, errUnsupported
 }
@@ -65,4 +69,9 @@ func ApplyShellConfig(ShellConfig, string, string) (ShellStatus, error) {
 
 func ReadShellStatus() ShellStatus {
 	return ShellStatus{ConvertInWindow: true}
+}
+
+// Batch executes fn directly on non-Windows platforms where Explorer shell notifications do not exist.
+func Batch(fn func()) {
+	fn()
 }

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Help - The conversion did not finish</title>
+<link rel="icon" href="../favicon.ico">
+<script src="../page.js"></script>
+<link rel="stylesheet" href="../sza-kit.css">
+<link rel="stylesheet" href="../help.css">
+</head>
+<body class="help">
+<main class="container">
+
+  <nav class="help-crumbs" aria-label="Breadcrumb">
+    <a href="index.html">Help index</a><span class="sep" aria-hidden="true">/</span><span>The conversion did not finish</span>
+  </nav>
+  <header class="hero">
+    <p class="kicker">Dialog help</p>
+    <h1><svg class="product" width="1.3em" height="1.3em" role="img" aria-label="Doc-HTML-Translate" focusable="false" style="vertical-align:middle;margin-inline-end:.45em" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#1E3A8A" d="M 9.75,1.5 L 38.25,1.5 C 42.806,1.5 46.5,5.194 46.5,9.75 L 46.5,38.25 C 46.5,42.806 42.806,46.5 38.25,46.5 L 9.75,46.5 C 5.194,46.5 1.5,42.806 1.5,38.25 L 1.5,9.75 C 1.5,5.194 5.194,1.5 9.75,1.5 Z"/><path fill="#FFFFFF" d="M 11,5 L 28,5 L 37,14 L 37,43 L 11,43 Z"/><path fill="#A9B8E0" d="M 28,5 L 28,14 L 37,14 Z"/><path fill="#1E3A8A" d="M 21.327,23.562 L 16.977,29 L 21.327,34.438 L 18.673,36.562 L 12.623,29 L 18.673,21.438 Z"/><path fill="#1E3A8A" d="M 29.327,21.438 L 35.377,29 L 29.327,36.562 L 26.673,34.438 L 31.023,29 L 26.673,23.562 Z"/><path fill="#1E3A8A" d="M 26.969,21.792 L 23.769,36.792 L 21.031,36.208 L 24.231,21.208 Z"/></svg>The conversion did not finish</h1>
+    <p class="lead">When a conversion stops before the end, the window names the cause in plain words and offers three ways on: send the logs, try again, or close. The <b>Guide section</b> link under the cause opens the manual section on sending the logs.</p>
+  </header>
+
+  <figure class="shot" id="shot-dialog">
+    <div class="frame">
+      <img class="on-dark" src="run-failed-dialog-dark.png" width="520" height="256" alt="The failure question: the title The conversion did not finish, the cause in plain words, the advice to try again or send the logs, the buttons Send logs to the author, Try again and Close, and the Help button in the top-right corner.">
+      <img class="on-light" src="run-failed-dialog-light.png" width="520" height="256" alt="">
+      <a class="pin" style="--x:86.73%;--y:25.98%" href="#help" aria-label="1, Help (F1)">1</a>
+      <a class="pin" style="--x:2.88%;--y:42.97%" href="#message" aria-label="2, The cause">2</a>
+      <a class="pin" style="--x:59.43%;--y:96.09%" href="#send" aria-label="3, Send logs to the author">3</a>
+      <a class="pin" style="--x:85.24%;--y:96.09%" href="#retry" aria-label="4, Try again">4</a>
+      <a class="pin" style="--x:35.37%;--y:96.09%" href="#close" aria-label="5, Close">5</a>
+    </div>
+    <figcaption>Demo content. Select a number to read about that part of the dialog.</figcaption>
+  </figure>
+
+  <h2>In this order</h2>
+  <ol class="order">
+    <li>Read the cause <a class="ref" href="#message">2</a>. It tells you whether to look at the file, the disk, the translation settings or nothing at all.</li>
+    <li>If the cause is something you can fix, fix it and press <b>Try again</b> <a class="ref" href="#retry">4</a>.</li>
+    <li>If it is not clear, press <b>Send logs to the author</b> <a class="ref" href="#send">3</a> so the author can find it.</li>
+    <li>Otherwise press <b>Close</b> <a class="ref" href="#close">5</a>.</li>
+  </ol>
+
+  <h2>The elements</h2>
+  <div class="elements">
+
+    <details class="el" id="help">
+      <summary><span class="mk">1</span><span><span class="name"><svg class="gl" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="vertical-align:-.25em;margin-inline-end:.35em"><path fill="currentColor" d="M11,18h2v-2h-2v2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12,6c-2.21,0 -4,1.79 -4,4h2c0,-1.1 0.9,-2 2,-2s2,0.9 2,2c0,2 -3,1.75 -3,5h2c0,-2.25 3,-2.5 3,-5 0,-2.21 -1.79,-4 -4,-4z"/></svg>Help (F1)</span><span class="one">Opens this page without closing the question.</span></span></summary>
+      <div class="full">
+        <p>The question stays open and waits while you read. <kbd>F1</kbd> does the same.</p>
+      </div>
+    </details>
+
+    <details class="el" id="message">
+      <summary><span class="mk">2</span><span><span class="name">The cause</span><span class="one">Why the conversion stopped, in plain words.</span></span></summary>
+      <div class="full">
+        <ul>
+          <li><b>The input was refused</b> - The conversion did not finish: the converter refused the input - the file is missing, empty or a folder, or a setting was rejected.</li>
+          <li><b>Reading or writing failed</b> - The conversion did not finish: reading the document or writing the result failed - the disk may be full, the output folder read-only, or another program converting into it.</li>
+          <li><b>The document could not be read</b> - The conversion did not finish: the document could not be read - it may be damaged, copy-protected, or not the format its name says.</li>
+          <li><b>Translation failed</b> - The conversion did not finish: translation failed and no usable result was saved. Check the Google key, the network, or that Ollama is running, then try again.</li>
+          <li><b>Interrupted</b> - The conversion was interrupted before it finished; what was written is incomplete, and the next Convert rebuilds it.</li>
+          <li><b>Any other stop</b> - The window shows the converter's exit code. Send the logs so the cause can be found.</li>
+        </ul>
+        <dl class="facts">
+          <dt>Why</dt><dd>A cause you can name is a cause you can act on; the raw error stays in the log.</dd>
+          <dt>Next</dt><dd>The same line is added to the log of the window.</dd>
+        </dl>
+      </div>
+    </details>
+
+    <details class="el" id="send">
+      <summary><span class="mk">3</span><span><span class="name"><svg class="gl" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="vertical-align:-.25em;margin-inline-end:.35em"><path fill="currentColor" d="M20,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5V6l8,5 8,-5v2z"/></svg>Send logs to the author</span><span class="one">Opens the review of the archive. Check the contents, then save it locally or choose to open mail.</span></span></summary>
+      <div class="full">
+        <p>Opens the review of the archive. Check the contents, then save it locally or choose to open mail.</p>
+        <dl class="facts">
+          <dt>Undo</dt><dd>Close the mail window without sending, and nothing leaves your computer.</dd>
+        </dl>
+      </div>
+    </details>
+
+    <details class="el" id="retry">
+      <summary><span class="mk">4</span><span><span class="name"><svg class="gl" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="vertical-align:-.25em;margin-inline-end:.35em"><path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>Try again</span><span class="one">Runs the same conversion again with the same settings.</span></span></summary>
+      <div class="full">
+        <p>What the failed run wrote is rebuilt, because a run that did not finish leaves no completion record.</p>
+      </div>
+    </details>
+
+    <details class="el" id="close">
+      <summary><span class="mk">5</span><span><span class="name"><svg class="gl" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="vertical-align:-.25em;margin-inline-end:.35em"><path fill="currentColor" d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></svg>Close</span><span class="one">Closes the question; nothing else changes.</span></span></summary>
+      <div class="full">
+        <p>The log keeps the cause, and what was written stays in the output folder; the next <b>Convert</b> rebuilds it. Pressing <kbd>Esc</kbd> is the same answer.</p>
+        <dl class="facts">
+          <dt>Why</dt><dd>It is the safe answer, so it has the focus.</dd>
+        </dl>
+      </div>
+    </details>
+
+  </div>
+
+  <h2>Related</h2>
+  <ul class="related">
+    <li><a href="converter.html#log"><b>Log</b><span class="pill">Window</span><small>Where the last step the converter reached is written.</small></a></li>
+    <li><a href="settings.html#about"><b>About the program</b><span class="pill">Window</span><small>Send the logs, open the archive, clear the stored logs.</small></a></li>
+    <li><a href="https://serzhyale.github.io/doc-html-translate/docs.html#logs" target="_blank" rel="noopener"><b>Logs and sending them</b><span class="pill gold">Site</span><small>What the archive holds and how to send it.</small></a></li>
+  </ul>
+
+  <footer class="help-foot">
+    <span>Captured against DOC-HTML-UI 26.1216.1405, 2026-12-16.</span>
+    <a href="index.html">Help index</a>
+    <a href="mailto:sza@ukr.net">Ask a question or report a problem</a>
+  </footer>
+
+</main>
+</body>
+</html>

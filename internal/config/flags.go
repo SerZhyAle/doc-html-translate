@@ -49,6 +49,12 @@ var ErrVersion = errors.New("version requested")
 // segments does not fit and every request degrades into a truncated answer.
 const MinOllamaNumCtx = 512
 
+// OpenWith targets for -open-with (OCR-INVOCATION 1.3 Part 2).
+const (
+	OpenWithBrowser = "browser"
+	OpenWithViewer  = "viewer"
+)
+
 type Config struct {
 	Register         bool
 	RegisterOpenWith bool
@@ -56,6 +62,8 @@ type Config struct {
 	FirstRun         bool // set when invoked with no args: non-destructive registration + opt-in prompt
 	NoTranslate      bool
 	NoOpen           bool
+	OpenWith         string // -open-with: where to open the result (browser or viewer); execution-only
+	ViewerPath       string // -viewer-path: optional full path to FastMediaSorter_LITE.exe when -open-with viewer
 	UseGoogle        bool
 	UseOllama        bool
 	OllamaModel      string
@@ -91,6 +99,8 @@ func ParseArgs(args []string) (Config, error) {
 	unregister := fs.Bool("unregister", false, `release the default-handler association (leaves the right-click "Convert to HTML" entry and "Open with")`)
 	noTranslate := fs.Bool("notranslate", false, "convert only, skip translation")
 	noOpen := fs.Bool("noopen", false, "do not open browser after conversion (batch mode)")
+	openWith := fs.String("open-with", OpenWithBrowser, "where to open the finished result: browser (default) or viewer (Fast Media Sorter & Sharing)")
+	viewerPath := fs.String("viewer-path", "", "full path to FastMediaSorter_LITE.exe when -open-with viewer is used (optional)")
 	useGoogle := fs.Bool("google", false, "translate using Google Translate API")
 	useOllama := fs.Bool("ollama", false, "translate using local Ollama (default model: gemma3:12b)")
 	useFree := fs.Bool("free", false, "alias for -ollama: translate using local Ollama")
@@ -150,6 +160,14 @@ func ParseArgs(args []string) (Config, error) {
 		return Config{}, fmt.Errorf("invalid -max-cost %v: give a USD amount of 0 or more (0 = no limit)", m)
 	}
 
+	ow := strings.ToLower(strings.TrimSpace(*openWith))
+	if ow == "" {
+		ow = OpenWithBrowser
+	}
+	if ow != OpenWithBrowser && ow != OpenWithViewer {
+		return Config{}, fmt.Errorf("invalid -open-with %q: use %s or %s", *openWith, OpenWithBrowser, OpenWithViewer)
+	}
+
 	// An unknown -ui-lang is refused rather than silently ignored: the screenshot tooling and the
 	// GUI both drive this flag, and a typo that quietly fell back to English would produce a set of
 	// identical "translated" captures. The accepted list is i18n.Codes, so it cannot drift.
@@ -191,6 +209,8 @@ func ParseArgs(args []string) (Config, error) {
 		Unregister:       *unregister,
 		NoTranslate:      *noTranslate,
 		NoOpen:           *noOpen,
+		OpenWith:         ow,
+		ViewerPath:       strings.TrimSpace(*viewerPath),
 		UseGoogle:        *useGoogle,
 		UseOllama:        *useOllama || *useFree,
 		OllamaModel:      *ollamaModel,

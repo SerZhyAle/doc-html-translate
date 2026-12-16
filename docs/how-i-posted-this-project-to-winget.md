@@ -101,7 +101,7 @@ The build scripts produce versions in `yy.MMdd.HHmm` format - e.g. `26.0427.1713
 ### Cutting the first release
 
 ```bash
-git add .github/workflows/release.yml winget/
+git add .github/workflows/release.yml publishing/winget/
 git commit -m "Add winget submission pipeline"
 git push origin main
 git tag -a v26.0427.1713 -m "Release v26.0427.1713 — first winget-ready build"
@@ -123,7 +123,7 @@ The SHA256 was `C22B9E0A517361D6B237BC16C91783ECBD30B50E6108A06A87DB0DC72EC2DC4F
 A winget package is described by a **manifest set** of three YAML files in one folder:
 
 ```
-winget/
+publishing/winget/
 ├── SerZhyAle.DocHtmlTranslate.yaml               # version manifest
 ├── SerZhyAle.DocHtmlTranslate.installer.yaml     # installer manifest
 └── SerZhyAle.DocHtmlTranslate.locale.en-US.yaml  # default-locale manifest
@@ -334,7 +334,7 @@ Get the new SHA from the release (it's printed in the workflow log and in the `.
 gh release view v<new-version> --json assets | ConvertFrom-Json
 ```
 
-Update the values across all 15 flat `winget/*.yaml` files: `PackageVersion` in every file,
+Update the values across all 15 flat `publishing/winget/*.yaml` files: `PackageVersion` in every file,
 `InstallerUrl` and `InstallerSha256` in the installer file, and `ReleaseNotesUrl` in the default
 locale. Calculate the zip digest with `Get-FileHash -Algorithm SHA256`; then run
 `winget validate --manifest winget` and `winget install --manifest winget` before submitting:
@@ -358,15 +358,15 @@ wingetcreate update SerZhyAle.DocHtmlTranslate `
 4. **Don't paste PATs into chat.** Use device-code auth (`wingetcreate submit` without `--token`) so the token never leaves the browser flow. If you do use `--token`, revoke it at https://github.com/settings/tokens the instant the PR is open.
 5. **Sign the CLA via `gh pr comment`.** `@microsoft-github-policy-service agree` is faster than navigating the CLA portal.
 6. **`gh pr view --json` beats the browser for status checks.** Labels like `Validation-Completed` and `Moderator-Approved` are visible instantly from the terminal.
-7. **Source-of-truth your manifests in the repo.** The `winget/` directory mirrors what's in the live PR. Future releases just need a version bump - no archaeology required.
+7. **Source-of-truth your manifests in the repo.** The `publishing/winget/` directory mirrors what's in the live PR. Future releases just need a version bump - no archaeology required.
 
 ---
 
 ## 13. Files in this repo that are part of the winget pipeline
 
 - [`.github/workflows/release.yml`](../.github/workflows/release.yml) - builds + publishes the release zip on tag push.
-- [`winget/SerZhyAle.DocHtmlTranslate.yaml`](../winget/SerZhyAle.DocHtmlTranslate.yaml) - version manifest.
-- [`winget/SerZhyAle.DocHtmlTranslate.installer.yaml`](../winget/SerZhyAle.DocHtmlTranslate.installer.yaml) - installer manifest.
-- [`winget/SerZhyAle.DocHtmlTranslate.locale.en-US.yaml`](../winget/SerZhyAle.DocHtmlTranslate.locale.en-US.yaml) - locale manifest.
+- [`publishing/winget/SerZhyAle.DocHtmlTranslate.yaml`](../publishing/winget/SerZhyAle.DocHtmlTranslate.yaml) - version manifest.
+- [`publishing/winget/SerZhyAle.DocHtmlTranslate.installer.yaml`](../publishing/winget/SerZhyAle.DocHtmlTranslate.installer.yaml) - installer manifest.
+- [`publishing/winget/SerZhyAle.DocHtmlTranslate.locale.en-US.yaml`](../publishing/winget/SerZhyAle.DocHtmlTranslate.locale.en-US.yaml) - locale manifest.
 
 Total elapsed from starting to write the workflow to PR merged: **~9 hours** (mostly waiting overnight for moderator review). Active work time: under 30 minutes.

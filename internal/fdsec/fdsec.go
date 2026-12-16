@@ -62,7 +62,7 @@ const (
 	NoSource                     // no password source and nobody to ask
 	EmptyEnv                     // the named environment variable is unset or empty
 	Cancelled                    // the user cancelled the password question
-	DestinationName              // FileDO opened it but this computer cannot create the sealed name (the closed token beside exit 5)
+	DestinationName              // FileDO opened it but this computer cannot create the sealed name (the closed token beside exit 14)
 )
 
 // Error is a typed failure. Name is the container's visible base name - never a path and

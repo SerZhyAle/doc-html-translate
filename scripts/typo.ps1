@@ -2,8 +2,14 @@
 # a missing `typos` is "could not verify" (2), never "failed" - nothing was inspected.
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+$script:TypoFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:TypoFileDoHelper) { . $script:TypoFileDoHelper }
 
-New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
+    New-FileDoDirectory -Path "temp/logs"
+} else {
+    New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+}
 
 if (-not (Get-Command typos -ErrorAction SilentlyContinue)) {
     Write-Host "typos not found on PATH. Run ./scripts/bootstrap-tools.ps1"

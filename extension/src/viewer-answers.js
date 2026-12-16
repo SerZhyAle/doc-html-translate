@@ -13,7 +13,8 @@ import { glyph } from "./glyphs.js";
 export function answerButton(caption, { glyphId = null, rank = "" } = {}) {
   const button = document.createElement("button");
   button.type = "button";
-  if (rank) button.className = rank;
+  if (rank === "primary") button.className = "uk-btn uk-btn-primary primary";
+  else button.className = rank ? `uk-btn ${rank}` : "uk-btn";
   if (glyphId) button.append(glyph(glyphId));
   const text = document.createElement("span");
   text.textContent = caption;
@@ -40,5 +41,5 @@ export function arrangeNotice(box) {
   const loose = [...box.children].filter((node) => node.matches("button"));
   if (loose.length) box.append(answerRow(loose));
   const first = box.querySelector("button");
-  if (first) first.classList.add("primary");
+  if (first) first.classList.add("uk-btn-primary", "primary");
 }

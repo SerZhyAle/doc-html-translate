@@ -110,7 +110,7 @@ func TestManualTaskSectionsFollowTheAnatomy(t *testing.T) {
 				if strings.TrimSpace(alt) == "" || !w || !h {
 					t.Errorf("%s #%s: figure %s needs alt text, width and height", p, id, src)
 				}
-				if !repoPathExists(src) {
+				if !repoPathExists(siteServedPath(src)) {
 					t.Errorf("%s #%s: figure %s does not exist", p, id, src)
 				}
 				return true

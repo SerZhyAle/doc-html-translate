@@ -125,19 +125,19 @@ export async function dialogChecks(browser, base, report, { openPage }) {
   const { page, close } = await openPage(browser, base, c);
   try {
     const dlg = () => page.evaluate(() => {
-      const U = window.__uic, d = document.querySelector('dialog[open]');
+      const U = window.__uic, d = document.querySelector('sza-dialog[data-open]');
       if (!d) return null;
       const bs = [...d.querySelectorAll('.dlg-actions button')];
       return {
         order: bs.map((b) => b.value), classes: bs.map((b) => b.className), focus: document.activeElement.value, glyphs: bs.map((b) => !!b.querySelector('svg')),
-        contrast: bs.map((b) => U.textContrast(b)), faces: bs.map((b) => U.bgOf(b).map(Math.round).join(',')), message: d.querySelector('p').textContent,
-        labelled: !!document.getElementById(d.getAttribute('aria-labelledby')), described: !!document.getElementById(d.getAttribute('aria-describedby')), modal: d.matches(':modal'),
+        contrast: bs.map((b) => U.textContrast(b)), faces: bs.map((b) => U.bgOf(b).map(Math.round).join(',')), message: d.querySelector('.uk-dialog-body p').textContent,
+        labelled: !!document.getElementById(d.getAttribute('aria-labelledby')), described: !!document.getElementById(d.getAttribute('aria-describedby')), modal: d.getAttribute('aria-modal') === 'true' && d.getAttribute('role') === 'dialog',
       };
     });
     const stored = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__stored)));
     // ---- reset ----
     await page.click('#reset-settings');
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     const d = await dlg();
     report.check('dialog.reset-order-cancel-first', d.order.join() === 'no,yes', `answers read ${d.order.join(' then ')}`);
     report.check('dialog.reset-acting-answer-is-danger', /danger/.test(d.classes[1]) && !/danger/.test(d.classes[0]), `classes "${d.classes[0]}" / "${d.classes[1]}"`);
@@ -147,17 +147,17 @@ export async function dialogChecks(browser, base, report, { openPage }) {
     report.check('dialog.reset-caption-contrast', d.contrast.every((x) => x >= 4.5), `captions ${d.contrast.map(f1).join(' / ')}:1`);
     report.check('dialog.reset-modal-and-named', d.modal && d.labelled && d.described, `modal ${d.modal}, labelled ${d.labelled}, described ${d.described}`);
     await page.keyboard.press('Escape');
-    const gone = await page.evaluate(() => ({ open: !!document.querySelector('dialog[open]'), focus: document.activeElement.id }));
+    const gone = await page.evaluate(() => ({ open: !!document.querySelector('sza-dialog[data-open]'), focus: document.activeElement.id }));
     report.check('dialog.reset-escape-cancels-and-returns-focus', !gone.open && gone.focus === 'reset-settings' && (await stored()).options.theme === 'sepia', `dialog open ${gone.open}, focus ${gone.focus}, theme still ${(await stored()).options.theme}`);
     await page.click('#reset-settings');
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     await page.keyboard.press('Enter');
-    report.check('dialog.reset-enter-takes-the-safe-answer', !(await page.evaluate(() => !!document.querySelector('dialog[open]'))) && (await stored()).options.theme === 'sepia', 'Enter from the dialog selected Cancel; nothing changed');
+    report.check('dialog.reset-enter-takes-the-safe-answer', !(await page.evaluate(() => !!document.querySelector('sza-dialog[data-open]'))) && (await stored()).options.theme === 'sepia', 'Enter from the dialog selected Cancel; nothing changed');
     await page.click('#reset-settings');
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     await page.evaluate(() => { window.__log.sets.length = 0; });
-    await page.click('dialog[open] button[value="yes"]');
-    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await page.click('sza-dialog[data-open] button[value="yes"]');
+    await page.waitForFunction(() => !document.querySelector('sza-dialog[data-open]'));
     await page.waitForTimeout(200);
     const s = await stored();
     const same = Object.keys(DEFAULT_OPTIONS).every((k) => JSON.stringify(s.options[k]) === JSON.stringify(DEFAULT_OPTIONS[k]));
@@ -166,13 +166,13 @@ export async function dialogChecks(browser, base, report, { openPage }) {
     // empty operation: nothing to reset, nothing to confirm
     await page.click('#reset-settings');
     await page.waitForTimeout(150);
-    report.check('dialog.empty-reset-asks-nothing', !(await page.evaluate(() => !!document.querySelector('dialog[open]'))), 'resetting settings that already are the defaults opened no dialog');
+    report.check('dialog.empty-reset-asks-nothing', !(await page.evaluate(() => !!document.querySelector('sza-dialog[data-open]'))), 'resetting settings that already are the defaults opened no dialog');
 
     // ---- import ----
     const file = makeSettingsFile({ ...DEFAULT_OPTIONS, theme: 'night', uiSize: 'large', chromeTheme: 'dark' }, 'de', { page: 'about', groups: { aboutSupport: false } });
     const send = (obj, name = 'settings.json') => page.setInputFiles('#import-file', { name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(obj)) });
     await send(file);
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     const i = await dlg();
     report.check('dialog.import-asks-before-overwriting', i && i.order.join() === 'no,yes' && /danger/.test(i.classes[1]) && i.focus === 'no', `answers ${i && i.order.join(' then ')}, focus ${i && i.focus}`);
     report.check('dialog.import-names-file-and-changes', i && i.message.includes('settings.json') && /theme/.test(i.message), `"${i && i.message}"`);
@@ -180,9 +180,9 @@ export async function dialogChecks(browser, base, report, { openPage }) {
     await page.waitForTimeout(100);
     report.check('dialog.import-cancel-keeps-settings', (await stored()).options.theme === 'light', `theme ${(await stored()).options.theme} after Cancel`);
     await send(file);
-    await page.waitForSelector('dialog[open]');
-    await page.click('dialog[open] button[value="yes"]');
-    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await page.waitForSelector('sza-dialog[data-open]');
+    await page.click('sza-dialog[data-open] button[value="yes"]');
+    await page.waitForFunction(() => !document.querySelector('sza-dialog[data-open]'));
     await page.waitForTimeout(250);
     const imp = await page.evaluate(() => ({ stored: window.__stored, size: document.documentElement.dataset.size, chrome: document.documentElement.dataset.chromeTheme, lang: document.documentElement.lang, groups: document.getElementById('aboutSupport').open }));
     report.check('dialog.import-acting-answer-applies', imp.stored.options.theme === 'night' && imp.stored.options.uiSize === 'large' && imp.stored.uiLang === 'de', `theme ${imp.stored.options.theme}, size ${imp.stored.options.uiSize}, language ${imp.stored.uiLang}`);
@@ -191,10 +191,10 @@ export async function dialogChecks(browser, base, report, { openPage }) {
     // an unchanged file and a bad file ask nothing
     await send(makeSettingsFile(imp.stored.options, imp.stored.uiLang, imp.stored.uiState));
     await page.waitForTimeout(200);
-    report.check('dialog.import-of-same-settings-asks-nothing', !(await page.evaluate(() => !!document.querySelector('dialog[open]'))), 'a file that changes nothing opened no dialog');
+    report.check('dialog.import-of-same-settings-asks-nothing', !(await page.evaluate(() => !!document.querySelector('sza-dialog[data-open]'))), 'a file that changes nothing opened no dialog');
     await send({ format: 'another-extension', version: 2 });
     await page.waitForTimeout(150);
-    const bad = await page.evaluate(() => ({ dialog: !!document.querySelector('dialog[open]'), status: document.getElementById('settings-status').textContent, error: document.getElementById('settings-status').classList.contains('error') }));
+    const bad = await page.evaluate(() => ({ dialog: !!document.querySelector('sza-dialog[data-open]'), status: document.getElementById('settings-status').textContent, error: document.getElementById('settings-status').classList.contains('error') }));
     report.check('dialog.bad-file-is-refused-inline', !bad.dialog && bad.error && bad.status.length > 0, `status "${bad.status}"`);
     report.check('console.clean/dialogs', page.errors.length === 0, page.errors.slice(0, 3).join(' | ') || 'no script or console error');
   } finally { await close(); }

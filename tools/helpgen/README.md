@@ -48,7 +48,7 @@ documents; it refuses to write a capture that shows a path, a user name or a key
 ## What it writes
 
 Into `cmd/doc-html-ui/help/` (embedded in the exe with `go:embed`, served under `/help/`) and, the same bytes, into
-`help/` at the repository root (the site's copy):
+`site/help/` (the site's copy):
 
 - `<locale>/<page>.html`, `<locale>/index.html` - the pages, complete without script (`page.js` only follows the
   window's theme and opens the entry a link points at);

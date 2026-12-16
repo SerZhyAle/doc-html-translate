@@ -59,6 +59,31 @@ func TestWriteFileCreatesNew(t *testing.T) {
 	}
 }
 
+func TestWriteStreamsManySmallChunks(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "chunked.html")
+	const chunks = 4096
+	const part = "<span>hello world</span>\n"
+	err := Write(p, 0o644, func(w io.Writer) error {
+		for range chunks {
+			if _, werr := io.WriteString(w, part); werr != nil {
+				return werr
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != chunks*len(part) {
+		t.Fatalf("len = %d, want %d", len(got), chunks*len(part))
+	}
+	assertOnlyEntry(t, p)
+}
+
 func assertOnlyEntry(t *testing.T, p string) {
 	t.Helper()
 	entries, err := os.ReadDir(filepath.Dir(p))

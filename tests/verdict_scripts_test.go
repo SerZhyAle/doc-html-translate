@@ -66,6 +66,7 @@ func writeFile(t *testing.T, path, content string) {
 }
 
 func TestCheckAggregatorOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	check := repoPath(t, "scripts", "check.ps1")
 	// check.ps1 writes temp/logs relative to its working directory, so it runs in a scratch
@@ -138,6 +139,7 @@ func TestCheckAggregatorOutcomes(t *testing.T) {
 // when there are none (CHECK-VERDICT 2.13). The control case keeps the guard honest: a real
 // passing test is still a pass with its count.
 func TestTestScriptNeverPassesAZeroTestRun(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go not on PATH - scripts/test.ps1 cannot be driven here")
@@ -164,6 +166,44 @@ func TestTestScriptNeverPassesAZeroTestRun(t *testing.T) {
 
 	writeFile(t, filepath.Join(dir, "main_test.go"), "package main\n\nimport \"testing\"\n\nfunc TestRan(t *testing.T) {}\n\nfunc TestSkipped(t *testing.T) { t.Skip(\"no tool here\") }\n")
 	run("one test ran, one skipped", 0, "test: PASS (run=1 skipped=1)")
+}
+
+// TestTestScriptRunsTheCorpusLast: where tests/ exists, scripts/test.ps1 converts the corpus in a second pass of
+// its own (D2HTML-0278): a failed first pass ends the run without it, and a tests/ folder that lost the corpus test
+// is not a pass.
+func TestTestScriptRunsTheCorpusLast(t *testing.T) {
+	t.Parallel()
+	pwsh := findPwsh(t)
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not on PATH - scripts/test.ps1 cannot be driven here")
+	}
+	const corpus = "func TestConvertTestDoc(t *testing.T) {}"
+	for _, c := range []struct {
+		name, quick, corpus string
+		code                int
+		last                string
+		corpusRuns          bool
+	}{
+		{"green", "", corpus, 0, "test: PASS (run=2 skipped=0)", true},
+		{"a red first pass holds the corpus", `t.Error("x")`, corpus, 1, "test: FAIL (1)", false},
+		{"the corpus test is gone", "", "func TestOther(t *testing.T) {}", 2, "test: COULD NOT VERIFY (1)", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, _ := scratchRepo(t, "test.ps1", "lib/verdict.ps1", "lib/gobuildtags.ps1")
+			writeFile(t, filepath.Join(dir, "go.mod"), "module corpuslast\n\ngo 1.21\n")
+			writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+			writeFile(t, filepath.Join(dir, "main_test.go"), "package main\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) { "+c.quick+" }\n")
+			writeFile(t, filepath.Join(dir, "tests", "c_test.go"), "package tests\n\nimport \"testing\"\n\n"+c.corpus+"\n")
+			code, last, out := runScript(t, pwsh, dir, filepath.Join(dir, "scripts", "test.ps1"))
+			if code != c.code || last != c.last {
+				t.Fatalf("exit %d, last line %q; want exit %d, %q\n%s", code, last, c.code, c.last, out)
+			}
+			ran := strings.Contains(readScratch(t, dir, "temp/logs/test.json"), `"Test":"TestConvertTestDoc"`)
+			if ran != c.corpusRuns {
+				t.Errorf("the corpus test ran: %v, want %v\n%s", ran, c.corpusRuns, out)
+			}
+		})
+	}
 }
 
 // TestTestExtensionScriptCountsExecutedTests: Node's `tests` total includes the skipped tests, so
@@ -203,7 +243,30 @@ func TestTestExtensionScriptCountsExecutedTests(t *testing.T) {
 }
 
 func TestParityCheckOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
+
+	// Non-git scratch directory: -Files must run without git and enable advisory exit 3 (CHECK-VERDICT 0.16 rule 8).
+	noGitDir := t.TempDir()
+	writeFile(t, filepath.Join(noGitDir, "scripts", "parity-check.ps1"), readRepoFile(t, "scripts", "parity-check.ps1"))
+	writeFile(t, filepath.Join(noGitDir, "scripts", "lib", "verdict.ps1"), readRepoFile(t, "scripts", "lib", "verdict.ps1"))
+	writeFile(t, filepath.Join(noGitDir, "configs", "parity-map.json"),
+		`{"pairs":[{"name":"PDF","go":["internal/pdf/"],"js":["extension/src/reflow.js"]}],"acknowledge":["docs/PARITY.md"]}`)
+	noGitScript := filepath.Join(noGitDir, "scripts", "parity-check.ps1")
+	expectNoGit := func(what string, wantCode int, wantPrefix string, args ...string) {
+		t.Helper()
+		code, last, out := runScript(t, pwsh, noGitDir, noGitScript, args...)
+		if code != wantCode || !strings.HasPrefix(last, wantPrefix) {
+			t.Fatalf("no-git %s: exit %d, last line %q; want exit %d, prefix %q\n%s", what, code, last, wantCode, wantPrefix, out)
+		}
+	}
+	expectNoGit("empty -Files", 0, "parity-check: PASS (0 file(s) inspected", "-Files", "")
+	expectNoGit("one-sided -Files advisory", 3, "parity-check: PASS WITH ADVISORIES (1: PDF)", "-Files", "internal/pdf/a.go")
+	expectNoGit("one-sided -Files strict", 1, "parity-check: FAIL (1: PDF)", "-Files", "internal/pdf/a.go", "-Strict")
+	expectNoGit("both sides via -Files", 0, "parity-check: PASS (2 file(s) inspected", "-Files", "internal/pdf/a.go,extension/src/reflow.js")
+	expectNoGit("acknowledged via -Files", 0, "parity-check: PASS", "-Files", "internal/pdf/a.go,docs/PARITY.md")
+	expectNoGit("conflicting -Files and -Range", 2, "parity-check: COULD NOT VERIFY", "-Files", "internal/pdf/a.go", "-Range", "HEAD")
+
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not on PATH")
 	}
@@ -240,8 +303,9 @@ func TestParityCheckOutcomes(t *testing.T) {
 	expect("empty change set", 0, "parity-check: PASS (0 file(s) inspected")
 	expect("an undeterminable change set", 2, "parity-check: COULD NOT VERIFY", "-Range", "no-such-ref..HEAD")
 
+	// CHECK-VERDICT 0.16 rule 8 & 10B: self-derived drift without -Files is fatal (exit 1).
 	writeFile(t, filepath.Join(dir, "internal", "pdf", "a.go"), "package pdf\n\n// changed\n")
-	expect("one-sided change", 3, "parity-check: PASS WITH ADVISORIES (1: PDF)")
+	expect("one-sided change without -Files", 1, "parity-check: FAIL (1: PDF)")
 	expect("one-sided change, strict", 1, "parity-check: FAIL (1: PDF)", "-Strict")
 
 	writeFile(t, filepath.Join(dir, "docs", "PARITY.md"), "# parity\n\nrecorded\n")
@@ -270,13 +334,14 @@ func gateLine(t *testing.T, out string) string {
 // R1-R3). The contract gate is not copied, so release.ps1 always exits 1 here - the line is the
 // verdict under test, not the exit code.
 func TestGateEvidenceBindsTheRelease(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
-	dir, git := scratchRepo(t, "check.ps1", "release.ps1", "lib/verdict.ps1")
+	dir, git := scratchRepo(t, "check.ps1", "release.ps1", "lib/verdict.ps1", "lib/gate-inputs.ps1")
 	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
 	placement := readRepoFile(t, "configs", "check-placement.jsonl")
 	w("configs/check-placement.jsonl", placement)
 	w(".gitignore", "temp/\n")
-	w("DEV/COMMIT_LOG.md", "# COMMIT LOG\n")
+	w("dev/COMMIT_LOG.md", "# COMMIT LOG\n")
 	w("src.txt", "one\n")
 
 	// A passing stub for every gate child the placement record names, at the path check.ps1 runs.
@@ -335,10 +400,214 @@ func TestGateEvidenceBindsTheRelease(t *testing.T) {
 	if code, last, out := runScript(t, pwsh, dir, check); code != 0 || last != "check: PASS" {
 		t.Fatalf("full plan again: exit %d, %q\n%s", code, last, out)
 	}
-	w("DEV/COMMIT_LOG.md", "# COMMIT LOG\n\n| entry |\n")
+	w("dev/COMMIT_LOG.md", "# COMMIT LOG\n\n| entry |\n")
 	git("commit", "-q", "-am", "log")
-	release("only DEV/COMMIT_LOG.md moved after the gate", "check: PASS on tree")
+	release("only dev/COMMIT_LOG.md moved after the gate", "check: PASS on tree")
 	w("src.txt", "two\n")
 	git("commit", "-q", "-am", "ungated")
 	release("a commit the gate never read", "BLOCKED - the last passing gate ran on tree")
+}
+
+// TestGateRerunCombinedEvidence drives scripts/check.ps1 -Rerun and scripts/release.ps1 together
+// (D2HTML-0279): after a red full run, fixing an unrelated file and rerunning with -Rerun reuses
+// passing children whose conservative input hash is unchanged (never executing them again), records
+// timing in temp/logs/gate-history.jsonl, unlocks scripts/release.ps1 on the combined record, and
+// blocks if a reused child's input hash does not match HEAD.
+func TestGateRerunCombinedEvidence(t *testing.T) {
+	t.Parallel()
+	pwsh := findPwsh(t)
+	dir, git := scratchRepo(t, "check.ps1", "release.ps1", "lib/verdict.ps1", "lib/gate-inputs.ps1")
+	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
+	placement := readRepoFile(t, "configs", "check-placement.jsonl")
+	w("configs/check-placement.jsonl", placement)
+	w(".gitignore", "temp/\n")
+	w("main.go", "package main\n// BAD\n")
+	w("extension/src/app.js", "export const x = 1;\n")
+
+	// Stub every gate child: lint fails while main.go contains BAD; test-extension increments a
+	// counter file on every real invocation so the test can prove reuse did not execute it again.
+	for _, l := range strings.Split(placement, "\n") {
+		var r struct{ Check, Class, Runner string }
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(l), &r); err != nil {
+			t.Fatalf("configs/check-placement.jsonl: %v", err)
+		}
+		if r.Class != "gate" || r.Runner != "scripts/check.ps1" {
+			continue
+		}
+		name := strings.TrimSuffix(filepath.Base(r.Check), ".ps1")
+		switch r.Check {
+		case "scripts/lint.ps1":
+			w(r.Check, "if ((Get-Content -LiteralPath 'main.go' -Raw) -match 'BAD') { Write-Host 'lint: FAIL (1)'; exit 1 }\nWrite-Host 'lint: PASS'\nexit 0\n")
+		case "scripts/test-extension.ps1":
+			w(r.Check, "Add-Content -LiteralPath 'temp/ext-runs.txt' -Value 'run'\nWrite-Host 'test-extension: PASS (run=1 skipped=0)'\nexit 0\n")
+		default:
+			w(r.Check, "Write-Host '"+name+": PASS'\nexit 0\n")
+		}
+	}
+	git("add", "-A")
+	git("commit", "-q", "-m", "init")
+
+	check := filepath.Join(dir, "scripts", "check.ps1")
+	relScript := filepath.Join(dir, "scripts", "release.ps1")
+
+	// Conflicting flags are refused with exit 2.
+	if code, _, out := runScript(t, pwsh, dir, check, "-Fast", "-Rerun"); code != 2 {
+		t.Fatalf("-Fast -Rerun: exit %d, want 2\n%s", code, out)
+	}
+	if code, _, out := runScript(t, pwsh, dir, check, "-Rerun", "-Plan", "scripts/lint.ps1"); code != 2 {
+		t.Fatalf("-Rerun -Plan: exit %d, want 2\n%s", code, out)
+	}
+
+	// 1. Full run: lint fails, test-extension passes once.
+	if code, last, out := runScript(t, pwsh, dir, check); code != 1 || last != "check: FAIL (1: lint)" {
+		t.Fatalf("initial full run: exit %d, %q\n%s", code, last, out)
+	}
+	extRuns := strings.Fields(readScratch(t, dir, "temp/ext-runs.txt"))
+	if len(extRuns) != 1 {
+		t.Fatalf("after full run: test-extension ran %d time(s), want 1", len(extRuns))
+	}
+
+	// 2. Fix main.go (extension/ untouched) and run -Rerun: lint re-runs and passes, test-extension is reused.
+	w("main.go", "package main\n// OK\n")
+	if code, last, out := runScript(t, pwsh, dir, check, "-Rerun"); code != 0 || last != "check: PASS" {
+		t.Fatalf("rerun after fix: exit %d, %q\n%s", code, last, out)
+	}
+	extRuns = strings.Fields(readScratch(t, dir, "temp/ext-runs.txt"))
+	if len(extRuns) != 1 {
+		t.Fatalf("after -Rerun: test-extension ran %d time(s), want 1 (reused)", len(extRuns))
+	}
+
+	// Timing history records both runs.
+	histLines := strings.Split(strings.TrimSpace(readScratch(t, dir, "temp/logs/gate-history.jsonl")), "\n")
+	if len(histLines) != 2 {
+		t.Fatalf("gate-history.jsonl has %d row(s), want 2", len(histLines))
+	}
+
+	// 3. Commit the fixed tree; release.ps1 independently verifies reused hashes and unlocks.
+	git("add", "-A")
+	git("commit", "-q", "-m", "fix lint")
+	_, _, relOut := runScript(t, pwsh, dir, relScript)
+	if line := gateLine(t, relOut); !strings.HasPrefix(line, "gate evidence   : check: PASS on tree") || !strings.Contains(line, "combined:") {
+		t.Fatalf("combined release unlock: %q\n%s", line, relOut)
+	}
+
+	// 4. Tamper with the reused child's inputHash: release.ps1 must block.
+	evPath := filepath.Join(dir, "temp", "logs", "gate-evidence.json")
+	var ev map[string]any
+	if err := json.Unmarshal([]byte(readScratch(t, dir, "temp/logs/gate-evidence.json")), &ev); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range ev["children"].([]any) {
+		m := item.(map[string]any)
+		if m["name"] == "test-extension" {
+			m["inputHash"] = "0000000000000000000000000000000000000000000000000000000000000000"
+		}
+	}
+	tampered, err := json.MarshalIndent(ev, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, evPath, string(tampered))
+	_, _, tamperedOut := runScript(t, pwsh, dir, relScript)
+	if line := gateLine(t, tamperedOut); !strings.Contains(line, "BLOCKED - reused child 'test-extension' input hash differs from HEAD") {
+		t.Fatalf("tampered inputHash should block: %q\n%s", line, tamperedOut)
+	}
+}
+
+// TestIdleSlowCheckOutcomes drives scripts/idle-slow-check.ps1 over stub checks in a scratch repo
+// (D2HTML-0279): passing state on disk without touching gate-evidence.json, -OncePerDay skip,
+// Draft ticket filing and open-ticket deduplication on red, no ticket on a moving tree, and the
+// informational early-warning line in scripts/release.ps1.
+func TestIdleSlowCheckOutcomes(t *testing.T) {
+	t.Parallel()
+	pwsh := findPwsh(t)
+	dir, git := scratchRepo(t, "idle-slow-check.ps1", "release.ps1", "lib/verdict.ps1", "lib/gate-inputs.ps1")
+	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
+	w(".gitignore", "temp/\nPLAN/\n")
+	w("configs/check-placement.jsonl", `{"check":"scripts/okay.ps1","class":"gate","runner":"scripts/check.ps1","decided":"2026-12-16","basis":"judged","reason":"stub","tier":"release"}`+"\n")
+	w("scripts/okay.ps1", "Add-Content -LiteralPath 'temp/okay-runs.txt' -Value 'run'\nWrite-Host 'okay: PASS'\nexit 0\n")
+	w("scripts/broken.ps1", "Write-Host 'some failure line'\nWrite-Host 'broken: FAIL (1)'\nexit 1\n")
+	w("scripts/mover.ps1", "Add-Content -LiteralPath 'tracked.txt' -Value 'moved'\nWrite-Host 'mover: FAIL (1)'\nexit 1\n")
+	w("tracked.txt", "init\n")
+	w("scripts/stub-draft.ps1", "param([string]$Slug,[string]$TextFile,[int]$Priority,[string]$Complexity,[switch]$AllowClosedDuplicate)\nAdd-Content -LiteralPath 'temp/draft-calls.txt' -Value $Slug\nWrite-Host 'D2HTML-9999'\nexit 0\n")
+	git("add", "-A")
+	git("commit", "-q", "-m", "init")
+
+	idle := filepath.Join(dir, "scripts", "idle-slow-check.ps1")
+	drafter := filepath.Join(dir, "scripts", "stub-draft.ps1")
+
+	// 1. Passing run: writes idle-check-latest.json, leaves gate-evidence.json absent.
+	if code, last, out := runScript(t, pwsh, dir, idle, "-Checks", "scripts/okay.ps1", "-OncePerDay", "-Quiet"); code != 0 || last != "idle-slow-check: PASS" {
+		t.Fatalf("passing idle run: exit %d, %q\n%s", code, last, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "temp", "logs", "gate-evidence.json")); err == nil {
+		t.Fatal("idle-slow-check.ps1 must never write temp/logs/gate-evidence.json")
+	}
+	// release.ps1 shows the informational early-warning line.
+	_, _, relOut := runScript(t, pwsh, dir, filepath.Join(dir, "scripts", "release.ps1"))
+	if !strings.Contains(relOut, "early warning   : idle-slow-check: PASS") {
+		t.Fatalf("release.ps1 did not display early warning line:\n%s", relOut)
+	}
+
+	// 2. -OncePerDay on the same day skips without running the child again.
+	if code, last, out := runScript(t, pwsh, dir, idle, "-Checks", "scripts/okay.ps1", "-OncePerDay", "-Quiet"); code != 0 || !strings.HasPrefix(last, "idle-slow-check: NOT APPLICABLE (already ran today") {
+		t.Fatalf("once-per-day skip: exit %d, %q\n%s", code, last, out)
+	}
+	if runs := strings.Fields(readScratch(t, dir, "temp/okay-runs.txt")); len(runs) != 1 {
+		t.Fatalf("okay.ps1 ran %d time(s), want 1", len(runs))
+	}
+
+	// 3. Failing run files one ticket and records its id.
+	if code, last, out := runScript(t, pwsh, dir, idle, "-Checks", "scripts/broken.ps1", "-Force", "-TicketDrafter", drafter, "-Quiet"); code != 1 || last != "idle-slow-check: FAIL (1: broken)" {
+		t.Fatalf("failing idle run: exit %d, %q\n%s", code, last, out)
+	}
+	if calls := strings.Fields(readScratch(t, dir, "temp/draft-calls.txt")); len(calls) != 1 {
+		t.Fatalf("drafter called %d time(s), want 1", len(calls))
+	}
+	if latest := readScratch(t, dir, "temp/logs/idle-check-latest.json"); !strings.Contains(latest, `"ticketId": "D2HTML-9999"`) {
+		t.Fatalf("idle-check-latest.json missing ticketId:\n%s", latest)
+	}
+
+	// 4. Open early-red ticket in PLAN/spec-catalog.jsonl prevents duplicate filing.
+	w("PLAN/spec-catalog.jsonl", `{"id":"D2HTML-9999","slug":"early-red-broken-20261216","status":"Draft"}`+"\n")
+	if code, last, out := runScript(t, pwsh, dir, idle, "-Checks", "scripts/broken.ps1", "-Force", "-TicketDrafter", drafter, "-Quiet"); code != 1 || last != "idle-slow-check: FAIL (1: broken)" {
+		t.Fatalf("dedup failing run: exit %d, %q\n%s", code, last, out)
+	}
+	if calls := strings.Fields(readScratch(t, dir, "temp/draft-calls.txt")); len(calls) != 1 {
+		t.Fatalf("drafter called %d time(s) after open ticket existed, want 1", len(calls))
+	}
+
+	// 5. A tree that moved during the run must not file a ticket.
+	if code, _, out := runScript(t, pwsh, dir, idle, "-Checks", "scripts/mover.ps1", "-Force", "-TicketDrafter", drafter, "-Quiet"); code != 1 {
+		t.Fatalf("moving tree failing run: exit %d, want 1\n%s", code, out)
+	}
+	if calls := strings.Fields(readScratch(t, dir, "temp/draft-calls.txt")); len(calls) != 1 {
+		t.Fatalf("moving tree should not file a ticket; drafter called %d time(s)", len(calls))
+	}
+}
+
+// TestTestScriptReuseCorpusFlag verifies scripts/test.ps1 -ReuseCorpus skips TestConvertTestDoc
+// and records corpusReused=true in temp/logs/test-state.json (D2HTML-0279).
+func TestTestScriptReuseCorpusFlag(t *testing.T) {
+	t.Parallel()
+	pwsh := findPwsh(t)
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not on PATH")
+	}
+	dir, _ := scratchRepo(t, "test.ps1", "lib/verdict.ps1", "lib/gobuildtags.ps1")
+	writeFile(t, filepath.Join(dir, "go.mod"), "module reusecorpus\n\ngo 1.21\n")
+	writeFile(t, filepath.Join(dir, "main.go"), "package main\n\nfunc main() {}\n")
+	writeFile(t, filepath.Join(dir, "main_test.go"), "package main\n\nimport \"testing\"\n\nfunc TestQuick(t *testing.T) {}\n")
+	writeFile(t, filepath.Join(dir, "tests", "c_test.go"), "package tests\n\nimport \"testing\"\n\nfunc TestConvertTestDoc(t *testing.T) { t.Fatal(\"should not run\") }\n")
+	code, last, out := runScript(t, pwsh, dir, filepath.Join(dir, "scripts", "test.ps1"), "-ReuseCorpus")
+	if code != 0 || last != "test: PASS (run=1 skipped=0)" {
+		t.Fatalf("-ReuseCorpus: exit %d, %q\n%s", code, last, out)
+	}
+	state := readScratch(t, dir, "temp/logs/test-state.json")
+	if !strings.Contains(state, `"corpusReused": true`) || !strings.Contains(state, `"corpusPassed": true`) {
+		t.Fatalf("test-state.json unexpected:\n%s", state)
+	}
 }

@@ -37,12 +37,14 @@
   ./scripts/promo-metrics.ps1 -Print
 #>
 param(
-    [string]$OutDir = 'DEV/plan/111_2026-10-09_free-promotion-campaign/metrics',
+    [string]$OutDir = 'PLAN/111_2026-10-09_free-promotion-campaign/metrics',
     [string]$Date = (Get-Date -Format 'yyyy-MM-dd'),
     [switch]$Print
 )
 
 $ErrorActionPreference = 'Stop'
+$script:PromoFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
+if (Test-Path -LiteralPath $script:PromoFileDoHelper) { . $script:PromoFileDoHelper }
 . "$PSScriptRoot/lib/verdict.ps1"
 
 $Check = 'promo-metrics'
@@ -128,7 +130,8 @@ function Format-Cell($Value) {
 
 function Write-Checkpoint([string]$Content) {
     if ($Print) { Write-Host $Content; return 'printed, nothing written' }
-    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $OutDir }
+    else { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null }
     $path = Join-Path $OutDir "$Date.md"
     Set-Content -LiteralPath $path -Value $Content -Encoding utf8NoBOM -NoNewline
     return "wrote $path"

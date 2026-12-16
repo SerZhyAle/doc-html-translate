@@ -41,22 +41,25 @@ export async function launch() {
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.ico': 'image/x-icon', '.xml': 'application/xml', '.txt': 'text/plain', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 
-// Serves REPO under /doc-html-translate/ like Pages does: a folder answers its index.html, a missing path answers
-// the root 404.html with status 404 (the host default text when there is none).
+// Serves REPO/site under /doc-html-translate/ (plus root assets/ and tools/store/, staged by .github/workflows/pages.yml):
+// a folder answers its index.html, a missing path answers site/404.html with status 404.
 export function serveTree() {
   const prefix = '/doc-html-translate/';
+  const siteRoot = path.join(REPO, 'site');
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
     let rel = decodeURIComponent(u.pathname);
     const notFound = () => {
-      const f = path.join(REPO, '404.html');
+      const f = path.join(siteRoot, '404.html');
       if (fs.existsSync(f)) { res.writeHead(404, { 'content-type': MIME['.html'] }); res.end(fs.readFileSync(f)); }
       else { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('There isn\'t a GitHub Pages site here.'); }
     };
     if (!rel.startsWith(prefix)) return notFound();
     rel = rel.slice(prefix.length);
-    let f = path.join(REPO, rel);
-    if (!f.startsWith(REPO)) return notFound();
+    const isRootAsset = rel.startsWith('assets/') || rel.startsWith('tools/store/');
+    const baseDir = isRootAsset ? REPO : siteRoot;
+    let f = path.join(baseDir, rel);
+    if (!f.startsWith(baseDir)) return notFound();
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     if (!fs.existsSync(f) || !fs.statSync(f).isFile()) return notFound();
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });

@@ -88,11 +88,11 @@ func TestSiteTranslationFreshness(t *testing.T) {
 		}
 	}
 	for page, src := range sources {
-		want, err := englishFingerprint(readRepoFile(t, strings.Split(src, "/")...))
+		want, err := englishFingerprint(readSiteFile(t, src))
 		if err != nil {
 			t.Fatalf("%s: %v", src, err)
 		}
-		raw := readRepoFile(t, strings.Split(page, "/")...)
+		raw := readSiteFile(t, page)
 		stamp := fmt.Sprintf("<!-- l10n-source: %s sha256:%s -->", src, want)
 		m := l10nStampRe.FindAllStringSubmatch(raw, -1)
 		if *updateL10n {
@@ -108,7 +108,7 @@ func TestSiteTranslationFreshness(t *testing.T) {
 			if updated == raw && len(m) == 0 {
 				t.Fatalf("%s: no <meta charset=\"utf-8\"> to anchor the stamp to", page)
 			}
-			if err := os.WriteFile(filepath.Join("..", filepath.FromSlash(page)), []byte(updated), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join("..", siteDir, filepath.FromSlash(page)), []byte(updated), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			continue

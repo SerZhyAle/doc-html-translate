@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
-import { versionFromInstant, versionFromTag, withRecordedVersion } from "./scripts/release-version.mjs";
+import { assertExtensionArtifactVersion, isStoreVersion, versionFromInstant, versionFromTag, withRecordedVersion } from "./scripts/release-version.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const pdfjs = join(root, "node_modules", "pdfjs-dist");
@@ -238,6 +238,13 @@ async function zip() {
     }
   }
 
+  const manifestVer = JSON.parse(await readFile(join(root, "manifest.json"), "utf8")).version;
+  const pkgVer = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
+  if (!isStoreVersion(manifestVer) || manifestVer !== pkgVer) {
+    console.error(`version mismatch before zip: manifest.json=${manifestVer}, package.json=${pkgVer}`);
+    process.exit(1);
+  }
+
   const dist = join(root, "dist");
   await mkdir(dist, { recursive: true });
   const out = join(dist, "doc-html-translate-extension.zip");
@@ -260,8 +267,24 @@ async function zip() {
     console.error("zip failed");
     process.exit(1);
   }
+  const zipBytes = await readFile(out);
+  try {
+    assertExtensionArtifactVersion(zipBytes, manifestVer);
+  } catch (err) {
+    await rm(out, { force: true });
+    console.error(`Artifact version read-back failed (deleted ${out}): ${err.message}`);
+    process.exit(1);
+  }
   const { size } = await stat(out);
-  console.log(`Wrote ${out} (${(size / 1024 / 1024).toFixed(1)} MB)`);
+  console.log(`Wrote ${out} (${(size / 1024 / 1024).toFixed(1)} MB, verified manifest.json version ${manifestVer})`);
+}
+
+async function verifyZip(zipPathArg, expectedArg) {
+  const zipPath = zipPathArg ? resolve(process.cwd(), zipPathArg) : join(root, "dist", "doc-html-translate-extension.zip");
+  const expected = expectedArg || JSON.parse(await readFile(join(root, "manifest.json"), "utf8")).version;
+  const zipBytes = await readFile(zipPath);
+  const actual = assertExtensionArtifactVersion(zipBytes, expected);
+  console.log(`Read-back OK: ${zipPath} carries manifest.json version ${actual}`);
 }
 
 const notesPath = join(root, "..", "docs", "release-notes.json");
@@ -280,7 +303,7 @@ async function recordVersion() {
   const version = versionFromInstant(new Date());
   await writeFile(notesPath, withRecordedVersion(await readFile(notesPath, "utf8"), version));
   console.log(`Recorded extension version ${version} in docs/release-notes.json.`);
-  console.log(`Next: scripts/release-notes.ps1 -Render, commit, then tag ext-cws-v${version} and ext-edge-v${version}.`);
+  console.log(`Next: commit via build-local.ps1 -Release, tag ext-cws-v${version} and ext-edge-v${version}, then run scripts/release-notes.ps1 -Render to update the site.`);
 }
 
 // Ship only the decoder and its local WASM, with the upstream licence.
@@ -313,7 +336,8 @@ else if (cmd === "record-version") { await recordVersion(); }
 else if (cmd === "vendor") { await vendorPdfjs(); await vendorTesseract(); await vendorMarked(); await vendorFoliate(); await vendorJxl(); }
 else if (cmd === "vendor-jxl") await vendorJxl();
 else if (cmd === "zip") await zip();
+else if (cmd === "verify-zip") await verifyZip(process.argv[3], process.argv[4]);
 else {
-  console.error("usage: node build.mjs <stamp|record-version|vendor|vendor-jxl|zip>");
+  console.error("usage: node build.mjs <stamp|record-version|vendor|vendor-jxl|zip|verify-zip>");
   process.exit(1);
 }

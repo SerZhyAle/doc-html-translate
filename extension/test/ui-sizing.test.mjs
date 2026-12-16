@@ -18,7 +18,7 @@ function pixelTokens(block) {
 }
 
 // The viewer's token scope: the toolbar, the panels and - since slice X1 - the notices, the offers, the export card and the status bar.
-const VIEWER_TOKEN_SCOPE = "#toolbar, #toc, #search-panel, #status, .notice, .remote-notice, .resume-notice, .export-dialog {";
+const VIEWER_TOKEN_SCOPE = "#toolbar, #toc, #search-panel, #bookmarks-panel, #status, .notice, .remote-notice, .resume-notice, .export-dialog {";
 
 // The text of the first rule whose selector line starts with `selector`.
 function rule(css, selector) {

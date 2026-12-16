@@ -277,3 +277,33 @@ func TestParseArgsValidationIsLocalized(t *testing.T) {
 		t.Errorf("err = %v, want the Russian message", err)
 	}
 }
+
+func TestParseArgsOpenWithAndViewerPath(t *testing.T) {
+	cfg, err := ParseArgs([]string{"book.epub"})
+	if err != nil {
+		t.Fatalf("default ParseArgs: %v", err)
+	}
+	if cfg.OpenWith != OpenWithBrowser || cfg.ViewerPath != "" {
+		t.Errorf("defaults: OpenWith=%q ViewerPath=%q, want browser and empty", cfg.OpenWith, cfg.ViewerPath)
+	}
+
+	cfg, err = ParseArgs([]string{"-open-with", "VIEWER", "-viewer-path", ` C:\Apps\FastMediaSorter_LITE.exe `, "book.epub"})
+	if err != nil {
+		t.Fatalf("viewer ParseArgs: %v", err)
+	}
+	if cfg.OpenWith != OpenWithViewer {
+		t.Errorf("OpenWith = %q, want %q", cfg.OpenWith, OpenWithViewer)
+	}
+	if cfg.ViewerPath != `C:\Apps\FastMediaSorter_LITE.exe` {
+		t.Errorf("ViewerPath = %q, want trimmed path", cfg.ViewerPath)
+	}
+
+	cfg, err = ParseArgs([]string{"-open-with", "browser", "book.epub"})
+	if err != nil || cfg.OpenWith != OpenWithBrowser {
+		t.Errorf("browser ParseArgs: cfg=%+v err=%v", cfg, err)
+	}
+
+	if _, err := ParseArgs([]string{"-open-with", "foo", "book.epub"}); err == nil || !strings.Contains(err.Error(), "-open-with") {
+		t.Errorf("invalid -open-with: err=%v, want error naming -open-with", err)
+	}
+}

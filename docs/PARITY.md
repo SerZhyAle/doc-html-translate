@@ -36,7 +36,7 @@ by hand, so shared constants and heuristics drift silently unless they are pinne
 |---|---|---|---|
 | CLI (`doc-html-translate.exe`) | shared Go | Go | [`cmd/doc-html-translate/main.go`](../cmd/doc-html-translate/main.go) |
 | GUI (`doc-html-ui.exe`) | shared Go (shells out to CLI) | Go + HTML | [`cmd/doc-html-ui/main.go`](../cmd/doc-html-ui/main.go), [`ui.html`](../cmd/doc-html-ui/ui.html) |
-| Microsoft Store app (MSIX) | same Go GUI + CLI, packaged | Go | [`msix/README.md`](../msix/README.md) |
+| Microsoft Store app (MSIX) | same Go GUI + CLI, packaged | Go | [`publishing/msix/README.md`](../publishing/msix/README.md) |
 | Browser extension | independent JS | JavaScript (MV3) | [`extension/src/`](../extension/src/) |
 | Website / docs | static | HTML | GitHub Pages |
 
@@ -77,6 +77,7 @@ Each JS module re-implements the named Go code. A change to one side is a change
 | OCR plate concealment mode (fill / reconstruct / mask) | [`internal/ocr/conceal.go`](../internal/ocr/conceal.go) (`measureRing`, `decideMode`, `plateBackground`) | [`extension/src/ocr-conceal.js`](../extension/src/ocr-conceal.js) (`measureRing`, `decideMode`, `plateBackground`) |
 | OCR language manager | [`internal/ocr/tessdata.go`](../internal/ocr/tessdata.go) | [`extension/src/ocr-lang.js`](../extension/src/ocr-lang.js) |
 | Reader chrome (themes, fonts, controls) | [`internal/htmlgen/navbar.go`](../internal/htmlgen/navbar.go) (`readerCSS`, `readerScript`), [`chromecss.go`](../internal/htmlgen/chromecss.go) (`chromeUICSS`: sizes, buttons, groups) | [`extension/src/viewer.css`](../extension/src/viewer.css), [`viewer.js`](../extension/src/viewer.js), [`viewer.html`](../extension/src/viewer.html) |
+| Local bookmarks (per-book panel, sorting, fallback) | [`internal/htmlgen/bookmarks.go`](../internal/htmlgen/bookmarks.go), [`reader_key.go`](../internal/htmlgen/reader_key.go) (`BookmarkKey`) | [`extension/src/bookmarks.js`](../extension/src/bookmarks.js), [`viewer.html`](../extension/src/viewer.html), [`viewer.css`](../extension/src/viewer.css) |
 | Vocabulary glyphs (`ICON-SET`) | [`internal/htmlgen/glyphs.go`](../internal/htmlgen/glyphs.go) (`Glyphs`, `glyphSVG`) | [`extension/src/glyphs.js`](../extension/src/glyphs.js) (`GLYPHS`, `glyph`, `applyGlyphs`) |
 | Missing document picture (stand-in, ICON-EXTERNAL 13 F) | [`internal/htmlgen/missingimage.go`](../internal/htmlgen/missingimage.go) | [`extension/src/missing-image.js`](../extension/src/missing-image.js) (`installMissingImageFallback`) |
 | Source-language detection | [`internal/textutil/lang.go`](../internal/textutil/lang.go) (`DominantScript`, `DeclarationContradicted` - the guard half only; Go declares only a stated language, see "Declared source language") | [`extension/src/lang.js`](../extension/src/lang.js) |
@@ -357,6 +358,13 @@ same floor, verified in ticket 57's checklist; the book's own content is out of 
   per stage - never per log line or per OCR event.
 - Right-to-left interface languages mirror the chrome through logical properties
   (`margin-inline-start`, `border-inline-end`), never `left`/`right`.
+- Truncated document titles and file names in the reader bar (`.nav-file` and `.nav-title` in
+  `internal/htmlgen`, `#doc-title` in `extension/src/viewer.{html,css}`) carry `tabindex="0"` and
+  expand in place on `:focus-visible`, `:focus`, and `:hover` instead of relying on hover-only
+  `title` tooltips (`INPUT-PARITY` 0.9 rule 1). Desktop GUI shortcut hints (`Ctrl+Shift+F`,
+  `Ctrl+Enter`, `Esc` as inline `<kbd class="kbd-hint" dir="ltr">`) and blocked queue row reasons
+  (inline `.qnote` wired with `aria-describedby` in `cmd/doc-html-ui/ui.html`) are desktop-GUI-only
+  surfaces with no extension counterpart.
 
 ### Reader chrome: sizes, buttons and groups (ticket 119, slice R1, 2026-10-20)
 
@@ -378,6 +386,12 @@ are not options, and the contents tree is navigation. The size-profile record is
 | Padding per side | 12 | 16 |
 | Glyph tier | 16 | 20 |
 | Radius, border, button and wrapped-row gap, glyph-to-caption gap | 4, 1, 8, 8 | 4, 1, 8, 8 |
+
+### Collapsible reader toolbar (D2HTML-0284, 2026-12-16)
+
+**Guard:** Guarded by `TestCollapsibleToolbar` ([`internal/htmlgen/navbar_test.go`](../internal/htmlgen/navbar_test.go)) for the desktop chapter and single-page bars, and by `extension/test/viewer-toolbar-collapse.test.mjs` for the extension viewer.
+
+Both editions let the reader hide the sticky top toolbar to reclaim vertical reading space on small screens and restore it via a floating top-end icon button (`nav.collapse` / `nav.expand`, localized `"Hide toolbar"` / `"Show toolbar"` in all 13 languages). Collapsed state persists globally (`localStorage` `dht_bar_collapsed` on desktop, `viewerPrefs.barCollapsed` in `chrome.storage.local` in the extension), transfers focus between the collapse and expand buttons on toggle, and hides the floating expand button in `@media print`.
 | Type: controls, note text | 14, 12 | 14, 12 |
 
 All of them are CSS custom properties on the chrome root (`--dht-*` in `chromeUICSS`, `--*` in `viewer.css`),
@@ -402,7 +416,7 @@ multiplied by `clamp(0.875, ui, 2)`; `--dht-ui` / `--ui` is 1 and no size select
   `--dht-bar-h`, so a bar that wraps never covers them. The index toolbar is not sticky and keeps a fixed place.
 - **External links.** The Go version link and the extension viewer's two outside links draw `nav.open-external` (a CSS
   mask in Go, an inline glyph in JS; `rtl: mirror`).
-- **Shortcuts.** The Search tooltip names the chord, "Search (Ctrl+F)", "⌘+F" on macOS (`INPUT-CHORD` 0.5 rule 5: the platform glyph for display; the chord itself is still Cmd+F) - the same string in both editions.
+- **Shortcuts.** The Search tooltip names the chord, "Search (Ctrl+F)", `\u2066⌘+F\u2069` on macOS (`INPUT-CHORD` 0.5 rule 5: the platform glyph for display; `INPUT-CHORD` 0.7 item Q: LTR-isolated so `⌘+F` stays left-to-right in `ar`/`ur` RTL; the chord itself is still Cmd+F) - the same string in both editions.
 
 Decisions recorded here (ticket 119): the bar stays an ordinary Tab row (no `role="toolbar"`); the reader pages get
 **no help button** (ticket 118 decision 5 stands); the Go reader's Ctrl+wheel page zoom (`navBarScript`, 50 to 300
@@ -418,6 +432,7 @@ the extension viewer's notices, resume offer, export card and status Cancel were
 are navigation, not buttons (the extension's chevron `<button>` takes the target token). One extension fix rode along:
 the OCR group (`#grp-ocr`) is `hidden` until a document has plates, but a `display` rule beat `[hidden]`, so it was
 always visible - it now hides as documented.
+- **Script-free Go pages (`D2HTML-0209`, 2026-12-12).** Go-generated pages hide script-dependent controls (`.dht-js-only` with `<template>` unwrapped by `dht-js-reveal`, plus `.dht-contents` hidden unless `html.dht-js` is set) when scripts are disabled, leaving non-script `<nav>` links, `Previous page`, `Next page`, and `Table of contents` links visible and functional; redirect stubs carry `<meta http-equiv="refresh">` and a plain body link beside `location.replace(..)`.
 
 ### Extension interface: options page, popup, image-OCR page, OCR bar (ticket 119, slice X1, 2026-10-20)
 
@@ -435,6 +450,10 @@ launcher's names (`--ui --tx --s --t --gm --tgt --pad --glyph --box --gap --gap-
 [`ui-components.css`](../extension/src/ui-components.css) (buttons, rows, options, groups, the dialog); the scripts are
 `ui-boot.js` + `ui-profile.js` (profile, resolved once), `ui-help.js` (option-local help), `ui-dialog.js`, `ui-groups.js`. The
 viewer's toolbar keeps the scoped copy slice R1 wrote in `viewer.css`; a test holds the two blocks to the same pixels.
+`extension/src/{options,popup,viewer,save,ocr}.html` render with `Sza.UiKit.Web` 0.1.0 component forms (`.uk-shell`, `.uk-rail`,
+`.uk-nav-row`, `.uk-page-header`, `.uk-group`, `.uk-row`, `.uk-check`, `.uk-btn`, `<sza-dialog>`, `.uk-notice`) while keeping
+`data-uk-profile="ordinary"`, `internal/appearance` (`chrome-palette.css`, `viewer.css`) parity, and `ocr-host.html` excluded as
+the UI-less WASM recognizer host (`D2HTML-0213`).
 
 | Edition | Surface | Rail pages | Notes |
 |---|---|---|---|
@@ -444,8 +463,7 @@ viewer's toolbar keeps the scoped copy slice R1 wrote in `viewer.css`; a test ho
 Intentional differences (do NOT "fix"):
 
 - **Pages.** The extension has no conversion run, Ollama or Windows integration, so six pages, not seven. Their order,
-  ids, drawer breakpoint (60 text-em of the window container: 840 CSS px ordinary, the launcher's 780 because its base text is
-  13 px) and memory rules are the launcher's.
+  ids, drawer breakpoint (60 text-em of the window container: 840 CSS px ordinary in the extension; 720 CSS px in the launcher's compact desktop default at 12 px base text, or 780 CSS px under ordinary at 13 px) and memory rules are the launcher's.
 - **Palette.** The launcher draws from its own APP-STYLE table in `light-dark()`; the extension keeps the shared chrome
   palette ([`chrome-palette.css`](../extension/src/chrome-palette.css), generated from `internal/appearance`) and writes only
   the roles that palette lacks (state hues, the veils) in `ui-sizing.css`, because `minimum_chrome_version` 105 has no
@@ -527,7 +545,8 @@ help route is its existing "Guide & help" link to the site's extension guide, wi
 
 Both editions vendor the eight `Sza.UiKit.Web` `0.1.0` files (`tokenSource`: `Sza.UiKit` `0.3.0`, governing contract `PAGE-STYLE` `3.15`: `tokens.css`, `glyphs.css`, `sza-uikit.css`, `sza-uikit.js`, `sza-uikit.mjs`, `VERSION.json`, `LICENSE.txt`, `COVERAGE.md`) byte-for-byte into [`cmd/doc-html-ui/uikit/`](../cmd/doc-html-ui/uikit/) (embedded via `//go:embed all:uikit` and served at `/uikit/`) and [`extension/src/uikit/`](../extension/src/uikit/) (packaged with MV3 `src/`). The UI-less recognizer host [`extension/src/ocr-host.html`](../extension/src/ocr-host.html) is intentionally excluded.
 
-- **Additive token bridge (no palette duplication).** Neither edition replaces its existing WCAG-AA or [`internal/appearance/appearance.json`](../internal/appearance/appearance.json)-derived palette hexes with `tokens.css` defaults. Instead, [`cmd/doc-html-ui/ui.html`](../cmd/doc-html-ui/ui.html), [`extension/src/ui-sizing.css`](../extension/src/ui-sizing.css), and [`extension/src/viewer.css`](../extension/src/viewer.css) keep `data-uk-profile="ordinary"` and map `--uk-scale` and `--uk-*` colour roles to each surface's existing `var(--...)` roles.
+- **Desktop GUI compact profile & shared palette (`D2HTML-0212`).** [`cmd/doc-html-ui/ui.html`](../cmd/doc-html-ui/ui.html) defaults to `data-uk-profile="compact"` (`WINDOWS-UI` 0.16 section 19: 24 px controls, 14 px checkboxes, 12 px body, 2 px radius) with the `Sza.UiKit 0.3.0` colour palette in `light-dark()`, migrated onto `.uk-*` / `<sza-dialog>` component forms while preserving `--uk-scale`, `data-uk-profile="ordinary"`, `data-input="touch"`, and `D2HTML-0203` start-aligned rail rows.
+- **MV3 extension component migration (`D2HTML-0213`).** `extension/src/{options,popup,viewer,save,ocr}.html` migrated onto `.uk-*` / `<sza-dialog>` component forms while keeping `data-uk-profile="ordinary"` and [`internal/appearance/appearance.json`](../internal/appearance/appearance.json) (`chrome-palette.css`, `viewer.css`) parity via `--uk-scale` and `--uk-*` bridges; [`extension/src/ocr-host.html`](../extension/src/ocr-host.html) stays excluded and generated reader chrome (`internal/htmlgen`) stays out of scope.
 - **Classic script & 13-language sync.** All covered pages load `uikit/sza-uikit.js` with zero `eval`, remote URLs, or `fetch`, and both `cmd/doc-html-ui/ui.html` and `extension/src/i18n.js` sync the active locale's shared labels into `SzaUiKit.strings`.
 
 ### Reader search (2026-09-29)
@@ -547,6 +566,20 @@ single page searches its live DOM. The extension searches its rendered document 
 PDF search first renders the remaining pages, while a current-page search stays in the visible section.
 The two implementations live in [`internal/htmlgen/search.go`](../internal/htmlgen/search.go) and
 [`extension/src/reader-search.js`](../extension/src/reader-search.js).
+
+**Empty-state and OCR coverage hint (D2HTML-0220, 2026-12-13):** both editions count whole pages
+lacking searchable text (zero non-chrome document text nodes and at least one document image or
+deferred scan/comic page placeholder), so ordinary illustrated text pages are never flagged. Four
+states match across both editions in all 13 UI languages: (1) all pages searchable with zero
+matches shows a plain "No matches found" status with no OCR hint; (2) all pages in the chosen scope
+unindexed images explains that the page or document has no searchable text and points to image text
+recognition; (3) mixed books with zero matches report the unsearchable image page count alongside
+the OCR hint; (4) mixed books with matches show results normally plus an unobtrusive unsearchable
+image page count. Switching between current page and whole book recomputes coverage for the chosen
+scope, and an empty query shows no warning. **Intentional difference:** the extension viewer's
+empty-state message includes a direct "Recognize text in images" button (`#search-ocr`) that runs
+OCR on the current scope and re-runs the search; saved desktop HTML files cannot launch local OCR
+tools and show plain re-conversion guidance instead.
 
 ### Reading position (resume) (2026-09-29)
 
@@ -580,6 +613,38 @@ flushed when the tab hides) and the per-profile map is pruned to the newest 100 
 Sources: [`internal/htmlgen/navbar.go`](../internal/htmlgen/navbar.go) (`readerScript`, `POS_KEY`),
 [`extension/src/reading-position.js`](../extension/src/reading-position.js),
 [`viewer.js`](../extension/src/viewer.js) `maybeOfferResume`.
+
+### Local bookmarks (D2HTML-0222, 2026-12-13)
+
+**Guard:** Guarded for identity by `TestBookmarkKeyGoldenValues`
+([`internal/htmlgen/bookmarks_test.go`](../internal/htmlgen/bookmarks_test.go)) and
+`bookmarkKey matches desktop BookmarkKey`
+([`extension/test/bookmarks.test.mjs`](../extension/test/bookmarks.test.mjs)); guarded for shared
+13-language chrome labels by `TestEditionsNameSharedControlsAlike`
+([`tests/iconography_test.go`](../tests/iconography_test.go)) and `extension/test/i18n.test.mjs`.
+
+Both editions let readers save multiple named local bookmarks inside any book, completely separate
+from the single automatic reading position ("Continue reading"). Identity uses a split-independent
+FNV-1a 64 hash over `(sourceName, sourceSize, originalTitle)` derived before translation so
+re-converting a book with different page splits keeps its bookmarks attached instead of dropping
+them, while distinct books (even when translated in the browser) never share bookmarks. Storage
+stays strictly local: desktop HTML pages use `localStorage` under `dht_bookmarks:<key>`, and the
+extension viewer uses `chrome.storage.local` under `bookBookmarks` (capped at 100 books and 200
+bookmarks per book).
+
+Bookmarks list in reading order (page ascending, then scroll position inside the page), support
+optional inline rename on add or from the list, show an empty state ("No bookmarks in this book
+yet") with an add action when empty, and report browser storage errors calmly instead of silently
+losing edits. When a saved page or anchor is no longer present after re-conversion (or points past
+the last page), clicking the bookmark shows a recoverable notice offering a jump to the nearest
+available page or removal of the outdated entry. Because `ICON-SET` defines no bookmark glyph, the
+toolbar disclosure and panel buttons stay word-only (`BUTTONS` 2.3 / `ICON-RENDER` 0.26). Desktop
+bookmarks controls ride `.dht-js-only > template` inside `IsReaderChrome`, staying hidden without
+scripts and excluded from translation and search indexing.
+Sources: [`internal/htmlgen/bookmarks.go`](../internal/htmlgen/bookmarks.go),
+[`internal/htmlgen/reader_key.go`](../internal/htmlgen/reader_key.go) (`BookmarkKey`),
+[`extension/src/bookmarks.js`](../extension/src/bookmarks.js),
+[`extension/src/viewer.js`](../extension/src/viewer.js).
 
 ### Reader comfort controls (2026-09-29)
 
@@ -1071,8 +1136,8 @@ their own test where one exists.
 | traineddata filename | `<code>.traineddata`, `code` = Tesseract name | [`tessdata.go`](../internal/ocr/tessdata.go) | [`ocr-lang.js`](../extension/src/ocr-lang.js) |
 | Plate granularity | one plate per **proximity cluster of confident text lines** (not per paragraph - the engine folds imagery into text paragraphs and splits uniform prose arbitrarily). Flatten the recognition to lines, drop noise (below), then grow a plate while the next line keeps the **line pitch** - top of one line to top of the next - within `OCR_CLUSTER_PITCH_FACTOR (1.2) x` the page's reference pitch and the lines share an x-extent; a bigger step - a figure, a section break, a new column - starts a new plate. The reference is the **median pitch over the image**, taken over successive kept lines that share a column and sit no further apart than `OCR_MAX_LEADING_RATIO (3) x` the median ink height (beyond that it is a section break, not leading); a page that yields no pitch at all falls back to the ink-box gap. The factor multiplies the pitch and **never the height of the recognized ink box** - all-caps lettering boxes far shorter than its own line, and measuring against the ink split one balloon into three plates. Proximity is not the whole test: a line also has to be the **same type size** as the cluster it would join - its ink height within `OCR_TYPE_SIZE_RATIO (1.6)` of the cluster's own median, either way round - because a page with separated regions gives the page-wide pitch estimate steps that belong to no single text, and a headline can then sit closer to the body than the body's own missing lines do. A fourth rule then looks at the page instead of at the neighbours: a finished cluster that covers more than `OCR_MAX_PLATE_COVERAGE (0.52)` of the image **and** whose own line boxes fill less than `OCR_MIN_PLATE_LINE_FILL (0.72)` of its height is **released into one plate per line** - a form, a list or an application window carries one type at one pitch, so nothing in its typography separates its regions, and the whole page arrives as one plate. Released, not refused: every recognized word still reaches a plate | [`tesseract.go`](../internal/ocr/tesseract.go) `clusterLines` / `medianLinePitch` / `sameTypeSize` | [`ocr-cluster.js`](../extension/src/ocr-cluster.js) `clusterLines` / `medianLinePitch` / `sameTypeSize` |
 | Line integrity (before clustering) | A recognizer "line" is not always one line: PSM 3's layout analysis can walk across a picture and return a phrase from the left of the page and a phrase from the right as **one line box**. Every grouping rule below then reads them as one text and none can recover - the stitched box genuinely spans both columns, so the column test sees a real overlap, and the coverage release does not fire either because the plate is wide but short. So before anything else, a line is **cut between two consecutive words whose boxes stand more than `OCR_MAX_WORD_GAP_RATIO (3.5) x` the line's median word height apart**, each run boxed to its own words and carrying its own mean confidence - and **also at any narrower gap a stroke crosses**: a path of ink through the strip between the two boxes from `OCR_BOUNDARY_REACH (0.14) x` the median word height above the words' band to the same distance below it, ink being `PLATE_MIN_CONTRAST` (55) from a paper read in the rows just outside the word boxes. That is a balloon outline or a panel rule; a letter the recognizer left out of its box stays inside the band. And where two balloons stand close enough to touch, the outlines may never appear **between** the words at all: the recognizer reads their touching arcs as tokens of the stitched line, so the stroke runs *inside* the boundary token's box (2026-09-29, a public-service Superman page). The third piece of evidence is the outlier trim's own comparison applied at the cut: a line is **also cut before any word whose own box stands more than `OCR_TYPE_SIZE_RATIO (1.6) x` the line's median word height tall** - a box that tall reaches into a neighbouring row, which no lettering of one line does - the token leading the next region's run, where the orphan rule answers for it. Pinned by the shared split fixture [`tests/testdata/ocr_balloon_stitch_cases.json`](../tests/testdata/ocr_balloon_stitch_cases.json) and the engine's own captured page TSV (`internal/ocr/testdata/superman_stitch.tsv`). A run a stroke cut off that cannot be a plate on its own (`isTranslatable`) is an **orphan** - the outline or artwork read as text - and is parked with the lines the confidence floor drops. The gap is measured **between the boxes**, not left-to-right, so a right-to-left line is judged the same way round. Cutting alone is not enough: the runs then interleave left, right, left, right down the page, and the clustering closes a plate on the first line that does not belong to it - so the runs of a **page** that was cut are **regrouped into columns** (x-overlap, the clustering's own test) and handed over column by column, top to bottom. The scope is the page and not the paragraph, because the clustering deliberately merges across the paragraph boundaries the engine invents and the engine invents them mid-column. A page nothing was cut on keeps the engine's order untouched. Columns are formed from the lines the **pass's own** confidence floor keeps - `OCR_RESCUE_LINE_CONF` on a rescue or screen pass, `OCR_MIN_LINE_CONF` on the ordinary one - in both editions (the extension ordered every pass by the ordinary floor, audit finding B64; pinned by `TestParityOCRColumnOrderFloor` and the shared case [`tests/testdata/ocr_column_order_cases.json`](../tests/testdata/ocr_column_order_cases.json)) | [`tesseract.go`](../internal/ocr/tesseract.go) `(*ocrLine).splitWideGaps` / `lineFromWords` / `orderColumns`, [`boundary.go`](../internal/ocr/boundary.go) `strokeBetween` / `paperLuma` | [`ocr-cluster.js`](../extension/src/ocr-cluster.js) `splitWideGaps` / `strokeBetween` / `paperLuma` / `orderColumns`, [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `collectLines` / `strokePlane` |
-| Plate geometry | percent of natural image size; plate bbox = **union of the cluster's line boxes**; font-size in `cqw` from the cluster's median line height x `0.92` fit factor (the starting size); block-level container `display:block; width:100%; aspect-ratio:W/H; container-type:inline-size; line-height:1.1` with the image at `width:100%; margin:0; max-height:none` on the image role itself, on both editions (a page-level `img` reset must not offset or shrink the overlay image, or the percent-positioned plates drift vertically - up above the image centre, down below it); the container and image CSS come from [`internal/appearance`](../internal/appearance/appearance.json); plates **centre their text** (`align-items:center`) inside their source region (`min-height`) with `overflow:hidden` | [`overlay.go`](../internal/ocr/overlay.go), [`tesseract.go`](../internal/ocr/tesseract.go) | [`ocr-plates.js`](../extension/src/ocr-plates.js) `plateSpecs` / `buildOverlay` |
-| Plate runtime re-fit | The compile-time font size is computed from the **source** geometry and cannot know the reflowed - or later translator-swapped - text length, so a fixed size clips a third of plates. After layout each plate's font is shrunk (down to `0.5 x` the starting `cqw`) until the text fits its source-region box; if it still overflows at that floor the box is allowed to grow (`height:auto`) so **nothing is ever clipped**. A released plate follows the written overflow rule (OCR-OVERLAY rule 9, OCR-PIPELINE amendment 1.4 A, since 2026-09-26): it grows down while its bottom stays inside the picture, and once it would pass the picture's bottom edge it is lifted - bottom pinned to that edge, growing upward, never above the picture's top; plates are in reading order in the document, so where two overlap the later one is on top; every fit restores the source top first, so a lift is undone when the text shrinks back (`lift` / `liftPlate`, pinned by `TestParityOCRFontFit`). The fit reads the box's `min-height` as a share of the picture's height, never as pixels: Chrome reports the computed value of the percentage `min-height` as the string `34.29%`, and reading it as 34.29 px pinned the box to 34 px and pushed it past the bottom of any picture under 100 css px tall (the phone court-caption case, ticket 110; both editions, `TestPlateStaysInsideAShortPhoneFigure`). Re-runs on window resize and whenever a `MutationObserver` sees the page translator swap a plate's text. If the script does not run nothing is clipped either - the plate sets only `min-height`, so `overflow:hidden` never engages and the box grows at the unfitted size, measured 244 px for a 39 px source region with JS disabled in Chromium (`DEV/research/page_ocr_placement_2026-09-25`) | [`overlay.go`](../internal/ocr/overlay.go) `ocrScript` / `ensureScript` | [`ocr-plates.js`](../extension/src/ocr-plates.js) `fitPlate` / `scheduleFit` |
+| Plate geometry | percent of natural image size; plate bbox = **union of the cluster's line boxes**; baseline `font-size` in `cqw` from `fontBasis(b) / width * 100 * FONT_FIT (0.92)`, stored in `data-ocr-cqw` when shrunk statically by `fitStaticFontCqw` so text stays inside its plate box without script (`D2HTML-0209`, `OCR-INVOCATION` 1.3 item J.3); block-level container `display:block; width:100%; aspect-ratio:W/H; container-type:inline-size; line-height:1.1` with the image at `width:100%; margin:0; max-height:none` on the image role itself, on both editions (a page-level `img` reset must not offset or shrink the overlay image, or the percent-positioned plates drift vertically - up above the image centre, down below it); the container and image CSS come from [`internal/appearance`](../internal/appearance/appearance.json); plates **centre their text** (`align-items:center`) inside their source region (`min-height`) with `overflow:hidden` | [`overlay.go`](../internal/ocr/overlay.go) (`percentStyleAndBase`, `fitStaticFontCqw`), [`tesseract.go`](../internal/ocr/tesseract.go) | [`ocr-plates.js`](../extension/src/ocr-plates.js) `plateSpecs` (`fitStaticFontCqw`) / `renderPlates` / `buildOverlay` |
+| Plate runtime re-fit | The compile-time font size is computed from the **source** geometry and cannot know the reflowed - or later translator-swapped - text length, so a fixed size clips a third of plates. After layout each plate's font is shrunk (down to `0.5 x` the starting `data-ocr-cqw` baseline) or grown (up to `1.15 x` `data-ocr-cqw`) until the text fits its source-region box; if it still overflows at that floor the box is allowed to grow (`height:auto`) so **nothing is ever clipped**. A released plate follows the written overflow rule (OCR-OVERLAY rule 9, OCR-PIPELINE amendment 1.4 A, since 2026-09-26): it grows down while its bottom stays inside the picture, and once it would pass the picture's bottom edge it is lifted - bottom pinned to that edge, growing upward, never above the picture's top; plates are in reading order in the document, so where two overlap the later one is on top; every fit restores the source top first, so a lift is undone when the text shrinks back (`lift` / `liftPlate`, pinned by `TestParityOCRFontFit`). The fit reads the box's `min-height` as a share of the picture's height, never as pixels: Chrome reports the computed value of the percentage `min-height` as the string `34.29%`, and reading it as 34.29 px pinned the box to 34 px and pushed it past the bottom of any picture under 100 css px tall (the phone court-caption case, ticket 110; both editions, `TestPlateStaysInsideAShortPhoneFigure`). Re-runs on window resize and whenever a `MutationObserver` sees the page translator swap a plate's text. When script does not run, `fitStaticFontCqw` keeps the written `font-size` inside the plate's bounds (`OCR-INVOCATION` 1.3 item J.3) and `min-height` still avoids clipping | [`overlay.go`](../internal/ocr/overlay.go) `ocrScript` / `ensureScript` | [`ocr-plates.js`](../extension/src/ocr-plates.js) `fitPlate` / `scheduleFit` |
 | Plate colours | adaptive, sampled from the source image (best-effort; falls back to white `#fff` / dark `#111`): background = median colour over the whole block ("paper"); text = **median** of pixels standing out from bg (L1 dist > `90`) within the first line (`1.3 x` line height), else near-black/near-white; contrast floor `55` luma; `15` per mille / `6`-px min-ink threshold. Median and not mean on both counts: a glyph's edge is a ramp of antialiased pixels running from the ink to the paper and the deviation test admits most of that ramp, so averaging lands between the two by construction - measured on a caption of rgb(17,17,17) on rgb(253,253,253), mean rgb(61,61,61) against median rgb(7,7,7). **Which of the two is the paper is then decided by the band just outside the block** (`1/3` of a **line height** - not of the 1.3-line ink strip - on each side, floor 2 px, deciding only on `>= RING_MIN_SAMPLES (40)` sampled pixels), and the pair is swapped when that band sits nearer the ink: the median assumes the text is the minority of its own box, which holds for body text in a balloon and fails for heavy display capitals, whose strokes fill more of a tight box than the paper between them - measured, a poster's word came out as cream lettering on a near-black ground, the exact inverse of the poster. **Integer arithmetic on both** (2026-09-25): the ring band, the ink strip and the min-ink count are floored and luma is truncated, as the desktop's integer division does; before that the extension rounded the band and the strip and compared a fractional luma against `140` and `55`, so a block near a threshold got a different ink per edition. The numbers are named constants on both sides (`inkDeviationMin` .. `fallbackLightInk` == `INK_DEVIATION_MIN` .. `FALLBACK_LIGHT_INK`), pinned by `TestParityOCRPlateColourNumbers` | [`overlay.go`](../internal/ocr/overlay.go) `blockColors` | [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `blockColors` |
 | Plate concealment mode (2026-09-26) | Each plate records how it hides the source as `data-ocr-mode` = `fill` / `reconstruct` / `mask` and `data-ocr-mode-conf` (two decimals), decided from the **ring just outside the block only** - the band `ringNearerInk` reads (`lh / RING_PAD_DIVISOR`, at least `RING_MIN_PAD`), in four sides with the corners on top and bottom - never from the whole paragraph. Per side: the median colour, and how many pixels stand further than `INK_DEVIATION_MIN` (90) from it. A ring of fewer than `RING_MIN_SAMPLES` pixels is **`mask` at 0**; a ring whose busy share exceeds `MODE_BUSY_MAX` (0.06) is **`mask`**, confidence `(busy - max) / max`; otherwise the confidence is `1 - busy / max` and the mode is **`reconstruct`** when the two sides on the axis of larger spread differ by more than `MODE_FLAT_SPREAD` (40, L1 over RGB) **and** both sides across that axis sit within a sixth of that spread of its midpoint (a ramp shows its middle halfway along; an edge beside the block does not - a panel rule next to a white caption measured 515), else **`fill`**. Painting: `fill` is the sampled paper as before; `reconstruct` is `linear-gradient(to bottom|to right, <from side median>, <to side median>)`; `mask` is one paper-coloured `linear-gradient(p,p) Xcqw Ycqw/Wcqw Hcqw no-repeat` layer per line box, grown by `max(RING_MIN_PAD, lh / MODE_MASK_PAD_DIVISOR (6))` each side, positioned in `cqw` from the plate's corner so the stripes stay on the source lines when the fit grows the plate; the rest of the plate is transparent. Without a sampled paper the plate keeps the default CSS. The source `<img>` is never modified in any mode. A mask on a one-line block paints what the fill paints (its stripe is clipped to the plate). Bounds and the corpus measurement: `DEV/research/RESEARCH_ocr-concealment-modes_2026-09-26.md`. Guarded by `TestParityOCRConcealment` | [`conceal.go`](../internal/ocr/conceal.go) `measureRing` / `decideMode` / `gradientAxis` / `plateBackground`, [`overlay.go`](../internal/ocr/overlay.go) `wrapImage` | [`ocr-conceal.js`](../extension/src/ocr-conceal.js) `measureRing` / `decideMode` / `gradientAxis` / `plateBackground`, [`ocr-overlay.js`](../extension/src/ocr-overlay.js) `sampleColors` (`RING`), [`ocr-plates.js`](../extension/src/ocr-plates.js) `plateSpecs` / `renderPlates` |
 | Noise filter | two gates. **Line confidence:** before clustering, drop a recognized line whose mean word confidence is `< OCR_MIN_LINE_CONF (50)` - real text scores ~80-97, "text" hallucinated from a drawing scores ~0-50, so this keeps plates off imagery and keeps oversized noise boxes from inflating the font. **Text (`isTranslatable`)** on the assembled plate text: drop when `< 5` letters (also kills numbers/symbols); letters but no vowels; the whole text is an address (URL/email/domain/path); or "mishmash" - among letter-bearing tokens, `< 0.5` are word-like (`>= 2` letters + a vowel), needs `>= 3` such tokens. Short CJK (`>= 2` ideographs) is kept; "CJK" is a character of the Han, Hiragana, Katakana or Hangul **script**, astral planes included - Go's script tables, the extension's `\p{Script=..}` classes, pinned by the shared cases in [`tests/testdata/ocr_translatable_cases.json`](../tests/testdata/ocr_translatable_cases.json) (the extension used BMP block ranges, so halfwidth katakana, compatibility jamo and astral Han were rejected there and kept on the desktop, audit finding B38) | [`tesseract.go`](../internal/ocr/tesseract.go), [`text.go`](../internal/ocr/text.go) `isTranslatable` | [`ocr-cluster.js`](../extension/src/ocr-cluster.js), [`ocr-text.js`](../extension/src/ocr-text.js) `isTranslatable` |
@@ -1583,6 +1648,12 @@ Explorer registry integration is intentionally declined for the browser extensio
 keeps its own browser context menu). See
 [Intentional divergences](#intentional-divergences-do-not-fix) for the MSIX exception.
 
+The extension also opens its options **once, on install** (2026-12-15): a fresh install runs on the defaults above, and
+nothing on screen said that image OCR (`ocrImages`) is off, so a reader never learned it could be switched on.
+[`background.js`](../extension/src/background.js) `openWelcomeSettings` remembers the Image OCR page in `uiState` and opens
+the options tab when `onInstalled` reports `install` - never on an update or a browser start. Desktop: not applicable - a
+desktop run starts from its own window and the first-run prompt above, never from silent defaults.
+
 The extension alone has a site mode for automatic interception: all sites except the disable list
 (default), or only the allowlist. Its two lists survive mode changes. The desktop editions have no
 always-on website interception surface, so this control has no desktop counterpart. The global
@@ -1671,13 +1742,14 @@ with a review condition and no deadline; the registry row names the clause and t
   `.m3u8` are read as text and converted as prose, and `.tif`, `.cb7`, `.cbt`, `.azw3`, `.html` and `.htm` are
   converted although the contract's tables do not list them (`internal/pipeline/pipeline.go`).
 - **Secret files (`FDSEC-BEHAVIOUR` sections 18 and 19).** FileDO's output is never forwarded (invariant 8) and the
-  restore reads one thing from its stderr: beside exit 5, the exact closed line `reason=destination-name`. With it the
+  restore reads one thing from its stderr: beside exit 14 (the unified exit-code vocabulary of `FDSEC-BEHAVIOUR` 2.0),
+  the exact closed line `reason=destination-name`. With it the
   product names the cause (the file name sealed inside cannot be created on this computer, nothing was converted, the
   original is unchanged, open it with FileDO itself); without it - an older FileDO, a near-miss line, another exit
   code - the plain I/O text stays (full disk, no access or a file in use). Neither message carries the sealed name; the
   original container is preserved and nothing is committed. The product offers no alternative destination or name,
   because its destination is a private work folder the user never sees.
-- **Demo video captions (`DOC-EXTERNAL-QUALITY` section 9 F).** `assets/demo.mp4` (made by `tools/store/make-demo.mjs`)
+- **Demo video captions (`DOC-EXTERNAL-QUALITY` section 9 F).** `assets/demo.mp4` (made by `scripts/store/make-demo.mjs`)
   shows the product's English interface with burned-in English captions, also on the RU and UK pages; the video's
   accessible name and the figcaption on all three languages say so.
 
@@ -1828,7 +1900,7 @@ div ([`chromeDirAttr`](../internal/htmlgen/navbar.go)), and the extension sets t
 status line, TOC, search panel and notices ([`applyI18n`](../extension/src/i18n.js)). Carrying the UI
 language on `<html lang>` would stop Chrome offering "Translate page", which is the product's entire
 free workflow. Guarded by [`TestConvertedChromeLanguage`](../tests/smoke_test.go), the RTL assertions
-in [`make-screenshot.ps1`](../tools/store/make-screenshot.ps1), and the extension's
+in [`make-screenshot.ps1`](../scripts/store/make-screenshot.ps1), and the extension's
 [`viewer.test.mjs`](../extension/test/viewer.test.mjs) language-attribution test.
 
 ## Intentional divergences (do NOT "fix")
@@ -2055,7 +2127,7 @@ These are by design. Do not "sync" them without a decision - document changes he
   are reading positions (the desktop's `dht_pos:*` vs the extension's `readingPositions` map, see
   [Reading position (resume)](#reading-position-resume-2026-09-29)).
 - **MSIX default-handler / right-click:** on the Store/MSIX build the file-type association comes from
-  the package manifest ([`AppxManifest.xml`](../msix/AppxManifest.xml) `windows.fileTypeAssociation`),
+  the package manifest ([`AppxManifest.xml`](../publishing/msix/AppxManifest.xml) `windows.fileTypeAssociation`),
   which Windows never force-defaults (it always prompts) and surfaces in "Open with" for both supported
   documents/comics and standalone images (opening `doc-html-ui.exe` so the person chooses parameters before
   converting) - so it is opt-in by OS design. The unpackaged `RegisterContextMenu` / `ApplyShellConfig` /
@@ -2170,3 +2242,8 @@ is unchanged. MSIX declares the new type. CBR/CB7 remain desktop-only.
 RGBA fixture in codestream and container form and check transparency, bad headers,
 size refusal and embedded resource conversion. Existing comic parity checks pin `.jxl`
 in both page filters.
+
+### Optional result viewer choice (`D2HTML-0210`, 2026-12-13)
+
+- **Desktop (CLI / GUI / MSIX):** implements `OCR-INVOCATION` 1.3 Part 2 ("A viewer for the result"): execution-class flags `-open-with <browser|viewer>` and `-viewer-path <path>` (`internal/config/flags.go`, excluded from `outputpath.Options` so results are never rebuilt and bare command lines keep opening the browser), `internal/resultviewer` (user path -> `HKCU\Software\Classes\Applications\FastMediaSorter_LITE.exe\shell\open\command` absolute-only discovery, `commands --json` and `page status --json` probes, single-attempt `page open --in <folder>`, and one-sentence localized fallback to the system browser on any error), wired into `internal/pipeline/pipeline.go` and `cmd/doc-html-ui/` (Advanced page `#openWith` + `#viewerPath`, `/api/viewer-status`, `/api/browse-viewer`, `/api/open-output`).
+- **Browser extension (`extension/`): intentionally declined.** A sandboxed browser tab has no local output folder on disk and cannot launch desktop executables without `nativeMessaging`. Recorded here as a desktop-only capability, not a gap.

@@ -113,6 +113,7 @@ var sessionContext = map[string]string{
 	"page":          "the page the user left, restored at the next start",
 	"groups":        "the open or closed state of each group by its stable id",
 	"pageScrolls":   "each page's viewport as a stable anchor and an offset",
+	"presets":       "user-saved named conversion presets, managed from the preset bar on the Convert page",
 }
 
 // keyControls are the persisted keys whose value does not read as el('<id>').value or .checked in collectSettings().
@@ -124,6 +125,8 @@ var keyControls = map[string]string{
 	"textSize":      "textSize",
 	"inputProfile":  "inputProfile",
 	"ocrLangChoice": "ocrLang",
+	"openWith":      "openWith",
+	"activePreset":  "presetSelect",
 }
 
 // keyFlags are the command-line flags the window passes for a setting (cmd/doc-html-ui/main.go builds the arguments).
@@ -141,6 +144,8 @@ var keyFlags = map[string][]string{
 	"ollamaCtx":      {"-ollama-ctx"},
 	"singlePage":     {"-multipage"},
 	"noOpen":         {"-noopen"},
+	"openWith":       {"-open-with"},
+	"viewerPath":     {"-viewer-path"},
 	"force":          {"-force"},
 	"verbose":        {"-v"},
 	"ocr":            {"-ocr"},
@@ -151,6 +156,7 @@ var keyFlags = map[string][]string{
 var keyNotes = map[string]string{
 	"singlePage": "ticked is the default; unticked passes -multipage",
 	"engine":     "Chrome passes no flag; Google Cloud, Ollama and Don't translate pass -google, -ollama and -notranslate",
+	"openWith":   "browser passes no flag; viewer passes -open-with viewer",
 }
 
 var (

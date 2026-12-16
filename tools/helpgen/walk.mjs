@@ -125,10 +125,15 @@ try {
               if (!target) continue;
               if (host.tagName === 'DETAILS') host.open = true;
               target.focus();
-              return host.contains(document.activeElement);
+              if (!host.contains(document.activeElement)) return false;
+              // CONTEXT-HELP item K: F1 on the help button opens the surface top, never the button's own anchor;
+              // 'main.help (focused button)' above already verifies that case.
+              if (target.closest('button[data-help-open]')) return 'help-button';
+              return true;
             }
             return false;
           }, row.id);
+          if (focused === 'help-button') continue;
           if (!focused) {
             record({ ...base(row.id, 'key'), expected: 'skipped', ok: true, note: 'no focusable control inside this region (status text); F1 from its neighbours asks the window' });
             continue;
@@ -152,7 +157,7 @@ try {
         const help = map.surfaces.find((s) => s.id === id);
         for (const via of ['key', 'button']) {
           await page.evaluate(show);
-          await page.waitForSelector('#dlg[open]');
+          await page.waitForSelector('#dlg[data-open]');
           const buttonShown = await page.evaluate(() => !document.getElementById('dlgHelp').hidden);
           const expected = help.form === 'none' ? null : url(help.help);
           if (via === 'button') {
@@ -164,7 +169,7 @@ try {
           } else {
             await check(page, ctx, base(id, 'key'), expected, () => page.keyboard.press('F1'));
           }
-          const stillOpen = await page.evaluate(() => document.querySelector('dialog[open]') !== null);
+          const stillOpen = await page.evaluate(() => document.querySelector('sza-dialog[data-open]') !== null);
           rows[rows.length - 1].modalStillOpen = stillOpen;
           rows[rows.length - 1].ok = rows[rows.length - 1].ok && stillOpen;
           await page.evaluate(() => document.getElementById('dlg').close());

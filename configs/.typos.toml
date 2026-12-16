@@ -2,8 +2,8 @@
 extend-ignore-re = [
   "doc-html-translate",
   "epub2html",
-  "\\b[0-9a-f]{7,40}\\b",   # git commit SHAs quoted in DEV/research + plan docs
-  # A verbatim OCR transcript quoted as evidence in DEV/research/ocr_word_gap_2026-09-12.md: the
+  "\\b[0-9a-f]{7,40}\\b",   # git commit SHAs quoted in dev/research + PLAN docs
+  # A verbatim OCR transcript quoted as evidence in dev/research/ocr_word_gap_2026-09-12.md: the
   # recognizer's own reading of a Polish poster slogan, diacritics lost. Scoped to the exact string
   # rather than to the word, so "sie" stays a misspelling of "size" everywhere else.
   "Proletarjusze wazystkich krajow taczcie sie",
@@ -57,21 +57,21 @@ extend-exclude = [
   "temp",
   "a.ps1",                          # scripts launcher: intentionally short mnemonic aliases (nd/ind/ivn/bd..), not prose
   "go.sum",
-  "DEV/COMMIT_LOG.md",              # append-only build log: book filenames + hashes
+  "dev/COMMIT_LOG.md",              # append-only build log: book filenames + hashes
   "configs/termbase.json",          # multilingual termbase dictionary (it, fr, es, de, pt)
   "manifests",                      # generated winget community-repo manifests
   "internal/bundledtools",          # vendored third-party binaries (e.g. libgcc_s_seh-1.dll)
   "extension/test/reflow.test.mjs", # multilingual reflow fixtures (German "ist ein", hyphenation)
   "tests/testdata/doccorpus/expect", # verbatim reference text of the multilingual corpus (ticket 68), OCR spellings kept
   "tests/testdata/pdf_lang_cases.json", # multilingual language-detection samples (fr, de, ..)
-  "DEV/research/RESEARCH_site-checklist-browser-run_2026-10-06/report-*.txt", # raw captured page text of the live site run, cut mid-word by the capture
+  "dev/research/RESEARCH_site-checklist-browser-run_2026-10-06/report-*.txt", # raw captured page text of the live site run, cut mid-word by the capture
 
   # Non-English interface copy. `typos` carries an English dictionary and has no per-language mode, so
   # correct German "lokales"/"oder", French "ressources", Italian and Portuguese words all read as
   # misspellings. Only Latin-script languages need an entry - a non-Latin script is skipped anyway.
   # Same reasoning as the language-scoped house-style guard in tests/typography_test.go: a check built
   # for one language must not be run against another. English files stay in scope by being listed out.
-  "de", "it", "es", "fr", "pt",                      # the per-language landing pages at the repo root
+  "site/de", "site/it", "site/es", "site/fr", "site/pt", # the per-language landing pages under site/
   "extension/_locales/de", "extension/_locales/it", "extension/_locales/es",
   "extension/_locales/fr", "extension/_locales/pt",
   # The console-string catalogs: 12 translations per English string. Listed by name, so the engine
@@ -91,17 +91,17 @@ extend-exclude = [
   "internal/app/splash/de.txt", "internal/app/splash/it.txt", "internal/app/splash/es.txt",
   "internal/app/splash/fr.txt", "internal/app/splash/pt.txt",
   "cmd/doc-html-ui/i18n.js",                         # all 13 GUI dictionaries in one file
-  "tools/store/listing/de.txt", "tools/store/listing/it.txt", "tools/store/listing/es.txt",
-  "tools/store/listing/fr.txt", "tools/store/listing/pt.txt",
-  "winget/SerZhyAle.DocHtmlTranslate.locale.de-DE.yaml",
-  "winget/SerZhyAle.DocHtmlTranslate.locale.it-IT.yaml",
-  "winget/SerZhyAle.DocHtmlTranslate.locale.es-ES.yaml",
-  "winget/SerZhyAle.DocHtmlTranslate.locale.fr-FR.yaml",
-  "winget/SerZhyAle.DocHtmlTranslate.locale.pt-BR.yaml",
+  "publishing/store/listing/de.txt", "publishing/store/listing/it.txt", "publishing/store/listing/es.txt",
+  "publishing/store/listing/fr.txt", "publishing/store/listing/pt.txt",
+  "publishing/winget/SerZhyAle.DocHtmlTranslate.locale.de-DE.yaml",
+  "publishing/winget/SerZhyAle.DocHtmlTranslate.locale.it-IT.yaml",
+  "publishing/winget/SerZhyAle.DocHtmlTranslate.locale.es-ES.yaml",
+  "publishing/winget/SerZhyAle.DocHtmlTranslate.locale.fr-FR.yaml",
+  "publishing/winget/SerZhyAle.DocHtmlTranslate.locale.pt-BR.yaml",
 
   # The Partner Center listing export: one column per Store locale, so every row carries German,
   # French, Italian, Portuguese and Spanish prose beside the English. It is a render target patched
-  # from tools/store/listing/*.txt - the sources are what get spell-checked, and the five
+  # from publishing/store/listing/*.txt - the sources are what get spell-checked, and the five
   # Latin-script ones are already excluded above for the same reason.
-  "tools/store/listingData.csv",
+  "publishing/store/listingData.csv",
 ]

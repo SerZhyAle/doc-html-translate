@@ -68,7 +68,7 @@ func TestGuideLinksResolve(t *testing.T) {
 
 	// Every anchor exists on all three manual pages of the tree the site is served from.
 	for lang, page := range guideManualPage {
-		b, err := os.ReadFile(filepath.Join("..", "..", page))
+		b, err := os.ReadFile(filepath.Join("..", "..", "site", page))
 		if err != nil {
 			t.Fatalf("read %s: %v", page, err)
 		}

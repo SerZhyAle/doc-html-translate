@@ -54,7 +54,7 @@
       l = norm(l) || 'en';
       d.setAttribute('data-lang', l);
       d.setAttribute('lang', l === 'ua' ? 'uk' : l);
-      each('[data-set-lang]', function (b) {
+      each('.seg [data-set-lang]', function (b) {
         var on = b.getAttribute('data-set-lang') === l;
         // a language LINK (the docs pages, one page per language) says which one is current; a button says it is pressed
         if (b.tagName === 'A') { if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }

@@ -259,7 +259,8 @@ func Recognize(ctx context.Context, bin, imgPath, lang, dataDir string) (Result,
 	// over unbuilt: recognizePass builds it once the recognizer has returned, which is the moment
 	// the rescue ladder or screenSweep built it before the test existed - every image reaches it
 	// either way - so the worker holds no more memory, for no longer, than it did.
-	res, err := recognizePass(ctx, bin, frame.path, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrMinLineConf, frame.grey, false, false)
+	res, err := recognizePass(ctx, bin, frame.path, frame.srcPath, frame.payload, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrMinLineConf, frame.grey, false, false)
+	frame.payload = nil
 	if err != nil {
 		return Result{}, err
 	}
@@ -310,8 +311,8 @@ const (
 // rescue turns on the anchored rescue admission for this pass (markRescueAdmission) - the grey
 // rescue rungs only. unordered marks the pass as one whose rows arrive unordered (the sparse rung,
 // PSM 11); the clustering reads the per-line mark to tolerate a late row.
-func recognizePass(ctx context.Context, bin, ocrPath, lang, dataDir string, dpi, thresholding, psm int, minConf float64, ink func() *image.Gray, rescue, unordered bool) (Result, error) {
-	res, err := runTesseract(ctx, procrun.Tesseract, bin, ocrPath, tesseractArgs(ocrPath, lang, dataDir, dpi, thresholding, psm))
+func recognizePass(ctx context.Context, bin, ocrPath, inputPath string, stdinData []byte, lang, dataDir string, dpi, thresholding, psm int, minConf float64, ink func() *image.Gray, rescue, unordered bool) (Result, error) {
+	res, err := execTesseract(ctx, procrun.Tesseract, bin, inputPath, stdinData, tesseractArgs(ocrPath, lang, dataDir, dpi, thresholding, psm))
 	if err != nil {
 		return Result{}, err
 	}
@@ -418,14 +419,13 @@ func greyRescue(ctx context.Context, bin string, frame *ocrFrame, lang, dataDir 
 	if grey == nil {
 		return Result{}, false
 	}
-	greyPath, cleanup, ok := writeTempPNG(grey)
-	if !ok {
+	greyPNG, err := encodeOCRPNG(grey)
+	if err != nil {
 		return Result{}, false
 	}
-	defer cleanup()
 	var best Result
 	for _, rung := range greyRescuePasses {
-		res, err := recognizePass(ctx, bin, greyPath, lang, dataDir, dpi, rung.thresholding, rung.psm, ocrRescueLineConf, known(grey), true, rung.psm == ocrSparsePageSegMode)
+		res, err := recognizePass(ctx, bin, "stdin", "", greyPNG, lang, dataDir, dpi, rung.thresholding, rung.psm, ocrRescueLineConf, known(grey), true, rung.psm == ocrSparsePageSegMode)
 		if err != nil {
 			continue
 		}
@@ -467,12 +467,11 @@ func screenRescue(ctx context.Context, bin string, grey *image.Gray, lang, dataD
 	if pitch == 0 {
 		return Result{}, false
 	}
-	path, cleanup, ok := writeTempPNG(gaussBlurGray(grey, float64(pitch)/ocrScreenSigmaDivisor))
-	if !ok {
+	blurPNG, err := encodeOCRPNG(gaussBlurGray(grey, float64(pitch)/ocrScreenSigmaDivisor))
+	if err != nil {
 		return Result{}, false
 	}
-	defer cleanup()
-	res, err := recognizePass(ctx, bin, path, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrRescueLineConf, known(grey), false, false)
+	res, err := recognizePass(ctx, bin, "stdin", "", blurPNG, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrRescueLineConf, known(grey), false, false)
 	if err != nil {
 		return Result{}, false
 	}
@@ -527,12 +526,11 @@ func screenSweep(ctx context.Context, bin string, frame *ocrFrame, lang, dataDir
 	if pitch == 0 {
 		return kept, nil
 	}
-	path, cleanup, ok := writeTempPNG(gaussBlurGray(grey, float64(pitch)/ocrScreenSigmaDivisor))
-	if !ok {
+	blurPNG, err := encodeOCRPNG(gaussBlurGray(grey, float64(pitch)/ocrScreenSigmaDivisor))
+	if err != nil {
 		return kept, nil
 	}
-	defer cleanup()
-	res, err := recognizePass(ctx, bin, path, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrRescueLineConf, known(grey), false, false)
+	res, err := recognizePass(ctx, bin, "stdin", "", blurPNG, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrRescueLineConf, known(grey), false, false)
 	if err != nil {
 		return kept, nil
 	}
@@ -586,12 +584,11 @@ func greySweep(ctx context.Context, bin string, frame *ocrFrame, lang, dataDir s
 	if grey == nil {
 		return kept, nil
 	}
-	greyPath, cleanup, ok := writeTempPNG(grey)
-	if !ok {
+	greyPNG, err := encodeOCRPNG(grey)
+	if err != nil {
 		return kept, nil
 	}
-	defer cleanup()
-	res, err := recognizePass(ctx, bin, greyPath, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrRescueLineConf, known(grey), false, false)
+	res, err := recognizePass(ctx, bin, "stdin", "", greyPNG, lang, dataDir, dpi, thresholdEngineDefault, ocrPageSegMode, ocrRescueLineConf, known(grey), false, false)
 	if err != nil {
 		return kept, nil
 	}
@@ -743,13 +740,14 @@ func clampDeclaredDPI(d int) int {
 	return d
 }
 
-// prepareForOCR returns the frame to hand tesseract (its path, plus the staged picture when one
-// was made in memory, so later passes need not decode it again), the scale factor applied (to map
-// coordinates back), the DPI to declare (0 = none), and a cleanup func (never nil). It upscales images whose
-// estimated DPI is below the floor, and always resolves to an ASCII path: tesseract/leptonica open
-// a path with the Windows ANSI codepage and mangle any byte outside it, so a book under a Cyrillic
-// name would otherwise fail recognition silently. Best-effort: any failure recognizes the original.
+// prepareForOCR returns the frame to hand tesseract (its path or "stdin" with in-memory PNG bytes,
+// plus the staged picture when one was made in memory so later passes need not decode it again),
+// the scale factor applied (to map coordinates back), the DPI to declare (0 = none), and a cleanup
+// func (never nil). Derived renditions (upscale, EXIF rotation) and non-ASCII/over-long paths are
+// streamed via Tesseract's stdin so OCR writes zero temporary files in %TEMP%. Best-effort: any
+// decode/encode failure falls back to recognizing the original.
 func prepareForOCR(imgPath string) (frame *ocrFrame, scale, dpi int, cleanup func()) {
+	noop := func() {}
 	dpi = estimateDPI(imageLongSide(imgPath))
 	upscale := dpi > 0 && dpi < ocrUpscaleDPIFloor
 	// A photo carries its rotation in a tag rather than in its pixels, and recognition must be
@@ -758,16 +756,20 @@ func prepareForOCR(imgPath string) (frame *ocrFrame, scale, dpi int, cleanup fun
 	// back in the space the plates are positioned in, so nothing downstream has to know (exif.go).
 	orientation := exifOrientation(imgPath)
 	if upscale || orientation != orientNormal {
-		if p, img, cl, ok := stageForOCR(imgPath, orientation, upscale); ok {
-			frame = &ocrFrame{path: p, img: img, tried: true}
+		if payload, img, ok := stageMemoryForOCR(imgPath, orientation, upscale); ok {
+			frame = &ocrFrame{path: "stdin", srcPath: imgPath, payload: payload, img: img, tried: true}
 			if upscale {
-				return frame, ocrUpscaleFactor, clampDeclaredDPI(dpi * ocrUpscaleFactor), cl
+				return frame, ocrUpscaleFactor, clampDeclaredDPI(dpi * ocrUpscaleFactor), noop
 			}
-			return frame, 1, clampDeclaredDPI(dpi), cl
+			return frame, 1, clampDeclaredDPI(dpi), noop
 		}
 	}
-	staged, cl := stageASCIIPath(imgPath)
-	return &ocrFrame{path: staged}, 1, clampDeclaredDPI(dpi), cl
+	if safe, ok := asciiForm(imgPath, shortPath); ok {
+		return &ocrFrame{path: safe, srcPath: imgPath}, 1, clampDeclaredDPI(dpi), noop
+	}
+	// Non-ASCII or over-MAX_PATH source: stream the original file directly to Tesseract's stdin
+	// instead of copying it into %TEMP%.
+	return &ocrFrame{path: "stdin", srcPath: imgPath}, 1, clampDeclaredDPI(dpi), noop
 }
 
 // imageLongSide reads only the image header (cheap, no full decode) and returns its longer pixel
@@ -786,27 +788,48 @@ func imageLongSide(path string) int {
 	return max(cfg.Width, cfg.Height)
 }
 
-// stageForOCR writes the copy tesseract actually reads to a temp PNG (ASCII path), returning it
-// with the picture itself (the later passes read that, not the PNG) and a cleanup func: the picture turned the way a reader sees it, and - for a genuinely low-res
-// scan - enlarged ocrUpscaleFactor-fold so the lettering is legible to the engine.
-//
+// prepareImageForOCR decodes, orients, and optionally upscales imgPath in memory.
 // One decode for both, and the rotation first: enlarging is the expensive half, and doing it to
-// pixels that are about to be moved wastes the work either way round. Best-effort - any
-// decode/scale/encode failure returns ok=false and the caller recognizes the original.
-func stageForOCR(imgPath string, orientation int, upscale bool) (path string, staged image.Image, cleanup func(), ok bool) {
+// pixels that are about to be moved wastes the work either way round.
+func prepareImageForOCR(imgPath string, orientation int, upscale bool) (image.Image, bool) {
 	src := decodeImage(imgPath)
 	if src == nil {
-		return "", nil, nil, false
+		return nil, false
 	}
 	img := orientImage(src, orientation)
 	if upscale {
 		b := img.Bounds()
 		if b.Dx() <= 0 || b.Dy() <= 0 {
-			return "", nil, nil, false
+			return nil, false
 		}
 		dst := image.NewRGBA(image.Rect(0, 0, b.Dx()*ocrUpscaleFactor, b.Dy()*ocrUpscaleFactor))
 		xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Over, nil)
 		img = dst
+	}
+	return img, true
+}
+
+// stageMemoryForOCR builds the oriented/upscaled picture and encodes it as PNG bytes in memory
+// for Tesseract's stdin, avoiding any temp-file write in %TEMP%.
+func stageMemoryForOCR(imgPath string, orientation int, upscale bool) (payload []byte, staged image.Image, ok bool) {
+	img, ok := prepareImageForOCR(imgPath, orientation, upscale)
+	if !ok {
+		return nil, nil, false
+	}
+	payload, err := encodeOCRPNG(img)
+	if err != nil {
+		return nil, nil, false
+	}
+	return payload, img, true
+}
+
+// stageForOCR writes the copy tesseract actually reads to a temp PNG (ASCII path), returning it
+// with the picture itself and a cleanup func for callers that require a file path on disk (such as
+// the one-per-book script detection pass).
+func stageForOCR(imgPath string, orientation int, upscale bool) (path string, staged image.Image, cleanup func(), ok bool) {
+	img, ok := prepareImageForOCR(imgPath, orientation, upscale)
+	if !ok {
+		return "", nil, nil, false
 	}
 	path, cleanup, ok = writeTempPNG(img)
 	if !ok {

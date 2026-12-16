@@ -21,6 +21,7 @@ const msg = (key, fallback, ...args) => t(key, fallback, ...args);
 function commandButton(glyphId, caption, reserve) {
   const btn = document.createElement("button");
   btn.type = "button";
+  btn.className = "uk-btn";
   const cap = document.createElement("span");
   cap.className = "cap";
   cap.textContent = caption;
@@ -33,7 +34,7 @@ function commandButton(glyphId, caption, reserve) {
 // because it appears on its own - a screen reader must announce it, not discover it on tab.
 function showDownloadError(el, row, lang, retry) {
   const err = document.createElement("div");
-  err.className = "ocr-error";
+  err.className = "uk-notice uk-notice-error ocr-error";
   err.setAttribute("role", "alert");
   const text = document.createElement("span");
   text.textContent = msg("ocrDownloadFailed", "Couldn't download {1}", lang.name);

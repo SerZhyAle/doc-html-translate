@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "tool": "doc-html-translate",
+  "source": "C:\\synthetic\\native.pdf",
+  "sourceSize": 1102,
+  "sourceModTime": "2026-12-12T00:00:00Z",
+  "created": "2026-12-12T00:00:00Z",
+  "complete": {
+    "completed": "2026-12-12T00:00:00Z",
+    "toolVersion": "26.1212.0000",
+    "options": {
+      "engine": "none",
+      "sourceLang": "en",
+      "targetLang": "de",
+      "ocr": false,
+      "singlePage": true,
+      "splitSize": 0,
+      "tocDepth": 3
+    },
+    "translation": "none",
+    "entry": "index.html"
+  }
+}

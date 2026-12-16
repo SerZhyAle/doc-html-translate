@@ -141,7 +141,8 @@ func TestStagingRootRejectsAnOverLongCandidate(t *testing.T) {
 }
 
 // The in-place branch of prepareForOCR (an image large enough to need no upscale) used to hand the
-// long path straight to the engine; the small images that were staged anyway hid it.
+// long path straight to the engine; it now streams the source over Tesseract's stdin so the engine
+// never opens the over-long path and no temp copy is written to disk.
 func TestPrepareForOCRStagesAnOverLongPathForALargeImage(t *testing.T) {
 	root := t.TempDir()
 	var buf bytes.Buffer
@@ -158,11 +159,14 @@ func TestPrepareForOCRStagesAnOverLongPathForALargeImage(t *testing.T) {
 	if scale != 1 {
 		t.Fatalf("scale = %d, want 1 (an image this size is not enlarged)", scale)
 	}
-	if frame.path == src || len(frame.path) > limit || filepath.Dir(frame.path) != root {
-		t.Errorf("frame.path = %q (%d chars), want a copy under %s within %d", frame.path, len(frame.path), root, limit)
+	if frame.path != "stdin" || frame.srcPath != src {
+		t.Errorf("frame = {path:%q srcPath:%q}, want path=\"stdin\" srcPath=%q", frame.path, frame.srcPath, src)
 	}
-	if got, err := os.ReadFile(frame.path); err != nil || !bytes.Equal(got, buf.Bytes()) {
-		t.Errorf("staged image differs from the source (read err = %v)", err)
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Errorf("expected zero temp copies under %s, got %d (err=%v)", root, len(entries), err)
+	}
+	if got, err := os.ReadFile(frame.srcPath); err != nil || !bytes.Equal(got, buf.Bytes()) {
+		t.Errorf("source image differs (read err = %v)", err)
 	}
 }
 

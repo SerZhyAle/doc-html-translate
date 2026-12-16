@@ -32,6 +32,7 @@ type runner struct {
 	exit  int
 	state string // the translation state to record; "" leaves no record
 	reuse bool   // the pipeline's R4: a finished, current output is opened as it is and nothing is written
+	entry string // optional complete.entry to record
 }
 
 func (r *runner) run(cfg config.Config) int {
@@ -51,7 +52,7 @@ func (r *runner) run(cfg config.Config) int {
 	if err := os.WriteFile(filepath.Join(target.Dir, "index.html"), []byte("<html></html>"), 0o644); err != nil {
 		panic(err)
 	}
-	c := outputpath.Completion{ToolVersion: testVersion, Options: outputpath.OptionsFor(cfg), Translation: r.state}
+	c := outputpath.Completion{ToolVersion: testVersion, Options: outputpath.OptionsFor(cfg), Translation: r.state, Entry: r.entry}
 	if err := outputpath.MarkComplete(target.Dir, abs, c); err != nil {
 		panic(err)
 	}
@@ -457,20 +458,20 @@ func TestConvertResultFile(t *testing.T) {
 				t.Fatalf("handled=%v exit=%d ran=%d stderr=%q", handled, code, r.ran, c.err.String())
 			}
 			res, members := readResult(t, result)
-			for _, key := range []string{"outcome", "outputDir", "entryFile", "translation", "complete", "exitCode"} {
+			for _, key := range []string{"outcome", "outputDir", "entryFile", "pageFile", "translation", "complete", "exitCode"} {
 				if _, ok := members[key]; !ok {
 					t.Errorf("the result lacks %q: %v", key, members)
 				}
 			}
-			if len(members) != 6 {
-				t.Errorf("the result has %d members, the manifest names 6: %v", len(members), members)
+			if len(members) != 7 {
+				t.Errorf("the result has %d members, the manifest names 7: %v", len(members), members)
 			}
 			dir := filepath.Join(out, "book")
 			if res.Outcome != s.outcome || res.Translation != s.translated || res.ExitCode != s.exit {
 				t.Errorf("outcome %q translation %q exit %d; want %q %q %d", res.Outcome, res.Translation, res.ExitCode, s.outcome, s.translated, s.exit)
 			}
-			if !samePathForTest(res.OutputDir, dir) || !samePathForTest(res.EntryFile, filepath.Join(dir, "index.html")) {
-				t.Errorf("the result names %q and %q, want the child %q of the folder", res.OutputDir, res.EntryFile, dir)
+			if !samePathForTest(res.OutputDir, dir) || !samePathForTest(res.EntryFile, filepath.Join(dir, "index.html")) || !samePathForTest(res.PageFile, filepath.Join(dir, "index.html")) {
+				t.Errorf("the result names %q, %q, %q, want the child %q of the folder", res.OutputDir, res.EntryFile, res.PageFile, dir)
 			}
 			if res.Complete == nil || res.Complete.Translation != s.translated || res.Complete.ToolVersion != testVersion || res.Complete.Completed.IsZero() {
 				t.Errorf("complete is not the record's: %+v", res.Complete)
@@ -641,7 +642,7 @@ func TestOutputStatus(t *testing.T) {
 	if code != 0 || !st.Exists || !st.Complete || st.Stale || st.Reason != "" || st.Translation != "full" || st.ToolVersion != testVersion {
 		t.Fatalf("after a run: exit %d, %+v", code, st)
 	}
-	if !samePathForTest(st.OutputDir, filepath.Join(out, "book")) || !samePathForTest(st.EntryFile, filepath.Join(out, "book", "index.html")) {
+	if !samePathForTest(st.OutputDir, filepath.Join(out, "book")) || !samePathForTest(st.EntryFile, filepath.Join(out, "book", "index.html")) || !samePathForTest(st.PageFile, filepath.Join(out, "book", "index.html")) {
 		t.Errorf("paths: %+v", st)
 	}
 
@@ -690,7 +691,7 @@ func TestOutputStatusReadableAndResult(t *testing.T) {
 	if !handled || code != 0 {
 		t.Fatalf("handled=%v exit=%d stderr=%q", handled, code, s.err.String())
 	}
-	for _, want := range []string{"exists: true\n", "complete: true\n", "stale: false\n", "translation: none\n", "toolVersion: " + testVersion + "\n"} {
+	for _, want := range []string{"exists: true\n", "complete: true\n", "stale: false\n", "pageFile: ", "translation: none\n", "toolVersion: " + testVersion + "\n"} {
 		if !strings.Contains(s.out.String(), want) {
 			t.Errorf("the readable form lacks %q:\n%s", want, s.out.String())
 		}
@@ -758,5 +759,61 @@ func TestOutputStatusIgnoresAForeignFolder(t *testing.T) {
 	Front([]string{"output", "status", "--in", src, "--json"}, c.convertEnv(&runner{}))
 	if c.out.String() != `{"exists":false,"complete":false,"stale":false}`+"\n" {
 		t.Errorf("a foreign index.html was reported: %q", c.out.String())
+	}
+}
+
+func TestConvertAndStatusReturnPageFileForBasePathEPUB(t *testing.T) {
+	src := document(t, "nested.epub")
+	work := t.TempDir()
+	out := filepath.Join(work, "out")
+	result := filepath.Join(work, "result.json")
+	var c capture
+	r := &runner{state: outputpath.TranslationNone, entry: "OEBPS/index.html"}
+	handled, code := Front([]string{"convert", src, "--noopen", "--folder", out, "--result", result}, c.convertEnv(r))
+	if !handled || code != 0 {
+		t.Fatalf("handled=%v exit=%d stderr=%q", handled, code, c.err.String())
+	}
+	res, _ := readResult(t, result)
+	wantDir := filepath.Join(out, "nested")
+	wantPage := filepath.Join(wantDir, "OEBPS", "index.html")
+	if !samePathForTest(res.EntryFile, filepath.Join(wantDir, "index.html")) || !samePathForTest(res.PageFile, wantPage) {
+		t.Fatalf("convert result entryFile=%q pageFile=%q, want index.html and %q", res.EntryFile, res.PageFile, wantPage)
+	}
+	if res.Complete == nil || res.Complete.Entry != "OEBPS/index.html" {
+		t.Fatalf("complete.entry = %+v", res.Complete)
+	}
+
+	var s capture
+	handled, code = Front([]string{"output", "status", "--in", src, "--folder", out, "--json"}, s.convertEnv(&runner{}))
+	if !handled || code != 0 {
+		t.Fatalf("status handled=%v exit=%d stderr=%q", handled, code, s.err.String())
+	}
+	var st outputpath.Status
+	if err := json.Unmarshal(s.out.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if !samePathForTest(st.PageFile, wantPage) || !samePathForTest(st.EntryFile, filepath.Join(wantDir, "index.html")) {
+		t.Fatalf("output status pageFile=%q entryFile=%q, want %q", st.PageFile, st.EntryFile, wantPage)
+	}
+}
+
+func TestConvertForwardsOpenWithAndViewerPath(t *testing.T) {
+	src := document(t, "viewer.epub")
+	vp := `C:\Apps\FastMediaSorter_LITE.exe`
+	var c capture
+	r := &runner{state: outputpath.TranslationNone}
+	handled, code := Front([]string{"convert", src, "--open-with", "viewer", "--viewer-path", vp}, c.convertEnv(r))
+	if !handled || code != 0 {
+		t.Fatalf("handled=%v exit=%d stderr=%q", handled, code, c.err.String())
+	}
+	if r.cfg.OpenWith != config.OpenWithViewer || r.cfg.ViewerPath != vp {
+		t.Fatalf("got OpenWith=%q ViewerPath=%q, want viewer and %q", r.cfg.OpenWith, r.cfg.ViewerPath, vp)
+	}
+
+	// Execution-only flags must be refused by output status.
+	var s capture
+	handled, code = Front([]string{"output", "status", "--in", src, "--open-with", "viewer"}, s.convertEnv(&runner{}))
+	if !handled || code != ExitUsage {
+		t.Fatalf("output status --open-with: handled=%v exit=%d, want ExitUsage %d", handled, code, ExitUsage)
 	}
 }

@@ -25,7 +25,8 @@
         bl   - gated "сборка": build + fast gate + commit           (scripts/build-local.ps1)   [-Message ".."] [-Release: full gate]
 
       CHECK
-        ch   - check: the full gate, release tier (minutes)          (scripts/check.ps1)
+        ch   - check: the full gate, release tier (minutes)          (scripts/check.ps1)       [-Rerun: failed/changed only]
+        chr  - partial rerun of the full gate (unchanged reused)     (scripts/check.ps1 -Rerun)
         fc   - fast check: the 5 s tier, in parallel                 (scripts/check.ps1 -Fast)
         fu   - full Go suite, release tier (go test ./...)           (scripts/test.ps1)
         t    - alias for fu (tests)
@@ -54,14 +55,16 @@
         id   - install locally: build MSIX -> uninstall -> install -> launch   (reinstall.ps1)
         ind  - install the last MSIX, skip rebuild                   (reinstall.ps1 -SkipBuild)
         ivn  - alias for ind
-        msix - build the UNSIGNED Store package (needs -Tag v<ver>) (msix/build-msix.ps1)
-        sign - build the SELF-SIGNED local package                  (msix/build-msix.ps1 -SelfSign)
+        msix - build the UNSIGNED Store package (needs -Tag v<ver>) (publishing/msix/build-msix.ps1)
+        sign - build the SELF-SIGNED local package                  (publishing/msix/build-msix.ps1 -SelfSign)
 
       RELEASE / TOOLING
         r    - print the release checklist (RUNS NOTHING)            (scripts/release.ps1)
+        rp   - one-command desktop release chain (dry-run default)   (scripts/publish-release.ps1)
+        ra   - read-only upfront release access & key-expiry check   (scripts/check-release-access.ps1)
         s    - setup dev tools (golangci-lint + typos)              (scripts/bootstrap-tools.ps1)
         icon - redraw the system-surface icons (ICO, verb, type, ext)  (scripts/generate-icon.ps1)
-        log  - append a DEV/CHANGELOG.md row (-Target -Description; Path auto from git)
+        log  - append a dev/CHANGELOG.md row (-Target -Description; Path auto from git)
 .EXAMPLE
     .\a.ps1 ch
 .EXAMPLE
@@ -107,7 +110,8 @@ $scripts = [ordered]@{
     'bl'   = @{ Group = 'Commit';        Path = 'scripts/build-local.ps1';      Args = @{};                   Desc = 'gated "сборка": build + fast gate + commit (needs -Message; -Release: full gate)' }
 
     # --- check ---
-    'ch'   = @{ Group = 'Check';         Path = 'scripts/check.ps1';            Args = @{};                   Desc = 'check: the full gate, release tier (minutes)' }
+    'ch'   = @{ Group = 'Check';         Path = 'scripts/check.ps1';            Args = @{};                   Desc = 'check: the full gate, release tier (minutes; -Rerun: failed/changed only)' }
+    'chr'  = @{ Group = 'Check';         Path = 'scripts/check.ps1';            Args = @{ Rerun = $true };    Desc = 'partial rerun of the full gate (reuses unchanged passing children)' }
     'fc'   = @{ Group = 'Check';         Path = 'scripts/check.ps1';            Args = @{ Fast = $true };     Desc = 'fast check: the 5 s tier, in parallel' }
     'fu'   = @{ Group = 'Check';         Path = 'scripts/test.ps1';             Args = @{};                   Desc = 'full Go suite, release tier (go test ./...)' }
     't'    = @{ Group = 'Check';         Path = 'scripts/test.ps1';             Args = @{};                   Desc = 'alias for fu (tests)' }
@@ -136,15 +140,17 @@ $scripts = [ordered]@{
     'id'   = @{ Group = 'Install / MSIX';Path = 'reinstall.ps1';                Args = @{};                   Desc = 'install locally: build MSIX -> uninstall -> install -> launch' }
     'ind'  = @{ Group = 'Install / MSIX';Path = 'reinstall.ps1';                Args = @{ SkipBuild = $true };Desc = 'install the last MSIX, skip rebuild' }
     'ivn'  = @{ Group = 'Install / MSIX';Path = 'reinstall.ps1';                Args = @{ SkipBuild = $true };Desc = 'alias for ind' }
-    'msix' = @{ Group = 'Install / MSIX';Path = 'msix/build-msix.ps1';          Args = @{};                   Desc = 'build the UNSIGNED Store package (needs -Tag v<ver>)' }
-    'sign' = @{ Group = 'Install / MSIX';Path = 'msix/build-msix.ps1';          Args = @{ SelfSign = $true }; Desc = 'build the SELF-SIGNED local package' }
+    'msix' = @{ Group = 'Install / MSIX';Path = 'publishing/msix/build-msix.ps1';          Args = @{};                   Desc = 'build the UNSIGNED Store package (needs -Tag v<ver>)' }
+    'sign' = @{ Group = 'Install / MSIX';Path = 'publishing/msix/build-msix.ps1';          Args = @{ SelfSign = $true }; Desc = 'build the SELF-SIGNED local package' }
 
     # --- release / tooling ---
     'r'    = @{ Group = 'Release / tool';Path = 'scripts/release.ps1';          Args = @{};                   Desc = 'print the release checklist (RUNS NOTHING)' }
+    'rp'   = @{ Group = 'Release / tool';Path = 'scripts/publish-release.ps1';  Args = @{};                   Desc = 'one-command desktop release chain (-DryRun default, -Publish to run)' }
+    'ra'   = @{ Group = 'Release / tool';Path = 'scripts/check-release-access.ps1'; Args = @{};               Desc = 'read-only upfront release access, sign-in, and key-expiry check' }
     's'    = @{ Group = 'Release / tool';Path = 'scripts/bootstrap-tools.ps1';  Args = @{};                   Desc = 'setup dev tools (golangci-lint + typos)' }
     'icon' = @{ Group = 'Release / tool';Path = 'scripts/generate-icon.ps1';    Args = @{};                   Desc = 'redraw the system-surface icons (internal/iconart)' }
-    'log'  = @{ Group = 'Release / tool';Path = 'scripts/add_to_dev_log.ps1';   Args = @{};                   Desc = 'append a DEV/CHANGELOG.md row (-Target -Description; Path auto)' }
-    'rs'   = @{ Group = 'Release / tool';Path = 'scripts/release-ledger.ps1';    Args = @{};                   Desc = 'show/update release ledger (DEV/releases/RELEASES.md)' }
+    'log'  = @{ Group = 'Release / tool';Path = 'scripts/add_to_dev_log.ps1';   Args = @{};                   Desc = 'append a dev/CHANGELOG.md row (-Target -Description; Path auto)' }
+    'rs'   = @{ Group = 'Release / tool';Path = 'scripts/release-ledger.ps1';    Args = @{};                   Desc = 'show/update release ledger (dev/releases/RELEASES.md)' }
     'v'    = @{ Group = 'Release / tool';Path = 'scripts/verify-html.ps1';        Args = @{};                   Desc = 'headless-verify converted HTML (-Path folder/file)' }
     'pc'   = @{ Group = 'Check';         Path = 'scripts/parity-check.ps1';       Args = @{};                   Desc = 'warn on Go<->JS cross-edition drift (advisory)' }
 }

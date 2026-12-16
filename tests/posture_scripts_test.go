@@ -65,20 +65,21 @@ const scratchPage = `<!doctype html>
 `
 
 func TestDocRegistryOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir, git := scratchRepo(t, "doc-registry.ps1", "lib/verdict.ps1", "lib/docregistry.ps1")
 	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
-	w(".sza-canon.json", `{"docRegistryShape":1,"docRegistryFile":"docs/DOCUMENT_REGISTRY.jsonl"}`)
-	w("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: https://example.test/site/sitemap.xml\n")
-	w("index.html", scratchPage)
+	w(".sza-canon.json", `{"docRegistryShape":1,"docRegistryFile":"dev/DOCUMENT_REGISTRY.jsonl"}`)
+	w("site/robots.txt", "User-agent: *\nAllow: /\n\nSitemap: https://example.test/site/sitemap.xml\n")
+	w("site/index.html", scratchPage)
 	w("README.md", "# scratch\n")
-	w("docs/DOCUMENT_REGISTRY.jsonl", strings.Join([]string{
-		`{"id":"site","title":"Site","category":"site","audience":"user","paths":["index.html"],"published":true,"indexable":true,"url":"/","languages":["en","ru"],"localized_urls":{"en":"/"},"product_areas":["site"],"update_triggers":["site-page"],"generated":false}`,
-		`{"id":"crawl","title":"Crawl files","category":"site","audience":"crawler","paths":["robots.txt","sitemap.xml"],"published":true,"indexable":false,"product_areas":["site"],"update_triggers":["site-page"],"generated":false}`,
+	w("dev/DOCUMENT_REGISTRY.jsonl", strings.Join([]string{
+		`{"id":"site","title":"Site","category":"site","audience":"user","paths":["site/index.html"],"published":true,"indexable":true,"url":"/","languages":["en","ru"],"localized_urls":{"en":"/"},"product_areas":["site"],"update_triggers":["site-page"],"generated":false}`,
+		`{"id":"crawl","title":"Crawl files","category":"site","audience":"crawler","paths":["site/robots.txt","site/sitemap.xml"],"published":true,"indexable":false,"product_areas":["site"],"update_triggers":["site-page"],"generated":false}`,
 		`{"id":"readme","title":"Readme","category":"public","audience":"user","paths":["README.md"],"published":false,"indexable":false,"product_areas":["product"],"update_triggers":["user-feature"],"generated":false,"notes":"the repository front page, not a site page"}`,
-		`{"id":"registry","title":"Registry","category":"engineering","audience":"developer","paths":["docs/DOCUMENT_REGISTRY.jsonl"],"published":false,"indexable":false,"product_areas":["documentation"],"update_triggers":["document-added"],"generated":false,"notes":"tooling input kept in the repository"}`,
+		`{"id":"registry","title":"Registry","category":"engineering","audience":"developer","paths":["dev/DOCUMENT_REGISTRY.jsonl"],"published":false,"indexable":false,"product_areas":["documentation"],"update_triggers":["document-added"],"generated":false,"notes":"tooling input kept in the repository"}`,
 	}, "\n")+"\n")
-	w("sitemap.xml", "stale\n")
+	w("site/sitemap.xml", "stale\n")
 	git("add", "-A")
 	git("commit", "-q", "-m", "init")
 	run := func(what string, code int, prefix, fragment string, args ...string) {
@@ -86,9 +87,9 @@ func TestDocRegistryOutcomes(t *testing.T) {
 		expectRun(t, pwsh, dir, "doc-registry.ps1", what, code, prefix, fragment, args...)
 	}
 
-	run("a hand-kept sitemap", 1, "doc-registry: FAIL", "sitemap.xml differs")
+	run("a hand-kept sitemap", 1, "doc-registry: FAIL", "site/sitemap.xml differs")
 	run("-Generate writes the sitemap, then the check passes", 0, "doc-registry: PASS (4 record(s)", "", "-Generate")
-	sitemap := readScratch(t, dir, "sitemap.xml")
+	sitemap := readScratch(t, dir, "site/sitemap.xml")
 	for _, want := range []string{"<loc>https://example.test/site/</loc>", `hreflang="x-default"`} {
 		if !strings.Contains(sitemap, want) {
 			t.Fatalf("the generated sitemap lacks %q:\n%s", want, sitemap)
@@ -98,13 +99,13 @@ func TestDocRegistryOutcomes(t *testing.T) {
 
 	// a query view of the page's own file is not its own canonical: neither an hreflang alternate
 	// nor a localized_urls value may announce it (canon PROMOTION section 3)
-	w("index.html", strings.Replace(scratchPage, `<link rel="alternate" hreflang="x-default"`, `<link rel="alternate" hreflang="ru" href="https://example.test/site/?l=ru">`+"\n"+`<link rel="alternate" hreflang="x-default"`, 1))
+	w("site/index.html", strings.Replace(scratchPage, `<link rel="alternate" hreflang="x-default"`, `<link rel="alternate" hreflang="ru" href="https://example.test/site/?l=ru">`+"\n"+`<link rel="alternate" hreflang="x-default"`, 1))
 	run("an hreflang alternate that is a query view", 1, "doc-registry: FAIL", "a query view of its own canonical")
-	w("index.html", scratchPage)
-	registry := readScratch(t, dir, "docs/DOCUMENT_REGISTRY.jsonl")
-	w("docs/DOCUMENT_REGISTRY.jsonl", strings.Replace(registry, `"localized_urls":{"en":"/"}`, `"localized_urls":{"en":"/","ru":"/?l=ru"}`, 1))
+	w("site/index.html", scratchPage)
+	registry := readScratch(t, dir, "dev/DOCUMENT_REGISTRY.jsonl")
+	w("dev/DOCUMENT_REGISTRY.jsonl", strings.Replace(registry, `"localized_urls":{"en":"/"}`, `"localized_urls":{"en":"/","ru":"/?l=ru"}`, 1))
 	run("a localized_urls value that is a query view", 1, "doc-registry: FAIL", "declared address /?l=ru is served by none")
-	w("docs/DOCUMENT_REGISTRY.jsonl", registry)
+	w("dev/DOCUMENT_REGISTRY.jsonl", registry)
 	run("the query views gone", 0, "doc-registry: PASS", "")
 
 	w("notes/todo.md", "# not registered\n")
@@ -115,22 +116,22 @@ func TestDocRegistryOutcomes(t *testing.T) {
 	run("an exclusion reason under four words", 1, "doc-registry: FAIL", "under four words")
 	w("configs/doc-registry-exclusions.jsonl", `{"path":"notes/*.md","reason":"scratch notes kept for this test only"}`+"\n")
 
-	w("page2.html", scratchPage)
-	run("a publishable page nobody decided about", 1, "doc-registry: FAIL", "page2.html is in no record")
-	if err := os.Remove(filepath.Join(dir, "page2.html")); err != nil {
+	w("site/page2.html", scratchPage)
+	run("a publishable page nobody decided about", 1, "doc-registry: FAIL", "site/page2.html is in no record")
+	if err := os.Remove(filepath.Join(dir, "site", "page2.html")); err != nil {
 		t.Fatal(err)
 	}
 
-	w("index.html", strings.Replace(scratchPage, `<meta property="og:image" content="https://example.test/site/shot.png">`, "", 1))
+	w("site/index.html", strings.Replace(scratchPage, `<meta property="og:image" content="https://example.test/site/shot.png">`, "", 1))
 	run("an announced page without og:image", 1, "doc-registry: FAIL", "'og:image'")
-	w("index.html", scratchPage)
+	w("site/index.html", scratchPage)
 
 	w(".sza-canon.json", `{"ledgerShape":2}`)
 	run("the stamp does not declare the record shape", 1, "doc-registry: FAIL", "docRegistryShape")
-	w(".sza-canon.json", `{"docRegistryShape":1,"docRegistryFile":"docs/DOCUMENT_REGISTRY.jsonl"}`)
+	w(".sza-canon.json", `{"docRegistryShape":1,"docRegistryFile":"dev/DOCUMENT_REGISTRY.jsonl"}`)
 	run("back to clean", 0, "doc-registry: PASS", "")
 
-	if err := os.Remove(filepath.Join(dir, "docs", "DOCUMENT_REGISTRY.jsonl")); err != nil {
+	if err := os.Remove(filepath.Join(dir, "dev", "DOCUMENT_REGISTRY.jsonl")); err != nil {
 		t.Fatal(err)
 	}
 	run("a clone without local-only registry", 0, "doc-registry: NOT APPLICABLE", "")
@@ -160,8 +161,8 @@ const scratchInventory = `{
      "shownAtRequest": false, "shownWhere": "the browser shows no prompt for it",
      "public": {"en": "**storage** - your settings, *here*.", "ru": "**storage** - настройки.", "uk": "**storage** - налаштування."},
      "storeLabel": "storage", "storeJustification": "to remember the user's settings on this device and nothing else at all"},
-    {"id": "app-rft", "edition": "app", "declares": "msix:runFullTrust", "declaredIn": "msix/AppxManifest.xml",
-     "consumers": ["the whole app"], "evidence": [{"file": "msix/AppxManifest.xml", "contains": "runFullTrust"}],
+    {"id": "app-rft", "edition": "app", "declares": "msix:runFullTrust", "declaredIn": "publishing/msix/AppxManifest.xml",
+     "consumers": ["the whole app"], "evidence": [{"file": "publishing/msix/AppxManifest.xml", "contains": "runFullTrust"}],
      "shownAtRequest": false, "shownWhere": "certification only", "public": null,
      "publicNote": "a packaging capability, not user data",
      "storeLabel": "runFullTrust", "storeJustification": "a full-trust desktop app needs runFullTrust to run as a normal desktop process"}
@@ -193,6 +194,7 @@ const scratchInventory = `{
 `
 
 func TestSecurityPostureOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir, git := scratchRepo(t, "security-posture.ps1", "lib/verdict.ps1", "lib/docregistry.ps1")
 	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
@@ -203,7 +205,7 @@ func TestSecurityPostureOutcomes(t *testing.T) {
 	w("docs/security-posture.json", scratchInventory)
 	w("extension/manifest.json", manifest)
 	w("extension/src/app.js", app)
-	w("msix/AppxManifest.xml", `<Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>`)
+	w("publishing/msix/AppxManifest.xml", `<Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>`)
 	w("go.sum", gosum)
 	w("extension/package-lock.json", `{"packages": {"": {}, "node_modules/marked": {}}}`)
 	w("page.html", page)
@@ -300,6 +302,7 @@ func TestSecurityPostureOutcomes(t *testing.T) {
 }
 
 func TestContractGateOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir, git := scratchRepo(t, "contract-gate.ps1", "lib/verdict.ps1")
 	catalog := t.TempDir()
@@ -318,8 +321,8 @@ func TestContractGateOutcomes(t *testing.T) {
 		return "| `FOO-FORMAT` | testprod | C | " + version + " | " + version + " | " + verified + " | read \\| checked |\n"
 	}
 	setCatalog := func(content string) { writeFile(t, filepath.Join(catalog, "_meta", "REGISTRY.md"), content) }
-	w("docs/contracts/README.md", "# pointers\n")
-	w("docs/contracts/FOO-FORMAT.md", pointer("1.2"))
+	w("dev/contracts/README.md", "# pointers\n")
+	w("dev/contracts/FOO-FORMAT.md", pointer("1.2"))
 	w("AGENTS.md", "The shared contracts catalog is at `"+filepath.ToSlash(catalog)+"` on this machine.\n")
 	setCatalog(registry("1.2", row("1.2", today), ""))
 	git("add", "-A")
@@ -333,25 +336,25 @@ func TestContractGateOutcomes(t *testing.T) {
 	run("an unreachable catalog is never a pass", 2, "contract-gate: COULD NOT VERIFY", "verdict = UNVERIFIED", "-Catalog", filepath.Join(catalog, "missing"))
 
 	// A single pointer can hold contracts whose minor versions move independently (ticket 90).
-	w("docs/contracts/FOO-FORMAT.md", strings.Replace(strings.Replace(pointer("1.2 / 1.3"), "`FOO-FORMAT`", "`FOO-FORMAT`, `BAR-FORMAT`", 1), "# Pointer: FOO-FORMAT", "# Pointer: two formats", 1))
+	w("dev/contracts/FOO-FORMAT.md", strings.Replace(strings.Replace(pointer("1.2 / 1.3"), "`FOO-FORMAT`", "`FOO-FORMAT`, `BAR-FORMAT`", 1), "# Pointer: FOO-FORMAT", "# Pointer: two formats", 1))
 	grouped := registry("1.2", row("1.2", today), "")
 	grouped = strings.Replace(grouped, "## 2. Adoption", "| `BAR-FORMAT` | bar | 1.3 | active | other | none | none |\n\n## 2. Adoption", 1)
 	grouped = strings.Replace(grouped, "## 3. Exceptions", "| `BAR-FORMAT` | testprod | C | 1.3 | 1.3 | "+today+" | checked |\n\n## 3. Exceptions", 1)
 	setCatalog(grouped)
 	run("grouped pointer uses each contract's declared version", 0, "contract-gate: PASS (2 contract(s)", "verdict = PASS")
-	w("docs/contracts/FOO-FORMAT.md", strings.Replace(strings.Replace(pointer("1.2 / 1.4"), "`FOO-FORMAT`", "`FOO-FORMAT`, `BAR-FORMAT`", 1), "# Pointer: FOO-FORMAT", "# Pointer: two formats", 1))
+	w("dev/contracts/FOO-FORMAT.md", strings.Replace(strings.Replace(pointer("1.2 / 1.4"), "`FOO-FORMAT`", "`FOO-FORMAT`, `BAR-FORMAT`", 1), "# Pointer: FOO-FORMAT", "# Pointer: two formats", 1))
 	run("second grouped version ahead is refused", 1, "contract-gate: FAIL", "claims 1.4, the catalog is at 1.3")
 	setCatalog(registry("1.2", row("1.2", today), ""))
 
-	w("docs/contracts/FOO-FORMAT.md", pointer("1.3"))
+	w("dev/contracts/FOO-FORMAT.md", pointer("1.3"))
 	run("the repository ahead of the catalog", 1, "contract-gate: FAIL", "the contract change goes into the catalog first")
-	w("docs/contracts/FOO-FORMAT.md", pointer("1.1"))
+	w("dev/contracts/FOO-FORMAT.md", pointer("1.1"))
 	setCatalog(registry("1.2", row("1.1", today), ""))
 	run("behind within one MAJOR", 3, "contract-gate: PASS WITH ADVISORIES", "verdict = WARN")
 	setCatalog(registry("3.0", row("1.1", today), ""))
 	run("two MAJOR versions behind", 1, "contract-gate: FAIL", "2 MAJOR versions behind")
 
-	w("docs/contracts/FOO-FORMAT.md", pointer("1.2"))
+	w("dev/contracts/FOO-FORMAT.md", pointer("1.2"))
 	setCatalog(registry("1.2", "", ""))
 	run("no adoption row", 1, "contract-gate: FAIL", "no adoption row for testprod")
 	setCatalog(registry("1.2", row("1.2", "pending"), ""))
@@ -370,9 +373,9 @@ func TestContractGateOutcomes(t *testing.T) {
 	run("struck through exception is not open", 0, "contract-gate: PASS (1 contract(s)", "0 open exception(s)")
 
 	setCatalog(registry("1.2", row("1.2", today), ""))
-	w("docs/contracts/FOO-FORMAT.md", strings.Replace(pointer("1.2"), "consumer - reads it", "not applicable - never read here", 1))
+	w("dev/contracts/FOO-FORMAT.md", strings.Replace(pointer("1.2"), "consumer - reads it", "not applicable - never read here", 1))
 	run("zero contracts checked is never a pass", 2, "contract-gate: COULD NOT VERIFY (0 contracts checked", "verdict = UNVERIFIED")
-	w("docs/contracts/FOO-FORMAT.md", pointer("1.2"))
+	w("dev/contracts/FOO-FORMAT.md", pointer("1.2"))
 
 	setCatalog(registry("1.2", row("1.2", "2000-01-01"), ""))
 	git("tag", "v26.0101.0000")

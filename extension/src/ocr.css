@@ -9,11 +9,15 @@
   display: flex;
   align-items: center;
   gap: var(--gap);
+  min-height: 0;
   padding: var(--gap) var(--pad);
   background: var(--bar-bg);
   color: var(--bar-fg);
+  border-top: 0;
   border-bottom: 1px solid var(--border);
+  font-size: var(--fs);
 }
+#status.uk-status-line > * + * { border-inline-start: 0; padding-inline-start: 0; }
 #status.done { display: none; }
 #progress-bar {
   height: calc(4px * var(--s));
@@ -27,6 +31,7 @@
 #status-text { flex: 1 1 auto; }
 main#ocr-mount { display: block; max-width: 1100px; margin: calc(16px * var(--s)) auto; padding: 0 calc(12px * var(--s)); }
 .ocr-hint { padding: calc(24px * var(--s)); text-align: center; color: var(--text-muted); }
+.uk-notice.ocr-hint { display: block; text-align: center; border-radius: var(--radius); color: var(--text-primary); }
 .ocr-hint p { max-width: 62ch; margin: 0 auto var(--gap-group); line-height: 1.5; }
 @media (forced-colors: active) {
   #progress-bar { forced-color-adjust: none; background: Highlight; }

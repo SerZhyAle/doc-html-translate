@@ -1,0 +1,787 @@
+{
+  "about": "Written by tools/helpgen/generate.mjs. Per locale and page: the captures, their size and the pin place of every element in percent of the image, taken from the real window (CONTEXT-HELP rule 14).",
+  "version": "26.1216.1405",
+  "date": "2026-12-16",
+  "captures": {
+    "en/converter": {
+      "ready": {
+        "w": 1200,
+        "h": 1130,
+        "pins": {
+          "help": {
+            "x": 95.5,
+            "y": 1.77
+          },
+          "header": {
+            "x": 51.83,
+            "y": 4.42
+          },
+          "drop": {
+            "x": 18.33,
+            "y": 16.69
+          },
+          "run": {
+            "x": 21.67,
+            "y": 25.4
+          },
+          "status": {
+            "x": 18.33,
+            "y": 27.38
+          },
+          "previous": {
+            "x": 18.33,
+            "y": 35.85
+          },
+          "recent": {
+            "x": 18.33,
+            "y": 44.07
+          },
+          "output": {
+            "x": 18.33,
+            "y": 56.81
+          },
+          "translation": {
+            "x": 18.33,
+            "y": 66.33
+          },
+          "languages": {
+            "x": 18.33,
+            "y": 74.97
+          },
+          "options": {
+            "x": 18.33,
+            "y": 84.49
+          },
+          "command": {
+            "x": 84.67,
+            "y": 9.19
+          },
+          "log": {
+            "x": 84.67,
+            "y": 18.35
+          }
+        },
+        "image": {
+          "dark": "converter-ready-dark.png",
+          "light": "converter-ready-light.png"
+        }
+      },
+      "states": {
+        "w": 1200,
+        "h": 1431,
+        "pins": {
+          "first-run": {
+            "x": 18.33,
+            "y": 7.81
+          },
+          "queue": {
+            "x": 18.33,
+            "y": 43.74
+          },
+          "google-key": {
+            "x": 18.33,
+            "y": 78.43
+          }
+        },
+        "image": {
+          "dark": "converter-states-dark.png",
+          "light": "converter-states-light.png"
+        }
+      }
+    },
+    "en/settings": {
+      "advanced": {
+        "w": 1016,
+        "h": 406,
+        "pins": {
+          "advanced": {
+            "x": 2.56,
+            "y": 5.91
+          }
+        },
+        "image": {
+          "dark": "settings-advanced-dark.png",
+          "light": "settings-advanced-light.png"
+        }
+      },
+      "ollama": {
+        "w": 1016,
+        "h": 306,
+        "pins": {
+          "ollama": {
+            "x": 2.56,
+            "y": 7.84
+          }
+        },
+        "image": {
+          "dark": "settings-ollama-dark.png",
+          "light": "settings-ollama-light.png"
+        }
+      },
+      "ocr": {
+        "w": 1016,
+        "h": 255,
+        "pins": {
+          "ocr": {
+            "x": 2.56,
+            "y": 9.41
+          }
+        },
+        "image": {
+          "dark": "settings-ocr-dark.png",
+          "light": "settings-ocr-light.png"
+        }
+      },
+      "windows": {
+        "w": 1016,
+        "h": 459,
+        "pins": {
+          "integration": {
+            "x": 2.56,
+            "y": 5.23
+          }
+        },
+        "image": {
+          "dark": "settings-windows-dark.png",
+          "light": "settings-windows-light.png"
+        }
+      },
+      "interface": {
+        "w": 1016,
+        "h": 343,
+        "pins": {
+          "interface": {
+            "x": 2.56,
+            "y": 7
+          }
+        },
+        "image": {
+          "dark": "settings-interface-dark.png",
+          "light": "settings-interface-light.png"
+        }
+      },
+      "about": {
+        "w": 1016,
+        "h": 859,
+        "pins": {
+          "about": {
+            "x": 2.56,
+            "y": 2.79
+          }
+        },
+        "image": {
+          "dark": "settings-about-dark.png",
+          "light": "settings-about-light.png"
+        }
+      }
+    },
+    "en/cost-question": {
+      "dialog": {
+        "w": 520,
+        "h": 256,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 25.98
+          },
+          "message": {
+            "x": 2.88,
+            "y": 42.97
+          },
+          "yes": {
+            "x": 80.94,
+            "y": 96.09
+          },
+          "no": {
+            "x": 55.13,
+            "y": 96.09
+          }
+        },
+        "image": {
+          "dark": "cost-question-dialog-dark.png",
+          "light": "cost-question-dialog-light.png"
+        }
+      }
+    },
+    "en/secret-file-password": {
+      "dialog": {
+        "w": 520,
+        "h": 266,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 25
+          },
+          "password": {
+            "x": 2.88,
+            "y": 59.02
+          },
+          "open": {
+            "x": 87,
+            "y": 96.24
+          },
+          "cancel": {
+            "x": 71.6,
+            "y": 96.24
+          }
+        },
+        "image": {
+          "dark": "secret-file-password-dialog-dark.png",
+          "light": "secret-file-password-dialog-light.png"
+        }
+      }
+    },
+    "en/run-failed": {
+      "dialog": {
+        "w": 520,
+        "h": 256,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 25.98
+          },
+          "message": {
+            "x": 2.88,
+            "y": 42.97
+          },
+          "send": {
+            "x": 59.43,
+            "y": 96.09
+          },
+          "retry": {
+            "x": 85.24,
+            "y": 96.09
+          },
+          "close": {
+            "x": 35.37,
+            "y": 96.09
+          }
+        },
+        "image": {
+          "dark": "run-failed-dialog-dark.png",
+          "light": "run-failed-dialog-light.png"
+        }
+      }
+    },
+    "ru/converter": {
+      "ready": {
+        "w": 1200,
+        "h": 1164,
+        "pins": {
+          "help": {
+            "x": 95.5,
+            "y": 1.72
+          },
+          "header": {
+            "x": 51.83,
+            "y": 4.3
+          },
+          "drop": {
+            "x": 18.33,
+            "y": 16.2
+          },
+          "run": {
+            "x": 21.67,
+            "y": 24.66
+          },
+          "status": {
+            "x": 18.33,
+            "y": 26.58
+          },
+          "previous": {
+            "x": 18.33,
+            "y": 34.81
+          },
+          "recent": {
+            "x": 18.33,
+            "y": 42.78
+          },
+          "output": {
+            "x": 18.33,
+            "y": 55.15
+          },
+          "translation": {
+            "x": 18.33,
+            "y": 65.84
+          },
+          "languages": {
+            "x": 18.33,
+            "y": 74.22
+          },
+          "options": {
+            "x": 18.33,
+            "y": 84.91
+          },
+          "command": {
+            "x": 84.67,
+            "y": 8.92
+          },
+          "log": {
+            "x": 84.67,
+            "y": 17.81
+          }
+        },
+        "image": {
+          "dark": "converter-ready-dark.png",
+          "light": "converter-ready-light.png"
+        }
+      },
+      "states": {
+        "w": 1200,
+        "h": 1531,
+        "pins": {
+          "first-run": {
+            "x": 18.33,
+            "y": 7.3
+          },
+          "queue": {
+            "x": 18.33,
+            "y": 44.11
+          },
+          "google-key": {
+            "x": 18.33,
+            "y": 79.82
+          }
+        },
+        "image": {
+          "dark": "converter-states-dark.png",
+          "light": "converter-states-light.png"
+        }
+      }
+    },
+    "ru/settings": {
+      "advanced": {
+        "w": 1016,
+        "h": 406,
+        "pins": {
+          "advanced": {
+            "x": 2.56,
+            "y": 5.91
+          }
+        },
+        "image": {
+          "dark": "settings-advanced-dark.png",
+          "light": "settings-advanced-light.png"
+        }
+      },
+      "ollama": {
+        "w": 1016,
+        "h": 306,
+        "pins": {
+          "ollama": {
+            "x": 2.56,
+            "y": 7.84
+          }
+        },
+        "image": {
+          "dark": "settings-ollama-dark.png",
+          "light": "settings-ollama-light.png"
+        }
+      },
+      "ocr": {
+        "w": 1016,
+        "h": 255,
+        "pins": {
+          "ocr": {
+            "x": 2.56,
+            "y": 9.41
+          }
+        },
+        "image": {
+          "dark": "settings-ocr-dark.png",
+          "light": "settings-ocr-light.png"
+        }
+      },
+      "windows": {
+        "w": 1016,
+        "h": 509,
+        "pins": {
+          "integration": {
+            "x": 2.56,
+            "y": 4.72
+          }
+        },
+        "image": {
+          "dark": "settings-windows-dark.png",
+          "light": "settings-windows-light.png"
+        }
+      },
+      "interface": {
+        "w": 1016,
+        "h": 359,
+        "pins": {
+          "interface": {
+            "x": 2.56,
+            "y": 6.69
+          }
+        },
+        "image": {
+          "dark": "settings-interface-dark.png",
+          "light": "settings-interface-light.png"
+        }
+      },
+      "about": {
+        "w": 1016,
+        "h": 859,
+        "pins": {
+          "about": {
+            "x": 2.56,
+            "y": 2.79
+          }
+        },
+        "image": {
+          "dark": "settings-about-dark.png",
+          "light": "settings-about-light.png"
+        }
+      }
+    },
+    "ru/cost-question": {
+      "dialog": {
+        "w": 520,
+        "h": 256,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 25.98
+          },
+          "message": {
+            "x": 2.88,
+            "y": 42.97
+          },
+          "yes": {
+            "x": 78.17,
+            "y": 96.09
+          },
+          "no": {
+            "x": 49.13,
+            "y": 96.09
+          }
+        },
+        "image": {
+          "dark": "cost-question-dialog-dark.png",
+          "light": "cost-question-dialog-light.png"
+        }
+      }
+    },
+    "ru/secret-file-password": {
+      "dialog": {
+        "w": 520,
+        "h": 284,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 23.42
+          },
+          "password": {
+            "x": 2.88,
+            "y": 55.28
+          },
+          "open": {
+            "x": 85.34,
+            "y": 96.48
+          },
+          "cancel": {
+            "x": 67.63,
+            "y": 96.48
+          }
+        },
+        "image": {
+          "dark": "secret-file-password-dialog-dark.png",
+          "light": "secret-file-password-dialog-light.png"
+        }
+      }
+    },
+    "ru/run-failed": {
+      "dialog": {
+        "w": 520,
+        "h": 256,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 25.98
+          },
+          "message": {
+            "x": 2.88,
+            "y": 42.97
+          },
+          "send": {
+            "x": 44.96,
+            "y": 96.09
+          },
+          "retry": {
+            "x": 79.3,
+            "y": 96.09
+          },
+          "close": {
+            "x": 16.61,
+            "y": 96.09
+          }
+        },
+        "image": {
+          "dark": "run-failed-dialog-dark.png",
+          "light": "run-failed-dialog-light.png"
+        }
+      }
+    },
+    "uk/converter": {
+      "ready": {
+        "w": 1200,
+        "h": 1180,
+        "pins": {
+          "help": {
+            "x": 95.5,
+            "y": 1.69
+          },
+          "header": {
+            "x": 51.83,
+            "y": 4.24
+          },
+          "drop": {
+            "x": 18.33,
+            "y": 15.98
+          },
+          "run": {
+            "x": 21.67,
+            "y": 24.32
+          },
+          "status": {
+            "x": 18.33,
+            "y": 26.22
+          },
+          "previous": {
+            "x": 18.33,
+            "y": 35.76
+          },
+          "recent": {
+            "x": 18.33,
+            "y": 43.62
+          },
+          "output": {
+            "x": 18.33,
+            "y": 55.83
+          },
+          "translation": {
+            "x": 18.33,
+            "y": 66.37
+          },
+          "languages": {
+            "x": 18.33,
+            "y": 74.64
+          },
+          "options": {
+            "x": 18.33,
+            "y": 85.18
+          },
+          "command": {
+            "x": 84.67,
+            "y": 8.8
+          },
+          "log": {
+            "x": 84.67,
+            "y": 17.57
+          }
+        },
+        "image": {
+          "dark": "converter-ready-dark.png",
+          "light": "converter-ready-light.png"
+        }
+      },
+      "states": {
+        "w": 1200,
+        "h": 1565,
+        "pins": {
+          "first-run": {
+            "x": 18.33,
+            "y": 7.14
+          },
+          "queue": {
+            "x": 18.33,
+            "y": 44.23
+          },
+          "google-key": {
+            "x": 18.33,
+            "y": 79.16
+          }
+        },
+        "image": {
+          "dark": "converter-states-dark.png",
+          "light": "converter-states-light.png"
+        }
+      }
+    },
+    "uk/settings": {
+      "advanced": {
+        "w": 1016,
+        "h": 406,
+        "pins": {
+          "advanced": {
+            "x": 2.56,
+            "y": 5.91
+          }
+        },
+        "image": {
+          "dark": "settings-advanced-dark.png",
+          "light": "settings-advanced-light.png"
+        }
+      },
+      "ollama": {
+        "w": 1016,
+        "h": 306,
+        "pins": {
+          "ollama": {
+            "x": 2.56,
+            "y": 7.84
+          }
+        },
+        "image": {
+          "dark": "settings-ollama-dark.png",
+          "light": "settings-ollama-light.png"
+        }
+      },
+      "ocr": {
+        "w": 1016,
+        "h": 255,
+        "pins": {
+          "ocr": {
+            "x": 2.56,
+            "y": 9.41
+          }
+        },
+        "image": {
+          "dark": "settings-ocr-dark.png",
+          "light": "settings-ocr-light.png"
+        }
+      },
+      "windows": {
+        "w": 1016,
+        "h": 459,
+        "pins": {
+          "integration": {
+            "x": 2.56,
+            "y": 5.23
+          }
+        },
+        "image": {
+          "dark": "settings-windows-dark.png",
+          "light": "settings-windows-light.png"
+        }
+      },
+      "interface": {
+        "w": 1016,
+        "h": 359,
+        "pins": {
+          "interface": {
+            "x": 2.56,
+            "y": 6.69
+          }
+        },
+        "image": {
+          "dark": "settings-interface-dark.png",
+          "light": "settings-interface-light.png"
+        }
+      },
+      "about": {
+        "w": 1016,
+        "h": 859,
+        "pins": {
+          "about": {
+            "x": 2.56,
+            "y": 2.79
+          }
+        },
+        "image": {
+          "dark": "settings-about-dark.png",
+          "light": "settings-about-light.png"
+        }
+      }
+    },
+    "uk/cost-question": {
+      "dialog": {
+        "w": 520,
+        "h": 256,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 25.98
+          },
+          "message": {
+            "x": 2.88,
+            "y": 42.97
+          },
+          "yes": {
+            "x": 77.53,
+            "y": 96.09
+          },
+          "no": {
+            "x": 47.29,
+            "y": 96.09
+          }
+        },
+        "image": {
+          "dark": "cost-question-dialog-dark.png",
+          "light": "cost-question-dialog-light.png"
+        }
+      }
+    },
+    "uk/secret-file-password": {
+      "dialog": {
+        "w": 520,
+        "h": 284,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 23.42
+          },
+          "password": {
+            "x": 2.88,
+            "y": 55.28
+          },
+          "open": {
+            "x": 85.17,
+            "y": 96.48
+          },
+          "cancel": {
+            "x": 65.99,
+            "y": 96.48
+          }
+        },
+        "image": {
+          "dark": "secret-file-password-dialog-dark.png",
+          "light": "secret-file-password-dialog-light.png"
+        }
+      }
+    },
+    "uk/run-failed": {
+      "dialog": {
+        "w": 520,
+        "h": 274,
+        "pins": {
+          "help": {
+            "x": 86.73,
+            "y": 24.27
+          },
+          "message": {
+            "x": 2.88,
+            "y": 43.43
+          },
+          "send": {
+            "x": 46.24,
+            "y": 96.35
+          },
+          "retry": {
+            "x": 80.16,
+            "y": 96.35
+          },
+          "close": {
+            "x": 17.55,
+            "y": 96.35
+          }
+        },
+        "image": {
+          "dark": "run-failed-dialog-dark.png",
+          "light": "run-failed-dialog-light.png"
+        }
+      }
+    }
+  }
+}

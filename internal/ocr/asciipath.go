@@ -1,6 +1,8 @@
 package ocr
 
 import (
+	"bufio"
+	"bytes"
 	"fmt"
 	"image"
 	"image/png"
@@ -180,9 +182,20 @@ func mirrorPacks(src, dst string, packs []string) error {
 	return nil
 }
 
+// encodeOCRPNG encodes a derived OCR rendition into memory as lossless PNG using BestSpeed.
+// Piping these bytes to Tesseract's stdin eliminates per-page temp-file creation and deletion in
+// %TEMP%, which otherwise causes NTFS metadata/journal contention under multi-worker comic+OCR load.
+func encodeOCRPNG(img image.Image) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&buf, img); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 // writeTempPNG encodes an image to a temp PNG under the staging root and returns it with a cleanup
-// func, removing a half-written file on failure. Shared by the passes that hand tesseract a
-// derived image rather than the user's file.
+// func, removing a half-written file on failure. Shared by callers that require a file path on disk.
 func writeTempPNG(img image.Image) (path string, cleanup func(), ok bool) {
 	root, err := stagingRoot()
 	if err != nil {
@@ -193,12 +206,22 @@ func writeTempPNG(img image.Image) (path string, cleanup func(), ok bool) {
 		return "", nil, false
 	}
 	name := f.Name()
-	if err := png.Encode(f, img); err != nil {
+	bw := bufio.NewWriterSize(f, 64<<10)
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(bw, img); err != nil {
 		f.Close()
 		_ = os.Remove(name)
 		return "", nil, false
 	}
-	f.Close()
+	if err := bw.Flush(); err != nil {
+		f.Close()
+		_ = os.Remove(name)
+		return "", nil, false
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(name)
+		return "", nil, false
+	}
 	return name, func() { _ = os.Remove(name) }, true
 }
 

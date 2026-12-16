@@ -1,7 +1,7 @@
 # Shared by scripts/doc-registry.ps1 (the check and the sitemap generator) and scripts/doc-query.ps1
 # (the area / change-trigger query). Dot-source it: . "$PSScriptRoot/lib/docregistry.ps1"
 #
-# The registry is docs/DOCUMENT_REGISTRY.jsonl, one record per maintained document or document
+# The registry is dev/DOCUMENT_REGISTRY.jsonl, one record per maintained document or document
 # group, in record shape 1 (the stamp declares it as docRegistryShape; canon DOCUMENTATION_CONCEPT
 # section 6). Shape 1 is the reference implementation's shape: id, title, category, audience, paths,
 # published, indexable, url, languages, localized_urls, product_areas, update_triggers, generated,
@@ -13,13 +13,13 @@
 # keeps its place in the record's order; a glob expands sorted. That order is the sitemap's order.
 
 $script:DocRegistryShape = 1
-$script:DocRegistryPath = 'docs/DOCUMENT_REGISTRY.jsonl'
+$script:DocRegistryPath = 'dev/DOCUMENT_REGISTRY.jsonl'
 $script:DocRegistryExclusionsPath = 'configs/doc-registry-exclusions.jsonl'
 
-# The local half (DOC-INTERNAL-QUALITY 0.10, ticket 122): the git-ignored trees of the engineering folder have a
-# registry of their own beside them, in the folder's spelling, and the tracked registry names nothing in them.
-$script:DocRegistryLocalPath = 'DEV/DOCUMENT_REGISTRY.jsonl'
-$script:DocRegistryLocalTrees = @('DEV/plan', 'DEV/private')
+# The local half (DOC-INTERNAL-QUALITY 0.10, ticket 122; REPO-LAYOUT 0.13, D2HTML-0252): the git-ignored trees of the engineering folder have a
+# registry of their own beside them, and the tracked registry names nothing in them.
+$script:DocRegistryLocalPath = 'dev/DOCUMENT_REGISTRY_LOCAL.jsonl'
+$script:DocRegistryLocalTrees = @('PLAN', 'dev/private', 'dev/releases', 'extension/store', 'publishing/store')
 
 function ConvertTo-GlobRegex([string]$Glob) {
     $sb = [System.Text.StringBuilder]::new('^')
@@ -106,10 +106,10 @@ function Read-JsonLines([string]$Path) {
 
 function Get-FieldNames($Record) { return @($Record.PSObject.Properties.Name) }
 
-# The site's public base URL, read from the one place that already states it: robots.txt names the
-# sitemap by its absolute address. Returns $null when robots.txt has no Sitemap line.
+# The site's public base URL, read from the one place that already states it: site/robots.txt names the
+# sitemap by its absolute address. Returns $null when site/robots.txt has no Sitemap line.
 function Get-SiteBase([string]$Root) {
-    $robots = Join-Path $Root 'robots.txt'
+    $robots = Join-Path $Root 'site/robots.txt'
     if (-not (Test-Path -LiteralPath $robots)) { return $null }
     foreach ($line in (Get-Content -LiteralPath $robots -Encoding utf8)) {
         if ($line -match '^\s*Sitemap:\s*(\S+)/sitemap\.xml\s*$') { return $Matches[1] }

@@ -1,12 +1,15 @@
 package pipeline
 
 import (
+	"bytes"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/epub"
+	"doc-html-translate/internal/i18n"
+	"doc-html-translate/internal/logging"
 	"doc-html-translate/internal/translator"
 )
 
@@ -91,5 +94,32 @@ func TestBillableCharsIncludeTitleAndTOC(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "b.html"), "<html><body>1234567</body></html>")
 	if got := billableChars(book, dir); got != 10+7+5+5+5 {
 		t.Fatalf("billableChars = %d", got)
+	}
+}
+
+func TestMaxCostRefusalLocalized(t *testing.T) {
+	i18n.SetLanguage("ru")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	var buf bytes.Buffer
+	logging.StartRunLog(&buf)
+	t.Cleanup(logging.StopRunLog)
+
+	g := newGoogleRun(cyrillicBook(t, 800), 0.01, true)
+	if code, err := g.runner.Run(); code != ExitOK || err != nil {
+		t.Fatalf("run: %d %v", code, err)
+	}
+	if g.engine.calls != 0 {
+		t.Fatal("a book over -max-cost was sent to the engine")
+	}
+	out := buf.String()
+	if !strings.Contains(out, "-max-cost") {
+		t.Errorf("refusal output missing -max-cost flag token: %q", out)
+	}
+	if !strings.Contains(out, "Перевод пропущен") {
+		t.Errorf("refusal output not localized to Russian: %q", out)
+	}
+	if strings.Contains(out, "Translation skipped") {
+		t.Errorf("refusal output still contains English fallback: %q", out)
 	}
 }

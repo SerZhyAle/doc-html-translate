@@ -1,7 +1,7 @@
 // _fixtures.mjs - the sample documents the screenshot run feeds to the viewer.
 //
 // Built in memory rather than read from disk, for the same reason the desktop side's
-// tools/store/make-screenshot.ps1 writes its own sample: a listing capture must need no real
+// scripts/store/make-screenshot.ps1 writes its own sample: a listing capture must need no real
 // book, must touch nothing tracked, and must produce the same frame on any machine. The
 // corpus in test_doc/ is gitignored and local-only, so depending on it would make this script
 // unrunnable everywhere else.

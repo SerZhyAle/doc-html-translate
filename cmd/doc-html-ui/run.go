@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -21,12 +22,18 @@ import (
 
 // procTree is a started converter and everything it spawned.
 type procTree interface {
-	Kill() error // stop the whole tree now
-	Release()    // the run ended on its own: let go without killing what it left behind
+	Interrupt() error // ask the converter to unwind defers and stop cleanly
+	Kill() error      // stop the whole tree now
+	Release()         // the run ended on its own: let go without killing what it left behind
 }
 
 // resolveCLI is findCLI, indirected so a test can run a fake converter.
 var resolveCLI = findCLI
+
+// cancelGrace bounds how long a cancelled run is given to unwind its defers (removing temp
+// files and stopping helper tools) before Kill terminates the whole tree. Kept below the 2 s
+// tree-stop budget so even an unresponsive child is killed in time.
+var cancelGrace = 1500 * time.Millisecond
 
 // pipeGrace bounds how long the relay waits for output after the converter exited. A
 // grandchild that inherited the pipe could otherwise hold the run open indefinitely.
@@ -35,6 +42,12 @@ const pipeGrace = 3 * time.Second
 // maxLogLine caps one relayed line. A longer one is passed on in pieces rather than held,
 // so a runaway line costs bounded memory and never stalls the child.
 const maxLogLine = 8 << 20
+
+// pumpReaderPool reuses the 64 KiB pipe buffers across conversions so repeated runs do not
+// allocate fresh Go large-object (> 32 KiB) spans on every /api/run.
+var pumpReaderPool = sync.Pool{
+	New: func() any { return bufio.NewReaderSize(nil, 64<<10) },
+}
 
 // ── one run per output location ─────────────────────────────
 
@@ -83,6 +96,9 @@ func claimRun(key string, cancel context.CancelFunc) (*activeRun, error) {
 func releaseRun(key string) {
 	runs.Lock()
 	delete(runs.m, key)
+	if len(runs.m) == 0 {
+		runs.m = map[string]*activeRun{}
+	}
 	runs.Unlock()
 }
 
@@ -265,6 +281,14 @@ func handleRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
+	// Return unused heap spans to the OS once the last active conversion finishes and its end
+	// marker has been flushed, so repeated runs do not hold committed private bytes while
+	// waiting on Go's background scavenger. Registered before releaseRun so it runs after it.
+	defer func() {
+		if conversionsCount() == 0 {
+			debug.FreeOSMemory()
+		}
+	}()
 	defer releaseRun(key)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -289,7 +313,9 @@ func runConverter(ctx context.Context, bin string, args []string, w io.Writer, f
 	if err != nil {
 		return fmt.Errorf("stdin pipe: %w", err)
 	}
-	defer inW.Close()
+	var closeIn sync.Once
+	closeStdin := func() { closeIn.Do(func() { _ = inW.Close() }) }
+	defer closeStdin()
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return fmt.Errorf("stdout pipe: %w", err)
@@ -308,7 +334,8 @@ func runConverter(ctx context.Context, bin string, args []string, w io.Writer, f
 	cmd.Stdout = outW
 	cmd.Stderr = errW
 	cmd.Env = append(os.Environ(), dialog.HostEnv+"="+dialog.HostStdio)
-	prepareTree(cmd)
+	prep := prepareTree(cmd)
+	defer prep.cleanup()
 	startErr := cmd.Start()
 	// The child holds its own copies of the pipe ends it uses; ours must go, or the readers
 	// never see EOF.
@@ -321,16 +348,17 @@ func runConverter(ctx context.Context, bin string, args []string, w io.Writer, f
 	stdin(inW)
 	defer stdin(nil)
 
-	tree, err := attachTree(cmd)
+	tree, err := attachTree(cmd, prep)
 	if err != nil {
 		// Without the tree handle Cancel could not stop the child, so do not run it at all.
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return fmt.Errorf("process control: %w", err)
 	}
-	// The watcher alone decides whether the tree is killed. An exit that has already
+	// The watcher alone decides whether the tree is stopped. An exit that has already
 	// happened wins over a late cancel, so a finished run never takes down the browser it
-	// just opened.
+	// just opened. On cancel, ask the converter to unwind cleanly first so its deferred temp
+	// cleanup runs; fall back to Kill only if it does not exit within cancelGrace.
 	exited := make(chan struct{})
 	watched := make(chan struct{})
 	go func() {
@@ -340,7 +368,16 @@ func runConverter(ctx context.Context, bin string, args []string, w io.Writer, f
 			select {
 			case <-exited:
 			default:
-				_ = tree.Kill()
+				stdin(nil)
+				closeStdin()
+				_ = tree.Interrupt()
+				timer := time.NewTimer(cancelGrace)
+				select {
+				case <-exited:
+					timer.Stop()
+				case <-timer.C:
+					_ = tree.Kill()
+				}
 			}
 		case <-exited:
 		}
@@ -359,9 +396,11 @@ func runConverter(ctx context.Context, bin string, args []string, w io.Writer, f
 	go func() {
 		err := cmd.Wait()
 		close(exited)
+		pipeTimer := time.NewTimer(pipeGrace)
 		select {
 		case <-readersDone:
-		case <-time.After(pipeGrace):
+			pipeTimer.Stop()
+		case <-pipeTimer.C:
 			// Something the converter left behind still holds the pipes. The relay stops
 			// here; the pumps keep draining in the background so that process never blocks.
 			// Closing the read ends is not enough on its own: on Windows it does not
@@ -374,6 +413,11 @@ func runConverter(ctx context.Context, bin string, args []string, w io.Writer, f
 	relayLines(lines, stop, w, flusher)
 	err = <-waitErr
 	<-watched
+	if ctx.Err() != nil && err != nil {
+		// Cancelled and did not finish cleanly: sweep any grandchild that outlived the
+		// converter before releasing the job.
+		_ = tree.Kill()
+	}
 	tree.Release()
 	return err
 }
@@ -414,7 +458,12 @@ func relayLines(lines <-chan string, stop <-chan struct{}, w io.Writer, flusher 
 // on a full pipe.
 func pumpLines(rd io.Reader, prefix string, out chan<- string, stop <-chan struct{}, wg *sync.WaitGroup) {
 	defer wg.Done()
-	br := bufio.NewReaderSize(rd, 64<<10)
+	br := pumpReaderPool.Get().(*bufio.Reader)
+	br.Reset(rd)
+	defer func() {
+		br.Reset(nil)
+		pumpReaderPool.Put(br)
+	}()
 	var buf []byte
 	emit := func() bool {
 		line := strings.TrimRight(string(buf), "\r\n")

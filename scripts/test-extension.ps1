@@ -1,10 +1,16 @@
-# Extension-edition unit tests (node --test over extension/test/*.test.mjs). Exit codes and the last
+﻿# Extension-edition unit tests (node --test over extension/test/*.test.mjs). Exit codes and the last
 # line follow CHECK-VERDICT (scripts/lib/verdict.ps1): no Node or no installed dev dependencies is
 # "could not verify" (2) - the JS edition was not inspected, which is not the same as it passing.
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+$script:TestExtFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:TestExtFileDoHelper) { . $script:TestExtFileDoHelper }
 
-New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
+    New-FileDoDirectory -Path "temp/logs"
+} else {
+    New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+}
 $log = Join-Path (Get-Location) "temp/logs/test-extension.log"
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {

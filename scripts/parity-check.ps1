@@ -1,7 +1,7 @@
-<#
+﻿<#
 .SYNOPSIS
   Flag cross-edition parity DRIFT: a Go extractor changed without its paired JS module
-  (or docs/PARITY.md), or vice versa. Advisory by default - it warns, it does not block.
+  (or docs/PARITY.md), or vice versa.
 
 .DESCRIPTION
   The app ships two independent codebases with no shared code (Go app + JS extension);
@@ -9,34 +9,43 @@
   the VALUE invariants (theme palette, OCR/reflow constants). This guards the STRUCTURAL
   signal those tests can't see: one side of a ported capability moved and the other did not.
 
-  It reads the change set (staged by default) and, for each paired capability in
-  configs/parity-map.json (the machine-readable twin of docs/PARITY.md "The port map";
-  tests/parity_map_test.go fails when the two disagree), warns when exactly one side is
-  touched. Touching docs/PARITY.md, tests/parity_test.go or the map in the same change set is
-  treated as "parity was considered" and silences the warnings - so the escape hatch is to
-  update the map/tests, exactly what an intentional divergence needs anyway.
+  Per CHECK-VERDICT 0.16 rule 8 and section 10 item B:
+    - When the caller declares the changed files via -Files, git is not invoked and one-sided
+      drift is advisory (exit 3) unless -Strict is passed (exit 1).
+    - When invoked without -Files (via -Range or staged/working-tree git fallback), the caller
+      declared no change set, so any unacknowledged one-sided drift is fatal (exit 1).
+
+  Touching docs/PARITY.md, tests/parity_test.go, tests/iconography_test.go, or
+  configs/parity-map.json in the change set is treated as "parity was considered" and
+  silences the drift finding.
 
   Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1):
     0  no drift in the change set - including an empty change set, reported as "0 file(s)
-       inspected" (a vacuous pass; see the contract exception on rule 2.1 in the registry)
-    3  drift found - an advisory: the finding is named, the caller decides
-    1  drift found and -Strict was passed
-    2  the change set could not be determined (not a git checkout, a bad -Range, a git failure)
-       or the map could not be read
+       inspected"
+    1  drift found without a caller-declared -Files set, or drift found with -Strict
+    3  drift found with a caller-declared -Files set (advisory: finding is named)
+    2  the change set could not be determined (conflicting parameters, not a git checkout,
+       a bad -Range, a git failure) or the map could not be read
+
+.PARAMETER Files
+  Caller-declared changed file paths (repo-relative). Skips git diff entirely and enables
+  advisory exit 3 unless -Strict is also passed.
 
 .PARAMETER Range
   A git range to inspect instead of the staged diff, e.g. "origin/main...HEAD" (CI use) or
-  "HEAD~1..HEAD". Overrides the default staged/working-tree detection.
+  "HEAD~1..HEAD". Overrides the default staged/working-tree detection; cannot be combined
+  with -Files.
 
 .PARAMETER Strict
-  Exit 1 when drift is found (for a CI gate). Default: advisory, exit 3.
+  Exit 1 when drift is found even when -Files was passed.
 
 .EXAMPLE
-  ./scripts/parity-check.ps1                       # check staged changes, warn only
+  ./scripts/parity-check.ps1 -Files internal/pdf/page.go,extension/src/reflow.js
 .EXAMPLE
-  ./scripts/parity-check.ps1 -Range origin/main...HEAD -Strict   # CI gate
+  ./scripts/parity-check.ps1 -Range origin/main...HEAD
 #>
 param(
+    [string[]]$Files,
     [string]$Range,
     [switch]$Strict
 )
@@ -44,12 +53,23 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 
-$repoRoot = (& git rev-parse --show-toplevel 2>$null)
-if ($LASTEXITCODE -ne 0 -or -not $repoRoot) {
-    Write-Host "parity-check: not inside a git checkout - the change set cannot be determined."
-    Exit-Verdict 'parity-check' 2 'no git checkout'
+$hasFiles = $PSBoundParameters.ContainsKey('Files')
+if ($hasFiles -and $Range) {
+    Write-Host "parity-check: -Files and -Range cannot be combined."
+    Exit-Verdict 'parity-check' 2 'conflicting -Files and -Range'
 }
-Set-Location ($repoRoot.Trim())
+
+if ($hasFiles) {
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+} else {
+    $repoRoot = (& git rev-parse --show-toplevel 2>$null)
+    if ($LASTEXITCODE -ne 0 -or -not $repoRoot) {
+        Write-Host "parity-check: not inside a git checkout - the change set cannot be determined."
+        Exit-Verdict 'parity-check' 2 'no git checkout'
+    }
+    $repoRoot = $repoRoot.Trim()
+}
+Set-Location $repoRoot
 
 # ── the port map ─────────────────────────────────────────────
 $mapPath = 'configs/parity-map.json'
@@ -72,7 +92,16 @@ function Get-GitNames([string[]]$gitArgs) {
     return @($out | Where-Object { $_ } | ForEach-Object { $_.Replace('\', '/') })
 }
 
-if ($Range) {
+if ($hasFiles) {
+    $source = 'caller-declared change set'
+    $changed = @(
+        $Files |
+        ForEach-Object { $_ -split ',' } |
+        ForEach-Object { ($_.Trim().Replace('\', '/')) -replace '^\./', '' } |
+        Where-Object { $_ } |
+        Select-Object -Unique
+    )
+} elseif ($Range) {
     $source = "range $Range"
     $changed = Get-GitNames @('diff', '--name-only', $Range)
 } else {
@@ -142,5 +171,7 @@ Write-Host "     (an intentional divergence goes under 'Intentional divergences'
 Write-Host ""
 
 $names = ($warnings | ForEach-Object { $_.Name }) -join '; '
-if ($Strict) { Exit-Verdict 'parity-check' 1 "$($warnings.Count): $names" }
+# CHECK-VERDICT 0.16 rule 8 & section 10B: advisory (exit 3) is allowed only when the caller
+# declared the changed set via -Files without -Strict; a self-derived run without -Files is fatal.
+if ($Strict -or -not $hasFiles) { Exit-Verdict 'parity-check' 1 "$($warnings.Count): $names" }
 Exit-Verdict 'parity-check' 3 "$($warnings.Count): $names"

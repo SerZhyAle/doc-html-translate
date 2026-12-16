@@ -19,6 +19,7 @@ import (
 const (
 	HostEnv        = "DOCHT_DIALOG_HOST"
 	HostStdio      = "stdio"
+	CancelEventEnv = "DOCHT_CANCEL_EVENT"
 	AskPrefix      = "\x1edht:ask "
 	NotePrefix     = "\x1edht:note "
 	ProgressPrefix = "\x1edht:progress "

@@ -1,11 +1,11 @@
-<#
+﻿<#
 .SYNOPSIS
   Render converted HTML in headless Chrome/Edge and assert the common checks, so the
-  "Chrome-checked: total=N render=M broken=K" evidence in DEV/CHANGELOG.md is cheap and
+  "Chrome-checked: total=N render=M broken=K" evidence in dev/CHANGELOG.md is cheap and
   repeatable instead of a throwaway temp/probe-*.mjs written from scratch each session.
 
 .DESCRIPTION
-  Zero extra dependencies - uses the same headless browser as tools/store/make-screenshot.ps1
+  Zero extra dependencies - uses the same headless browser as scripts/store/make-screenshot.ps1
   (Edge --headless=new, Chrome fallback). For the target page it:
     1. loads the page headless and dumps the post-load DOM (--dump-dom),
     2. counts <img> and resolves each local src on disk (a missing/misnamed file = broken),
@@ -46,6 +46,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+. "$PSScriptRoot/lib/filedo-cli.ps1"
 
 # Exit codes follow CHECK-VERDICT: 0 every page OK, 1 a page failed an assertion, 2 nothing could be
 # checked (no headless browser, no such path, no .html under it). The last line is always
@@ -118,7 +119,7 @@ $item = Get-Item -LiteralPath $Path
 if ($item.PSIsContainer) {
     # Filter in PowerShell (-like), NOT the provider -Filter, so wildcard classes
     # like page_00[1-3].html actually work (the FileSystem -Filter ignores them).
-    $all = @(Get-ChildItem -LiteralPath $item.FullName -Filter '*.html' -File)
+    $all = @(Get-FileDoFiles -Path $item.FullName -Name '*.html' -Depth 1)
     if ($Pages) {
         $files = @($all | Where-Object { $_.Name -like $Pages } | Sort-Object Name)
     } else {
@@ -136,7 +137,7 @@ if (-not $files) {
 Write-Subject 'verify-html' "$($files.Count) page(s) under $Path, rendered by $(Split-Path -Leaf $browser)"
 
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("verify-html-" + [System.IO.Path]::GetRandomFileName())
-New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+New-FileDoDirectory -Path $tmp
 $profileDir = Join-Path $tmp "profile"
 
 function ConvertTo-FileUrl([string]$p) { "file:///" + ((Resolve-Path -LiteralPath $p).Path -replace '\\', '/' -replace ' ', '%20') }
@@ -215,7 +216,7 @@ foreach ($f in $files) {
     }
 }
 
-Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
 
 Write-Host ""
 if ($failures -gt 0) {

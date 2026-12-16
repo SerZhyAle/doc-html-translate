@@ -447,6 +447,7 @@ func TestAppearanceRolesMatchSource(t *testing.T) {
 // generated regions - or anywhere in the desktop Go sources - that targets a role selector or
 // declares a palette colour token would restyle the unit behind the gate's back.
 func TestAppearanceNoRoleDeclaredOutsideSource(t *testing.T) {
+	t.Parallel()
 	s := loadAppearance(t)
 	desk, ext := desktopEdition(t, s), extensionEdition(t)
 

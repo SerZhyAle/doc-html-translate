@@ -25,8 +25,10 @@ function link(entry, label) {
   text.textContent = label;
   a.append(text);
   if (!entry.local) {
-    a.className = "ext";
+    a.className = "uk-link ext";
     a.append(glyph("nav.open-external"));
+  } else {
+    a.className = "uk-link";
   }
   if (!entry.href.startsWith("mailto:")) {
     a.target = "_blank";
@@ -123,7 +125,25 @@ export function initDiagnostics() {
   const preview = el("diag-preview");
   const share = el("diag-share");
   const save = el("diag-download");
+  const cancel = el("diag-cancel");
+  const closeBtn = el("diag-close");
   const status = el("diag-review-status");
+  const origClose = typeof review.close === "function" ? review.close.bind(review) : () => review.removeAttribute("data-open");
+  review.close = () => {
+    const wasOpen = review.hasAttribute("data-open");
+    origClose();
+    if (wasOpen) review.dispatchEvent(new Event("close"));
+  };
+  const closeReview = () => review.close();
+  cancel?.addEventListener("click", closeReview);
+  closeBtn?.addEventListener("click", closeReview);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && review.hasAttribute("data-open")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      review.close();
+    }
+  });
   let file;
   reviewButton.addEventListener("click", async () => {
     reviewButton.disabled = true;
@@ -138,7 +158,9 @@ export function initDiagnostics() {
       save.disabled = false;
       status.textContent = "";
       setDiagStatus("");
-      review.showModal();
+      if (typeof review.open === "function") review.open();
+      else review.setAttribute("data-open", "");
+      cancel?.focus();
     } catch {
       preview.textContent = "";
       file = undefined;
@@ -150,15 +172,16 @@ export function initDiagnostics() {
     preview.textContent = "";
     file = undefined;
     reviewButton.disabled = false;
+    if (reviewButton.isConnected) reviewButton.focus();
   });
   share.addEventListener("click", async () => {
     share.disabled = true;
     save.disabled = true;
     try {
       await navigator.share({ files: [file] });
-      if (review.open) review.close();
+      if (review.hasAttribute("data-open")) review.close();
     } catch (error) {
-      if (!review.open) return;
+      if (!review.hasAttribute("data-open")) return;
       if (error.name !== "AbortError") {
         share.hidden = true;
         status.textContent = msg("reportShareFailed", "Sharing is unavailable. Download the file and attach it to your message.");

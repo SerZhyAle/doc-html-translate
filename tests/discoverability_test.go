@@ -147,7 +147,7 @@ func TestDroppedTermsStayDropped(t *testing.T) {
 
 func wingetLocaleFiles(t *testing.T) []string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join("..", "winget", "*.locale.*.yaml"))
+	files, err := filepath.Glob(filepath.Join("..", "publishing", "winget", "*.locale.*.yaml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no winget locale manifests found: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestWingetFieldsFollowTheFieldTable(t *testing.T) {
 	}
 }
 
-// storeSections reads a tools/store/listing/<code>.txt source: "@@Name" opens a section, comment lines
+// storeSections reads a publishing/store/listing/<code>.txt source: "@@Name" opens a section, comment lines
 // before the first section are ignored.
 func storeSections(text string) map[string]string {
 	out := map[string]string{}
@@ -261,7 +261,10 @@ const (
 func TestStoreListingsFollowTheFieldTable(t *testing.T) {
 	d := loadDiscoverability(t)
 	retired := retiredNames(t)
-	files, _ := filepath.Glob(filepath.Join("..", "tools", "store", "listing", "*.txt"))
+	files, _ := filepath.Glob(filepath.Join("..", "publishing", "store", "listing", "*.txt"))
+	if len(files) == 0 {
+		t.Skip("local-only publishing/store/listing sources not present")
+	}
 	if len(files) != 13 {
 		t.Fatalf("%d store listing sources, want 13", len(files))
 	}

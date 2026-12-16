@@ -1,5 +1,5 @@
 # Dot-sourced by every desktop packaging path (build.ps1, build-ui.ps1, build-installer.ps1,
-# msix/build-msix.ps1, the release workflow's zip). It puts the bundled English OCR data,
+# publishing/msix/build-msix.ps1, the release workflow's zip). It puts the bundled English OCR data,
 # <dir>/tessdata/eng.traineddata, next to the exe - where internal/ocr/tessdata.go bundledDataDir
 # looks for it - and refuses to ship anything that is not the pinned build.
 #
@@ -11,11 +11,13 @@ $script:EngTessdataUrl    = "https://github.com/tesseract-ocr/tessdata_fast/raw/
 $script:EngTessdataSize   = 4113088
 $script:EngTessdataSha256 = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
 
+. (Join-Path $PSScriptRoot "filedo-cli.ps1")
+
 # Test-EngTessdata reports whether a file is exactly the pinned build: size first (cheap), then SHA-256.
 function Test-EngTessdata([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
     if ((Get-Item -LiteralPath $Path).Length -ne $script:EngTessdataSize) { return $false }
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() -eq $script:EngTessdataSha256
+    return (Get-FileDoSha256 -Path $Path) -eq $script:EngTessdataSha256
 }
 
 # Install-EngTessdata provisions <DestDir>/tessdata/eng.traineddata or throws - a package without
@@ -35,46 +37,46 @@ function Install-EngTessdata {
         [int]$TimeoutSec = 300
     )
     $tessDir = Join-Path $DestDir "tessdata"
-    New-Item -ItemType Directory -Force -Path $tessDir | Out-Null
+    New-FileDoDirectory -Path $tessDir
     $dest = Join-Path $tessDir "eng.traineddata"
     if (Test-Path -LiteralPath $dest) {
         if (Test-EngTessdata $dest) { return }
         Write-Host "eng.traineddata in $tessDir does not match the pinned digest; replacing it" -ForegroundColor Yellow
-        Remove-Item -LiteralPath $dest -Force
+        Remove-FileDoItem -Path $dest -Permanent
     }
 
     if (Test-Path -LiteralPath $Vendored) {
         if (-not (Test-EngTessdata $Vendored)) {
             throw "vendored $Vendored does not match the pinned tessdata_fast 4.0.0 digest ($script:EngTessdataSha256); re-run 'npm run vendor' in extension/ or delete the file"
         }
-        Copy-Item -LiteralPath $Vendored -Destination $dest -Force
+        Copy-FileDoItem -Source $Vendored -Destination $dest -Replace -Permanent
         Write-Host "Bundled eng.traineddata (vendored, digest verified) -> $tessDir"
         return
     }
 
-    New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
+    New-FileDoDirectory -Path $CacheDir
     $cached = Join-Path $CacheDir "eng.traineddata"
     if ((Test-Path -LiteralPath $cached) -and -not (Test-EngTessdata $cached)) {
         Write-Host "cached $cached does not match the pinned digest; fetching it again" -ForegroundColor Yellow
-        Remove-Item -LiteralPath $cached -Force
+        Remove-FileDoItem -Path $cached -Permanent
     }
     if (-not (Test-Path -LiteralPath $cached)) {
         $tmp = "$cached.download.tmp"
-        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
         try {
             Invoke-WebRequest -Uri $Url -OutFile $tmp -UseBasicParsing -TimeoutSec $TimeoutSec
         } catch {
-            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+            Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
             throw "could not download eng.traineddata from ${Url}: $_"
         }
         if (-not (Test-EngTessdata $tmp)) {
-            $got = if (Test-Path -LiteralPath $tmp) { (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant() } else { "nothing" }
-            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+            $got = if (Test-Path -LiteralPath $tmp) { Get-FileDoSha256 -Path $tmp } else { "nothing" }
+            Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
             throw "eng.traineddata from $Url does not match the pinned digest: got $got, pinned $script:EngTessdataSha256"
         }
-        Move-Item -LiteralPath $tmp -Destination $cached -Force
+        Move-FileDoItem -Source $tmp -Destination $cached -Replace -Permanent
         Write-Host "Downloaded eng.traineddata (digest verified) -> $CacheDir"
     }
-    Copy-Item -LiteralPath $cached -Destination $dest -Force
+    Copy-FileDoItem -Source $cached -Destination $dest -Replace -Permanent
     Write-Host "Bundled eng.traineddata (cached, digest verified) -> $tessDir"
 }

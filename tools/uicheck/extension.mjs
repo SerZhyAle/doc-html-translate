@@ -231,7 +231,7 @@ export async function popupCase(browser, base, report, c, shots) {
         width: body.getBoundingClientRect().width, cta: U.rect(cta), ctaRadius: parseFloat(getComputedStyle(cta).borderTopLeftRadius), primary: document.querySelectorAll('button.primary').length,
         settingsIsButton: document.getElementById('opts').tagName === 'BUTTON', deadLinks: document.querySelectorAll('a[href="#"]').length,
         ext: [...document.querySelectorAll('a[target=_blank], a[href^=mailto]')].map((a) => !!a.querySelector('svg')),
-        group: (() => { const s = document.querySelector('#popupOcrLangs > summary'); const cs = getComputedStyle(s, '::before'); return { mask: cs.maskImage, h: U.rect(s).h, weight: getComputedStyle(s).fontWeight }; })(),
+        group: (() => { const s = document.querySelector('#popupOcrLangs > summary'); const tri = s.querySelector('.uk-tri'); const cs = tri ? getComputedStyle(tri) : getComputedStyle(s, '::before'); return { mask: cs.maskImage, h: U.rect(s).h, weight: getComputedStyle(s).fontWeight }; })(),
         scrollW: document.documentElement.scrollWidth, boxW: body.scrollWidth,
       };
     });

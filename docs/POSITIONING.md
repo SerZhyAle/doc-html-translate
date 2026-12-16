@@ -42,10 +42,10 @@ None. No listing is required by its store to name one function ahead of the othe
 | `index.html` and the ten `<code>/index.html` | the use-case cards carry the pillars in order | `tests/site_positioning_test.go` reads the `pill` marks of `#use-cases` |
 | Editions, channels and language count on every page that states one | `positioning.json` | the same test, per page |
 | README trio, documentation trio, extension page | the lead names pillars 1 and 2 first (convert and read, then translate in the browser) | read by hand at each release; no gate |
-| Store listings (`tools/store/listing/*.txt`), extension listing (`extension/store/LISTING.md`) | the same | read by hand at each release; no gate |
+| Store listings (`publishing/store/listing/*.txt`), extension listing (`extension/store/LISTING.md`) | the same | read by hand at each release; no gate |
 
 A change to the pillar list or its order is made here first, then in every surface of the table in one edit
-(`DEV/DOCS_SURFACES.md`).
+(`dev/DOCS_SURFACES.md`).
 
 ## Public editions and the device classes
 
@@ -88,7 +88,7 @@ An attribute that cannot be pinned to a test, a flag or a file is cut.
 |---|---|
 | The output is ordinary HTML that the browser's own page translation works on; the interface language never replaces the document's language, so the browser still offers to translate | `tests/smoke_test.go` `TestConvertedChromeLanguage`; `extension/src/viewer.js` |
 | The file is not uploaded: conversion and reading run on the PC or in the browser | `docs/security-posture.json` (what each edition sends and to whom) |
-| Translatable text layers over scans, pictures and comic pages (OCR) | `internal/ocr`; `docs/contracts/OCR-PIPELINE.md`; `extension/src/ocr.js` |
+| Translatable text layers over scans, pictures and comic pages (OCR) | `internal/ocr`; `dev/contracts/OCR-PIPELINE.md`; `extension/src/ocr.js` |
 | Comic archives: CBZ, CBR, CB7, CBT on the desktop; CBZ and CBT in the extension | `internal/comic`; `extension/src/comic.js` |
 | A reading layer: themes, text size, remembered position | `internal/htmlgen/navbar.go` `readerScript` |
 | Thirteen interface languages | `docs/positioning.json` `interfaceLanguages`; `internal/i18n` |
@@ -127,7 +127,7 @@ what binds it. `tests/discoverability_test.go` holds the lists the build owns ag
 | Field | Used in | Limit | Rule |
 |---|---|---|---|
 | `github.description`, `github.homepage`, `github.topics` | the GitHub repository (`gh repo edit`, an owner-approved step) | description 350 characters, 20 topics | category noun first, then what it does, then platform; topics from `allowedTags` |
-| `winget.tags`, `winget.moniker` | the 13 `winget/*.locale.*.yaml` | 16 tags | identical in every locale; no dropped term |
-| Store search terms | `@@SearchTerm1..7` of `tools/store/listing/*.txt` | 7 terms, 40 characters each, 21 words in all | researched per locale, never translated literally |
+| `winget.tags`, `winget.moniker` | the 13 `publishing/winget/*.locale.*.yaml` | 16 tags | identical in every locale; no dropped term |
+| Store search terms | `@@SearchTerm1..7` of `publishing/store/listing/*.txt` | 7 terms, 40 characters each, 21 words in all | researched per locale, never translated literally |
 | Extension short description | `appDesc` of `extension/_locales/*/messages.json` | 132 characters | no format enumeration (Chrome rejected one in July 2026 as excessive keywords) |
 | Dropped terms and phrases | every list above | - | `google-translate` and the other entries of `droppedTerms`, the over-claims of `droppedPhrases`, the comparison wording of `forbiddenPhrases` |

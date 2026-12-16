@@ -122,10 +122,42 @@ func TestStatusForAFinishedCurrentResult(t *testing.T) {
 	}
 	want := Status{
 		Exists: true, Complete: true, OutputDir: dir, EntryFile: filepath.Join(dir, "index.html"),
+		PageFile:    filepath.Join(dir, "index.html"),
 		Translation: TranslationNone, ToolVersion: "26.1114.0001",
 	}
 	if st != want {
 		t.Fatalf("StatusFor = %+v, want %+v", st, want)
+	}
+}
+
+func TestPageFileAndEntry(t *testing.T) {
+	dir, src := finishedOutput(t, Completion{
+		ToolVersion: "26.1212.1000",
+		Options:     plain(),
+		Translation: TranslationNone,
+		Entry:       "OEBPS/index.html",
+	})
+	st, err := StatusFor(src, "", plain())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPage := filepath.Join(dir, "OEBPS", "index.html")
+	if !samePath(st.PageFile, wantPage) {
+		t.Fatalf("StatusFor PageFile = %q, want %q", st.PageFile, wantPage)
+	}
+	if !samePath(st.EntryFile, filepath.Join(dir, "index.html")) {
+		t.Fatalf("StatusFor EntryFile = %q, want index.html", st.EntryFile)
+	}
+
+	// Absent entry (1.2 record) falls back to index.html; traversal outside dir is ignored.
+	fallback := filepath.Join(dir, "index.html")
+	for _, entry := range []string{"", "  ", "../outside.html", "/abs.html"} {
+		if got := PageFile(dir, &Completion{Entry: entry}); !samePath(got, fallback) {
+			t.Errorf("PageFile(%q) = %q, want fallback %q", entry, got, fallback)
+		}
+	}
+	if got := PageFile(dir, nil); !samePath(got, fallback) {
+		t.Errorf("PageFile(nil) = %q, want %q", got, fallback)
 	}
 }
 

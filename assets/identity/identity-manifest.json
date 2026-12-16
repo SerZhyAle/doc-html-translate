@@ -77,20 +77,22 @@
       "sha256": "b52d2224855d510bc54756ad22ad7d74d4516fdd782b4c42b287cabf0c29c45a"
     },
     {
+      "surface": "web.og-image",
+      "path": "assets/extension-shot1-en.png",
+      "format": "png",
+      "width": 1280,
+      "height": 800,
+      "sha256": "c15c9e2474441f1a8da19cb35e4664fd5861553db9f12930b0e6cb25c30cc49b",
+      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
+      "licence": "own work of the product, under the repository's licence"
+    },
+    {
       "surface": "github.social-preview",
       "path": "assets/social-card-1280x640.png",
       "format": "png",
       "width": 1280,
       "height": 640,
       "sha256": "4fc72dddc2196937dba102402c380881c41972e6521ee66c3ef24394d99d1be1"
-    },
-    {
-      "surface": "ext.chrome.promo-small",
-      "path": "extension/store/chrome-promo-small.png",
-      "format": "png",
-      "width": 440,
-      "height": 280,
-      "sha256": "8d7501ec12035bafe0346062441f219bf827fba476d835de6cfcab3ead450fdd"
     },
     {
       "surface": "help.head",
@@ -100,7 +102,7 @@
     },
     {
       "surface": "web.favicon-ico",
-      "path": "help/favicon.ico",
+      "path": "site/help/favicon.ico",
       "format": "ico",
       "width": 256,
       "height": 256,
@@ -163,6 +165,14 @@
       "width": 128,
       "height": 128,
       "sha256": "81e9432df3f1ab4e0e5d1128157f5064496edf8d049dd6523d84bfe92be3bfdc"
+    },
+    {
+      "surface": "ext.edge.logo",
+      "path": "tools/store/logos/tile-300x300.png",
+      "format": "png",
+      "width": 300,
+      "height": 300,
+      "sha256": "729f5fe1d024a77b89dd0bd5db2899d3a9dc3788354ba40546ac40d29305e011"
     },
     {
       "surface": "store.ms.logo",
@@ -417,7 +427,7 @@
       "path": "assets/demo.mp4",
       "format": "mp4",
       "sha256": "a02656e2826d514a89e066c733bfd6f3b24ef454c8b5d1b5080f43bcefada78c",
-      "source": "tools/store/make-demo.ps1 - a recording of the real build in headless Chrome",
+      "source": "scripts/store/make-demo.ps1 - a recording of the real build in headless Chrome",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -427,7 +437,7 @@
       "width": 800,
       "height": 450,
       "sha256": "79c5a58680ada9212eb16c8d0ed55c7994b68c68b2cede5af59a42a24c18d2e2",
-      "source": "tools/store/make-demo.ps1 - a recording of the real build in headless Chrome",
+      "source": "scripts/store/make-demo.ps1 - a recording of the real build in headless Chrome",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -437,7 +447,7 @@
       "width": 1280,
       "height": 720,
       "sha256": "5bd6e27d3276734177aebd7df8dde6b4dbec2cd7427e4a89a25c4ea5e10a82ea",
-      "source": "tools/store/make-demo.ps1 - a recording of the real build in headless Chrome",
+      "source": "scripts/store/make-demo.ps1 - a recording of the real build in headless Chrome",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -447,7 +457,7 @@
       "width": 668,
       "height": 155,
       "sha256": "a91d6bfbd184c2272fd15b69e6667632cc36d50f2e1306d83adfa757d6e2f11a",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -457,7 +467,7 @@
       "width": 668,
       "height": 155,
       "sha256": "4de8fc723b87e39ad97bbd697d2d34794221921838135b76192c6175f7cd49f8",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -467,7 +477,7 @@
       "width": 668,
       "height": 155,
       "sha256": "e02c334bac7ed582d3f79a2344a6a05e55ce911892359755f6dece523fd64fdd",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -477,7 +487,7 @@
       "width": 512,
       "height": 224,
       "sha256": "57bc8476fad8db9d760732e32f9c851f06503a645a954a609e680692a2c8c178",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -487,7 +497,7 @@
       "width": 560,
       "height": 244,
       "sha256": "ff7df99055484c567d76bd86e9c822b6747e057fd29d143bc55ad43f96075f09",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -497,7 +507,7 @@
       "width": 560,
       "height": 244,
       "sha256": "6d954371dc7997981c69c6a299346e63e1a1ed28d7bf93a61bd25ee80bca3073",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -507,7 +517,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "9683f4db2e03a5f271a0c055103c6f6f32edd9299af77c6830df7a6c4f47603d",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -517,7 +527,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "5ed214dda97c38aa99c221c6091dde83e6acd1faa25e29be073509f4dba989cd",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -527,7 +537,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "d3769d973bbde5f3624f9173f928f45b8a89e91a85950a432d70ea6da646d718",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -537,7 +547,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "8e403dceb2676cd4a079ad00eeb7f672d90c897252bf7d9ced6ee57819433bbe",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -547,7 +557,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "cb47adaf491b71184a36414f0138786a72a594d3e70cd602e1491911772373e3",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -557,7 +567,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "3e002596dfaf775a8f847963b37bf81d68fed10d4c1edbe890379759a53fb66e",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -567,7 +577,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "9a944020fdfe1e1cd671096ab48b7fedf7ffa10d2bdbb1aff6f0c457e6f648af",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -577,7 +587,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "e1c768c788dfda9ae40d4865e55c1119f7e42192b2ac89d56fb97cb988e870df",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -587,7 +597,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "61cad97bb1739477ee80521b5e94f8f550ead87c4af4065d8a33da937c225c96",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -597,7 +607,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "327211c6a3051cf7e77a1c42f54c9edd5e41a681b70041c40a0c66cfb07f4c36",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -607,7 +617,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "87837d389de020c976501f6d6d561cf3487a54e7b0c62bdf0e00c62f09b7b7c9",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -617,7 +627,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "671712877751364fd8be799fbdabfd80aea4401d350ca31015144090165c4582",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -627,7 +637,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "e26db3eefedfd050e2afba1fbca2d706d7220a08112e4511e01cfb1effa8b442",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -637,7 +647,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "be2bb71c403818dc6a13f52342220a13a7e876563b00d6720d3d9e26806c4e1f",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -647,7 +657,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "22f8cc50374773146ec5a691adf5a7e5e4f6dbe4bb2b846bd8ff5a22a8720a35",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -657,7 +667,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "5f0077f09f9d504806c24150b881ea6b7999bc39b6b398c0b38a41110c34d3ea",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -667,7 +677,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "7315ee551167da551c19cadfe77c4aa864b16c2810f544160b700aff68d47baf",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -677,7 +687,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "5394ff1b3369ddc932418309d1294e741416e15b149b9d1af020b1559af65d7f",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -687,7 +697,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "3eb520e04db01671d20b927691ce03cc7a3cce5cf239b7f97c9cc4ad5ccedefc",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -697,7 +707,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "c7220621fbd97b0e22540ce5f638fa79e8fb50a1fb5a53ab03b24b85d6e4b21b",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -707,7 +717,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "dffcf9918f60d4929f15c45869cd6f0a027b4167bde985ac1d348818846f3827",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -717,7 +727,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "1706253e7c3052a2e4694f83a8c15b19208bf6a78bf1bcf3761a2c9246e8b716",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -727,7 +737,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "50f7c5a32973a36534686e3765e89dfc47223efea856bfb290914960dccf836d",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -737,7 +747,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "84eabd31feef210258d027ce70b83caad3590231760cffdab63347d635769550",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -747,7 +757,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "43eacf5701a044ed24d2b6e24e7cc31d6ce8061822e56957841771ff29dbf642",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -757,7 +767,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "1c0f285a18a5ff0470eb1452c14dc89b1e864d509fba71dc99a0b8bfe1cf85c9",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -767,7 +777,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "458eae4d12b7cb2d700b8b844a2ef39a8a6c2ae952d603a8fe0fa78b62ac5868",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -777,7 +787,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "75c5f545e3d9437e9a39207d1fdf718f64989c7e1b9a50b80c05ebf31a9b6738",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -787,7 +797,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "559c474029735b7d9f599dd040b545825211cdca623383887e72ee454b76c555",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -797,7 +807,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "3964a0faf924abbf8a71b8276d73ad4151090fb8bfb8293e7559a3e64b79695b",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -807,7 +817,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "553b5752d39b691b49f7ea00f4c735e6b0e2b6345f76110639711a6bb5fffb27",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -817,7 +827,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "f990fc711126ef3cfec6bef4a62dc2acac527f9b1708f158d425219a8eaea22d",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -827,7 +837,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "991eca9c82a397af46352648db48f958ab51daf7a29639388afa3e91d0ed8d64",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -837,7 +847,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "2a962b81d579c97aff48dd65af266e8cf161781bceda598e156b8a7f9f1040e2",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -847,7 +857,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "c53daccce9aec6e5e092cc179e856b82949d35bd9749ed99aaee55c664559e66",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -857,7 +867,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "97b5ce65f3a3d07e032938387aa13556bcb71e4d453407a6633c8a9a9f19e8c2",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -867,7 +877,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "eb8d5188b74cba4d3a693703409d5ee02bad789463a3d72d3bc9acad5f4e737e",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -877,7 +887,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "097b6b040c70ed7e16e251c06c5001f9604d7d8e6b5801f5507e522b92680dd7",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     },
     {
@@ -887,267 +897,7 @@
       "width": 1366,
       "height": 768,
       "sha256": "f38dfce73fd853ea8d76d96314a3869c8e7beb0eeee4e471db221db2dff61e8e",
-      "source": "tools/store/make-screenshot.ps1 - captured from the real build",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-ar",
-      "path": "extension/store/screenshots/shot1-ar.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "e1abbb37f65c35c4f23ef4a91d8dad1d9feb39b5a4d947e1d36d12c2a9905f41",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-bn",
-      "path": "extension/store/screenshots/shot1-bn.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "ca6aa7466b52b61bc3b0eff7b580be2d83c8c92b0f472487047fc9b1be646516",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-de",
-      "path": "extension/store/screenshots/shot1-de.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "4fe97c3669e5cfb9dee645a130f7ac4689e091a26de5fdca833df9a90fa1ee25",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-en",
-      "path": "extension/store/screenshots/shot1-en.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "c15c9e2474441f1a8da19cb35e4664fd5861553db9f12930b0e6cb25c30cc49b",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-es",
-      "path": "extension/store/screenshots/shot1-es.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "dbfaf9b6c1840bb10a1ee31277062c9d400f2a8d1ab661adb1e39f271c8b6e75",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-fr",
-      "path": "extension/store/screenshots/shot1-fr.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "538fbfdbaa687228c96a6f65f661f5dd03b69c3b5ae340c60bd2f9a3038bd8c9",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-hi",
-      "path": "extension/store/screenshots/shot1-hi.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "ee6fed77e00d9e909ba8de2a367e7e2ae1c4f4a7756a53f881321cf2abc108af",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-it",
-      "path": "extension/store/screenshots/shot1-it.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "13e6c8935cb03bedf7b7c8a91cb5c94a7f65518e7dd71ec174fbca71a0125e9f",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-pt",
-      "path": "extension/store/screenshots/shot1-pt.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "aecc95dcd1d2ce721d677aa8685e25a8000075f4c697c8421cc2f44de98e47ac",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-ru",
-      "path": "extension/store/screenshots/shot1-ru.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "a49c8b6f90ee64bf1cc47d12af9123ea33ef72efaa77c465381e45cc5c2f2982",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-uk",
-      "path": "extension/store/screenshots/shot1-uk.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "7104cbeabaf2bf3e60f0f55ca9f0e1ec90a8302e2ebaeda3c4892e1a876c024e",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-ur",
-      "path": "extension/store/screenshots/shot1-ur.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "d11e3c623996c7cbf1471957264e4763aabe8ca602ff1ab87658582ab2b0de30",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot1-zh",
-      "path": "extension/store/screenshots/shot1-zh.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "a4ff5aa4bad596c585b0ecebd65ad418b0e281d840303cfec58ebd00c359afb5",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-ar",
-      "path": "extension/store/screenshots/shot2-ar.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "3d5a7ca267c3688c7ac3a8aa728179eba404db2e583bdc07e02710813b50784b",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-bn",
-      "path": "extension/store/screenshots/shot2-bn.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "280841d27eabdc538a3540c1611f2419675927727cbc758b4e6da4547540fb28",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-de",
-      "path": "extension/store/screenshots/shot2-de.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "0f9ae0848acdc7a83e9dc3fcff553ab6ee6e4001656cb6b0b0c420e657fb79a1",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-en",
-      "path": "extension/store/screenshots/shot2-en.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "80aafe5d6cd6d80c267b61b3e4699d629e75e3d3140749bb9c4730542aa1e27a",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-es",
-      "path": "extension/store/screenshots/shot2-es.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "aa534917dd404c02004ec04c1ac56ed6585bf914eee6644456c26984207893bf",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-fr",
-      "path": "extension/store/screenshots/shot2-fr.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "62b128d202b2e8f220aed9d1b534d912394b38d3de49675c18bb6bfaf75c4052",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-hi",
-      "path": "extension/store/screenshots/shot2-hi.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "923be3e7c8061ade6e810d302c1e6c84d8f4bd8f995a4565f972f27e2ec6ec3f",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-it",
-      "path": "extension/store/screenshots/shot2-it.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "69a52aad6affa70c70e2a1a280ff54cb32b743820f1a76cf08998bf06db34079",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-pt",
-      "path": "extension/store/screenshots/shot2-pt.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "0ff18b64207c31af0d421a679b92f17bed0acc4fb63f63935a61a849107ad47a",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-ru",
-      "path": "extension/store/screenshots/shot2-ru.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "ccbc4352aac1c8e8c8c076360e19c5b8cec472650d9de46cb09c4b267845ee24",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-uk",
-      "path": "extension/store/screenshots/shot2-uk.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "a446b86fcf5bfe514a806d0712f64d57931be955114efe55226f27c3c615818a",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-ur",
-      "path": "extension/store/screenshots/shot2-ur.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "0e762fb2dab0e2d2c77a5954d0da53e0bd146ea6f8a047341adf406956eb8dd6",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
-      "licence": "own work of the product, under the repository's licence"
-    },
-    {
-      "surface": "other.ext-screenshot-shot2-zh",
-      "path": "extension/store/screenshots/shot2-zh.png",
-      "format": "png",
-      "width": 1280,
-      "height": 800,
-      "sha256": "5097b98acfe2d00b8280ae7f38e6c24d6e268ae91894fb087ddda2d410317166",
-      "source": "extension/scripts/make-screenshots.mjs - captured from the real extension",
+      "source": "scripts/store/make-screenshot.ps1 - captured from the real build",
       "licence": "own work of the product, under the repository's licence"
     }
   ]

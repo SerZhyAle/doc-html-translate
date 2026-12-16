@@ -35,6 +35,11 @@ type Book struct {
 	// set once, before translation rewrites Title, and never recomputed.
 	ReaderKey string
 
+	// BookmarkKey namespaces the book's local bookmarks (htmlgen.BookmarkKey). Like
+	// ReaderKey it is fixed before translation, but it omits the split page count so
+	// re-converting the same book with different splits preserves its bookmarks.
+	BookmarkKey string
+
 	// GuessedHeadings marks pages whose h1-h6 come from a layout heuristic (PDF), not from the
 	// author. Such a heading may be a running header repeated on every page, so the synthesized
 	// contents never names a page by it (htmlgen.BuildFallbackTOC).

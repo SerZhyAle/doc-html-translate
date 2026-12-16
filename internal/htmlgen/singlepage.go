@@ -159,6 +159,7 @@ func GenerateSinglePageWithDepth(book *epub.Book, outputDir, sourceName string, 
 		pageCount = len(inners)
 	}
 	sb.WriteString(buildSinglePageHeader(sourceName, title, pageCount, len(contents) > 0))
+	sb.WriteString(jsRevealScript)
 	if len(contents) > 0 {
 		sb.WriteString(renderSingleContents(contents, depth))
 	}
@@ -171,6 +172,7 @@ func GenerateSinglePageWithDepth(book *epub.Book, outputDir, sourceName string, 
 	}
 	sb.WriteString(readerScript(readerKey(book), "index.html", 1, 1))
 	sb.WriteString(searchScript(readerKey(book), "index.html", ""))
+	sb.WriteString(bookmarksScript(bookmarkKey(book), "index.html", "", 1, 1, []string{"index.html"}))
 	sb.WriteString("</body>\n</html>\n")
 
 	WriteFavicon(outputDir)
@@ -203,15 +205,7 @@ func GenerateSinglePageWithDepth(book *epub.Book, outputDir, sourceName string, 
 	if book.BasePath != "" && book.BasePath != "." {
 		// Redirect entry at the output root -> merged page in the base dir.
 		target := epub.URLPath(book.BasePath) + "/index.html"
-		redirect := fmt.Sprintf(`<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <script>location.replace(%s);</script>
-</head>
-<body></body>
-</html>
-`, jsString(target))
+		redirect := redirectStubHTML(target, book.Title)
 		if err := fsutil.WriteFile(entry, []byte(redirect), 0o644); err != nil {
 			return "", fmt.Errorf("write redirect index: %w", err)
 		}
@@ -235,12 +229,12 @@ func GenerateSinglePageWithDepth(book *epub.Book, outputDir, sourceName string, 
 func buildSinglePageHeader(sourceName, title string, pageCount int, hasContents bool) string {
 	var fileEl, titleEl string
 	if strings.TrimSpace(sourceName) != "" {
-		fileEl = fmt.Sprintf(`<span class="nav-file" title="%s">%s</span>`,
-			html.EscapeString(sourceName), html.EscapeString(sourceName))
+		fileEl = fmt.Sprintf(`<span class="nav-file" tabindex="0">%s</span>`,
+			html.EscapeString(sourceName))
 	}
 	if strings.TrimSpace(title) != "" {
-		titleEl = fmt.Sprintf(`<span class="nav-title" title="%s">%s</span>`,
-			html.EscapeString(title), html.EscapeString(title))
+		titleEl = fmt.Sprintf(`<span class="nav-title" tabindex="0">%s</span>`,
+			html.EscapeString(title))
 	}
 	versionLink := fmt.Sprintf(
 		`<a class="nav-version" href="%s" target="_blank" rel="noopener" title="%s">%s</a>`,
@@ -270,8 +264,8 @@ func buildSinglePageHeader(sourceName, title string, pageCount int, hasContents 
 	}
 
 	// lang/dir on the bar itself, never on <html> - see buildNavBarHTML for why.
-	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s</div>%s</div>`,
-		i18n.Language(), chromeDirAttr(), fileEl, titleEl, navGroup, readerControlsHTML(), versionLink, progressBarHTML())
+	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s</div>%s</div>%s`,
+		i18n.Language(), chromeDirAttr(), fileEl, titleEl, jsOnlyHTML(navGroup+readerControlsHTML()), versionLink, jsOnlyHTML(barCollapseButtonHTML()), jsOnlyHTML(progressBarHTML()), jsOnlyHTML(barExpandButtonHTML()))
 }
 
 // isPagedBook reports whether the merged bodies are image pages rather than text

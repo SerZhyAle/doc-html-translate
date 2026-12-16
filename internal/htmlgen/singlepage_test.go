@@ -289,3 +289,43 @@ func TestGenerateSinglePageDeclaresOnlyAStatedLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateSinglePageRedirectStubScriptFree(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "OEBPS")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "ch_001.html"), []byte("<!DOCTYPE html><html lang=\"en\"><body><p>Body text.</p></body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	book := &epub.Book{
+		Title:    "Nested Book",
+		BasePath: "OEBPS",
+		Manifest: []epub.ManifestItem{{ID: "c1", Href: "ch_001.html", MediaType: "text/html"}},
+		Spine:    []epub.SpineItem{{IDRef: "c1"}},
+	}
+	out, err := GenerateSinglePage(book, dir, "nested.epub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub := readFile(t, out)
+	for _, want := range []string{
+		`<script>location.replace("OEBPS/index.html");</script>`,
+		`<meta http-equiv="refresh" content="0; url=OEBPS/index.html">`,
+		`<a href="OEBPS/index.html">Nested Book</a>`,
+	} {
+		if !strings.Contains(stub, want) {
+			t.Errorf("redirect stub missing %q:\n%s", want, stub)
+		}
+	}
+	for _, banned := range []string{"--dht-", "data-dht-", `class="dht-`, `id="dht-`, `class="nav-file"`} {
+		if strings.Contains(stub, banned) {
+			t.Errorf("redirect stub must not carry legacy signature %q", banned)
+		}
+	}
+	merged := readFile(t, filepath.Join(sub, "index.html"))
+	if !strings.Contains(merged, "Body text.") {
+		t.Error("merged OEBPS/index.html missing book body")
+	}
+}

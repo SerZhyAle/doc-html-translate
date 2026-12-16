@@ -27,7 +27,7 @@ const CONTROLS = [
   { name: 'a checkbox drawn too small', runner: 'option-row', c: { ...OPTIONS, breakCss: '.opt-box::before { inset: 10px !important; }' }, expect: 'option.box-size' },
   { name: 'a checkbox off its first line', runner: 'option-row', c: { ...OPTIONS, breakCss: '.opt-box { margin-top: 30px !important; }' }, expect: 'option.checkbox-first-line' },
   { name: 'a group header that does not stand out', runner: 'groups', c: { ...OPTIONS, breakCss: '.group > summary { background: transparent !important; font-weight: 400 !important; }' }, expect: 'group.header-distinct' },
-  { name: 'a group with no state triangle', runner: 'groups', c: { ...OPTIONS, breakCss: '.group > summary::before { display: none !important; }' }, expect: 'group.marker-is-vector' },
+  { name: 'a group with no state triangle', runner: 'groups', c: { ...OPTIONS, breakCss: '.uk-group .uk-tri, .group > summary::before { display: none !important; }' }, expect: 'group.marker-is-vector' },
   { name: 'a sliding switch that came back', runner: 'popup', c: { ...POPUP, breakJs: () => { const s = document.createElement('span'); s.className = 'slider'; document.body.append(s); } }, expect: 'popup.no-sliding-switch' },
   { name: 'a full-width call to action', runner: 'popup', c: { ...POPUP, breakCss: '#open-pdf { width: 100% !important; display: flex !important; } .btn-row { display: block !important; }' }, expect: 'buttons.content-width' },
   { name: 'an outside link without its marker', runner: 'popup', c: { ...POPUP, breakJs: () => { document.querySelector('#help [data-glyph]').replaceChildren(); } }, expect: 'popup.external-links-marked' },

@@ -64,7 +64,7 @@ var chromeUICSS = `
     .dht-ico { padding: calc(4px * var(--dht-s)) var(--dht-pad); }
     .dht-ico::after { content: attr(title); content: attr(title) / ""; }
   }
-  .dht-btn[hidden], .dht-group[hidden] { display: none; }
+  .dht-btn[hidden], .dht-group[hidden], .dht-js-only { display: none !important; }
   /* APP-STYLE section 5: the hover tint stays outside the palette on purpose - a neutral grey that
      darkens a light face and lightens a dark one, so one value reads on all four reading themes while
      the ink keeps its themed colour. */

@@ -246,9 +246,10 @@ export async function optionInteraction(page, report, tag, { id, tgt, named }) {
 export async function groupRules(page, report, tag, { id, rtl, tgt }) {
   const sm = `#${id} > summary`;
   const h = () => page.evaluate((i) => {
-    const U = window.__uic, g = document.getElementById(i), s = g.querySelector('summary');
+    const U = window.__uic, g = document.getElementById(i), s = g.querySelector('summary'), tri = s.querySelector('.uk-tri');
     const body = g.querySelector('.body');
-    return { open: g.open, head: U.rect(s), group: U.rect(g), body: body ? U.rect(body) : null, marker: getComputedStyle(s, '::before').maskImage, transform: getComputedStyle(s, '::before').transform, bg: U.bgOf(s).join(','), weight: getComputedStyle(s).fontWeight, headContrast: U.textContrast(s), markerSize: parseFloat(getComputedStyle(s, '::before').width), markerDisplay: getComputedStyle(s, '::before').display };
+    const triStyle = tri ? getComputedStyle(tri) : getComputedStyle(s, '::before');
+    return { open: g.open, head: U.rect(s), group: U.rect(g), body: body ? U.rect(body) : null, marker: triStyle.maskImage, transform: triStyle.transform, bg: U.bgOf(s).join(','), weight: getComputedStyle(s).fontWeight, headContrast: U.textContrast(s), markerSize: parseFloat(triStyle.width), markerDisplay: triStyle.display };
   }, id);
   await page.evaluate((i) => { document.getElementById(i).open = false; }, id);
   await page.waitForTimeout(60);

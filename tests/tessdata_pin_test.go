@@ -52,7 +52,7 @@ func TestEngTessdataPinAgrees(t *testing.T) {
 	// No packaging path may fetch the data on its own again.
 	for _, f := range [][]string{
 		{"scripts", "build.ps1"}, {"scripts", "build-ui.ps1"}, {"scripts", "build-installer.ps1"},
-		{"msix", "build-msix.ps1"}, {".github", "workflows", "release.yml"},
+		{"publishing", "msix", "build-msix.ps1"}, {".github", "workflows", "release.yml"},
 	} {
 		src := readRepoFile(t, f...)
 		if strings.Contains(src, "tessdata_fast/raw/") {
@@ -87,6 +87,7 @@ func pinnedEngBytes(t *testing.T) []byte {
 }
 
 func TestInstallEngTessdataOutcomes(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
 	dir := t.TempDir()
 	driver := filepath.Join(dir, "drive.ps1")
@@ -115,7 +116,15 @@ Write-Host "PROVISIONED"
 		t.Helper()
 		code, _, out := runScript(t, pwsh, dir, driver, "-Lib", lib, "-Dest", dest, "-Vendored", vendored,
 			"-Cache", cache, "-Url", srv.URL+"/eng.traineddata")
-		if code != wantCode || !strings.Contains(out, wantFragment) {
+		var lines []string
+		for _, line := range strings.Split(out, "\n") {
+			if before, after, ok := strings.Cut(line, "|"); ok && strings.TrimSpace(before) == "" {
+				line = after
+			}
+			lines = append(lines, line)
+		}
+		norm := strings.Join(strings.Fields(strings.Join(lines, " ")), " ")
+		if code != wantCode || !strings.Contains(norm, wantFragment) {
 			t.Fatalf("%s: exit %d, want %d with %q\n%s", what, code, wantCode, wantFragment, out)
 		}
 	}

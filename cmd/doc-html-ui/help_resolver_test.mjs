@@ -68,7 +68,7 @@ test('F1 is bare F1: a chord belongs to the browser', () => {
 test('the key asks about the dialog in front, else about the region the focus is in', () => {
     const region = {dataset: {help: 'main.languages'}};
     const doc = (dlg, active) => ({
-        querySelector: sel => (sel === 'dialog[open]' ? dlg : null),
+        querySelector: sel => (sel.includes('sza-dialog[data-open]') ? dlg : null),
         activeElement: active,
     });
     assert.deepEqual(help.contextOf(doc({dataset: {surface: 'dlg-cost'}}, region)), {surface: 'dlg-cost', element: ''});

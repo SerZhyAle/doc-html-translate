@@ -6,6 +6,7 @@ package tests
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -15,15 +16,31 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
-// siteBase is the address GitHub Pages serves the repository root at (robots.txt names it).
+// siteDir is where the product website lives in the repository (REPO-LAYOUT 0.13).
+const siteDir = "site"
+
+// siteBase is the address GitHub Pages serves the site at (site/robots.txt names it).
 const siteBase = "https://serzhyale.github.io/doc-html-translate/"
 
 // inPageTrioPages carry en, ru and ua in one file, each block marked data-l.
 var inPageTrioPages = []string{"index.html", "extension.html", "privacy.html", "install-trust.html", "release-notes.html", "extension-privacy.html", "support.html"}
 
+// siteServedPath maps a published site path (relative to siteBase) to its repository file path.
+func siteServedPath(rel string) string {
+	if strings.HasPrefix(rel, "assets/") || strings.HasPrefix(rel, "tools/store/") {
+		return rel
+	}
+	return path.Join(siteDir, rel)
+}
+
+func readSiteFile(t *testing.T, rel string) string {
+	t.Helper()
+	return readRepoFile(t, strings.Split(siteServedPath(rel), "/")...)
+}
+
 func parseSitePage(t *testing.T, page string) *html.Node {
 	t.Helper()
-	doc, err := html.Parse(strings.NewReader(readRepoFile(t, strings.Split(page, "/")...)))
+	doc, err := html.Parse(strings.NewReader(readSiteFile(t, page)))
 	if err != nil {
 		t.Fatalf("%s: %v", page, err)
 	}

@@ -213,7 +213,7 @@ real, translatable HTML, so one **Translate page** covers pictures too. Ways in:
 
 **English is bundled** and works fully offline. Other languages (Russian, Ukrainian, Japanese, ..) are
 optional: they download on demand from the tessdata_fast host and cache locally for reuse - the only new
-network access, and only when you click **Download**. See [`store/PRIVACY.md`](store/PRIVACY.md).
+network access, and only when you click **Download**. See `store/PRIVACY.md`.
 
 ## Remote content
 
@@ -292,6 +292,8 @@ What the file holds is stated before and after the save:
   `.pdf` inside a query string (`viewer?file=a.pdf`) is left to the site. DNR can't see the response
   Content-Type before the request; when a document URL answers with a web page (a sign-in wall), the
   viewer says so and offers **Open original**.
+- On install the extension opens its options once, on the **Image OCR** page, because a fresh install runs on the
+  defaults (image OCR and automatic interception off). An update or a browser start never opens it.
 - Automatic interception is off on a fresh install. After enabling it, **Site mode** in Options chooses
   **All sites except disabled sites** (the default) or **Only listed sites**. Both lists are preserved
   when switching modes; the popup shows the active mode and the current site's membership. In only
@@ -342,9 +344,9 @@ What the file holds is stated before and after the save:
 ## Store packaging & publishing
 
 `npm run zip` produces a minimal-permission, store-ready ZIP. The extension is **published on the
-[Chrome Web Store](https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic)**; an Edge
-Add-ons listing is still planned. Listing copy and review-form answers live in
-[`store/LISTING.md`](store/LISTING.md), the hosted privacy policy in [`store/PRIVACY.md`](store/PRIVACY.md)
+[Chrome Web Store](https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic)** and
+**[Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/document-page-translator/anokfnnfiboaccbbpfkdaphejnkkhajh)**. Listing copy and review-form answers live in
+`store/LISTING.md`, the hosted privacy policy in `store/PRIVACY.md`
 (served as `extension-privacy.html`), and the release/automation steps in [`PUBLISHING.md`](PUBLISHING.md).
 Selling point for the listing: everything runs locally; only the browser's own translate touches the
 network, and even that waits until you ask.

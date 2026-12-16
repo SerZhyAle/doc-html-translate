@@ -32,66 +32,78 @@ func (f *front) mutexName() string {
 	return DefaultMutexName()
 }
 
-func notRunningResponse(reqID, lang string) Response {
+func notRunningResponse(reqID, cmdName, lang string) Response {
 	return Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
+		Command:       cmdName,
 		Status:        StatusRefused,
+		Verdict:       VerdictNotProven,
 		ExitCode:      ExitNotFound,
 		Reason:        ReasonNotRunning,
 		Message:       i18n.T(lang, msgNotRunning),
 	}
 }
 
-func elevationResponse(reqID, lang string) Response {
+func elevationResponse(reqID, cmdName, lang string) Response {
 	return Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
+		Command:       cmdName,
 		Status:        StatusRefused,
+		Verdict:       VerdictNotProven,
 		ExitCode:      ExitPermission,
 		Reason:        ReasonElevation,
 		Message:       i18n.T(lang, msgElevationRefused),
 	}
 }
 
-func busyResponse(reqID, lang string) Response {
+func busyResponse(reqID, cmdName, lang string) Response {
 	return Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
+		Command:       cmdName,
 		Status:        StatusBusy,
+		Verdict:       VerdictNotProven,
 		ExitCode:      ExitNotFound,
 		Reason:        ReasonBusy,
 		Message:       i18n.T(lang, msgLauncherBusy),
 	}
 }
 
-func timeoutResponse(reqID, lang string) Response {
+func timeoutResponse(reqID, cmdName, lang string) Response {
 	return Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
+		Command:       cmdName,
 		Status:        StatusFailed,
+		Verdict:       VerdictNotProven,
 		ExitCode:      ExitNotProven,
 		Reason:        ReasonTimeout,
 		Message:       i18n.T(lang, msgTimeout),
 	}
 }
 
-func olderInstanceResponse(reqID, lang string) Response {
+func olderInstanceResponse(reqID, cmdName, lang string) Response {
 	return Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
+		Command:       cmdName,
 		Status:        StatusFailed,
+		Verdict:       VerdictNotProven,
 		ExitCode:      ExitNotProven,
 		Reason:        ReasonSchema,
 		Message:       i18n.T(lang, msgOlderInstance),
 	}
 }
 
-func errorResponse(reqID, lang string) Response {
+func errorResponse(reqID, cmdName, lang string) Response {
 	return Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
+		Command:       cmdName,
 		Status:        StatusFailed,
+		Verdict:       VerdictFailed,
 		ExitCode:      ExitFailed,
 		Reason:        ReasonError,
 		Message:       i18n.T(lang, msgPipeFailed),
@@ -114,7 +126,11 @@ func (f *front) forward(cmd *Command, rawArgs []string, resultPath string, allow
 		Wait:          "done",
 		ResultPath:    resultPath,
 	}
-	return dialAndExchange(f.pipeName(), f.mutexName(), req, DeliveryBound, timeout, allowFg, f.lang())
+	resp := dialAndExchange(f.pipeName(), f.mutexName(), req, DeliveryBound, timeout, allowFg, f.lang())
+	if resp.Command == "" {
+		resp.Command = req.Command
+	}
+	return resp
 }
 
 // forwardOrColdStart implements the waiting client hand-off of APP-COMMANDS 0.4 item AC:
@@ -147,7 +163,7 @@ func (f *front) forwardOrColdStart(cmd *Command, rawArgs []string, resultPath st
 	if exists || accessDenied {
 		rem := time.Until(deadline)
 		if rem <= 0 {
-			return timeoutResponse(req.RequestID, lang)
+			return timeoutResponse(req.RequestID, req.Command, lang)
 		}
 		deliv := DeliveryBound
 		if rem < deliv {
@@ -155,10 +171,13 @@ func (f *front) forwardOrColdStart(cmd *Command, rawArgs []string, resultPath st
 		}
 		resp := dialAndExchange(pipeName, mutexName, req, deliv, rem, allowFg, lang)
 		if resp.Reason != ReasonNotRunning {
+			if resp.Command == "" {
+				resp.Command = req.Command
+			}
 			return resp
 		}
 		if time.Until(deadline) <= 0 {
-			return timeoutResponse(req.RequestID, lang)
+			return timeoutResponse(req.RequestID, req.Command, lang)
 		}
 	}
 
@@ -168,12 +187,16 @@ func (f *front) forwardOrColdStart(cmd *Command, rawArgs []string, resultPath st
 	}
 	proc, err := spawn()
 	if err != nil {
-		return errorResponse(req.RequestID, lang)
+		return errorResponse(req.RequestID, req.Command, lang)
 	}
 	if proc != nil {
 		defer proc.Close()
 	}
-	return dialColdAndExchange(pipeName, mutexName, req, deadline, allowFg, lang, proc)
+	resp := dialColdAndExchange(pipeName, mutexName, req, deadline, allowFg, lang, proc)
+	if resp.Command == "" {
+		resp.Command = req.Command
+	}
+	return resp
 }
 
 func (f *front) emitForwardResponse(inv *Invocation, resp Response) int {
@@ -204,7 +227,7 @@ func (f *front) emitForwardResponse(inv *Invocation, resp Response) int {
 	return resp.ExitCode
 }
 
-func (f *front) emitLocalDone(inv *Invocation, data any, msgKey string, msgArgs ...any) int {
+func (f *front) emitLocalDone(cmdName string, inv *Invocation, data any, msgKey string, msgArgs ...any) int {
 	asJSON, uerr := inv.Bool("json")
 	if uerr != nil {
 		return f.refuse(uerr)
@@ -226,7 +249,9 @@ func (f *front) emitLocalDone(inv *Invocation, data any, msgKey string, msgArgs 
 		resp := Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     newRequestID(),
+			Command:       cmdName,
 			Status:        StatusDone,
+			Verdict:       VerdictDone,
 			ExitCode:      ExitDone,
 			Message:       msg,
 			Data:          raw,
@@ -271,7 +296,9 @@ func (f *front) launcherQuit(cmd *Command, inv *Invocation, _ []string) int {
 		resp = Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     resp.RequestID,
+			Command:       cmd.Name,
 			Status:        StatusDone,
+			Verdict:       VerdictDone,
 			ExitCode:      ExitDone,
 			Message:       i18n.T(f.lang(), msgNotRunning),
 			Data:          encodeCompact(QuitData{CancelledRuns: 0}),
@@ -290,7 +317,7 @@ func (f *front) launcherShow(cmd *Command, inv *Invocation) int {
 	}
 	if f.env.Launcher.BypassSingleInstance {
 		return f.env.Launcher.StartFirstInstance(nil, nil, func() {
-			_ = f.emitLocalDone(inv, ShowData{Focused: true, Reopened: true}, msgShowDone)
+			_ = f.emitLocalDone(cmd.Name, inv, ShowData{Focused: true, Reopened: true}, msgShowDone)
 		})
 	}
 	resp := f.forwardOrColdStart(cmd, nil, resultPath, true)
@@ -313,7 +340,7 @@ func (f *front) launcherOpen(cmd *Command, inv *Invocation) int {
 	unique := dedupPaths(paths)
 	if f.env.Launcher.BypassSingleInstance {
 		return f.env.Launcher.StartFirstInstance(nil, unique, func() {
-			_ = f.emitLocalDone(inv, OpenData{Queued: len(unique), Reopened: true}, msgOpenDone, len(unique))
+			_ = f.emitLocalDone(cmd.Name, inv, OpenData{Queued: len(unique), Reopened: true}, msgOpenDone, len(unique))
 		})
 	}
 	fwdArgs := make([]string, 0, len(unique)*2)

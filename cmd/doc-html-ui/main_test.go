@@ -733,3 +733,114 @@ func TestHandleShellEntriesGranularLegacyPackagedAndFailure(t *testing.T) {
 		t.Fatalf("packaged refusal unexpected: %+v", resp)
 	}
 }
+
+func TestHandleRegisterWritesOnlyHandlerAssociations(t *testing.T) {
+	origResolveCLI := resolveCLI
+	origRegister := registerHandlerFor
+	origReadHandler := readHandlerStatus
+	origApplyShell := applyShellConfig
+	origReadShell := readShellStatus
+	origPackaged := checkPackaged
+	origCLIAvail := checkCLIAvail
+	defer func() {
+		resolveCLI = origResolveCLI
+		registerHandlerFor = origRegister
+		readHandlerStatus = origReadHandler
+		applyShellConfig = origApplyShell
+		readShellStatus = origReadShell
+		checkPackaged = origPackaged
+		checkCLIAvail = origCLIAvail
+	}()
+
+	const cliExe = `D:\app\doc-html-translate.exe`
+	resolveCLI = func() string { return cliExe }
+	checkPackaged = func() bool { return false }
+	checkCLIAvail = func() bool { return true }
+
+	shellCalls := 0
+	applyShellConfig = func(windowsreg.ShellConfig, string, string) (windowsreg.ShellStatus, error) {
+		shellCalls++
+		return windowsreg.ShellStatus{}, nil
+	}
+	readShellStatus = func() windowsreg.ShellStatus {
+		return windowsreg.ShellStatus{Enabled: false, ConvertInWindow: true}
+	}
+
+	var gotExe string
+	var curHandler windowsreg.Status
+	readHandlerStatus = func() windowsreg.Status { return curHandler }
+	registerHandlerFor = func(exe string) (windowsreg.Registration, error) {
+		gotExe = exe
+		curHandler = windowsreg.Status{Default: append([]string(nil), windowsreg.SupportedExtensions...)}
+		return windowsreg.Registration{Default: curHandler.Default}, nil
+	}
+
+	// 1. Success points associations at the CLI exe and leaves Explorer integration untouched.
+	rec := httptest.NewRecorder()
+	handleRegister(rec, httptest.NewRequest(http.MethodPost, "/api/register", nil))
+	var resp struct {
+		OK    bool   `json:"ok"`
+		State string `json:"state"`
+		Shell bool   `json:"shell"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.OK || resp.State != "default" || resp.Shell || resp.Error != "" {
+		t.Fatalf("register response unexpected: %+v", resp)
+	}
+	if gotExe != cliExe {
+		t.Fatalf("registerHandlerFor exe = %q, want %q", gotExe, cliExe)
+	}
+	if shellCalls != 0 {
+		t.Fatalf("applyShellConfig called %d times during handleRegister, want 0", shellCalls)
+	}
+
+	// 2. Registry error reports ok=false with error text.
+	registerHandlerFor = func(string) (windowsreg.Registration, error) {
+		return windowsreg.Registration{}, errors.New("access denied")
+	}
+	rec = httptest.NewRecorder()
+	handleRegister(rec, httptest.NewRequest(http.MethodPost, "/api/register", nil))
+	resp = struct {
+		OK    bool   `json:"ok"`
+		State string `json:"state"`
+		Shell bool   `json:"shell"`
+		Error string `json:"error"`
+	}{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.OK || resp.Error == "" {
+		t.Fatalf("error response unexpected: %+v", resp)
+	}
+
+	// 3. Missing converter refuses before touching the registry.
+	regCalls := 0
+	registerHandlerFor = func(string) (windowsreg.Registration, error) {
+		regCalls++
+		return windowsreg.Registration{}, nil
+	}
+	checkCLIAvail = func() bool { return false }
+	rec = httptest.NewRecorder()
+	handleRegister(rec, httptest.NewRequest(http.MethodPost, "/api/register", nil))
+	resp.OK = true
+	resp.Error = ""
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp.OK || resp.Error == "" || regCalls != 0 {
+		t.Fatalf("missing CLI refusal unexpected: resp=%+v regCalls=%d", resp, regCalls)
+	}
+
+	// 4. Packaged edition refuses cleanly without calling registerHandlerFor.
+	checkCLIAvail = func() bool { return true }
+	checkPackaged = func() bool { return true }
+	rec = httptest.NewRecorder()
+	handleRegister(rec, httptest.NewRequest(http.MethodPost, "/api/register", nil))
+	resp.OK = true
+	resp.Error = ""
+	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+	if resp.OK || resp.Error == "" || regCalls != 0 {
+		t.Fatalf("packaged refusal unexpected: resp=%+v regCalls=%d", resp, regCalls)
+	}
+}

@@ -78,8 +78,8 @@ param(
     [int]$MaxLines = 3000,
     [int]$MaxFiles = 25,
     [string]$Base = '41fbc1b',
-    [string]$Ticket = 'DEV/plan/done/34_2026-09-25_full-code-audit-pre-release',
-    [string]$Register = 'DEV/research/audit_2026-09-24/README.md',
+    [string]$Ticket = 'PLAN/DONE/34_2026-09-25_full-code-audit-pre-release',
+    [string]$Register = 'dev/research/audit_2026-09-24/README.md',
     [switch]$IncludeClassB,
     [switch]$Write,
     [switch]$Tail,
@@ -88,6 +88,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/lib/verdict.ps1"
+$script:AuditSlicesFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:AuditSlicesFileDoHelper) { . $script:AuditSlicesFileDoHelper }
 $check = 'audit-slices'
 
 $root = (& git rev-parse --show-toplevel 2>$null)
@@ -112,7 +114,10 @@ function Get-Dir([string]$Path) {
 function Get-Leaf([string]$Path) { return $Path.Substring($Path.LastIndexOf('/') + 1) }
 function Write-Lf([string]$Path, [string]$Text) {
     $dir = Split-Path -Parent $Path
-    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+    if ($dir -and -not (Test-Path $dir)) {
+        if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $dir }
+        else { New-Item -ItemType Directory -Force $dir | Out-Null }
+    }
     [System.IO.File]::WriteAllText((Join-Path $root $Path), $Text.Replace("`r`n", "`n"), [System.Text.UTF8Encoding]::new($false))
 }
 
@@ -133,9 +138,9 @@ function Get-AuditClass([string]$p) {
     # _lib.mjs is the publish scripts' .env and HTTP layer, so it is release path too.
     if ($p -match '^extension/scripts/(publish-[^/]+|bump-version|gen-appearance|_lib)\.mjs$') { return 'A' }
     if ($p -match '^scripts/([^/]+|lib/[^/]+)\.ps1$') { return 'A' }
-    if ($p -match '^msix/[^/]+\.(ps1|xml)$') { return 'A' }
-    if ($p -match '^installer/[^/]+\.iss$') { return 'A' }
-    if ($p -match '^winget/[^/]+\.yaml$') { return 'A' }
+    if ($p -match '^publishing/msix/[^/]+\.(ps1|xml)$') { return 'A' }
+    if ($p -match '^publishing/installer/[^/]+\.iss$') { return 'A' }
+    if ($p -match '^publishing/winget/[^/]+\.yaml$') { return 'A' }
     if ($p -match '^\.github/workflows/[^/]+\.ya?ml$') { return 'A' }
     if ($p -match '^(tools|extension/scripts)/.+\.(go|js|mjs|ps1)$') { return 'B' }
     return $null
@@ -734,7 +739,11 @@ function Invoke-Summary {
         # A numbered ticket keeps its number through the id migrations: NN_*.md, then E<NNNN>_*.md, then D2HTML-<NNNN>_*.md.
         $file = $null
         foreach ($pat in @(('{0:D2}_*.md' -f $n), ('E{0:D4}_*.md' -f $n), ('D2HTML-{0:D4}_*.md' -f $n))) {
-            $file = @(Get-ChildItem -Path (Join-Path $root 'DEV/plan'), (Join-Path $root 'DEV/plan/done') -Filter $pat -File -ErrorAction SilentlyContinue) | Select-Object -First 1
+            if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+                $file = @((Get-FileDoFiles -Path (Join-Path $root 'PLAN') -Name $pat -Depth 1) + (Get-FileDoFiles -Path (Join-Path $root 'PLAN/DONE') -Name $pat -Depth 1)) | Select-Object -First 1
+            } else {
+                $file = @(Get-ChildItem -Path (Join-Path $root 'PLAN'), (Join-Path $root 'PLAN/DONE') -Filter $pat -File -ErrorAction SilentlyContinue) | Select-Object -First 1
+            }
             if ($file) { break }
         }
         if (-not $file) { Write-Host "  ticket #$n - no file" -ForegroundColor Red; $open.Add("ticket #$n missing"); continue }

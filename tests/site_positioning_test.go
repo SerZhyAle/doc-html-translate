@@ -55,10 +55,15 @@ func loadPositioning(t *testing.T) positioningFacts {
 func positioningSurfaces() []string {
 	s := []string{
 		"README.md", "README_RU.md", "README_UK.md",
-		"docs.html", "docs.ru.html", "docs.uk.html",
-		"extension.html", "extension/README.md", "extension/store/LISTING.md",
+		"extension/README.md",
 	}
-	return append(s, sitePages()...)
+	if _, err := os.Stat(filepath.Join("..", "extension", "store", "LISTING.md")); err == nil {
+		s = append(s, "extension/store/LISTING.md")
+	}
+	for _, p := range sitePages() {
+		s = append(s, siteServedPath(p))
+	}
+	return s
 }
 
 func TestPositioningFactsAreConsistent(t *testing.T) {
@@ -130,9 +135,9 @@ func TestPositioningLanguageCountMatchesTheCode(t *testing.T) {
 	if len(dirs) != n {
 		t.Errorf("extension/_locales has %d languages, positioning.json says %d", len(dirs), n)
 	}
-	listings, _ := filepath.Glob(filepath.Join("..", "tools", "store", "listing", "*.txt"))
-	if len(listings) != n {
-		t.Errorf("tools/store/listing has %d languages, positioning.json says %d", len(listings), n)
+	listings, _ := filepath.Glob(filepath.Join("..", "publishing", "store", "listing", "*.txt"))
+	if len(listings) > 0 && len(listings) != n {
+		t.Errorf("publishing/store/listing has %d languages, positioning.json says %d", len(listings), n)
 	}
 }
 
@@ -142,7 +147,7 @@ func TestPositioningLanguageCountOnPages(t *testing.T) {
 	f := loadPositioning(t)
 	n := f.InterfaceLanguages.Count
 	claim := regexp.MustCompile(`(\d+)\s+(?:interface\s+)?(?:languages|языках|языков|мовами)`)
-	pages := []string{"README.md", "README_RU.md", "README_UK.md", "docs.html", "docs.ru.html", "docs.uk.html", "index.html", "extension.html"}
+	pages := []string{"README.md", "README_RU.md", "README_UK.md", "site/docs.html", "site/docs.ru.html", "site/docs.uk.html", "site/index.html", "site/extension.html"}
 	stated := 0
 	for _, p := range pages {
 		for _, m := range claim.FindAllStringSubmatch(readRepoFile(t, strings.Split(p, "/")...), -1) {
@@ -157,7 +162,7 @@ func TestPositioningLanguageCountOnPages(t *testing.T) {
 	}
 	bare := regexp.MustCompile(`(?:^|[^0-9])` + strconv.Itoa(n) + `(?:[^0-9]|$)`)
 	for _, c := range localeLandings {
-		raw := readRepoFile(t, c, "index.html")
+		raw := readSiteFile(t, c+"/index.html")
 		if bare.MatchString(raw) {
 			continue
 		}
@@ -181,7 +186,7 @@ var sectionBoundary = regexp.MustCompile(`(?m)^## `)
 // editionNamesIn returns the names a README or docs "Editions" section lists, in order.
 func editionNamesIn(t *testing.T, path string) []string {
 	t.Helper()
-	raw := readRepoFile(t, path)
+	raw := readRepoFile(t, strings.Split(path, "/")...)
 	var section string
 	var item *regexp.Regexp
 	if strings.HasSuffix(path, ".html") {
@@ -213,9 +218,9 @@ func editionNamesIn(t *testing.T, path string) []string {
 func TestPositioningEditionsListedUnderTheirDisplayNames(t *testing.T) {
 	f := loadPositioning(t)
 	files := []struct{ lang, readme, docs string }{
-		{"en", "README.md", "docs.html"},
-		{"ru", "README_RU.md", "docs.ru.html"},
-		{"uk", "README_UK.md", "docs.uk.html"},
+		{"en", "README.md", "site/docs.html"},
+		{"ru", "README_RU.md", "site/docs.ru.html"},
+		{"uk", "README_UK.md", "site/docs.uk.html"},
 	}
 	for _, fl := range files {
 		var want []string
@@ -312,7 +317,7 @@ func TestPositioningPillarOrderOnTheLandings(t *testing.T) {
 		}
 		return s
 	}()...) {
-		raw := readRepoFile(t, strings.Split(p, "/")...)
+		raw := readSiteFile(t, p)
 		i := strings.Index(raw, `id="use-cases"`)
 		if i < 0 {
 			t.Errorf("%s has no use-cases section", p)

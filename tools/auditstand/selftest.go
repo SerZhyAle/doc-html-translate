@@ -93,9 +93,9 @@ func smallFixtures() []string {
 	return out
 }
 
-// printMatrixState renders the current cell states the way -Summary does - the self-test shows
-// the honest state of every applicable cell next to its integrity verdict.
-func printMatrixState(recs []*record) {
+// printMatrixStateWithApproval renders the current cell states, showing judged budgets for
+// measured cells and the specific reason each open cell remains open.
+func printMatrixStateWithApproval(recs []*record, approval *baselineApproval) {
 	fmt.Println()
 	fmt.Printf("%-5s %-22s %-10s %-10s %s\n", "scene", "title", "property", "state", "budgets / closing run")
 	for _, s := range scenes {
@@ -105,9 +105,17 @@ func printMatrixState(recs []*record) {
 			if c.state == cellOpen || c.state == cellMeasured {
 				ref = joinBudgets(c.budgets)
 			}
-			if rec := closingRecord(recs, s.id, c.prop); rec != nil {
-				state = "measured"
-				ref += " <- " + rec.RunID
+			if c.state != cellNA {
+				j := judgeCell(recs, s.id, c.prop, approval)
+				if j.Closed {
+					state = "measured"
+					ref += " <- " + j.Record.RunID
+					if bs := formatBudgetsSummary(j.Budgets); bs != "" {
+						ref += " [" + bs + "]"
+					}
+				} else if j.OpenReason != "" {
+					ref += " [open: " + j.OpenReason + "]"
+				}
 			}
 			fmt.Printf("%-5s %-22s P%-9d %-10s %s\n", s.id, s.title, c.prop, state, ref)
 		}
@@ -125,60 +133,18 @@ func joinBudgets(ids []string) string {
 	return out
 }
 
-// closingRecord returns the newest valid scene record that measured this cell.
+// closingRecord returns the newest valid scene record that measured this cell without an
+// external approval override (preserving strict B-full/within_2x_control rules).
 func closingRecord(recs []*record, id sceneID, prop int) *record {
-	var best *record
-	for _, r := range recs {
-		if r.Kind != "scene" || !r.Valid || r.Scene != string(id) {
-			continue
-		}
-		for _, c := range r.Cells {
-			if c.Scene == string(id) && c.Property == prop && c.State == "measured" {
-				if !cellEvidenceComplete(recs, r, c) {
-					continue
-				}
-				if best == nil || r.CreatedAt.After(best.CreatedAt) {
-					best = r
-				}
-			}
-		}
+	j := judgeCell(recs, id, prop, nil)
+	if j.Closed {
+		return j.Record
 	}
-	return best
+	return nil
 }
 
-func cellEvidenceComplete(recs []*record, r *record, c cellResult) bool {
-	if len(r.InvalidReasons) > 0 || r.Isolation != "B-full" || !r.RestoreVerified || r.RecoverySHA256 == "" || r.TreeBefore == "" || r.TreeBefore != r.TreeAfter || c.Evidence == "" {
-		return false
-	}
-	cell, ok := cellFor(sceneID(c.Scene), c.Property)
-	if !ok || cell.state == cellNA {
-		return false
-	}
-	for _, id := range cell.budgets {
-		found := false
-		for _, b := range c.Budgets {
-			if b.ID == id && (b.Verdict == "pass" || b.Verdict == "fail") && b.Observed != "" && b.Limit != "" {
-				if id == "H1" || id == "H2" || id == "H3" || id == "H4" || id == "H5" || id == "H6" || id == "H7" || id == "H9" || id == "H10" || id == "H11" {
-					if b.Within2xControl == nil {
-						continue
-					}
-				}
-				found = true
-			}
-		}
-		if !found {
-			return false
-		}
-	}
-	for _, ctrl := range recs {
-		if ctrl.RunID == r.ControlRef && ctrl.Kind == "control" && ctrl.Valid && ctrl.BaselineApproved && len(ctrl.InvalidReasons) == 0 && ctrl.CreatedAt.Before(r.CreatedAt) && ctrl.CreatedAt.Format("2006-01-02") == r.CreatedAt.Format("2006-01-02") {
-			return true
-		}
-	}
-	return false
-}
-
-// findingsPath is the findings register of this ticket's tactical folder.
+// findingsPath is the findings register of this ticket's tactical folder (the ticket store moved
+// from DEV/plan to PLAN; a stale path made -Summary end COULD NOT VERIFY on every run).
 func findingsPath() string {
-	return filepath.Join("DEV", "plan", "113_2026-10-11_dynamic-behaviour-audit", "FINDINGS.md")
+	return filepath.Join("PLAN", "113_2026-10-11_dynamic-behaviour-audit", "FINDINGS.md")
 }

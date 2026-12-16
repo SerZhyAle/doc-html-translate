@@ -2,7 +2,7 @@ package tests
 
 // WINDOWS-STORE rules 7 to 9, 12 and 13 and conformance rungs 1 and 2 (ticket E0135). The cases of the
 // Partner Center listing builder - every refusal and every kept dialect - run in one pwsh process,
-// tools/store/test-store-listing-csv.ps1 (3 s on 2026-11-12, so the fast tier). What a script cannot say
+// scripts/store/test-store-listing-csv.ps1 (3 s on 2026-11-12, so the fast tier). What a script cannot say
 // about its own files is held here, in Go: the -text pin, the measured dialect of both committed CSVs, the
 // emptied copy cells of the fixture, and the name of the authoritative listing file.
 
@@ -22,8 +22,9 @@ var storeLocales = []string{"en-us", "ru", "uk", "de", "it", "es", "fr", "pt-br"
 var storeCopyField = regexp.MustCompile(`^(Title|ShortDescription|Description|ReleaseNotes|CopyrightTrademarkInformation|Feature\d+|SearchTerm\d+)$`)
 
 func TestStoreListingBuilderCases(t *testing.T) {
+	t.Parallel()
 	pwsh := findPwsh(t)
-	script := repoPath(t, "tools", "store", "test-store-listing-csv.ps1")
+	script := repoPath(t, "scripts", "store", "test-store-listing-csv.ps1")
 	code, last, out := runScript(t, pwsh, repoPath(t), script, "-Work", t.TempDir())
 	if code != 0 {
 		t.Fatalf("test-store-listing-csv.ps1 exit %d:\n%s", code, out)
@@ -38,7 +39,7 @@ func TestStoreListingBuilderCases(t *testing.T) {
 
 func TestStoreListingExportsArePinned(t *testing.T) {
 	attrs := readRepoFile(t, ".gitattributes")
-	for _, f := range []string{"tools/store/listingData.csv", "tools/store/listingData.sample.csv"} {
+	for _, f := range []string{"publishing/store/listingData.csv", "scripts/store/listingData.sample.csv"} {
 		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(f) + `\s+-text\s*$`).MatchString(attrs) {
 			t.Errorf(".gitattributes has no \"%s -text\" line: a checkout could rewrite the export's line endings (rule 13)", f)
 		}
@@ -97,9 +98,9 @@ func measureStoreCSV(b []byte) csvDialectFacts {
 	return f
 }
 
-func readStoreCSV(t *testing.T, name string) ([][]string, csvDialectFacts) {
+func readStoreCSV(t *testing.T, rel string) ([][]string, csvDialectFacts) {
 	t.Helper()
-	p := filepath.Join("..", "tools", "store", name)
+	p := filepath.Join("..", filepath.FromSlash(rel))
 	b, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatalf("read %s: %v", p, err)
@@ -115,15 +116,19 @@ func readStoreCSV(t *testing.T, name string) ([][]string, csvDialectFacts) {
 }
 
 func TestStoreListingExportDialect(t *testing.T) {
-	for _, name := range []string{"listingData.csv", "listingData.sample.csv"} {
-		rows, f := readStoreCSV(t, name)
+	paths := []string{"scripts/store/listingData.sample.csv"}
+	if _, err := os.Stat(filepath.Join("..", "publishing", "store", "listingData.csv")); err == nil {
+		paths = append(paths, "publishing/store/listingData.csv")
+	}
+	for _, rel := range paths {
+		rows, f := readStoreCSV(t, rel)
 		if !f.bom || f.recordLF != 0 || f.recordCR != 0 || f.cellCR != 0 || f.cellCRLF != 0 || f.open || f.endsWithBreak || f.recordCRLF != len(rows)-1 {
-			t.Errorf("%s is not in the export's dialect (BOM, CRLF between records, LF inside cells, no trailing newline): %+v over %d records", name, f, len(rows))
+			t.Errorf("%s is not in the export's dialect (BOM, CRLF between records, LF inside cells, no trailing newline): %+v over %d records", rel, f, len(rows))
 		}
 		header := strings.Join(rows[0], "|")
 		for _, l := range storeLocales {
 			if !strings.Contains("|"+header+"|", "|"+l+"|") {
-				t.Errorf("%s has no %s column (rule 7)", name, l)
+				t.Errorf("%s has no %s column (rule 7)", rel, l)
 			}
 		}
 	}
@@ -133,7 +138,7 @@ func TestStoreListingExportDialect(t *testing.T) {
 // cells are empty in every language. It is derived from a fresh export by emptying those cells, so it is held
 // on its own shape here and not against the working export, which a fresh export replaces before each import.
 func TestStoreListingFixtureHasEmptyCopyCells(t *testing.T) {
-	sample, _ := readStoreCSV(t, "listingData.sample.csv")
+	sample, _ := readStoreCSV(t, "scripts/store/listingData.sample.csv")
 	lang := map[int]bool{}
 	for i, h := range sample[0] {
 		for _, l := range storeLocales {
@@ -184,12 +189,12 @@ func TestAgentsNamesTheAuthoritativeListingFile(t *testing.T) {
 	rules := readRepoFile(t, rulesFile)
 	ok := false
 	for _, line := range strings.Split(rules, "\n") {
-		if strings.Contains(line, "tools/store/listingData.csv") && strings.Contains(line, "authoritative") &&
-			strings.Contains(line, "msix/out/store-import/") && strings.Contains(line, "gitignored") {
+		if strings.Contains(line, "publishing/store/listingData.csv") && strings.Contains(line, "authoritative") &&
+			strings.Contains(line, "publishing/msix/out/store-import/") && strings.Contains(line, "gitignored") {
 			ok = true
 		}
 	}
 	if !ok {
-		t.Errorf("%s has no line naming tools/store/listingData.csv as the authoritative listing file and msix/out/store-import/ as its gitignored copy (WINDOWS-STORE rule 12)", rulesFile)
+		t.Errorf("%s has no line naming publishing/store/listingData.csv as the authoritative listing file and publishing/msix/out/store-import/ as its gitignored copy (WINDOWS-STORE rule 12)", rulesFile)
 	}
 }

@@ -95,7 +95,7 @@ func RepoOutputs(root string) ([]Output, error) {
 		{Path: "internal/htmlgen/favicon.ico", Images: app},
 		// The help set's tab icon, in both copies of the set (PRODUCT-IDENTITY rule 8); the help
 		// generator copies the same bytes from assets/doc-html-translate.ico.
-		{Path: "help/favicon.ico", Images: app},
+		{Path: "site/help/favicon.ico", Images: app},
 		{Path: "cmd/doc-html-ui/help/favicon.ico", Images: app},
 		{Path: "assets/convert-verb.ico", Images: verb},
 		{Path: "assets/document-type.ico", Images: doc},
@@ -112,7 +112,7 @@ func RepoOutputs(root string) ([]Output, error) {
 		side := min(l.W, l.H)
 		outs = append(outs, Output{Path: l.Path, Images: []image.Image{Mark(l.W, l.H, float64(side)*0.8, OnBackground)}})
 	}
-	// The mark the social card composer (tools/store/make-social-card.ps1) lays on its plate.
+	// The mark the social card composer (scripts/store/make-social-card.ps1) lays on its plate.
 	outs = append(outs, Output{Path: SocialMarkPath, Images: []image.Image{Mark(SocialMarkSize, SocialMarkSize, SocialMarkSize, Plated)}})
 	// The 256x256 hub.card rendition for the sza.od.ua family map (PRODUCT-IDENTITY rules 2 and 9).
 	outs = append(outs, Output{Path: HubCardPath, Images: []image.Image{Mark(HubCardSize, HubCardSize, HubCardSize, Plated)}})

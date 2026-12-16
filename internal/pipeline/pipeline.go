@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
-	"doc-html-translate/internal/browser"
 	"doc-html-translate/internal/comic"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/dialog"
@@ -27,6 +27,7 @@ import (
 	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/pdf"
 	"doc-html-translate/internal/report"
+	"doc-html-translate/internal/resultviewer"
 	"doc-html-translate/internal/rtf"
 	"doc-html-translate/internal/txt"
 )
@@ -45,6 +46,8 @@ const (
 	// already returned before cancellation became cooperative.
 	ExitInterrupted = 130
 )
+
+var openResultFn = resultviewer.OpenResult
 
 type Runner struct {
 	cfg     config.Config
@@ -118,14 +121,8 @@ func (r Runner) run(ctx context.Context) (int, error) {
 		}
 		logging.Printf("Book already extracted: %s\n", outputDir)
 		dialog.Progress("reused", 0, 0)
-		if r.cfg.NoOpen {
-			logging.Println("[4/4] Browser open skipped (-noopen)")
-			logging.Println("Done.")
-			return ExitOK, nil
-		}
-		logging.Println("[4/4] Opening in browser..")
-		if err := browser.Open(indexPath); err != nil {
-			return ExitIOError, fmt.Errorf("open browser: %w", err)
+		if err := r.openFinished(ctx, outputDir, indexPath); err != nil {
+			return ExitIOError, err
 		}
 		logging.Println("Done.")
 		return ExitOK, nil
@@ -305,6 +302,7 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		srcSize = fi.Size()
 	}
 	book.ReaderKey = htmlgen.ReaderKey(filepath.Base(inputPath), srcSize, book.Title, len(book.Spine))
+	book.BookmarkKey = htmlgen.BookmarkKey(filepath.Base(inputPath), srcSize, book.Title)
 
 	// Step 2: Inject navigation bars (must happen before translation).
 	logging.Println("[2/4] Building HTML structure..")
@@ -377,6 +375,7 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		Options:     outputpath.OptionsFor(r.cfg),
 		OCRForced:   forceOCR,
 		Translation: outcome.state,
+		Entry:       contentEntryRel(book, r.cfg.SinglePage),
 	}); err != nil {
 		logging.Errorf("  WARNING: could not record the finished output: %v\n", err)
 		dialog.Progress("warning", 0, 0)
@@ -385,15 +384,10 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		logging.Println(i18n.S("Note: the converted pages in %s are not encrypted.", outputDir))
 	}
 
-	// Step 4: Open in browser - a partial translation is still opened, it is the book the
+	// Step 4: Open result - a partial translation is still opened, it is the book the
 	// reader asked for with some pages in the source language.
-	if r.cfg.NoOpen {
-		logging.Println("[4/4] Browser open skipped (-noopen)")
-	} else {
-		logging.Println("[4/4] Opening in browser..")
-		if err := browser.Open(generatedIndex); err != nil {
-			return ExitIOError, fmt.Errorf("open browser: %w", err)
-		}
+	if err := r.openFinished(ctx, outputDir, generatedIndex); err != nil {
+		return ExitIOError, err
 	}
 
 	if outcome.state == outputpath.TranslationPartial {
@@ -404,6 +398,30 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 	}
 	logging.Println("Done.")
 	return ExitOK, nil
+}
+
+func (r Runner) openFinished(ctx context.Context, outputDir, indexPath string) error {
+	if r.cfg.NoOpen {
+		logging.Println("[4/4] Browser open skipped (-noopen)")
+		return nil
+	}
+	if r.cfg.OpenWith == config.OpenWithViewer {
+		logging.Println("[4/4] Opening in Fast Media Sorter & Sharing..")
+	} else {
+		logging.Println("[4/4] Opening in browser..")
+	}
+	outcome, err := openResultFn(ctx, outputDir, indexPath, resultviewer.OpenOptions{
+		OpenWith:   r.cfg.OpenWith,
+		ViewerPath: r.cfg.ViewerPath,
+		Lang:       i18n.Language(),
+	})
+	if outcome.FallbackMessage != "" {
+		logging.Println(outcome.FallbackMessage)
+	}
+	if err != nil {
+		return fmt.Errorf("open browser: %w", err)
+	}
+	return nil
 }
 
 // extractFailed classifies an extraction that returned an error. A helper killed because the
@@ -418,6 +436,27 @@ func extractFailed(ctx context.Context, err error) (int, error) {
 
 func interrupted() (int, error) {
 	return ExitInterrupted, fmt.Errorf("%s", i18n.S("interrupted - the output is incomplete and will be rebuilt on the next run"))
+}
+
+// contentEntryRel returns the slash-separated path relative to outputDir of the first page
+// that holds the document's content (OCR-INVOCATION 1.3 Part 1 item A.2).
+func contentEntryRel(book *epub.Book, singlePage bool) string {
+	base := path.Clean(filepath.ToSlash(book.BasePath))
+	joinBase := func(href string) string {
+		h := path.Clean(filepath.ToSlash(href))
+		if base != "" && base != "." {
+			return path.Clean(base + "/" + h)
+		}
+		return h
+	}
+	if singlePage {
+		return joinBase("index.html")
+	}
+	spine := book.SpineHrefs()
+	if len(spine) == 1 {
+		return joinBase(spine[0])
+	}
+	return "index.html"
 }
 
 // readHead returns up to n leading bytes of a file, for format sniffing. A short read (the

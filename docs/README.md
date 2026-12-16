@@ -4,7 +4,7 @@ The public-facing engineering docs: things a reader outside a single work sessio
 contract and the method behind the spec skills. The **cross-project contracts** other products build
 against - the image-translate CLI contract, the OCR overlay mechanism and the overlay's own function
 contract - live in the shared contracts catalog, not here (local maintainer checkouts keep contract pointers
-in `docs/contracts/`, local planning specs in `DEV/plan/`, engineering logs under `DEV/`, and agent rules in
+in `dev/contracts/`, local planning specs in `PLAN/`, engineering logs under `dev/`, and agent rules in
 root `AGENTS.md` / `CLAUDE.md`, outside public Git tracking per `REPO-LAYOUT` 0.12).
 
 | File | What it is | Read it when |

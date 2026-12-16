@@ -22,7 +22,7 @@ Topics: `azw3` `cbz` `chrome-extension` `cli` `comics` `ebook` `ebook-reader` `e
 doc-html-translate comes in several forms - pick whichever fits; they all share the same converter:
 
 - **Desktop app** - two programs on one converter: `doc-html-translate.exe`, the command-line converter and Windows file-association handler (see [Quick Usage](#quick-usage)), and `doc-html-ui.exe`, a windowed front-end that exposes every CLI option (multi-file queue, file picker, drag & drop, options dialog, a **default-handler toggle** - opt-in, off by default).
-- **Microsoft Store app** - the same desktop app (GUI + CLI) shipped as an MSIX package: Store-signed, auto-updating, no manual download. Under MSIX, `-register` is a no-op (file associations come from the package manifest). Packaging details: [`msix/README.md`](msix/README.md).
+- **Microsoft Store app** - the same desktop app (GUI + CLI) shipped as an MSIX package: Store-signed, auto-updating, no manual download. Under MSIX, `-register` is a no-op (file associations come from the package manifest). Packaging details: [`publishing/msix/README.md`](publishing/msix/README.md).
 - **Browser extension** - a Chromium MV3 extension that re-renders documents (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, local HTML, and CBZ/CBT comics) as clean HTML right in the browser, so the built-in **Translate page** works on them without installing the app. Get it on the [Chrome Web Store](https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic) or [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/document-page-translator/anokfnnfiboaccbbpfkdaphejnkkhajh); source and docs in [`extension/`](extension/) and [`extension/README.md`](extension/README.md). It also reads the text in **every picture on an ordinary web page** from the right-click menu and lays it over the pictures as real text without leaving the page - a webcomic or a scanned archive keeps its layout, its links and its reading order, and "Translate page" translates the recognized words along with the rest.
 
 The website and the documentation: the [landing page](https://serzhyale.github.io/doc-html-translate/), multi-language documentation, and a dedicated [extension page](https://serzhyale.github.io/doc-html-translate/extension.html).
@@ -190,6 +190,8 @@ In the manual: [Main flags](https://serzhyale.github.io/doc-html-translate/docs.
 | `-register-openwith` | `false` | Add app to the Windows "Open with" list + the "Convert to HTML" right-click menu, without making it the default handler (the `doc-html-ui` GUI offers the same as an option on its Windows page; it never adds it on its own) |
 | `-notranslate` | `false` | Convert only, skip translation |
 | `-noopen` | `false` | Do not open browser after conversion (batch mode: warnings such as missing JPEG2000 support are logged instead of shown in a dialog) |
+| `-open-with` | `browser` | Where to open the finished result: `browser` (system browser, default) or `viewer` (Fast Media Sorter & Sharing); ignored when `-noopen` is set |
+| `-viewer-path` | empty | Full path to `FastMediaSorter_LITE.exe` when `-open-with viewer` is used (optional; overrides registry detection) |
 | `-google` | `false` | Translate via Google Cloud Translation API |
 | `-ollama` | `false` | Translate via local Ollama |
 | `-free` | `false` | Alias of `-ollama` |

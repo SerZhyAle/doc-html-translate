@@ -11,20 +11,19 @@ const optionsHtml = fs.readFileSync(path.join(import.meta.dirname, "..", "src", 
 
 function setupDom() {
   const { document, window } = parseHTML(optionsHtml);
-  // Patch dialog modal methods onto newly created <dialog> elements for linkedom.
+  // Patch open/close methods onto newly created <sza-dialog> elements for linkedom.
   const origCreateElement = document.createElement.bind(document);
   let showModalError = null;
   document.createElement = (tag, ...rest) => {
     const el = origCreateElement(tag, ...rest);
-    if (String(tag).toLowerCase() === "dialog") {
-      el.showModal = () => {
+    if (String(tag).toLowerCase() === "sza-dialog") {
+      el.open = () => {
         if (showModalError) throw showModalError;
-        el.setAttribute("open", "");
+        el.setAttribute("data-open", "");
       };
       el.close = (val) => {
         if (val !== undefined) el.returnValue = val;
-        el.removeAttribute("open");
-        el.dispatchEvent(new window.Event("close"));
+        el.removeAttribute("data-open");
       };
     }
     return el;
@@ -108,16 +107,16 @@ async function flushMicrotasks(rounds = 8) {
 test("confirmDialog resolves overlapping calls to false without stacking or sharing true", async () => {
   const first = confirmDialog({ message: "First?", confirmLabel: "Yes", confirmGlyph: "action.reset", danger: true });
   const second = confirmDialog({ message: "Second?", confirmLabel: "Yes", confirmGlyph: "action.import", danger: true });
-  assert.equal(document.querySelectorAll("dialog[open]").length, 1);
+  assert.equal(document.querySelectorAll("sza-dialog[data-open]").length, 1);
   assert.equal(await second, false);
 
-  const dlg = document.querySelector("dialog[open]");
+  const dlg = document.querySelector("sza-dialog[data-open]");
   dlg.close("yes");
   assert.equal(await first, true);
-  assert.equal(document.querySelectorAll("dialog:not(#diag-review)").length, 0);
+  assert.equal(document.querySelectorAll("sza-dialog:not(#diag-review)").length, 0);
 });
 
-test("confirmDialog clears open lock if showModal throws", async () => {
+test("confirmDialog clears open lock if open throws", async () => {
   setShowModalError(new Error("dialog failed"));
   await assert.rejects(
     confirmDialog({ message: "Broken?", confirmLabel: "Yes", confirmGlyph: "action.reset" }),
@@ -126,7 +125,7 @@ test("confirmDialog clears open lock if showModal throws", async () => {
   setShowModalError(null);
 
   const next = confirmDialog({ message: "Works?", confirmLabel: "Yes", confirmGlyph: "action.reset" });
-  const dlg = document.querySelector("dialog[open]");
+  const dlg = document.querySelector("sza-dialog[data-open]");
   assert.ok(dlg);
   dlg.close("no");
   assert.equal(await next, false);
@@ -154,7 +153,7 @@ test("rapid double-click on reset opens one dialog and applies store once", asyn
   storage.setGetHook(null);
   await flushMicrotasks(16);
 
-  const dialogs = document.querySelectorAll("dialog[open]");
+  const dialogs = document.querySelectorAll("sza-dialog[data-open]");
   assert.equal(dialogs.length, 1);
   dialogs[0].close("yes");
   await flushMicrotasks(20);
@@ -187,7 +186,7 @@ test("overlapping import and reset clicks do not cross-confirm or double-apply",
   releaseText();
   await flushMicrotasks(16);
 
-  const dialogs = document.querySelectorAll("dialog[open]");
+  const dialogs = document.querySelectorAll("sza-dialog[data-open]");
   assert.equal(dialogs.length, 1);
   assert.match(dialogs[0].querySelector("#dlgMessage").textContent, /night\.json/);
   dialogs[0].close("yes");

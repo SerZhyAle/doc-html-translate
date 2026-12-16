@@ -8,7 +8,9 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows/registry"
 )
@@ -53,6 +55,24 @@ func (k fakeKey) DeleteValue(name string) error {
 	return nil
 }
 
+func (k fakeKey) Stat() (*registry.KeyInfo, error) {
+	vals, ok := k.hive.keys[k.path]
+	if !ok {
+		return nil, registry.ErrNotExist
+	}
+	prefix := k.path + `\`
+	var subkeys uint32
+	for p := range k.hive.keys {
+		if strings.HasPrefix(p, prefix) {
+			subkeys++
+		}
+	}
+	return &registry.KeyInfo{
+		SubKeyCount: subkeys,
+		ValueCount:  uint32(len(vals)),
+	}, nil
+}
+
 func (k fakeKey) Close() error { return nil }
 
 // useFakeHKCU swaps the registry seams for an empty fake for the duration of the test.
@@ -61,9 +81,14 @@ func useFakeHKCU(t *testing.T) *fakeHKCU {
 	h := &fakeHKCU{keys: map[string]map[string]string{}}
 	origCreate, origOpen, origDelete := createKey, openKey, deleteKey
 	origNotify, origSettings := notifyAssocChanged, openSettings
+	origCooldown := notifyCooldown
+	resetNotifyCoalescer()
+	notifyCooldown = 0
 	t.Cleanup(func() {
+		resetNotifyCoalescer()
 		createKey, openKey, deleteKey = origCreate, origOpen, origDelete
 		notifyAssocChanged, openSettings = origNotify, origSettings
+		notifyCooldown = origCooldown
 	})
 	notifyAssocChanged = func() { h.notified++ }
 	openSettings = func() error { h.settings++; return nil }
@@ -234,6 +259,53 @@ func TestUnregisterWithNothingRegistered(t *testing.T) {
 	}
 	if IsDefaultHandler() {
 		t.Error("IsDefaultHandler = true on an empty hive")
+	}
+}
+
+func TestUnregisterDeletesEmptyExtensionKeysAndKeepsNonEmpty(t *testing.T) {
+	h := useFakeHKCU(t)
+	// Pre-populate three non-empty cases before RegisterHandler:
+	// 1. .pdf has a previous handler (must be restored, key kept).
+	h.set(`Software\Classes\.pdf`, "", "AcroExch.Document")
+	// 2. .txt has an extra value (default deleted, extra value and key kept).
+	h.set(`Software\Classes\.txt`, "Content Type", "text/plain")
+	// 3. .md has a subkey (default deleted, subkey and key kept).
+	h.set(`Software\Classes\.md\OpenWithProgids`, "Markdown.File", "")
+
+	if _, err := RegisterHandler(); err != nil {
+		t.Fatal(err)
+	}
+	released, err := Unregister()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(released, SupportedExtensions) {
+		t.Errorf("released = %v, want %v", released, SupportedExtensions)
+	}
+
+	// Non-empty keys must survive.
+	if v, ok := h.value(`Software\Classes\.pdf`, ""); !ok || v != "AcroExch.Document" {
+		t.Errorf(".pdf default = %q (ok=%v), want restored AcroExch.Document", v, ok)
+	}
+	if v, ok := h.value(`Software\Classes\.txt`, "Content Type"); !ok || v != "text/plain" {
+		t.Errorf(".txt Content Type = %q (ok=%v), want text/plain", v, ok)
+	}
+	if _, ok := h.keys[strings.ToLower(`Software\Classes\.md`)]; !ok {
+		t.Error(".md key with subkey was deleted")
+	}
+	if _, ok := h.value(`Software\Classes\.md\OpenWithProgids`, "Markdown.File"); !ok {
+		t.Error(".md subkey value was lost")
+	}
+
+	// Every other extension key was created empty on registration and must be deleted.
+	kept := map[string]bool{".pdf": true, ".txt": true, ".md": true}
+	for _, ext := range SupportedExtensions {
+		if kept[ext] {
+			continue
+		}
+		if _, exists := h.keys[strings.ToLower(`Software\Classes\`+ext)]; exists {
+			t.Errorf("empty extension key Software\\Classes\\%s survived Unregister", ext)
+		}
 	}
 }
 
@@ -697,5 +769,106 @@ func TestApplyShellConfigReportsFailuresAccurately(t *testing.T) {
 	}
 	if !st.ConvertDocuments {
 		t.Errorf("expected ConvertDocuments readback true for remaining extensions, got %+v", st)
+	}
+}
+
+func TestBatchCoalescesMultipleNotificationsIntoOne(t *testing.T) {
+	h := useFakeHKCU(t)
+
+	Batch(func() {
+		if _, err := RegisterOpenWith(); err != nil {
+			t.Fatalf("RegisterOpenWith: %v", err)
+		}
+		Batch(func() {
+			if _, err := RegisterContextMenu(); err != nil {
+				t.Fatalf("RegisterContextMenu: %v", err)
+			}
+		})
+		if h.notified != 0 {
+			t.Errorf("notified inside outer Batch = %d, want 0", h.notified)
+		}
+	})
+	if h.notified != 1 {
+		t.Errorf("notified after Batch = %d, want 1", h.notified)
+	}
+
+	// Idempotent second batch writes nothing and sends 0 notifications.
+	h.notified = 0
+	Batch(func() {
+		if _, err := RegisterOpenWith(); err != nil {
+			t.Fatalf("idempotent RegisterOpenWith: %v", err)
+		}
+		if _, err := RegisterContextMenu(); err != nil {
+			t.Fatalf("idempotent RegisterContextMenu: %v", err)
+		}
+	})
+	if h.notified != 0 {
+		t.Errorf("idempotent Batch notified = %d, want 0", h.notified)
+	}
+}
+
+func TestNotifyCooldownCoalescesRapidBurst(t *testing.T) {
+	_ = useFakeHKCU(t)
+	var count atomic.Int32
+	notifyAssocChanged = func() { count.Add(1) }
+	notifyCooldown = 40 * time.Millisecond
+
+	// First notification fires immediately (leading edge).
+	scheduleAssocNotify()
+	if got := count.Load(); got != 1 {
+		t.Fatalf("leading notification count = %d, want 1", got)
+	}
+
+	// Rapid burst within cooldown coalesces into a single trailing notification.
+	for range 4 {
+		scheduleAssocNotify()
+	}
+	if got := count.Load(); got != 1 {
+		t.Fatalf("during cooldown count = %d, want 1", got)
+	}
+
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if count.Load() == 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := count.Load(); got != 2 {
+		t.Fatalf("after cooldown count = %d, want 2 (1 leading + 1 trailing)", got)
+	}
+}
+
+func TestRegisterHandlerFor(t *testing.T) {
+	h := useFakeHKCU(t)
+	cliExe := `C:\app\doc-html-translate.exe`
+
+	if _, err := RegisterHandlerFor("   "); err == nil {
+		t.Fatal("RegisterHandlerFor(blank) succeeded, want error")
+	}
+
+	got, err := RegisterHandlerFor(cliExe)
+	if err != nil {
+		t.Fatalf("RegisterHandlerFor: %v", err)
+	}
+	if len(got.Default) != len(SupportedExtensions) {
+		t.Errorf("Default = %v, want all %d SupportedExtensions", got.Default, len(SupportedExtensions))
+	}
+	wantCmd := `"` + cliExe + `" "%1"`
+	if v, _ := h.value(`Software\Classes\`+progID+`\shell\open\command`, ""); v != wantCmd {
+		t.Errorf("ProgID command = %q, want %q", v, wantCmd)
+	}
+	if v, _ := h.value(`Software\Classes\`+progID+`\DefaultIcon`, ""); v != exeIcon(cliExe, iconDocumentType) {
+		t.Errorf("ProgID DefaultIcon = %q, want %q", v, exeIcon(cliExe, iconDocumentType))
+	}
+	// Default-handler registration must never write Explorer context-menu or "Open with" entries.
+	if HasShellEntries() {
+		t.Error("HasShellEntries = true after RegisterHandlerFor, want false")
+	}
+	if sh := ReadShellStatus(); sh.Enabled {
+		t.Errorf("ReadShellStatus.Enabled = true after RegisterHandlerFor: %+v", sh)
+	}
+	if v, ok := h.value(`Software\Classes\SystemFileAssociations\.epub\shell\`+contextMenuVerb+`\command`, ""); ok {
+		t.Errorf("SystemFileAssociations verb unexpectedly written: %q", v)
 	}
 }

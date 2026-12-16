@@ -71,10 +71,17 @@
       "reason": "The About section explains the report contents, review, and handoff."
     },
     {
+      "id": "dlg-preset-name",
+      "name": "Preset name",
+      "form": "inherit",
+      "parent": "main",
+      "reason": "The Convert page help explains naming and managing conversion presets."
+    },
+    {
       "id": "dlg-confirm",
       "name": "Confirmation",
       "form": "none",
-      "reason": "A one-question confirmation: the question and its two answers are the whole explanation (CONTEXT-HELP rule 4). Six questions today: delete the previous result, clear the stored logs, convert without a saved Google key, rebuild after a changed option, rebuild queued items, clear the recent list."
+      "reason": "A one-question confirmation: the question and its two answers are the whole explanation (CONTEXT-HELP rule 4). Seven questions today: delete the previous result, clear the stored logs, convert without a saved Google key, rebuild after a changed option, rebuild queued items, clear the recent list, delete a saved preset."
     },
     {
       "id": "dlg-notice",
@@ -94,6 +101,13 @@
       "name": "Choose a folder",
       "form": "none",
       "source": "route:/api/browse-folder",
+      "reason": "Operating-system common dialog (CONTEXT-HELP rule 4)."
+    },
+    {
+      "id": "os-viewer-picker",
+      "name": "Select Fast Media Sorter & Sharing",
+      "form": "none",
+      "source": "route:/api/browse-viewer",
       "reason": "Operating-system common dialog (CONTEXT-HELP rule 4)."
     }
   ]

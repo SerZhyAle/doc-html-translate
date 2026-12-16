@@ -44,6 +44,9 @@ var chromeIDs = []string{
 	"dht-continue", "dht-zoom-sync", "dht-missing-image",
 	"dht-search-button", "dht-search-panel", "dht-search-input", "dht-search-scope", "dht-search-close",
 	"dht-search-status", "dht-search-results", "dht-search-css", "dht-search-script",
+	"dht-bookmarks-button", "dht-bookmarks-panel", "dht-bookmarks-close", "dht-bookmarks-add-form",
+	"dht-bookmarks-input", "dht-bookmarks-add", "dht-bookmarks-status", "dht-bookmarks-notice",
+	"dht-bookmarks-empty", "dht-bookmarks-list", "dht-bookmarks-css", "dht-bookmarks-script",
 	"dht-contents", "dht-contents-button", "dht-contents-close", "dht-contents-css", "dht-contents-script",
 }
 

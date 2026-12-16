@@ -5,7 +5,7 @@
   CHECK-VERDICT line.
 
 .DESCRIPTION
-  docs/DOCUMENT_REGISTRY.jsonl declares every maintained document, record shape 1 (the stamp's
+  dev/DOCUMENT_REGISTRY.jsonl declares every maintained document, record shape 1 (the stamp's
   docRegistryShape). This check holds it true in both directions:
 
   Registry -> tree (items 1-3, 5)
@@ -32,7 +32,7 @@
       where the record has more than one language), and no hreflang alternate is a query view of
       the page's own canonical (canon PROMOTION section 3: only self-canonical URLs are announced);
     - sitemap.xml equals the sitemap rendered from the records. Item 8, notifying search engines,
-      is a release step in DEV/RELEASE.md, once per release.
+      is a release step in dev/RELEASE.md, once per release.
 
   Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS or NOT APPLICABLE (local-only
   registry absent on public clone), 1 FAIL, 2 COULD NOT VERIFY (no git checkout).
@@ -97,7 +97,7 @@ $known = $required + @('url', 'languages', 'localized_urls', 'sitemap_exclude', 
 $kebab = '^[a-z0-9]+(?:-[a-z0-9]+)*$'
 
 $siteBase = Get-SiteBase $root
-if (-not $siteBase) { Add-Finding "robots.txt: no 'Sitemap: <base>/sitemap.xml' line, so the site's base address is unknown" }
+if (-not $siteBase) { Add-Finding "site/robots.txt: no 'Sitemap: <base>/sitemap.xml' line, so the site's base address is unknown" }
 
 $ids = @{}
 $owner = @{}          # file -> the id of the record that claims it
@@ -242,12 +242,12 @@ foreach ($f in $files) {
 if ($read.Errors.Count -eq 0 -and $siteBase) {
     $rendered = Get-SitemapText $root $records $files
     if ($Generate) {
-        Write-TextLF (Join-Path $root 'sitemap.xml') $rendered
-        Write-Host "doc-registry: sitemap.xml written ($(([regex]::Matches($rendered, '<loc>')).Count) url(s))"
+        Write-TextLF (Join-Path $root 'site/sitemap.xml') $rendered
+        Write-Host "doc-registry: site/sitemap.xml written ($(([regex]::Matches($rendered, '<loc>')).Count) url(s))"
     }
-    $current = Read-TextNormalized (Join-Path $root 'sitemap.xml')
+    $current = Read-TextNormalized (Join-Path $root 'site/sitemap.xml')
     if ($current -ne $rendered) {
-        Add-Finding "sitemap.xml differs from the sitemap the registry renders - run scripts/doc-registry.ps1 -Generate (never edit it by hand)"
+        Add-Finding "site/sitemap.xml differs from the sitemap the registry renders - run scripts/doc-registry.ps1 -Generate (never edit it by hand)"
     }
 }
 

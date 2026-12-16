@@ -14,9 +14,9 @@ let open = null;
 
 function answer(value, glyphId, caption, className = "") {
   const btn = document.createElement("button");
-  btn.type = "submit";
+  btn.type = "button";
   btn.value = value;
-  if (className) btn.className = className;
+  btn.className = className ? `uk-btn uk-btn-answer ${className}` : "uk-btn uk-btn-answer";
   const text = document.createElement("span");
   text.textContent = caption;
   btn.append(glyph(glyphId), text);
@@ -31,26 +31,70 @@ export function confirmDialog({ title, message, confirmLabel, confirmGlyph, dang
   const pending = new Promise((resolve) => { resolveDialog = resolve; });
   open = pending;
   const invoker = document.activeElement;
-  const dlg = document.createElement("dialog");
-  dlg.className = "dlg";
+  const dlg = document.createElement("sza-dialog");
+  dlg.className = "uk-dialog-overlay dlg";
+  dlg.setAttribute("role", "dialog");
+  dlg.setAttribute("aria-modal", "true");
   dlg.setAttribute("aria-labelledby", "dlgTitle");
   dlg.setAttribute("aria-describedby", "dlgMessage");
-  const form = document.createElement("form");
-  form.method = "dialog";
+
+  const card = document.createElement("div");
+  card.className = "uk-dialog";
+  card.setAttribute("data-width", "medium");
+
+  const caption = document.createElement("div");
+  caption.className = "uk-dialog-caption";
   const heading = document.createElement("h2");
+  heading.className = "uk-dialog-title";
   heading.id = "dlgTitle";
   heading.textContent = title || t("dlgConfirmTitle", "Please confirm");
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "uk-btn uk-btn-flat uk-btn-icon secondary dlg-close";
+  closeBtn.setAttribute("data-close", "");
+  const closeLabel = t("dlgClose", "Close");
+  closeBtn.setAttribute("aria-label", closeLabel);
+  closeBtn.title = closeLabel;
+  closeBtn.append(glyph("nav.close"));
+  caption.append(heading, closeBtn);
+
+  const bodyWrap = document.createElement("div");
+  bodyWrap.className = "uk-dialog-body";
   const body = document.createElement("p");
   body.id = "dlgMessage";
   body.textContent = message;
+  bodyWrap.append(body);
+
   const actions = document.createElement("div");
-  actions.className = "dlg-actions";
+  actions.className = "uk-answer-row dlg-actions";
   const cancel = answer("no", "action.cancel", t("dlgCancel", "Cancel"));
-  const act = answer("yes", confirmGlyph, confirmLabel, danger ? "danger" : "");
+  const act = answer("yes", confirmGlyph, confirmLabel, danger ? "uk-btn-destructive danger" : "");
   actions.append(cancel, act);
-  form.append(heading, body, actions);
-  dlg.append(form);
+  card.append(caption, bodyWrap, actions);
+  dlg.append(card);
+
+  const origClose = typeof dlg.close === "function" ? dlg.close.bind(dlg) : () => dlg.removeAttribute("data-open");
+  dlg.close = (val) => {
+    if (val !== undefined) dlg.returnValue = val;
+    const wasOpen = dlg.hasAttribute("data-open");
+    origClose();
+    if (wasOpen) dlg.dispatchEvent(new Event("close"));
+  };
+  const onKeyDown = (ev) => {
+    if (ev.key === "Escape" && dlg.hasAttribute("data-open")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dlg.close("no");
+    }
+  };
+  cancel.addEventListener("click", () => dlg.close("no"));
+  act.addEventListener("click", () => dlg.close("yes"));
+  closeBtn.addEventListener("click", () => dlg.close("no"));
+  dlg.addEventListener("click", (ev) => {
+    if (ev.target === dlg) dlg.close("no");
+  });
   dlg.addEventListener("close", () => {
+    document.removeEventListener("keydown", onKeyDown);
     const yes = dlg.returnValue === "yes";
     dlg.remove();
     open = null;
@@ -59,9 +103,12 @@ export function confirmDialog({ title, message, confirmLabel, confirmGlyph, dang
   }, { once: true });
   try {
     document.body.append(dlg);
-    dlg.showModal();
+    document.addEventListener("keydown", onKeyDown);
+    if (typeof dlg.open === "function") dlg.open();
+    else dlg.setAttribute("data-open", "");
     cancel.focus();
   } catch (error) {
+    document.removeEventListener("keydown", onKeyDown);
     dlg.remove();
     open = null;
     return Promise.reject(error);

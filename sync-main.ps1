@@ -14,7 +14,7 @@
     4. Merges every local branch and every origin/* branch that has commits main
        does not have. A clean fast-forward stays a fast-forward; otherwise a merge
        commit is made. A conflict confined to the append-only ledgers in -UnionFiles
-       (default DEV/CHANGELOG.md, where every branch adds rows on top) is resolved by
+       (default dev/CHANGELOG.md, where every branch adds rows on top) is resolved by
        keeping both sides. Any other conflict is aborted and reported, never
        half-merged - the run continues with the next branch.
     5. Runs `go build ./...` as a cheap gate (skip with -SkipBuild). A red build stops
@@ -59,7 +59,7 @@ param(
     [switch]$SkipBuild,
     [string]$Message,
     [string[]]$Exclude = @('backup/*'),
-    [string[]]$UnionFiles = @('DEV/CHANGELOG.md'),
+    [string[]]$UnionFiles = @('dev/CHANGELOG.md'),
     [string]$Remote = 'origin',
     [string]$Main = 'main'
 )

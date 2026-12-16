@@ -22,17 +22,19 @@ func processCPUTimes() (map[int]cpuCounter, error) {
 	}
 	out := map[int]cpuCounter{}
 	for {
-		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pe.ProcessID)
-		if err == nil {
-			var created, exit, kernel, user windows.Filetime
-			if windows.GetProcessTimes(h, &created, &exit, &kernel, &user) == nil {
-				out[int(pe.ProcessID)] = cpuCounter{
-					Ticks:  (uint64(kernel.HighDateTime)<<32 | uint64(kernel.LowDateTime)) + (uint64(user.HighDateTime)<<32 | uint64(user.LowDateTime)),
-					Parent: int(pe.ParentProcessID),
-					Image:  windows.UTF16ToString(pe.ExeFile[:]),
+		if pe.ProcessID != 0 && pe.ProcessID != 4 {
+			h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pe.ProcessID)
+			if err == nil {
+				var created, exit, kernel, user windows.Filetime
+				if windows.GetProcessTimes(h, &created, &exit, &kernel, &user) == nil {
+					out[int(pe.ProcessID)] = cpuCounter{
+						Ticks:  (uint64(kernel.HighDateTime)<<32 | uint64(kernel.LowDateTime)) + (uint64(user.HighDateTime)<<32 | uint64(user.LowDateTime)),
+						Parent: int(pe.ParentProcessID),
+						Image:  windows.UTF16ToString(pe.ExeFile[:]),
+					}
 				}
+				_ = windows.CloseHandle(h)
 			}
-			_ = windows.CloseHandle(h)
 		}
 		if err := windows.Process32Next(snap, &pe); err != nil {
 			if err != windows.ERROR_NO_MORE_FILES {

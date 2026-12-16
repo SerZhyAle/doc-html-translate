@@ -164,7 +164,7 @@ func TestUIShortcutsHaveOneOwner(t *testing.T) {
 		"{key: 'Escape', when: () => transientOpen(), fire: () => closeTransient()}", // an open help bubble or the page drawer first
 		"{key: 'Escape', when: () => !!(runAbort || queueBusy), fire: () => cancelPressed()}",
 		"el('dropZone').focus()",
-		"if (dlgOpen || document.querySelector('dialog[open]')) return;",
+		"if (dlgOpen || document.querySelector('sza-dialog[data-open]')) {",
 		"if (s.when && !s.when()) continue;\n        ev.preventDefault();",
 	} {
 		if !strings.Contains(uiHTML, snippet) {
@@ -205,5 +205,27 @@ func TestUITranslationLangNamesUseEndonyms(t *testing.T) {
 		if !strings.Contains(uiHTML, snippet) {
 			t.Errorf("missing %q", snippet)
 		}
+	}
+}
+
+// Keep idle heartbeat and geometry polling allocation-free so long-running GUI sessions do not
+// accumulate JS heap objects or PerformanceResourceTiming entries across repeated runs.
+func TestUIHeartbeatAndGeometryHygiene(t *testing.T) {
+	for _, snippet := range []string{
+		"performance.setResourceTimingBufferSize(16)",
+		"performance.clearResourceTimings()",
+		"let aliveOpen = false;",
+		"if (!aliveOpen) api('/api/ping'",
+		"finally { aliveOpen = false; }",
+		"const fullscreenMQ = window.matchMedia ?",
+	} {
+		if !strings.Contains(uiHTML, snippet) {
+			t.Errorf("ui.html is missing %q", snippet)
+		}
+	}
+	geomCheck := strings.Index(uiHTML, "if (winGeom && x === winGeom.x && y === winGeom.y && w === winGeom.w && h === winGeom.h) return;")
+	fillsCheck := strings.Index(uiHTML, "if (windowFillsScreen()) return;")
+	if geomCheck < 0 || fillsCheck < 0 || geomCheck > fillsCheck {
+		t.Errorf("trackWindowGeometry must short-circuit unchanged geometry before calling windowFillsScreen()")
 	}
 }

@@ -9,11 +9,14 @@ package main
 import (
 	"context"
 	"doc-html-translate/internal/outputpath"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // s16Member is one injected failure with its precondition.
@@ -39,9 +42,17 @@ type injectionResult struct {
 	// best-effort members: the run went on, and the rest of the book was still handled). It
 	// returns whether it holds and a short reason for the record.
 	extra func(output string) (bool, string)
+	// cleanup releases temporary OS-level mounts or firewall rules after judgeInjection inspects outDir.
+	cleanup func() error
 }
 
-// s16Members is the subset implemented now; the rest are named with their owning phase.
+// Injectable hooks so unit tests can exercise disk-full and network-dead without diskpart/netsh.
+var (
+	newDiskFullVolume = createDiskFullVolume
+	newNetworkBlock   = blockProgramOutbound
+)
+
+// s16Members holds all 9 failure-zoo members of strategic section 5.1.
 var s16Members = []s16Member{
 	{name: "missing-tesseract", run: runMissingTesseract},
 	{name: "missing-calibre", run: runMissingHelperMobi},
@@ -50,8 +61,8 @@ var s16Members = []s16Member{
 	{name: "unreadable-file", run: runUnreadableFile},
 	{name: "ocr-image-failure", run: runOcrImageFailure},
 	{name: "missing-filedo", run: runMissingFileDO},
-	{name: "disk-full", pending: "phase 01 step 01.01 (a size-capped volume the stand creates; creating one needs an elevated one-time action the owner approves)"},
-	{name: "network-dead", pending: "phase 01 step 01.01 (a blocked-firewall profile the owner pre-approves)"},
+	{name: "disk-full", run: runDiskFull},
+	{name: "network-dead", run: runNetworkDead},
 }
 
 func runSceneS16(env *runEnv, ctx context.Context, cycles int) (*record, error) {
@@ -81,6 +92,11 @@ func runSceneS16(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 				continue
 			}
 			rec.OutcomeChecks = append(rec.OutcomeChecks, judgeInjection(m.name, inj, rec.Canary))
+			if inj.cleanup != nil {
+				if cerr := inj.cleanup(); cerr != nil {
+					appendNote(rec, "member %s cleanup warning: %v", m.name, cerr)
+				}
+			}
 		}
 	}
 
@@ -94,6 +110,15 @@ func runSceneS16(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 			Budgets:  []budgetVerdict{{ID: "H8", Verdict: "advisory", Observed: "full membership ran; closing the cell is the summary's judgement, never a single run's"}},
 			Evidence: fmt.Sprintf("%d outcome checks", len(rec.OutcomeChecks)),
 		})
+	}
+
+	// The window half (D2HTML-0264): the corrupt archive through the GUI in Ukrainian, then the
+	// leak (H13) and understanding (H14) cells over the whole membership.
+	if corrupt := filepath.Join(env.fixturesDir, "comic-corrupt.cbz"); fileExists(corrupt) {
+		gui := runGUIFailureHalf(env, ctx, rec, "S16", "corrupt-archive", corrupt, "uk", runDir)
+		appendS16LeakAndUnderstandCells(rec, runDir, gui, complete)
+	} else {
+		appendNote(rec, "GUI corrupt-archive member pending: fixture absent")
 	}
 
 	dir := env.runDir(rec.RunID)
@@ -139,7 +164,7 @@ func runMissingTesseract(env *runEnv, rec *record, runDir string) (*injectionRes
 	profile := filepath.Join(runDir, "profile-missing-tesseract")
 	out := filepath.Join(runDir, "out-missing-tesseract")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{filepath.Join(env.fixturesDir, "img-photo.png"), "-noopen", "-ocr", "-folder", out},
+		[]string{filepath.Join(env.fixturesDir, "img-photo.png"), "-noopen", "-ui-lang", "en", "-ocr", "-folder", out},
 		execOptions{ProfileDir: profile, MinimalPath: true, Dir: runDir}, rec.Canary)
 	if err != nil {
 		return nil, err
@@ -159,7 +184,7 @@ func runMissingHelperMobi(env *runEnv, rec *record, runDir string) (*injectionRe
 	profile := filepath.Join(runDir, "profile-missing-calibre")
 	out := filepath.Join(runDir, "out-missing-calibre")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{filepath.Join(env.fixturesDir, "mobi-probe.mobi"), "-noopen", "-folder", out},
+		[]string{filepath.Join(env.fixturesDir, "mobi-probe.mobi"), "-noopen", "-ui-lang", "en", "-folder", out},
 		execOptions{ProfileDir: profile, MinimalPath: true, Dir: runDir}, rec.Canary)
 	if err != nil {
 		return nil, err
@@ -177,7 +202,7 @@ func runMissingHelperCbr(env *runEnv, rec *record, runDir string) (*injectionRes
 	profile := filepath.Join(runDir, "profile-missing-7zip")
 	out := filepath.Join(runDir, "out-missing-7zip")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{filepath.Join(env.fixturesDir, "comic-probe.cbr"), "-noopen", "-folder", out},
+		[]string{filepath.Join(env.fixturesDir, "comic-probe.cbr"), "-noopen", "-ui-lang", "en", "-folder", out},
 		execOptions{ProfileDir: profile, MinimalPath: true, Dir: runDir}, rec.Canary)
 	if err != nil {
 		return nil, err
@@ -197,7 +222,7 @@ func runCorruptArchive(env *runEnv, rec *record, runDir string) (*injectionResul
 	profile := filepath.Join(runDir, "profile-corrupt")
 	out := filepath.Join(runDir, "out-corrupt")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{filepath.Join(env.fixturesDir, "comic-corrupt.cbz"), "-noopen", "-folder", out},
+		[]string{filepath.Join(env.fixturesDir, "comic-corrupt.cbz"), "-noopen", "-ui-lang", "en", "-folder", out},
 		execOptions{ProfileDir: profile, Dir: runDir}, rec.Canary)
 	if err != nil {
 		return nil, err
@@ -231,7 +256,7 @@ func runUnreadableFile(env *runEnv, rec *record, runDir string) (*injectionResul
 	profile := filepath.Join(runDir, "profile-unreadable")
 	out := filepath.Join(runDir, "out-unreadable")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{lockSrc, "-noopen", "-folder", out},
+		[]string{lockSrc, "-noopen", "-ui-lang", "en", "-folder", out},
 		execOptions{ProfileDir: profile, Dir: runDir}, rec.Canary)
 	if err != nil {
 		return nil, err
@@ -256,7 +281,7 @@ func runOcrImageFailure(env *runEnv, rec *record, runDir string) (*injectionResu
 	profile := filepath.Join(runDir, "profile-ocr-image-failure")
 	out := filepath.Join(runDir, "out-ocr-image-failure")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{filepath.Join(env.fixturesDir, "epub-ocr-halfimage.epub"), "-noopen", "-ocr", "-folder", out},
+		[]string{filepath.Join(env.fixturesDir, "epub-ocr-halfimage.epub"), "-noopen", "-ui-lang", "en", "-ocr", "-folder", out},
 		execOptions{ProfileDir: profile, Dir: runDir}, rec.Canary)
 	if err != nil {
 		return nil, err
@@ -300,7 +325,7 @@ func runMissingFileDO(env *runEnv, rec *record, runDir string) (*injectionResult
 	profile := filepath.Join(runDir, "profile-missing-filedo")
 	out := filepath.Join(runDir, "out-missing-filedo")
 	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
-		[]string{container, "-noopen", "-folder", out},
+		[]string{container, "-noopen", "-ui-lang", "en", "-folder", out},
 		execOptions{
 			ProfileDir: profile, Dir: runDir,
 			ExtraEnv: []string{"DOCHT_FILEDO=" + filepath.Join(runDir, "no-such-filedo", "filedo.exe")},
@@ -318,6 +343,121 @@ func runMissingFileDO(env *runEnv, rec *record, runDir string) (*injectionResult
 				return false, "the message does not say that no password was asked"
 			}
 			return true, "no password was asked"
+		},
+	}, nil
+}
+
+// runDiskFull converts epub-nested.epub into a nearly full size-capped volume so writes fail
+// mid-run: non-zero exit, boundary log naming space/disk, zero canary hits, no completion
+// record on the volume, and zero temp residue.
+func runDiskFull(env *runEnv, rec *record, runDir string) (*injectionResult, error) {
+	vol, err := newDiskFullVolume(filepath.Join(runDir, "vol-disk-full"))
+	if err != nil {
+		return nil, err
+	}
+	profile := filepath.Join(runDir, "profile-disk-full")
+	res, err := env.execApp(context.Background(), rec.Binaries["app"].Path,
+		[]string{filepath.Join(env.fixturesDir, "epub-nested.epub"), "-noopen", "-ui-lang", "en", "-folder", vol.OutDir},
+		execOptions{ProfileDir: profile, Dir: runDir}, rec.Canary)
+	if err != nil {
+		_ = vol.Close()
+		return nil, err
+	}
+	return &injectionResult{
+		res:           res,
+		profile:       profile,
+		outDir:        vol.OutDir,
+		wantBoundary:  "space",
+		wantBoundary2: "disk",
+		cleanup:       vol.Close,
+	}, nil
+}
+
+// runNetworkDead blocks outbound network traffic for both CLI and GUI binaries and verifies:
+// 1) CLI -ocr-download rus fails cleanly with zero partial tessdata/temp files left behind.
+// 2) GUI POST /api/update-check returns status "unavailable" and writes no cached tag.
+func runNetworkDead(env *runEnv, rec *record, runDir string) (*injectionResult, error) {
+	uiBin, err := env.resolveUI()
+	if err != nil {
+		return nil, err
+	}
+	rec.Binaries["ui"] = uiBin
+
+	unblock, err := newNetworkBlock("auditstand-s16-"+rec.RunID, []string{rec.Binaries["app"].Path, uiBin.Path})
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = unblock() }()
+
+	// Sub-check 1: CLI tessdata download under dead network.
+	profileCLI := filepath.Join(runDir, "profile-network-dead-cli")
+	ctxCLI, cancelCLI := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancelCLI()
+	res, err := env.execApp(ctxCLI, rec.Binaries["app"].Path,
+		[]string{"-ui-lang", "en", "-ocr-download", "rus"},
+		execOptions{ProfileDir: profileCLI, Dir: runDir}, rec.Canary)
+	if err != nil {
+		return nil, err
+	}
+	tessDir := filepath.Join(profileCLI, "LocalAppData", "doc-html-translate", "tessdata")
+	tessFiles, _, _ := tempResidue(tessDir)
+	if os.IsNotExist(func() error { _, e := os.Stat(tessDir); return e }()) {
+		tessFiles = nil
+	}
+	tessOK := len(tessFiles) == 0
+
+	// Sub-check 2: GUI update check under dead network.
+	profileUI := filepath.Join(runDir, "profile-network-dead-ui")
+	ctxUI, cancelUI := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancelUI()
+	host, err := startGUIHost(ctxUI, env, uiBin.Path, profileUI, runDir, rec.Canary, nil)
+	if err != nil {
+		return nil, err
+	}
+	code, raw, reqErr := host.doJSON(ctxUI, http.MethodPost, "/api/update-check", map[string]bool{"automatic": false})
+	_ = host.close()
+
+	updateStatus := ""
+	if reqErr == nil && code == http.StatusOK {
+		var reply struct {
+			Status string `json:"status"`
+			Tag    string `json:"version"`
+		}
+		if json.Unmarshal(raw, &reply) == nil {
+			updateStatus = reply.Status
+		}
+	}
+	cacheTagEmpty := true
+	cachePath := filepath.Join(profileUI, "LocalAppData", "doc-html-translate", "update-cache.json")
+	if b, rerr := os.ReadFile(cachePath); rerr == nil {
+		var uc struct {
+			Tag string `json:"tag"`
+		}
+		if json.Unmarshal(b, &uc) == nil && uc.Tag != "" {
+			cacheTagEmpty = false
+		}
+	}
+	uiTemp, _, uiTempErr := tempResidue(filepath.Join(profileUI, "Temp"))
+	uiTempOK := uiTempErr == nil && len(uiTemp) == 0
+	uiFiles := listFiles(profileUI)
+	uiCanaryHits, _ := countCanary(uiFiles, rec.Canary)
+
+	updateOK := reqErr == nil && code == http.StatusOK && updateStatus == "unavailable" && cacheTagEmpty && uiTempOK && uiCanaryHits == 0
+
+	return &injectionResult{
+		res:           res,
+		profile:       profileCLI,
+		wantBoundary:  "could not download",
+		wantBoundary2: "download",
+		extra: func(output string) (bool, string) {
+			if !tessOK {
+				return false, fmt.Sprintf("tessdata folder retained %d partial/temp file(s)", len(tessFiles))
+			}
+			if !updateOK {
+				return false, fmt.Sprintf("update-check failed: http=%d err=%v status=%q cacheTagEmpty=%v uiTemp=%d canary=%d",
+					code, reqErr, updateStatus, cacheTagEmpty, len(uiTemp), uiCanaryHits)
+			}
+			return true, fmt.Sprintf("tessdata clean (0 files); update-check status=%q cacheTagEmpty=%v", updateStatus, cacheTagEmpty)
 		},
 	}, nil
 }
@@ -370,4 +510,22 @@ func noCompletionRecordOnFailure(inj *injectionResult) bool {
 		return nil
 	})
 	return !found
+}
+
+// diskpartMountScript builds a DiskPart script using unescaped Windows paths (DiskPart rejects
+// Go %q double-escaped backslashes with 0x80070057).
+func diskpartMountScript(vhdPath, letter string) string {
+	return fmt.Sprintf(
+		"create vdisk file=\"%s\" maximum=8 type=fixed\r\n"+
+			"select vdisk file=\"%s\"\r\n"+
+			"attach vdisk\r\n"+
+			"create partition primary\r\n"+
+			"format fs=ntfs quick label=AUDITFULL\r\n"+
+			"assign letter=%s\r\n",
+		vhdPath, vhdPath, letter,
+	)
+}
+
+func diskpartDetachScript(vhdPath string) string {
+	return fmt.Sprintf("select vdisk file=\"%s\"\r\ndetach vdisk\r\n", vhdPath)
 }

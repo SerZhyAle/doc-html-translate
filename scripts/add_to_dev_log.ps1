@@ -1,6 +1,6 @@
-<#
+﻿<#
 .SYNOPSIS
-  Add one row to DEV/CHANGELOG.md, newest first. Timestamp and the changed-file
+  Add one row to dev/CHANGELOG.md, newest first. Timestamp and the changed-file
   list are filled in automatically; you supply only the human parts
   (Target + Description).
 
@@ -18,7 +18,7 @@
 
   This is the script behind the `/changelog` skill and the `a log` alias. It used
   to require -Path by hand and wrote to the wrong (lowercase) path, so it went
-  unused; it now derives Path from git and writes to the real DEV/CHANGELOG.md,
+  unused; it now derives Path from git and writes to the real dev/CHANGELOG.md,
   splicing the row under the table rule because the table is newest-first.
 
 .PARAMETER Target
@@ -51,11 +51,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Run from the repo root so DEV/CHANGELOG.md resolves regardless of caller CWD.
+# Run from the repo root so dev/CHANGELOG.md resolves regardless of caller CWD.
 $repoRoot = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -eq 0 -and $repoRoot) { Set-Location ($repoRoot.Trim()) }
 
-$logFile = "DEV/CHANGELOG.md"
+$logFile = "dev/CHANGELOG.md"
 if (-not (Test-Path $logFile)) {
     "# DEV CHANGELOG`n`n| Timestamp | Path | Target | Description |`n|---|---|---|---|" |
         Out-File -FilePath $logFile -Encoding utf8

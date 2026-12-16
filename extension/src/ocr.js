@@ -62,17 +62,20 @@ function fileAccessAllowed() {
 // the page read as still working while the status line said it had failed.
 function showNotice(lines, action) {
   const box = document.createElement("div");
-  box.className = "ocr-hint";
+  box.className = "uk-notice uk-notice-warning ocr-hint";
+  const text = document.createElement("div");
+  text.className = "uk-notice-text";
   for (const line of lines) {
     const p = document.createElement("p");
     p.textContent = line;
-    box.append(p);
+    text.append(p);
   }
+  box.append(text);
   if (action) {
     const btn = document.createElement("button");
     btn.type = "button";
     // The page's one optional action: the primary rank, the only one on this surface.
-    btn.className = "primary";
+    btn.className = "uk-btn uk-btn-primary primary";
     btn.textContent = action.label;
     btn.addEventListener("click", action.onClick);
     box.append(btn);

@@ -13,7 +13,7 @@ type processTree struct {
 	pgid int
 }
 
-func prepareTree(cmd *exec.Cmd) {
+func prepareTree(cmd *exec.Cmd, _ bool) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 

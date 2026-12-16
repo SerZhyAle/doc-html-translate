@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Quiet local reinstall loop: rebuild -> kill -> uninstall -> install -> launch.
   Local and free: no gate, no commit, no push, no Store upload.
@@ -6,7 +6,7 @@
 .DESCRIPTION
   The fast "test the real MSIX package" loop. From the repo root it:
     1. Kills any running app processes (doc-html-ui / doc-html-translate).
-    2. Rebuilds the self-signed MSIX via msix/build-msix.ps1 -SelfSign
+    2. Rebuilds the self-signed MSIX via publishing/msix/build-msix.ps1 -SelfSign
        (rebuilds both binaries, packs, signs, exports the test cert).
     3. Trusts the test cert in LocalMachine\Root if not already trusted
        (self-elevates just for that one step; needed only the first time -
@@ -19,14 +19,14 @@
   path use scripts/release.ps1; for the plain compile+deploy use build.ps1.
 
 .PARAMETER SkipBuild
-  Skip the rebuild and reuse the newest .msix already in msix\out.
+  Skip the rebuild and reuse the newest .msix already in publishing\msix\out.
 
 .PARAMETER NoLaunch
   Reinstall but do not launch the app afterwards.
 
 .PARAMETER IdentityName
   Package/Identity/Name of the self-signed test package. Deliberately not the Store identity
-  (msix/identity.json's IdentityName, SZA.Doc-HTML-Translate), so the test install never collides with
+  (publishing/msix/identity.json's IdentityName, SZA.Doc-HTML-Translate), so the test install never collides with
   an installed Store copy.
 
 .EXAMPLE
@@ -43,15 +43,18 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
+. (Join-Path $PSScriptRoot "scripts/lib/filedo-cli.ps1")
 
-$AppId  = "DocHtmlUi"                       # <Application Id> in msix/AppxManifest.xml
-$OutDir = Join-Path $PSScriptRoot "msix\out"
+$AppId  = "DocHtmlUi"                       # <Application Id> in publishing/msix/AppxManifest.xml
+$OutDir = Join-Path $PSScriptRoot "publishing\msix\out"
 $CerPath = Join-Path $OutDir "doc-html-translate-test.cer"
 
 # ── Step 1: kill running instances (quiet) ───────────────────
 Write-Host "== [1/6] stop running app ==" -ForegroundColor Cyan
 foreach ($p in "doc-html-ui", "doc-html-translate") {
-    Get-Process -Name $p -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    foreach ($procId in (Get-FileDoProcessIds -Name $p)) {
+        Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # ── Step 2: rebuild the signed MSIX ──────────────────────────
@@ -59,11 +62,10 @@ if ($SkipBuild) {
     Write-Host "== [2/6] build (skipped) ==" -ForegroundColor DarkGray
 } else {
     Write-Host "== [2/6] rebuild signed MSIX (build-msix.ps1 -SelfSign) ==" -ForegroundColor Cyan
-    ./msix/build-msix.ps1 -SelfSign -IdentityName $IdentityName
+    ./publishing/msix/build-msix.ps1 -SelfSign -IdentityName $IdentityName
 }
 
-$msix = Get-ChildItem $OutDir -Filter "*.msix" -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime | Select-Object -Last 1
+$msix = Get-FileDoFiles -Path $OutDir -Name '*.msix' -Depth 1 -Sort mtime | Select-Object -Last 1
 if (-not $msix) { throw "No .msix found in $OutDir. Run without -SkipBuild first." }
 Write-Host "Package: $($msix.Name)" -ForegroundColor DarkGray
 

@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -32,7 +34,15 @@ func runBrowserCheck(env *runEnv, allowKeys bool) (browserCheckResult, error) {
 	if err != nil {
 		return browserCheckResult{}, err
 	}
-	session, err := prelaunchBrowser(exe, port, marker.url, marker.title)
+	userDataDir := filepath.Join(env.artifactsDir, "browsercheck-"+newRunID("profile"))
+	defer os.RemoveAll(userDataDir)
+	session, err := prelaunchBrowserWithOpts(browserLaunchOpts{
+		Exe:         exe,
+		Port:        port,
+		URL:         marker.url,
+		Title:       marker.title,
+		UserDataDir: userDataDir,
+	})
 	if err != nil {
 		_ = session.close()
 		if errors.Is(err, errBrowserPortUnavailable) {
@@ -73,6 +83,9 @@ func runBrowserCheck(env *runEnv, allowKeys bool) (browserCheckResult, error) {
 			_ = session.close()
 			return browserCheckResult{}, err
 		}
+		if len(wins) == 0 && session.pid > 0 {
+			wins, _ = findWindowsByPID(session.pid)
+		}
 		if len(wins) == 0 {
 			advisories = append(advisories, "the marker window was not found by title; the key reaction was not measured")
 		} else if err := bringWindowToFront(wins[0]); err != nil {
@@ -87,9 +100,14 @@ func runBrowserCheck(env *runEnv, allowKeys bool) (browserCheckResult, error) {
 			// The same window now cross-validates the capture-diff fallback P3 uses when
 			// no port can be opened: one more injected key, timed by pixel change.
 			if _, gridErr := captureWindowGrid(wins[0]); gridErr == nil {
-				go func() { _, _ = probe.keyReaction(ctx, wins[0]) }()
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					_, _ = probe.keyReaction(ctx, wins[0])
+				}()
 				var changed bool
 				paintMs, changed, err = waitWindowPaint(wins[0], 3*time.Second)
+				<-done
 				if err != nil {
 					advisories = append(advisories, "capture-diff fallback failed: "+err.Error())
 				} else if !changed {

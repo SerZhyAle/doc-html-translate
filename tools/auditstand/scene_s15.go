@@ -120,6 +120,13 @@ func runSceneS15(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 	} else {
 		appendNote(rec, "subset run: the S15 cells stay open until every member has measured")
 	}
+	// The window half (D2HTML-0264): the over-cap TIFF refused through the GUI, measuring the
+	// window budgets of property 1 and the citizens of property 3.
+	if over := filepath.Join(env.fixturesDir, "tiff-over-cap.tif"); fileExists(over) {
+		_ = runGUIFailureHalf(env, ctx, rec, "S15", "tiff-over-cap", over, "en", runDir)
+	} else {
+		appendNote(rec, "GUI tiff-over-cap member pending: fixture absent")
+	}
 	if _, err := saveRecord(env.runDir(rec.RunID), rec); err != nil {
 		return rec, err
 	}
@@ -131,7 +138,7 @@ func runS15Member(env *runEnv, ctx context.Context, rec *record, m s15Member, sr
 	out := filepath.Join(cycleDir, "out-"+m.name)
 	mctx, cancel := context.WithTimeout(ctx, m.timeout)
 	defer cancel()
-	args := append([]string{src, "-noopen", "-folder", out}, m.args...)
+	args := append([]string{src, "-noopen", "-ui-lang", "en", "-folder", out}, m.args...)
 	res, err := env.execApp(mctx, rec.Binaries["app"].Path, args, execOptions{ProfileDir: profile, Dir: cycleDir}, rec.Canary)
 	if err != nil {
 		return outcomeCheck{}, measurement{}, err

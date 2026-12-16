@@ -92,7 +92,7 @@ func TestSiteNavLandmarksAreLabelled(t *testing.T) {
 // Trilingual pages relabel their data-nav landmarks from window.SITE strings, so each language declares it.
 func TestSiteNavLabelStringsOnTrilingualPages(t *testing.T) {
 	for _, p := range inPageTrioPages {
-		src := readRepoFile(t, p)
+		src := readSiteFile(t, p)
 		if !strings.Contains(src, "data-nav") {
 			continue
 		}
@@ -123,5 +123,17 @@ func TestSiteStylesheetKeepsKeyboardAndTargetRules(t *testing.T) {
 		if strings.TrimSpace(m[1]) != "main:focus" {
 			t.Errorf("assets/site.css removes the focus outline for %q", strings.TrimSpace(m[1]))
 		}
+	}
+	// sza-kit.css draws .seg button:focus-visible inset (outline-offset:-3px) in var(--acc);
+	// painting the selected .seg button with var(--acc) hides the ring on the active language button (D2HTML-0206).
+	for _, m := range regexp.MustCompile(`([^{}]+)\{([^}]*)\}`).FindAllStringSubmatch(css, -1) {
+		sel, body := m[1], m[2]
+		if (strings.Contains(sel, ".seg button[aria-pressed=") || strings.Contains(sel, ".seg button.on")) &&
+			regexp.MustCompile(`background(?:-color)?\s*:\s*var\(--acc\)`).MatchString(body) {
+			t.Errorf("assets/site.css paints selected .seg button with var(--acc) (%q), hiding the kit's inset focus ring", strings.TrimSpace(sel))
+		}
+	}
+	if !strings.Contains(css, `.seg a[aria-current="true"]{background:var(--sel-face);`) {
+		t.Errorf(`assets/site.css should style .seg a[aria-current="true"] with background:var(--sel-face) to match the kit`)
 	}
 }

@@ -1,6 +1,7 @@
 package ocr
 
 import (
+	"bytes"
 	"image"
 	"image/png"
 	"os"
@@ -68,8 +69,12 @@ func TestPrepareForOCRGate(t *testing.T) {
 	if want := clampDeclaredDPI(estimateDPI(660) * ocrUpscaleFactor); dpi != want {
 		t.Errorf("low-DPI image: declared dpi = %d, want %d", dpi, want)
 	}
-	if im := decodeImage(frame.path); im == nil || im.Bounds().Dx() != 660*ocrUpscaleFactor {
-		t.Errorf("low-DPI image was not upscaled")
+	if frame.path != "stdin" || len(frame.payload) == 0 {
+		t.Fatalf("low-DPI image: path=%q payload=%d bytes, want stdin with encoded PNG", frame.path, len(frame.payload))
+	}
+	im, err := png.Decode(bytes.NewReader(frame.payload))
+	if err != nil || im.Bounds().Dx() != 660*ocrUpscaleFactor {
+		t.Errorf("low-DPI image was not upscaled (err=%v)", err)
 	}
 
 	// long side 2200 -> estDPI 200 (>= floor 120) -> no upscale, DPI declared as-is

@@ -125,8 +125,8 @@ func TestUIKitVendoredMetadataAndCrossEditionIdentity(t *testing.T) {
 }
 
 func TestUIHTMLIntegratesUIKit(t *testing.T) {
-	if !strings.Contains(uiHTML, `<html lang="en" data-uk-profile="ordinary">`) {
-		t.Error("ui.html does not set data-uk-profile=\"ordinary\" on <html>")
+	if !strings.Contains(uiHTML, `<html lang="en" data-uk-profile="compact">`) {
+		t.Error("ui.html does not set data-uk-profile=\"compact\" on <html>")
 	}
 	tokIdx := strings.Index(uiHTML, `<link rel="stylesheet" href="/uikit/tokens.css">`)
 	glyIdx := strings.Index(uiHTML, `<link rel="stylesheet" href="/uikit/glyphs.css">`)
@@ -141,7 +141,36 @@ func TestUIHTMLIntegratesUIKit(t *testing.T) {
 	if i18nIdx < 0 || helpIdx <= i18nIdx || kitIdx <= helpIdx {
 		t.Error("ui.html script order must keep /i18n.js first, then /help.js, then /uikit/sza-uikit.js")
 	}
-	for _, want := range []string{"--uk-scale: var(--s);", "syncUiKitStrings(lang);", "window.SzaUiKit.setTheme(themePref)"} {
+	for _, want := range []string{
+		"--uk-scale: var(--s);",
+		"syncUiKitStrings(lang);",
+		"window.SzaUiKit.setTheme(themePref)",
+		`html[data-uk-profile="ordinary"]`,
+		`html[data-input="touch"]`,
+		"uk-shell",
+		"uk-rail",
+		"uk-nav-row",
+		"uk-page-header",
+		"uk-group",
+		"uk-row",
+		"uk-check",
+		"uk-checkbox",
+		"uk-btn",
+		"uk-btn-primary",
+		"uk-btn-destructive",
+		"<sza-dialog",
+		"uk-dialog",
+		"uk-answer-row",
+		"uk-notice",
+		"uk-notice-error",
+		"uk-notice-info",
+		"#F0F0F0",
+		"#202020",
+		"#0078D7",
+		"#0067C0",
+		"#B22222",
+		"#FF8C82",
+	} {
 		if !strings.Contains(uiHTML, want) {
 			t.Errorf("ui.html missing %q", want)
 		}

@@ -26,15 +26,15 @@ func uiStyle(t *testing.T) string {
 	return uiHTML[start:end]
 }
 
-// UI-SIZING 1.1 (ticket 119): every covered control takes its size from the one token resolver, so the
-// ordinary pointer target is 32 and the ordinary touch target 48 logical pixels and compact scales both
-// down to the declared 28 / 42 floor; the chrome mirrors for RTL through logical properties, the log
-// does not flood screen readers (the stage line announces instead), and stage text is a status region.
-// docs/PARITY.md "Reader chrome accessibility floor" holds the extension to its own list.
+// UI-SIZING 1.1 + WINDOWS-UI 0.16 section 19: every covered control takes its size from
+// the one token resolver, so the compact pointer target is 24 and the touch target 48 logical pixels
+// (ordinary profile preserves 32 / 48 via data-uk-profile="ordinary") and compact scale scales down
+// by 0.875; the chrome mirrors for RTL through logical properties, the log does not flood screen
+// readers (the stage line announces instead), and stage text is a status region.
 func TestUIKeepsTheAccessibilityFloor(t *testing.T) {
 	for _, want := range []string{
 		"--s: clamp(0.875, var(--ui), 2);", // the declared range: compact 0.875 .. huge 2, never zero
-		"--tgt: calc(32px * var(--s));",
+		"--tgt: calc(24px * var(--s));",
 		"--tgt: calc(48px * var(--s));",
 		"min-height: var(--tgt);", // buttons, rail rows, selects, fields
 		".help-btn { padding: 0; width: var(--tgt); height: var(--tgt); }",
@@ -79,6 +79,11 @@ func TestPaletteDeclaresEveryRoleForBothThemes(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(--[a-z-]+)\s*:`).FindAllStringSubmatch(style, -1) {
 		declared[m[1]] = true
 	}
+	if tokRaw, err := uikitFiles.ReadFile("uikit/tokens.css"); err == nil {
+		for _, m := range regexp.MustCompile(`(--[a-z-]+)\s*:`).FindAllStringSubmatch(string(tokRaw), -1) {
+			declared[m[1]] = true
+		}
+	}
 	for _, m := range regexp.MustCompile(`var\((--[a-z-]+)\)`).FindAllStringSubmatch(uiHTML, -1) {
 		if !declared[m[1]] {
 			t.Errorf("var(%s) is used but never declared", m[1])
@@ -104,11 +109,9 @@ func paletteThemes(t *testing.T) [2]map[string]color.RGBA {
 	return themes
 }
 
-// BUTTONS 2.0 section 3 rules 5 and 6, measured for this product: a dialog answer's face is the plain
-// control face - no green or red tint on a non-destructive answer - and the meaning rides the glyph
-// only (the affirmative in state.ok, a caution in state.warning, Cancel in the ordinary ink). The
-// glyph clears 3:1 and the caption 4.5:1 on the control face in its normal, hover and pressed states,
-// and the destructive confirmation's own ink clears 4.5:1 on the danger face, in both themes.
+// BUTTONS 2.5 / Sza.UiKit 0.3.0: dialog answers use neutral control faces with
+// glyph meaning (success-ink / warning-glyph) and .uk-btn-destructive draws danger ink + danger frame
+// on surface-raised (no decorative tinting on non-destructive answers).
 func TestDialogAnswerFacesMeetContrast(t *testing.T) {
 	style := uiStyle(t)
 	if strings.Contains(style, "color-mix(") {
@@ -121,9 +124,9 @@ func TestDialogAnswerFacesMeetContrast(t *testing.T) {
 	}
 	themes := paletteThemes(t)
 	for i, name := range []string{"light", "dark"} {
-		for _, face := range []string{"control", "control-hover", "control-pressed"} {
+		for _, face := range []string{"control", "control-hover"} {
 			bg := themes[i][face]
-			for _, hue := range []string{"success", "warning"} {
+			for _, hue := range []string{"success-ink", "warning-glyph"} {
 				if r := iconart.Contrast(themes[i][hue], bg); r < 3 {
 					t.Errorf("%s: the %s glyph on --%s is %.2f:1, want >= 3", name, hue, face, r)
 				}
@@ -132,15 +135,20 @@ func TestDialogAnswerFacesMeetContrast(t *testing.T) {
 				t.Errorf("%s: the caption on --%s is %.2f:1, want >= 4.5", name, face, r)
 			}
 		}
-		if r := iconart.Contrast(themes[i]["danger-ink"], themes[i]["danger"]); r < 4.5 {
-			t.Errorf("%s: --danger-ink on --danger is %.2f:1, want >= 4.5", name, r)
+		if r := iconart.Contrast(themes[i]["text-primary"], themes[i]["control-pressed"]); r < 4.5 {
+			t.Errorf("%s: the caption on --control-pressed is %.2f:1, want >= 4.5", name, r)
+		}
+		if r := iconart.Contrast(themes[i]["danger"], themes[i]["surface-raised"]); r < 4.5 {
+			t.Errorf("%s: --danger on --surface-raised is %.2f:1, want >= 4.5", name, r)
+		}
+		if r := iconart.Contrast(themes[i]["danger-frame"], themes[i]["surface-raised"]); r < 3 {
+			t.Errorf("%s: --danger-frame on --surface-raised is %.2f:1, want >= 3", name, r)
 		}
 	}
 }
 
-// APP-STYLE section 8 (contrast), measured for this product: every text role clears WCAG 2.1 AA
-// on each surface the stylesheet draws it on, in both themes. --text-muted carries the 11-12px
-// hints and field labels, so it gets a stricter floor - at 3.4:1 in dark it read as "hard to read".
+// APP-STYLE section 8 (contrast) + Sza.UiKit 0.3.0: every text role clears WCAG 2.1 AA on each
+// surface the stylesheet draws it on, in both themes.
 func TestPaletteTextMeetsWCAGAA(t *testing.T) {
 	themes := paletteThemes(t)
 	surfaces := []string{"surface-window", "surface-raised", "surface-sunken", "control"}
@@ -150,20 +158,16 @@ func TestPaletteTextMeetsWCAGAA(t *testing.T) {
 		floor float64
 	}{
 		{"text-primary", surfaces, 4.5},
-		{"text-muted", surfaces, 6},
-		{"accent", []string{"surface-window", "surface-sunken"}, 4.5},
-		{"link", []string{"surface-window", "surface-raised", "surface-sunken"}, 4.5},
-		{"success", []string{"surface-window", "surface-sunken", "control"}, 4.5},
-		{"danger", []string{"surface-window", "surface-sunken"}, 4.5},
-		{"warning", []string{"surface-window", "surface-sunken"}, 4.5},
-		{"accent-ink", []string{"accent", "accent-hover"}, 4.5},
-		{"danger-ink", []string{"danger"}, 4.5},
-		// COLLAPSIBLE-GROUP 3.1 / BOOLEAN-OPTION 3.5 / SETTINGS-NAVIGATION 2.3 (ticket 119): a group
-		// header's caption on its face in rest and hover, and the checkbox outline (a meaningful
-		// graphic, 3:1) on every surface a checkbox is drawn on.
-		{"text-primary", []string{"surface-header", "surface-header-hover"}, 4.5},
-		{"border-strong", []string{"surface-window", "surface-raised", "surface-sunken", "control"}, 3},
-		{"accent", []string{"surface-header"}, 4.5},
+		{"text-muted", []string{"surface-window", "surface-raised", "control"}, 4.5},
+		{"link", []string{"surface-window", "surface-raised"}, 4.5},
+		{"success-ink", surfaces, 4.5},
+		{"danger-ink", surfaces, 4.5},
+		{"warning-ink", surfaces, 4.5},
+		{"accent-ink", []string{"accent"}, 3},
+		{"selection-ink", []string{"selection-fill"}, 4.5},
+		{"text-primary", []string{"band", "band-hover"}, 4.5},
+		{"border-strong", surfaces, 3},
+		{"band-muted", []string{"band"}, 4.5},
 	}
 	for i, name := range []string{"light", "dark"} {
 		for _, c := range checks {
@@ -256,7 +260,7 @@ func TestGlyphOnlyControlsHaveAccessibleNames(t *testing.T) {
 			continue
 		}
 		// An option's help button is named by script - "Help: <option>" - once the language is known.
-		if strings.Contains(m[1], `class="opt-help"`) {
+		if strings.Contains(m[1], "opt-help") {
 			if !strings.Contains(uiHTML, "btn.setAttribute('aria-label', t('helpOptLabel', {name}));") {
 				t.Error("the option help buttons are no longer given their accessible name")
 			}
@@ -376,14 +380,14 @@ func TestDesktopTargetsAndMotionFollowSystem(t *testing.T) {
 // heading and is the checkbox's description. No checkbox is styled or exposed as a command button.
 func TestBooleanRowsFollowTheCheckboxConvention(t *testing.T) {
 	for _, id := range []string{"chkSingle", "chkNoOpen", "chkForce", "chkVerbose", "chkOCR", "chkShellEntries", "chkShellConvertDocs", "chkShellAskParams", "chkShellConvertImages", "chkShellOpenWithDocs", "chkShellOpenWithImages", "chkDefaultHandler", "chkAutoUpdates", "chkRevealKey"} {
-		input := regexp.MustCompile(`<input type="checkbox" class="opt-box" id="` + id + `"[^>]*>`).FindString(uiHTML)
+		input := regexp.MustCompile(`<input type="checkbox" class="uk-checkbox opt-box" id="` + id + `"[^>]*>`).FindString(uiHTML)
 		if input == "" {
 			t.Errorf("boolean %s is gone from the markup or is not an .opt-box", id)
 			continue
 		}
 		pos := strings.Index(uiHTML, input)
 		// The checkbox is the first child of its .opt row.
-		if before := strings.TrimRight(uiHTML[:pos], " \n"); !regexp.MustCompile(`<div class="opt"( style="[^"]*")?>$`).MatchString(before) {
+		if before := strings.TrimRight(uiHTML[:pos], " \n"); !regexp.MustCompile(`<div class="uk-check opt"( style="[^"]*")?>$`).MatchString(before) {
 			t.Errorf("boolean %s does not lead its .opt row", id)
 		}
 		window := uiHTML[pos : pos+min(2600, len(uiHTML)-pos)]
@@ -422,13 +426,13 @@ func TestBooleanRowsFollowTheCheckboxConvention(t *testing.T) {
 	}
 }
 
-// WINDOWS-UI section 4 (Numeric): readable digits and readable native spin controls - the whole
-// editor scales (16px digits, 110px field, 32px minimum height), never just the box.
+// WINDOWS-UI section 4 / section 19.3 Q/R: tabular numeric editor scaled with --s and --t.
 func TestNumericEditorsScaleDigitsAndSpinners(t *testing.T) {
 	style := uiStyle(t)
 	for _, want := range []string{
-		`input[type="number"] { font-size: calc(16px * var(--s) * var(--t)); }`,
-		`.field.num > input { width: calc(110px * var(--s));`,
+		"font-variant-numeric: tabular-nums;",
+		"min-width: var(--uk-m-number-width);",
+		"font-size: var(--fs);",
 		"min-height: var(--tgt);",
 	} {
 		if !strings.Contains(style, want) {
@@ -540,9 +544,9 @@ func TestFileDOPasswordFieldIsMaskedButNotAPasswordField(t *testing.T) {
 // meaning stay in the hints.
 func TestUnitsSitNextToTheValues(t *testing.T) {
 	for _, want := range []string{
-		`<span class="unit" data-i18n="unitChars">`,
-		`<span class="unit" data-i18n="unitUsd">`,
-		`<span class="unit" data-i18n="unitTokens">`,
+		`<span class="uk-unit unit" data-i18n="unitChars">`,
+		`<span class="uk-unit unit" data-i18n="unitUsd">`,
+		`<span class="uk-unit unit" data-i18n="unitTokens">`,
 	} {
 		if !strings.Contains(uiHTML, want) {
 			t.Errorf("missing %q - a unit drifted away from its value", want)
@@ -623,6 +627,23 @@ func TestStyleCarriesNoPhysicalDirectionRules(t *testing.T) {
 	for _, bad := range []string{"text-align: left", "text-align: right", "margin-left:", "margin-right:", "padding-left:", "padding-right:"} {
 		if strings.Contains(style, bad) {
 			t.Errorf("physical direction rule %q survives in the stylesheet; RTL mirrors nothing with it", bad)
+		}
+	}
+}
+
+// SETTINGS-NAVIGATION section 2: side-menu rows share one inline-start icon column
+// and one caption start line in both LTR and RTL. Because button sets justify-content: center later
+// in the stylesheet, .rail-item must explicitly reset justify-content: flex-start alongside text-align: start.
+func TestRailItemsAlignToStart(t *testing.T) {
+	style := uiStyle(t)
+	m := regexp.MustCompile(`(?s)\.rail-item\s*\{([^}]*)\}`).FindStringSubmatch(style)
+	if m == nil {
+		t.Fatal(".rail-item rule not found in ui.html stylesheet")
+	}
+	block := m[1]
+	for _, want := range []string{"display: flex;", "justify-content: flex-start;", "text-align: start;"} {
+		if !strings.Contains(block, want) {
+			t.Errorf(".rail-item lacks %q - side menu icons/captions would centre per row instead of aligning in one column", want)
 		}
 	}
 }

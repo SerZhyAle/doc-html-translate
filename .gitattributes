@@ -20,7 +20,7 @@ internal/bundledtools/pdftotext/* -text
 # published from the same bytes. The vendored help.css is a byte copy of the contracts catalog reference. Never let a
 # checkout rewrite their line endings.
 cmd/doc-html-ui/help/** -text
-help/** -text
+site/help/** -text
 tools/helpgen/vendor/* -text
 
 # The command manifest, its embedded copy (go:embed cannot reach docs/), the reference rendered from it and the golden
@@ -35,8 +35,8 @@ internal/commands/testdata/* -text
 # between records, LF inside cells, no trailing newline). The builder writes that dialect and refuses any other, and
 # proves itself with a byte-identical -FillNothing round trip (WINDOWS-STORE rules 8 and 13) - never let a checkout
 # rewrite their line endings.
-tools/store/listingData.csv -text
-tools/store/listingData.sample.csv -text
+publishing/store/listingData.csv -text
+scripts/store/listingData.sample.csv -text
 
 # Vendored Sza.UiKit.Web 0.1.0 (tokenSource Sza.UiKit 0.3.0, PAGE-STYLE 3.15), pinned by SHA-256 in
 # cmd/doc-html-ui/uikit_test.go and extension/test/uikit-web.test.mjs - never rewrite line endings.

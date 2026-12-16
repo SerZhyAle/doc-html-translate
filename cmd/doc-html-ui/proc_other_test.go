@@ -5,9 +5,11 @@ package main
 import (
 	"errors"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // processGone treats a zombie as gone: it has exited and only waits to be reaped, which in a
@@ -24,4 +26,14 @@ func processGone(pid int) bool {
 		}
 	}
 	return syscall.Kill(pid, 0) != nil
+}
+
+func waitForGracefulCancel() {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, os.Interrupt)
+	defer signal.Stop(ch)
+	select {
+	case <-ch:
+	case <-time.After(60 * time.Second):
+	}
 }

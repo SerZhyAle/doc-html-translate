@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf16"
@@ -34,6 +35,7 @@ import (
 	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/readiness"
 	"doc-html-translate/internal/report"
+	"doc-html-translate/internal/resultviewer"
 	"doc-html-translate/internal/syslocale"
 	"doc-html-translate/internal/translator"
 	"doc-html-translate/internal/windowsreg"
@@ -167,6 +169,8 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/api/ping", postAction(handlePing))
 	mux.HandleFunc("/api/browse-file", postAction(handleBrowseFile))
 	mux.HandleFunc("/api/browse-folder", postAction(handleBrowseFolder))
+	mux.HandleFunc("/api/browse-viewer", postAction(handleBrowseViewer))
+	mux.HandleFunc("/api/viewer-status", jsonPost(handleViewerStatus))
 	mux.HandleFunc("/api/drop", postAction(handleDrop))
 	mux.HandleFunc("/api/register", postAction(handleRegister))
 	mux.HandleFunc("/api/unregister", postAction(handleUnregister))
@@ -229,8 +233,28 @@ func handleFavicon(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(faviconICO)
 }
 
+var versionCache = struct {
+	mu      sync.Mutex
+	version string
+	payload []byte
+}{}
+
+func versionPayload() []byte {
+	v := Version
+	versionCache.mu.Lock()
+	defer versionCache.mu.Unlock()
+	if versionCache.payload == nil || versionCache.version != v {
+		b, _ := json.Marshal(struct {
+			Version string `json:"version"`
+		}{Version: v})
+		versionCache.version = v
+		versionCache.payload = append(b, '\n')
+	}
+	return versionCache.payload
+}
+
 func handleVersion(w http.ResponseWriter, _ *http.Request) {
-	_ = json.NewEncoder(w).Encode(map[string]string{"version": Version})
+	_, _ = w.Write(versionPayload())
 }
 
 func handleInitial(w http.ResponseWriter, r *http.Request) {
@@ -271,6 +295,32 @@ func handleBrowseFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]string{"path": path})
+}
+
+var browseViewerDialog = browseViewer
+
+func handleBrowseViewer(w http.ResponseWriter, r *http.Request) {
+	defer busy()()
+	path, err := browseViewerDialog(r.Context(), dialogTitle(r, "Select Fast Media Sorter & Sharing"))
+	if err != nil {
+		logFailure("browse viewer", err)
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(map[string]string{"path": path})
+}
+
+var probeViewer = resultviewer.Probe
+
+func handleViewerStatus(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ViewerPath string `json:"viewerPath"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(probeViewer(r.Context(), req.ViewerPath))
 }
 
 // handleDrop saves the bytes of a file dropped onto the app window to a per-user
@@ -487,6 +537,8 @@ type runRequest struct {
 	Output         string `json:"output"`
 	NoTranslate    bool   `json:"noTranslate"`
 	NoOpen         bool   `json:"noOpen"`
+	OpenWith       string `json:"openWith"`
+	ViewerPath     string `json:"viewerPath"`
 	Google         bool   `json:"google"`
 	Ollama         bool   `json:"ollama"`
 	OllamaModel    string `json:"ollamaModel"`
@@ -590,7 +642,10 @@ func optionsChanged(req runRequest, outputDir string) bool {
 
 // openTarget hands a path to the OS. Indirected so the guard below can be tested without
 // a test run spawning a browser or a file manager.
-var openTarget = browser.Open
+var (
+	openTarget     = browser.Open
+	openResultWith = resultviewer.OpenResult
+)
 
 // handleOpenOutput opens a previous conversion result: the page itself, or the folder
 // holding it when the caller asks for that. A dropped file is copied into the app's own
@@ -604,9 +659,12 @@ func handleOpenOutput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Input  string `json:"input"`
-		Output string `json:"output"`
-		Folder bool   `json:"folder"`
+		Input      string `json:"input"`
+		Output     string `json:"output"`
+		Folder     bool   `json:"folder"`
+		OpenWith   string `json:"openWith"`
+		ViewerPath string `json:"viewerPath"`
+		UILang     string `json:"uiLang"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -620,13 +678,40 @@ func handleOpenOutput(w http.ResponseWriter, r *http.Request) {
 	target := filepath.Join(outputDir, "index.html")
 	if req.Folder {
 		target = outputDir
+		if err := openTarget(target); err != nil {
+			logFailure("open result", err)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "used": config.OpenWithBrowser})
+		return
+	}
+	if req.OpenWith == config.OpenWithViewer {
+		outcome, err := openResultWith(r.Context(), outputDir, target, resultviewer.OpenOptions{
+			OpenWith:    config.OpenWithViewer,
+			ViewerPath:  req.ViewerPath,
+			Lang:        req.UILang,
+			BrowserOpen: openTarget,
+		})
+		if err != nil {
+			logFailure("open result", err)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok":              true,
+			"used":            outcome.Used,
+			"fallbackReason":  outcome.FallbackReason,
+			"fallbackMessage": outcome.FallbackMessage,
+		})
+		return
 	}
 	if err := openTarget(target); err != nil {
 		logFailure("open result", err)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "used": config.OpenWithBrowser})
 }
 
 // handleDeleteOutput removes a previous conversion result so the next run starts
@@ -665,45 +750,38 @@ func handleDeleteOutput(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleRegister sets this app as the default Windows handler for the supported
-// document types (the opt-in association, off by default). It shells out to the bundled
-// CLI's -register flow so the file associations point at doc-html-translate.exe (the
-// headless converter) rather than at the GUI - matching the unpackaged double-click
-// behavior. Under an MSIX/Store install this is a no-op (HKCU is virtualized); the GUI
-// hides the association toggle there.
-func handleRegister(w http.ResponseWriter, r *http.Request) {
-	defer busy()()
-	ctx, cancel := context.WithTimeout(r.Context(), registerTimeout)
-	defer cancel()
-	bin := findCLI()
-	cmd := exec.CommandContext(ctx, bin, "-register")
-	// The CLI's -register flow prints a splash and waits on Scanln; feed a newline
-	// so it returns immediately instead of blocking this request.
-	cmd.Stdin = strings.NewReader("\n")
-	hideWindow(cmd)
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		logFailure("register", fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out))))
+// document types (the opt-in association, off by default). It writes only the per-user
+// file associations pointing at doc-html-translate.exe (the headless converter) and never
+// touches Windows Explorer context-menu or "Open with" entries, which stay under the
+// Explorer integration toggle. Under an MSIX/Store install this is refused (HKCU is
+// virtualized); the GUI hides the association toggle there.
+func handleRegister(w http.ResponseWriter, _ *http.Request) {
+	var err error
+	switch {
+	case checkPackaged():
+		err = errors.New("packaged edition manages file associations through its package manifest")
+	case !checkCLIAvail():
+		err = errors.New("the converter is not next to the app or on PATH")
+	default:
+		_, err = registerHandlerFor(resolveCLI())
 	}
-	// The child's exit code says only that something was written. Whether Windows now uses
-	// it is read back from the registry, the same way the status endpoint does.
+	logFailure("register", err)
 	resp := assocStatus()
 	resp["ok"] = err == nil
 	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg == "" {
-			msg = err.Error()
-		}
-		resp["error"] = msg
+		resp["error"] = err.Error()
 	}
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
 var (
-	findGUI          = defaultFindGUI
-	applyShellConfig = windowsreg.ApplyShellConfig
-	readShellStatus  = windowsreg.ReadShellStatus
-	checkPackaged    = isPackaged
-	checkCLIAvail    = cliAvailable
+	findGUI            = defaultFindGUI
+	registerHandlerFor = windowsreg.RegisterHandlerFor
+	readHandlerStatus  = windowsreg.HandlerStatus
+	applyShellConfig   = windowsreg.ApplyShellConfig
+	readShellStatus    = windowsreg.ReadShellStatus
+	checkPackaged      = isPackaged
+	checkCLIAvail      = cliAvailable
 )
 
 func defaultFindGUI() string {
@@ -793,10 +871,6 @@ func handleShellEntries(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// registerTimeout bounds the -register child. Registration is a handful of registry writes;
-// a child still running after this is stuck, not slow.
-const registerTimeout = 2 * time.Minute
-
 // handleUnregister releases the default-handler association (the "off" side of the
 // association toggle), leaving the non-destructive "Convert to HTML" right-click verb and
 // "Open with" entry in place. Deletion only clears HKCU values that point at our ProgID,
@@ -841,7 +915,7 @@ func handleAssocStatus(w http.ResponseWriter, _ *http.Request) {
 //	other   → types that open with something else
 //	shell   → the right-click "Convert to HTML" entry is registered
 func assocStatus() map[string]any {
-	st := windowsreg.HandlerStatus()
+	st := readHandlerStatus()
 	sh := readShellStatus()
 	return map[string]any{
 		"shell":       sh.Enabled,
@@ -1025,6 +1099,12 @@ func assembleArgs(req runRequest) []string {
 	}
 	if req.NoOpen {
 		a = append(a, "-noopen")
+	}
+	if req.OpenWith == config.OpenWithViewer {
+		a = append(a, "-open-with", config.OpenWithViewer)
+		if vp := strings.TrimSpace(req.ViewerPath); vp != "" {
+			a = append(a, "-viewer-path", vp)
+		}
 	}
 	if req.Google {
 		a = append(a, "-google")
@@ -1274,6 +1354,22 @@ $f = New-Object System.Windows.Forms.FolderBrowserDialog
 $f.Description = ` + psString(title) + `
 $res = $f.ShowDialog($owner)
 if ($res -eq 'OK') { [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($f.SelectedPath)) }`
+	out, err := runPowershell(ctx, script)
+	if err != nil {
+		return "", err
+	}
+	return decodeDialogPath(out)
+}
+
+func browseViewer(ctx context.Context, title string) (string, error) {
+	script := `Add-Type -AssemblyName System.Windows.Forms
+` + dialogOwner + `
+$f = New-Object System.Windows.Forms.OpenFileDialog
+$f.Multiselect = $false
+$f.Filter = "FastMediaSorter_LITE.exe|FastMediaSorter_LITE.exe|Programs (*.exe)|*.exe|All files|*.*"
+$f.Title = ` + psString(title) + `
+$res = $f.ShowDialog($owner)
+if ($res -eq 'OK') { [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($f.FileName)) }`
 	out, err := runPowershell(ctx, script)
 	if err != nil {
 		return "", err

@@ -371,6 +371,8 @@ Options:
 | `--folder` | path | no | - | Output folder; default is beside the input. A caller that reads the result passes a fresh, empty folder (OCR-INVOCATION B2). |
 | `--force` | bool | no | `false` | Rebuild even when a finished, current result exists; the converter only ever rebuilds a folder that carries its own record. |
 | `--noopen` | bool | no | `false` | Do not open the browser afterwards; scripts always pass it (OCR-INVOCATION B1). |
+| `--open-with` | enum: browser viewer | no | `"browser"` | Where to open the finished result: browser (default) or viewer (Fast Media Sorter & Sharing); ignored when --noopen is set (OCR-INVOCATION 1.3 Part 2). |
+| `--viewer-path` | path | no | - | Full path to FastMediaSorter_LITE.exe when --open-with viewer is used (optional; overrides registry detection). |
 | `--ui-lang` | enum: en ru uk de it es fr pt ar hi bn ur zh | no | - | Language of the console text and of the converted page's navigation; default is the Windows UI language. |
 | `--fdsec-password-env` | string | no | - | For a .fd-sec input: the NAME of an environment variable that holds its password, never the password. Without it the verb refuses (10) instead of asking. |
 | `--v` | bool | no | `false` | Verbose output. |
@@ -383,8 +385,9 @@ Data:
 | `outcome` | string | converted, translated, partial, skipped (translation asked for and not run: no key, estimate above --max-cost) or reused |
 | `outputDir` | path | the output folder; its entry file is index.html |
 | `entryFile` | path | index.html inside outputDir |
+| `pageFile` | path | the first content page inside outputDir (follows complete.entry; index.html when not a redirect stub) |
 | `translation` | string | none, full or partial, as the record says |
-| `complete` | object | the complete member of .doc-html-translate.json (completed, toolVersion, options, ocrForced, translation) |
+| `complete` | object | the complete member of .doc-html-translate.json (completed, toolVersion, options, ocrForced, translation, entry) |
 | `exitCode` | int | the process exit code, repeated for a reader of the file |
 
 Exit codes:
@@ -468,6 +471,7 @@ Data:
 | `reason` | string | why it would rebuild: no-record, source-changed, options-changed, partial or untranslated; absent when current |
 | `outputDir` | path | the output folder when exists |
 | `entryFile` | path | index.html inside it |
+| `pageFile` | path | the first content page inside outputDir (follows complete.entry; index.html when absent) |
 | `translation` | string | none, full or partial |
 | `toolVersion` | string | the version that wrote it |
 

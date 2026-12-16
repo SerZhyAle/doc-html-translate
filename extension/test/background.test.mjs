@@ -10,9 +10,10 @@ const VIEWER = "chrome-extension://test/src/viewer.html";
 const on = {};                   // event name -> listeners
 const calls = {
   dynamicRules: [], sessionRules: [], menus: [], tabsCreated: [], tabsUpdated: [], insertCSS: [],
-  badgeTexts: [], badgeColors: [], uncheckedMenuErrors: [],
+  badgeTexts: [], badgeColors: [], uncheckedMenuErrors: [], optionsOpened: 0,
 };
 let storedOptions;               // what chrome.storage.local holds under "options"
+let storedUiState;               // ... and under "uiState", the options page's remembered page
 let failSessionRules = false;
 let failDynamicRules = false;
 let activeTabValue = null;       // what chrome.tabs.query hands the command handler
@@ -39,6 +40,7 @@ globalThis.chrome = {
   runtime: {
     getURL: (p) => `chrome-extension://test/${p}`,
     sendMessage: async () => {},
+    openOptionsPage: async () => { calls.optionsOpened += 1; },
     onInstalled: event("installed"),
     onStartup: event("startup"),
     onMessage: event("message"),
@@ -46,7 +48,10 @@ globalThis.chrome = {
   storage: {
     local: {
       get: async () => (storedOptions ? { options: storedOptions } : {}),
-      set: async (obj) => { if ("options" in obj) storedOptions = obj.options; },
+      set: async (obj) => {
+        if ("options" in obj) storedOptions = obj.options;
+        if ("uiState" in obj) storedUiState = obj.uiState;
+      },
     },
     onChanged: event("storageChanged"),
   },
@@ -140,6 +145,24 @@ test("install with default options clears interception and builds the context me
   assert.equal(save.title, "Save media file for translation");
   // A lone "&" is a mnemonic marker in a menu title; the worker has to double it to print one.
   assert.equal(calls.menus.find((m) => m.id === "ocr-image").title, "OCR && translate this image");
+});
+
+// A fresh install runs on the defaults and nothing says image OCR is off, so the worker opens the settings
+// once, on the Image OCR page. An update and a browser start never do: a tab must not appear at every launch.
+test("only a first install opens the settings, on the Image OCR page", async () => {
+  calls.optionsOpened = 0;
+  storedUiState = undefined;
+
+  fire("installed", { reason: "update" });
+  fire("startup");
+  await settle();
+  assert.equal(calls.optionsOpened, 0, "an update and a browser start leave the reader alone");
+  assert.equal(storedUiState, undefined);
+
+  fire("installed", { reason: "install" });
+  await settle();
+  assert.equal(calls.optionsOpened, 1);
+  assert.equal(storedUiState.page, "ocr", "the options page opens where the OCR switch is");
 });
 
 // onInstalled and onStartup can both fire in one worker start. Two interleaved rebuilds ran

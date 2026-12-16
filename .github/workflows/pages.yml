@@ -1,0 +1,76 @@
+name: Site
+run-name: Publish site/ to GitHub Pages
+
+# Adapted from sza-unified-rules templates/github-pages.yml.
+# site/ holds the product site pages and the site mirror of in-app help; root assets/ and tools/store/*.png
+# stay at repository root for Go builds, READMEs, and store scripts, and are staged into the Pages artifact
+# by the deploy job so every published URL (/assets/..., /tools/store/*.png, /help/...) resolves cleanly.
+# Switch GitHub Pages once in lockstep with pushing main:
+#   gh api -X PUT repos/SerZhyAle/doc-html-translate/pages -f build_type=workflow
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'assets/**'
+      - 'tools/store/*.png'
+      - 'docs/capabilities.json'
+      - 'docs/release-notes.json'
+      - 'docs/security-posture.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      # The pages and their sources are LF in the repository and the check compares bytes; the Windows runner's default
+      # core.autocrlf=true would turn them into CRLF on checkout. This step stays first, before actions/checkout.
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Rendered pages and held addresses match their sources
+        shell: pwsh
+        run: |
+          $checks = @(
+            'scripts/capability-matrix.ps1',
+            'scripts/release-notes.ps1',
+            'scripts/security-posture.ps1',
+            'scripts/site-addresses.ps1'
+          )
+          foreach ($c in $checks) {
+            pwsh -NoProfile -File $c
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage site/, assets/, and store screenshots for Pages
+        run: |
+          mkdir -p "${{ runner.temp }}/pages/assets" "${{ runner.temp }}/pages/tools/store"
+          cp -a site/. "${{ runner.temp }}/pages/"
+          cp -a assets/. "${{ runner.temp }}/pages/assets/"
+          cp -a tools/store/*.png "${{ runner.temp }}/pages/tools/store/"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -33,13 +33,25 @@ function isMacPlatform() {
   return /Mac|iP(hone|ad|od)/.test(globalThis.navigator?.platform || "");
 }
 
-export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate }) {
+const SKIP_TEXT_SELECTOR = "script,style,template,noscript,svg,button,select,.page-label,.ocr-badge,.notice,.remote-notice,.resume-notice,[hidden],[aria-hidden='true']";
+const SKIP_IMAGE_SELECTOR = "script,style,template,noscript,svg,button,select,.notice,.remote-notice,.resume-notice,[hidden],[aria-hidden='true']";
+
+export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate, onRunOcr }) {
   const $ = (id) => document.getElementById(id);
   const panel = $("search-panel"), button = $("btn-search"), input = $("search-input");
   const results = $("search-results"), status = $("search-status"), scope = $("search-scope");
-  let marks = [], generation = 0;
+  const ocrButton = $("search-ocr");
+  let marks = [], generation = 0, ocrRunning = false;
   const tr = (key, fallback, ...args) => translate(key, fallback, ...args);
 
+  function setOcrAction(visible) {
+    if (!ocrButton) return;
+    ocrButton.hidden = !visible;
+    if (!visible) {
+      ocrButton.disabled = false;
+      ocrButton.textContent = tr("vSearchRunOcr", "Recognize text in images");
+    }
+  }
   function clear() {
     for (const mark of marks) if (mark.isConnected) mark.replaceWith(document.createTextNode(mark.textContent));
     marks = [];
@@ -56,10 +68,31 @@ export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
     const out = [];
     for (let node; (node = walker.nextNode());) {
-      if (!node.nodeValue.trim() || node.parentElement.closest("script,style,template,noscript,svg,button,select,[hidden],[aria-hidden='true']")) continue;
+      if (!node.nodeValue.trim() || node.parentElement.closest(SKIP_TEXT_SELECTOR)) continue;
       out.push(node);
     }
     return out;
+  }
+  function hasUnindexedImage(target) {
+    if (target.querySelector(".pdf-page-pending,.comic-page-pending")) return true;
+    for (const img of target.querySelectorAll("img")) {
+      if (!img.closest(SKIP_IMAGE_SELECTOR)) return true;
+    }
+    return false;
+  }
+  function coverage(scopeValue, currentTarget) {
+    let units;
+    if (scopeValue === "page") {
+      units = [currentTarget];
+    } else {
+      const sections = [...root.querySelectorAll("section[data-page]")];
+      units = sections.length ? sections : [root];
+    }
+    let imageOnly = 0;
+    for (const unit of units) {
+      if (nodes(unit).length === 0 && hasUnindexedImage(unit)) imageOnly++;
+    }
+    return { total: units.length, imageOnly };
   }
   function select(mark) {
     for (const m of marks) m.classList.remove("reader-search-current");
@@ -71,12 +104,14 @@ export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate
   async function search() {
     const id = ++generation, query = input.value.trim();
     clear(); results.replaceChildren();
+    setOcrAction(false);
     if (!query) { status.textContent = tr("vSearchPrompt", "Enter text to search"); return; }
     status.textContent = tr("vSearchWorking", "Searching..");
     if (scope.value === "book") await beforeWholeBook();
     if (id !== generation) return;
+    const target = scope.value === "page" ? currentSection() : root;
     const matches = [], lang = document.documentElement.lang || undefined;
-    for (const node of nodes(scope.value === "page" ? currentSection() : root)) {
+    for (const node of nodes(target)) {
       const source = node.nodeValue, at = occurrences(source, query, lang), made = [];
       for (const offset of at) matches.push({
         context: source.slice(Math.max(0, offset - 35), Math.min(source.length, offset + query.length + 45)).trim(),
@@ -93,16 +128,46 @@ export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate
     }
     matches.forEach((match, i) => { match.mark = marks[i]; });
     const label = scopeLabel(scope.value);
+    const cov = coverage(scope.value, target);
     const onlyPlates = matches.length > 0 && matches.every((m) => m.plate);
-    status.textContent = tr("vSearchCount", "Matches: {1} - {2}", matches.length, label)
-      + (onlyPlates ? ` (${tr("vSearchPlates", "OCR text plates")})` : "")
-      + (!matches.length ? ` (${tr("vSearchNoText", "Scanned pages need OCR text plates")})` : "");
+    if (matches.length) {
+      status.textContent = tr("vSearchCount", "Matches: {1} - {2}", matches.length, label)
+        + (onlyPlates ? ` (${tr("vSearchPlates", "OCR text plates")})` : "")
+        + (cov.imageOnly > 0 ? ` (${tr("vSearchPartialImages", "Unsearchable image pages: {1}", cov.imageOnly)})` : "");
+    } else if (cov.imageOnly === 0) {
+      status.textContent = tr("vSearchNoMatches", "No matches found - {1}", label);
+    } else if (cov.total > 0 && cov.imageOnly === cov.total) {
+      status.textContent = scope.value === "page"
+        ? tr("vSearchAllImagesPage", "This page is an image without recognized text. Recognize text in images to search it.")
+        : tr("vSearchAllImagesBook", "No searchable text - pages are images without recognized text. Recognize text in images to search them.");
+      setOcrAction(typeof onRunOcr === "function");
+    } else {
+      status.textContent = tr("vSearchMixedNone", "No matches in searchable text ({1} - unsearchable image pages: {2}). Recognize text in images to search them.", label, cov.imageOnly);
+      setOcrAction(typeof onRunOcr === "function");
+    }
     for (const match of matches.slice(0, 500)) {
       const li = document.createElement("li"), result = document.createElement("button");
       result.type = "button"; result.textContent = match.context;
       result.addEventListener("click", () => select(match.mark));
       li.append(result); results.append(li);
     }
+  }
+  if (ocrButton) {
+    ocrButton.addEventListener("click", async () => {
+      if (ocrRunning || typeof onRunOcr !== "function") return;
+      const runGen = generation;
+      ocrRunning = true;
+      ocrButton.disabled = true;
+      ocrButton.textContent = tr("vSearchOcrRunning", "Recognizing text..");
+      try {
+        await onRunOcr(scope.value, scope.value === "page" ? currentSection() : root);
+      } finally {
+        ocrRunning = false;
+        ocrButton.disabled = false;
+        ocrButton.textContent = tr("vSearchRunOcr", "Recognize text in images");
+      }
+      if (runGen === generation && !panel.hidden && input.value.trim()) await search();
+    });
   }
   let timer;
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 180); });
@@ -128,5 +193,5 @@ export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate
     event.preventDefault();
     open();
   });
-  return { reset() { ++generation; clearTimeout(timer); clear(); input.value = ""; results.replaceChildren(); status.textContent = ""; panel.hidden = true; button.setAttribute("aria-expanded", "false"); } };
+  return { reset() { ++generation; ocrRunning = false; clearTimeout(timer); clear(); input.value = ""; results.replaceChildren(); status.textContent = ""; setOcrAction(false); panel.hidden = true; button.setAttribute("aria-expanded", "false"); } };
 }

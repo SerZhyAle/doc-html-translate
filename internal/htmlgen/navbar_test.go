@@ -1,6 +1,7 @@
 package htmlgen
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -388,6 +389,210 @@ func TestChromeGroupsStayInsideTheTranslationExclusion(t *testing.T) {
 		walk(doc, false)
 		if groups == 0 {
 			t.Errorf("%s: no group wrapper found - the scan is stale", name)
+		}
+	}
+}
+
+func TestScriptFreeControlsHiddenAndLinksPreserved(t *testing.T) {
+	if !strings.Contains(chromeUICSS, `.dht-js-only { display: none !important; }`) {
+		t.Error("chromeUICSS missing .dht-js-only hiding rule")
+	}
+	if !strings.Contains(singleContentsCSS, `.dht-contents { display: none; }`) ||
+		!strings.Contains(singleContentsCSS, `html.dht-js .dht-contents:not([hidden]) { display: block; }`) {
+		t.Error("singleContentsCSS must hide .dht-contents unless html.dht-js is active")
+	}
+
+	navHTML := buildNavBarHTML(NavInfo{PrevHref: "ch01.xhtml", NextHref: "ch03.xhtml", IndexHref: "../index.html", Current: 2, Total: 5})
+	singleHTML := buildSinglePageHeader("book.epub", "Book", 3, true)
+
+	checkFragment := func(name, markup string, jsIDs, keepIDs []string) {
+		doc, err := gohtml.Parse(strings.NewReader("<!DOCTYPE html><html><body>" + markup + "</body></html>"))
+		if err != nil {
+			t.Fatalf("%s parse: %v", name, err)
+		}
+		foundJS := map[string]bool{}
+		foundKeep := map[string]bool{}
+		var walk func(*gohtml.Node, bool)
+		walk = func(n *gohtml.Node, inTemplate bool) {
+			if n.Type == gohtml.ElementNode && n.Data == "template" && n.Parent != nil && nodeHasClass(n.Parent, "dht-js-only") {
+				inTemplate = true
+			}
+			if n.Type == gohtml.ElementNode {
+				id := nodeAttr(n, "id")
+				for _, want := range jsIDs {
+					if id == want {
+						foundJS[want] = true
+						if !inTemplate {
+							t.Errorf("%s: script-only control %q sits outside .dht-js-only>template", name, want)
+						}
+					}
+				}
+				for _, keep := range keepIDs {
+					if strings.Contains(" "+nodeAttr(n, "class")+" ", " "+keep+" ") {
+						foundKeep[keep] = true
+						if inTemplate {
+							t.Errorf("%s: static link %q must not sit inside .dht-js-only>template", name, keep)
+						}
+					}
+				}
+			}
+			for c := n.FirstChild; c != nil; c = c.NextSibling {
+				walk(c, inTemplate)
+			}
+		}
+		walk(doc, false)
+		for _, want := range jsIDs {
+			if !foundJS[want] {
+				t.Errorf("%s: missing script-only control %q", name, want)
+			}
+		}
+		for _, keep := range keepIDs {
+			if !foundKeep[keep] {
+				t.Errorf("%s: missing static link %q", name, keep)
+			}
+		}
+		// Verify round-trip through gohtml.Render (used by OCR overlay and translation) preserves <template>.
+		var buf bytes.Buffer
+		if err := gohtml.Render(&buf, doc); err != nil {
+			t.Fatalf("%s render: %v", name, err)
+		}
+		out := buf.String()
+		if !strings.Contains(out, `<div class="dht-js-only" hidden=""><template>`) &&
+			!strings.Contains(out, `<div class="dht-js-only" hidden><template>`) {
+			t.Errorf("%s: gohtml round-trip lost .dht-js-only>template", name)
+		}
+	}
+
+	checkFragment("navbar", navHTML,
+		[]string{"dht-font-dec", "dht-theme-sel", "dht-search-button", "dht-progress"},
+		[]string{"dht-prev", "dht-next", "dht-nav-link"})
+	checkFragment("singlepage", singleHTML,
+		[]string{"dht-contents-button", "dht-page-sel", "dht-font-dec", "dht-theme-sel", "dht-search-button", "dht-progress"},
+		nil)
+
+	// Index toolbar
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.html"), []byte("<html><body><p>One.</p></body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "b.html"), []byte("<html><body><p>Two.</p></body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	book := &epub.Book{
+		Title:    "TOC",
+		Manifest: []epub.ManifestItem{{ID: "a", Href: "a.html"}, {ID: "b", Href: "b.html"}},
+		Spine:    []epub.SpineItem{{IDRef: "a"}, {IDRef: "b"}},
+	}
+	idxPath, err := GenerateIndex(book, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idxHTML := readFile(t, idxPath)
+	if !strings.Contains(idxHTML, `class="dht-toolbar dht-js-only"`) || !strings.Contains(idxHTML, `<template>`) {
+		t.Error("index.html toolbar is not wrapped in .dht-js-only>template")
+	}
+	if !strings.Contains(idxHTML, `id="dht-js-reveal"`) {
+		t.Error("index.html missing jsRevealScript")
+	}
+}
+
+// TestReaderBarTitlesExpandWithoutHover verifies INPUT-PARITY 0.9 rule 1: truncated file names
+// and book titles in the reader bar are keyboard-focusable and expand in place without relying
+// on hover-only title tooltips.
+func TestReaderBarTitlesExpandWithoutHover(t *testing.T) {
+	for _, want := range []string{
+		".dht-navbar .nav-file:focus-visible",
+		".dht-navbar .nav-title:focus-visible",
+		"max-width: 100%",
+		"white-space: normal",
+		"overflow: visible",
+		"text-overflow: clip",
+	} {
+		if !strings.Contains(navBarCSS, want) {
+			t.Errorf("navBarCSS missing %q for non-hover title expansion", want)
+		}
+	}
+
+	navHTML := buildNavBarHTML(NavInfo{
+		PrevHref:   "ch01.xhtml",
+		NextHref:   "ch03.xhtml",
+		IndexHref:  "../index.html",
+		Title:      "Very Long Book Title That Truncates",
+		SourceName: "very-long-source-filename.epub",
+		Current:    2,
+		Total:      5,
+	})
+	singleHTML := buildSinglePageHeader("very-long-source-filename.epub", "Very Long Book Title That Truncates", 0, false)
+
+	for _, sample := range []struct {
+		name, html string
+	}{
+		{"navbar", navHTML},
+		{"singlepage", singleHTML},
+	} {
+		for _, want := range []string{
+			`<span class="nav-file" tabindex="0">very-long-source-filename.epub</span>`,
+			`<span class="nav-title" tabindex="0">Very Long Book Title That Truncates</span>`,
+		} {
+			if !strings.Contains(sample.html, want) {
+				t.Errorf("%s header missing focusable title span %q", sample.name, want)
+			}
+		}
+		if strings.Contains(sample.html, `<span class="nav-file" title=`) || strings.Contains(sample.html, `<span class="nav-title" title=`) {
+			t.Errorf("%s header still relies on hover-only title attribute on nav-file/nav-title", sample.name)
+		}
+	}
+}
+
+func TestCollapsibleToolbar(t *testing.T) {
+	navHTML := buildNavBarHTML(NavInfo{
+		PrevHref:   "ch1.html",
+		NextHref:   "ch3.html",
+		IndexHref:  "index.html",
+		Title:      "Test Book",
+		SourceName: "test.epub",
+		Current:    2,
+		Total:      3,
+	})
+	singleHTML := buildSinglePageHeader("test.epub", "Test Book", 0, false)
+
+	for _, sample := range []struct {
+		name, html string
+	}{
+		{"navbar", navHTML},
+		{"singlepage", singleHTML},
+	} {
+		for _, want := range []string{
+			`id="dht-bar-collapse"`,
+			`id="dht-bar-expand"`,
+			`aria-expanded="true"`,
+			`aria-expanded="false"`,
+		} {
+			if !strings.Contains(sample.html, want) {
+				t.Errorf("%s header missing %q", sample.name, want)
+			}
+		}
+	}
+
+	for _, want := range []string{
+		`html.dht-bar-collapsed .dht-navbar { display: none; }`,
+		`html.dht-bar-collapsed .dht-bar-expand { display: inline-flex; }`,
+		`@media print { .dht-bar-expand { display: none !important; } }`,
+	} {
+		if !strings.Contains(navBarCSS, want) {
+			t.Errorf("navBarCSS missing %q", want)
+		}
+	}
+
+	script := readerScript("book-key", "ch1.html", 1, 2)
+	for _, want := range []string{
+		`dht_bar_collapsed`,
+		`dht-bar-collapsed`,
+		`dht-bar-collapse`,
+		`dht-bar-expand`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("readerScript missing %q", want)
 		}
 	}
 }

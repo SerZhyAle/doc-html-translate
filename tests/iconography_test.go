@@ -168,12 +168,12 @@ func TestInlineGlyphCopiesAreVerbatim(t *testing.T) {
 			"nav.menu", "action.retry", "app.update", "nav.go-to"},
 		// the disclosure markers of the site are state triangles drawn by the page layer (COLLAPSIBLE-GROUP 3.2), no
 		// longer the nav.expand / nav.collapse action chevrons; site.css carries the external-link marker (BUTTONS 2.3)
-		"extension.html":  {"nav.go-to", "action.install"},
-		"assets/site.css": {"nav.open-external"},
-		"index.html":      {"nav.scroll-top"},
+		"site/extension.html": {"nav.go-to", "action.install"},
+		"assets/site.css":     {"nav.open-external"},
+		"site/index.html":     {"nav.scroll-top"},
 	}
 	for _, code := range []string{"ar", "bn", "de", "es", "fr", "hi", "it", "pt", "ur", "zh"} {
-		pages[code+"/index.html"] = []string{"nav.scroll-top"}
+		pages["site/"+code+"/index.html"] = []string{"nav.scroll-top"}
 	}
 	for page, ids := range pages {
 		raw := readRepoFile(t, strings.Split(page, "/")...)
@@ -207,8 +207,8 @@ func TestRetiredGlyphsStayRetired(t *testing.T) {
 		// A typed arrow is never a glyph (ICON-RENDER rule 7), in a control or in the note's prose.
 		"extension/src/popup.html": {"&#8599;", "↗", "&rarr;", "→"},
 		"cmd/doc-html-ui/ui.html":  {`\25B8`, `\25BE`, "&#x2913;", "&#x21C4;"},
-		"extension.html":           {"▸", "▾", "← ", "⤓"},
-		"index.html":               {"'✓ '"},
+		"site/extension.html":      {"▸", "▾", "← ", "⤓"},
+		"site/index.html":          {"'✓ '"},
 	}
 	codes := append([]string{}, i18n.Codes...)
 	for _, c := range codes {
@@ -221,7 +221,7 @@ func TestRetiredGlyphsStayRetired(t *testing.T) {
 	// The copy button's done state is a word (action.copy's note, ICON-SET 0.15), never
 	// action.confirm's check mark standing alone.
 	for _, code := range []string{"ar", "bn", "de", "es", "fr", "hi", "it", "pt", "ur", "zh"} {
-		cases[code+"/index.html"] = []string{"textContent='✓'"}
+		cases["site/"+code+"/index.html"] = []string{"textContent='✓'"}
 	}
 	for page, banned := range cases {
 		raw := readRepoFile(t, strings.Split(page, "/")...)
@@ -231,7 +231,7 @@ func TestRetiredGlyphsStayRetired(t *testing.T) {
 			}
 		}
 	}
-	for _, page := range []string{"index.html", "ar/index.html", "zh/index.html"} {
+	for _, page := range []string{"site/index.html", "site/ar/index.html", "site/zh/index.html"} {
 		btn := regexp.MustCompile(`(?s)<button class="to-top".*?</button>`).FindString(readRepoFile(t, strings.Split(page, "/")...))
 		if btn == "" || strings.Contains(btn, "↑") {
 			t.Errorf("%s: the to-top button is missing or still draws ↑: %q", page, btn)
@@ -267,6 +267,22 @@ func TestEditionsNameSharedControlsAlike(t *testing.T) {
 		"Sepia": "themeSepia",
 		"Dark":  "themeDark",
 		"Night": "themeNight",
+		// Local bookmarks panel (D2HTML-0222), shared verbatim across both editions.
+		"Bookmarks":                     "vBookmarks",
+		"Add bookmark":                  "vBookmarkAdd",
+		"Bookmark label":                "vBookmarkLabel",
+		"No bookmarks in this book yet": "vBookmarksEmpty",
+		"Page {1}":                      "vBookmarkPage",
+		"Rename":                        "vBookmarkRename",
+		"Save":                          "vBookmarkSave",
+		"Cancel":                        "vBookmarkCancel",
+		"Remove":                        "vBookmarkRemove",
+		"Bookmark saved":                "vBookmarkSaved",
+		"Bookmark renamed":              "vBookmarkRenamed",
+		"Bookmark removed":              "vBookmarkRemoved",
+		"Go to page {1}":                "vBookmarkGoNearest",
+		"Could not save bookmark. Browser storage is full or unavailable.":    "vBookmarkStorageError",
+		"This bookmark's spot moved after re-conversion (saved on page {1}).": "vBookmarkMoved",
 	}
 	for _, lang := range i18n.Codes {
 		dir := lang
@@ -326,7 +342,7 @@ func TestGlyphNoticesShipWithTheGlyphs(t *testing.T) {
 			t.Errorf("THIRD-PARTY-NOTICES.txt does not name the vendored glyph %s", id)
 		}
 	}
-	for _, f := range [][]string{{"scripts", "build-installer.ps1"}, {"installer", "doc-html-translate.iss"}, {"msix", "build-msix.ps1"}} {
+	for _, f := range [][]string{{"scripts", "build-installer.ps1"}, {"publishing", "installer", "doc-html-translate.iss"}, {"publishing", "msix", "build-msix.ps1"}} {
 		if !strings.Contains(readRepoFile(t, f...), "THIRD-PARTY-NOTICES.txt") {
 			t.Errorf("%s does not stage THIRD-PARTY-NOTICES.txt", filepath.Join(f...))
 		}
@@ -558,7 +574,7 @@ func TestTouchNamingAndToTopTitle(t *testing.T) {
 	topRe := regexp.MustCompile(`<button\b[^>]*id="toTop"[^>]*>`)
 	titleRe := regexp.MustCompile(`\btitle="([^"]+)"`)
 	for _, p := range pages {
-		raw := readRepoFile(t, p...)
+		raw := readRepoFile(t, append([]string{"site"}, p...)...)
 		btn := topRe.FindString(raw)
 		if btn == "" || titleRe.FindString(btn) == "" {
 			t.Errorf("%s: #toTop lacks a static title attribute: %q", strings.Join(p, "/"), btn)

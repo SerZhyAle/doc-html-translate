@@ -25,6 +25,7 @@ function closeButton(onClose) {
   row.className = "btn-row";
   const close = document.createElement("button");
   close.type = "button";
+  close.className = "uk-btn";
   const caption = document.createElement("span");
   caption.textContent = t("dlgClose", "Close");
   close.append(glyph("nav.close"), caption);

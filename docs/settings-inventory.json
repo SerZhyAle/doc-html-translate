@@ -164,11 +164,37 @@
       "kind": "checkbox",
       "page": "convert",
       "caption": "chkNoOpen",
-      "captionEN": "Don't open browser",
+      "captionEN": "Don't open result",
       "default": "false",
       "help": "main.options",
       "flags": [
         "-noopen"
+      ]
+    },
+    {
+      "key": "openWith",
+      "control": "openWith",
+      "kind": "select",
+      "page": "advanced",
+      "caption": "lblOpenWith",
+      "captionEN": "Open results in",
+      "default": "browser",
+      "help": "settings.advanced",
+      "flags": [
+        "-open-with"
+      ],
+      "note": "browser passes no flag; viewer passes -open-with viewer"
+    },
+    {
+      "key": "viewerPath",
+      "control": "viewerPath",
+      "kind": "text",
+      "page": "advanced",
+      "caption": "lblViewerPath",
+      "captionEN": "Viewer program",
+      "help": "settings.advanced",
+      "flags": [
+        "-viewer-path"
       ]
     },
     {
@@ -291,6 +317,15 @@
       "captionEN": "Controls",
       "default": "auto",
       "help": "settings.interface"
+    },
+    {
+      "key": "activePreset",
+      "control": "presetSelect",
+      "kind": "select",
+      "page": "convert",
+      "caption": "lblPreset",
+      "captionEN": "Preset",
+      "help": "main.options"
     }
   ],
   "context": [
@@ -317,6 +352,10 @@
     {
       "key": "pageScrolls",
       "reason": "each page's viewport as a stable anchor and an offset"
+    },
+    {
+      "key": "presets",
+      "reason": "user-saved named conversion presets, managed from the preset bar on the Convert page"
     }
   ]
 }

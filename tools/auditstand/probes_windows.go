@@ -106,6 +106,12 @@ func platformProbes() []latencyProbe {
 			available:   func() (bool, string) { return true, "" },
 			run:         runShellNotifyProbe,
 		},
+		{
+			name:        "P6.keyboard-hook",
+			budgetNames: []string{"H10"},
+			available:   keyboardHookAvailable,
+			run:         runKeyboardHookProbe,
+		},
 	}
 }
 
@@ -243,6 +249,7 @@ func runMessageLatencyProbe(ctx context.Context, d time.Duration, sink func(ms f
 	}
 	// The wndproc records nothing itself: the dispatch time is taken in the pump loop the moment
 	// DispatchMessage returns from our WM_APP marker, which is the delivery moment.
+	clsPtr := windows.StringToUTF16Ptr(className)
 	delivered := false
 	wc := wndClass{wndProc: windows.NewCallback(func(hwnd, msg, wParam, lParam uintptr) uintptr {
 		if msg == wmApp+1 {
@@ -251,15 +258,21 @@ func runMessageLatencyProbe(ctx context.Context, d time.Duration, sink func(ms f
 		}
 		r, _, _ := procDefWindowProcW.Call(hwnd, msg, wParam, lParam)
 		return r
-	}), className: uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(className)))}
+	}), className: uintptr(unsafe.Pointer(clsPtr))}
 	if r, _, err := procRegisterClassW.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
+		runtime.KeepAlive(clsPtr)
 		return fmt.Errorf("message probe: RegisterClass: %v", err)
 	}
-	defer func() { _, _, _ = user32.NewProc("UnregisterClassW").Call(wc.className, 0) }()
+	defer func() {
+		_, _, _ = user32.NewProc("UnregisterClassW").Call(uintptr(unsafe.Pointer(clsPtr)), 0)
+		runtime.KeepAlive(clsPtr)
+	}()
+	titlePtr := windows.StringToUTF16Ptr("auditstand listener")
 	hwnd, _, err := procCreateWindowExW.Call(0,
-		uintptr(unsafe.Pointer(windows.StringToUTF16Ptr(className))),
-		uintptr(unsafe.Pointer(windows.StringToUTF16Ptr("auditstand listener"))),
+		uintptr(unsafe.Pointer(clsPtr)),
+		uintptr(unsafe.Pointer(titlePtr)),
 		0x0F0000 /*WS_OVERLAPPEDWINDOW (unshown)*/, 0, 0, 0, 0, 0, 0, 0, 0)
+	runtime.KeepAlive(titlePtr)
 	if hwnd == 0 {
 		return fmt.Errorf("message probe: CreateWindowEx: %v", err)
 	}
@@ -573,12 +586,6 @@ func hostPing(baseURL string, n int, timeout time.Duration) (measurement, error)
 	}
 	return summarize("P2.host", ms), nil
 }
-
-// setKeyInject turns the opt-in flag on from main; on by default off, so a stand run uninvoked
-// never types at the owner.
-// allowKeyInject gates future input-injection probes (the hook negative control lands with
-// S14, phase 02); off by default so a stand run uninvoked never types at the owner.
-var allowKeyInject = false
 
 func setKeyInject(v bool) { allowKeyInject = v }
 

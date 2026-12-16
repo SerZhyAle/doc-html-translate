@@ -12,12 +12,13 @@ export async function deployment(env) {
   const ref = MODE === 'live' ? 'origin/main' : 'HEAD';
   let same = 0, diff = [], work = 0, workDiff = [];
   for (const f of files) {
+    const repoRel = (f.startsWith('assets/') || f.startsWith('tools/store/')) ? f : 'site/' + f;
     const r = await ctx.request.get(BASE + f);
     const b = Buffer.from(await r.body());
     const h = sha256(b);
-    const g = gitShow(ref, f);
+    const g = gitShow(ref, repoRel);
     if (g && sha256(g) === h) same++; else diff.push(f);
-    const wf = path.join(REPO, f);
+    const wf = path.join(REPO, repoRel);
     if (fs.existsSync(wf) && sha256(fs.readFileSync(wf)) === h) work++; else workDiff.push(f);
   }
   const head = git('rev-parse', '--short', ref);
@@ -59,8 +60,8 @@ export async function siteCrawl(env) {
     const bad = answers.filter(([, s]) => s !== 200);
     add('A4', 'site', !orphans.length && !outside.length && !bad.length ? 'pass' : 'fail', `sitemap ${smLocs.length} entries -> ${FILES.length} files; crawl set equals sitemap files both ways; non-200 answers ${bad.length}`, { bad, outside, orphans });
     // tracked html files not in the sitemap (tree view)
-    const tracked = git('ls-files', '*.html').split('\n').filter(Boolean);
-    const unlisted = tracked.filter((f) => !FILES.includes(f) && !/^(extension|tools|msix|installer|winget|docs\/|DEV\/|temp\/|assets\/)/.test(f));
+    const tracked = git('ls-files', 'site/*.html', 'site/*/*.html').split('\n').filter(Boolean).map((f) => f.replace(/^site\//, ''));
+    const unlisted = tracked.filter((f) => !FILES.includes(f) && !/^help\//.test(f));
     add('A4b', 'site', unlisted.length ? 'info' : 'pass', `tracked html outside the sitemap (forwarders, 404 and the like): ${unlisted.join(', ') || 'none'}`, { unlisted });
   }
   await ctx.close();

@@ -4,8 +4,14 @@ $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $false
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/gobuildtags.ps1"
+$script:LintFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:LintFileDoHelper) { . $script:LintFileDoHelper }
 
-New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
+    New-FileDoDirectory -Path "temp/logs"
+} else {
+    New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+}
 
 if (-not (Get-Command golangci-lint -ErrorAction SilentlyContinue)) {
     Write-Host "golangci-lint not found on PATH. Run ./scripts/bootstrap-tools.ps1"

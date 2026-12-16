@@ -6,7 +6,7 @@
   step and blocks the step on FAIL or UNVERIFIED.
 
 .DESCRIPTION
-  The contracts this product holds are the pointers under docs/contracts/ (REPO-LAYOUT rule 2): id,
+  The contracts this product holds are the pointers under dev/contracts/ (REPO-LAYOUT 0.13 rule 2): id,
   version, role. Each is read against the catalog's _meta/REGISTRY.md:
 
     FAIL  - the catalog does not list the contract;
@@ -21,7 +21,7 @@
           - the registry row and the pointer disagree on the version;
           - not adopted, but covered by an open exception;
           - each open exception, with its deviation;
-          - a registry row for this product with no pointer in docs/contracts/.
+          - a registry row for this product with no pointer in dev/contracts/.
 
   Item 5 (the conformance vectors ran in this suite) is reported, not judged: the catalog's
   conformance column is printed per contract, and the run to cite is the gate evidence of
@@ -52,6 +52,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+$script:ContractGateFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:ContractGateFileDoHelper) { . $script:ContractGateFileDoHelper }
 
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) {
@@ -74,7 +76,7 @@ if (-not $Catalog) {
 }
 if ($Catalog -and -not $source) { $source = '-Catalog' }
 $registryPath = if ($Catalog) { Join-Path $Catalog '_meta/REGISTRY.md' } else { $null }
-Write-Subject 'contract-gate' "docs/contracts/*.md against the catalog registry ($(if ($Catalog) { "from $source" } else { 'no catalog named' })), $(Get-TreeLabel)"
+Write-Subject 'contract-gate' "dev/contracts/*.md against the catalog registry ($(if ($Catalog) { "from $source" } else { 'no catalog named' })), $(Get-TreeLabel)"
 if (-not $registryPath -or -not (Test-Path -LiteralPath $registryPath)) {
     Write-Host "contract-gate: the catalog's registry is not reachable here, so nothing binding this release to its contracts was checked."
     Write-Host "contract-gate: verdict = UNVERIFIED"
@@ -140,21 +142,26 @@ $global:LASTEXITCODE = 0
 $fails = [System.Collections.Generic.List[string]]::new()
 $warns = [System.Collections.Generic.List[string]]::new()
 $pointers = @{}
-foreach ($f in (Get-ChildItem -LiteralPath 'docs/contracts' -Filter '*.md' -File | Where-Object Name -NE 'README.md' | Sort-Object Name)) {
+$contractFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+    @(Get-FileDoFiles -Path 'dev/contracts' -Name '*.md' -Depth 1 | Where-Object Name -NE 'README.md' | Sort-Object Name)
+} else {
+    @(Get-ChildItem -LiteralPath 'dev/contracts' -Filter '*.md' -File | Where-Object Name -NE 'README.md' | Sort-Object Name)
+}
+foreach ($f in $contractFiles) {
     $text = Get-Content -LiteralPath $f.FullName -Raw -Encoding utf8
     $ids = @([regex]::Matches($text, '(?m)^- \*\*Id:\*\*\s*(.+)$') | ForEach-Object { Get-Ids $_.Groups[1].Value } | ForEach-Object { $_ })
     $ver = [regex]::Match($text, '(?m)^- \*\*Version:\*\*\s*(.+)$')
     $role = [regex]::Match($text, '(?m)^- \*\*Role:\*\*\s*(.+)$')
-    if ($ids.Count -eq 0 -or -not $ver.Success) { $fails.Add("docs/contracts/$($f.Name): no '- **Id:**' or '- **Version:**' line - a pointer names its contract and version"); continue }
+    if ($ids.Count -eq 0 -or -not $ver.Success) { $fails.Add("dev/contracts/$($f.Name): no '- **Id:**' or '- **Version:**' line - a pointer names its contract and version"); continue }
     # A grouped pointer may declare one shared version or one per id (DOC-QUALITY now differs).
     $versions = @($ver.Groups[1].Value -split '\s*/\s*' | ForEach-Object { Get-Version $_ })
     if ($versions.Count -ne 1 -and $versions.Count -ne $ids.Count) {
-        $fails.Add("docs/contracts/$($f.Name): version count must be one or match the id count")
+        $fails.Add("dev/contracts/$($f.Name): version count must be one or match the id count")
         continue
     }
     for ($i = 0; $i -lt $ids.Count; $i++) {
         $pointers[$ids[$i]] = [pscustomobject]@{
-            File = "docs/contracts/$($f.Name)"
+            File = "dev/contracts/$($f.Name)"
             Version = if ($versions.Count -eq $ids.Count) { $versions[$i] } else { $versions[0] }
             Role = $role.Groups[1].Value
         }
@@ -207,7 +214,7 @@ foreach ($e in ($exceptions | Where-Object { -not $_.Closed })) {
 }
 foreach ($r in $adoption) {
     if ($r.Role -eq '-') { continue }
-    if (-not $pointers.ContainsKey($r.Id)) { $warns.Add("$($r.Id): the registry has a $Product row, docs/contracts/ has no pointer for it") }
+    if (-not $pointers.ContainsKey($r.Id)) { $warns.Add("$($r.Id): the registry has a $Product row, dev/contracts/ has no pointer for it") }
 }
 
 Write-Host ""
@@ -218,7 +225,7 @@ if ($fails.Count -gt 0) { Write-Host "contract-gate: verdict = FAIL"; Exit-Verdi
 # Nothing read against the registry is nothing proven: a gate that checked zero contracts - no
 # pointers, or only not-applicable ones - is never a PASS.
 if ($checked -eq 0) {
-    Write-Host "contract-gate: no contract in docs/contracts/ was checked against the registry."
+    Write-Host "contract-gate: no contract in dev/contracts/ was checked against the registry."
     Write-Host "contract-gate: verdict = UNVERIFIED"
     Exit-Verdict 'contract-gate' 2 "0 contracts checked$(if ($warns.Count) { ", $($warns.Count) warning" }): $summary"
 }

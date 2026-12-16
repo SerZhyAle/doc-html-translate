@@ -41,7 +41,7 @@ func TestGuideFlagTables(t *testing.T) {
 	flags := cliFlags(t)
 	for _, guide := range []string{"docs.html", "docs.ru.html", "docs.uk.html"} {
 		rows := map[string]bool{}
-		for _, m := range guideFlagRow.FindAllStringSubmatch(readRepoFile(t, guide), -1) {
+		for _, m := range guideFlagRow.FindAllStringSubmatch(readSiteFile(t, guide), -1) {
 			rows[m[1]] = true
 		}
 		var missing, stale []string
@@ -66,6 +66,7 @@ func TestGuideFlagTables(t *testing.T) {
 // The guides' #cli-reference (ticket E0111, site audit F22). A DOCHT_ variable in the product's code is either on those
 // pages or named here as not a user's, so a new one cannot stay undocumented by accident.
 var dochtNotForUsers = map[string]string{
+	"DOCHT_CANCEL_EVENT":      "the GUI passes a Windows named event to its converter child for cancellation",
 	"DOCHT_DIALOG_HOST":       "the GUI tells its converter child to ask over its pipes",
 	"DOCHT_FAKE_FILEDO":       "a test double (internal/fdsec/fdsectest)",
 	"DOCHT_FAKE_FILEDO_BUILD": "a test double (internal/fdsec/fdsectest)",
@@ -98,7 +99,7 @@ func TestGuideCLIReference(t *testing.T) {
 	}
 	section := regexp.MustCompile(`(?s)<details class="sec" id="cli-reference">.*?</details>`)
 	for _, guide := range []string{"docs.html", "docs.ru.html", "docs.uk.html"} {
-		ref := section.FindString(readRepoFile(t, guide))
+		ref := section.FindString(readSiteFile(t, guide))
 		if ref == "" {
 			t.Errorf("%s: no #cli-reference section", guide)
 			continue

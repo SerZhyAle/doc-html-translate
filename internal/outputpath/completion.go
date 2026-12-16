@@ -3,7 +3,9 @@ package outputpath
 import (
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"doc-html-translate/internal/config"
@@ -108,6 +110,30 @@ type Completion struct {
 	Options     Options   `json:"options"`
 	OCRForced   bool      `json:"ocrForced,omitempty"`
 	Translation string    `json:"translation"`
+	Entry       string    `json:"entry,omitempty"`
+}
+
+// PageFile returns the absolute path of the first content page in dir according to c.Entry
+// (OCR-INVOCATION 1.3 Part 1 item A.2-A.3), falling back to dir/index.html when Entry is absent,
+// empty, or escapes dir.
+func PageFile(dir string, c *Completion) string {
+	fallback := filepath.Join(dir, "index.html")
+	if c == nil {
+		return fallback
+	}
+	raw := strings.ReplaceAll(strings.TrimSpace(c.Entry), "\\", "/")
+	if raw == "" || strings.HasPrefix(raw, "/") || filepath.IsAbs(c.Entry) || (len(raw) >= 2 && raw[1] == ':') {
+		return fallback
+	}
+	cleaned := path.Clean(raw)
+	if cleaned == "" || cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+		return fallback
+	}
+	target := filepath.Join(dir, filepath.FromSlash(cleaned))
+	if !containsOrEqual(dir, target) {
+		return fallback
+	}
+	return target
 }
 
 // Reason says why an existing output is not reused. ReuseOK means it is.

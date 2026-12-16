@@ -26,13 +26,13 @@ test("every label of the inventory is a message in every locale", () => {
 
 test("every outside address is one the repository already publishes", () => {
   const listing = read("extension", "store", "LISTING.md");
-  const site = read("index.html") + read("extension.html");
+  const site = read("site", "index.html") + read("site", "extension.html");
   for (const e of every()) {
     const href = e.href;
     if (e.local) continue;
     if (href.startsWith("https://serzhyale.github.io/doc-html-translate/")) {
       const page = href.slice("https://serzhyale.github.io/doc-html-translate/".length);
-      assert.ok(page === "" || fs.existsSync(path.join(repo, page)), `${href} names a site page that does not exist`);
+      assert.ok(page === "" || fs.existsSync(path.join(repo, "site", page)), `${href} names a site page that does not exist`);
     } else if (href.startsWith("https://github.com/SerZhyAle/doc-html-translate")) {
       assert.ok(site.includes(href) || read("README.md").includes(href), `${href} is not published anywhere in the repository`);
     } else if (href.startsWith("https://chromewebstore.google.com/") || href.startsWith("https://microsoftedge.microsoft.com/")) {
@@ -67,7 +67,7 @@ test("the guide links name a section of the manual and fall back to English", ()
     assert.deepEqual(Object.keys(row).sort(), ["en", "ru", "uk"], `${id}: exactly the three published languages`);
     for (const [lang, page] of Object.entries(pages)) {
       assert.equal(row[lang], `${site}${page}#${id}`, `${id}.${lang}`);
-      assert.ok(read(page).includes(`id="${id}"`), `${page} has no section id ${id}`);
+      assert.ok(read("site", page).includes(`id="${id}"`), `${page} has no section id ${id}`);
       assert.equal(guideHref(id, lang), row[lang]);
     }
     for (const lang of ["de", "ar", "zh", "ur", ""]) assert.equal(guideHref(id, lang), row.en, `${id}: ${lang || "(none)"} -> English`);

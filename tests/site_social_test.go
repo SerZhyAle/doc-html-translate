@@ -36,7 +36,7 @@ func TestSiteOpenGraphImages(t *testing.T) {
 			t.Errorf("%s: og:image %s is outside the site %s", p, img, siteBase)
 			continue
 		}
-		f, err := os.Open(filepath.Join("..", filepath.FromSlash(rel)))
+		f, err := os.Open(filepath.Join("..", filepath.FromSlash(siteServedPath(rel))))
 		if err != nil {
 			t.Errorf("%s: og:image names a file that is not in the tree: %v", p, err)
 			continue
@@ -95,7 +95,7 @@ func TestSiteJSONLDIsTruthful(t *testing.T) {
 	}
 	newest := notes.Releases[0].Version
 	for _, p := range sitePages() {
-		blocks := jsonLDRe.FindAllStringSubmatch(readRepoFile(t, strings.Split(p, "/")...), -1)
+		blocks := jsonLDRe.FindAllStringSubmatch(readSiteFile(t, p), -1)
 		if len(blocks) != 1 {
 			t.Errorf("%s: %d JSON-LD blocks, want exactly one", p, len(blocks))
 			continue
@@ -143,7 +143,7 @@ func collectJSONLDNames(v any, found map[string]bool) {
 // The two software pages carry an address a reader can install from, durable across versions.
 func TestSoftwareApplicationCarriesAnInstallAddress(t *testing.T) {
 	for _, p := range sitePages() {
-		body := readRepoFile(t, strings.Split(p, "/")...)
+		body := readSiteFile(t, p)
 		m := jsonLDRe.FindStringSubmatch(body)
 		if m == nil || !strings.Contains(m[1], `"SoftwareApplication"`) {
 			continue

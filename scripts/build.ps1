@@ -6,6 +6,7 @@ $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "lib/goversioninfo.ps1")
 . (Join-Path $PSScriptRoot "lib/gobuildtags.ps1")
 . (Join-Path $PSScriptRoot "lib/release-ledger.ps1")
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 
 function New-VersionResourceFile {
     param(
@@ -33,12 +34,10 @@ function New-VersionResourceFile {
     [System.IO.File]::WriteAllText($OutputPath, $content, [System.Text.UTF8Encoding]::new($false))
 }
 
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Output) | Out-Null
-New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+New-FileDoDirectory -Path @((Split-Path -Parent $Output), "temp/logs", "assets")
 
 # Step 1: Generate icon source to assets/
 $iconSource = "assets/doc-html-translate.ico"
-New-Item -ItemType Directory -Force -Path "assets" | Out-Null
 # Also rewrites internal/htmlgen/favicon.ico (written next to every generated index.html, so a
 # converted book carries our icon in the browser tab) and the verb / document-type ICOs.
 ./scripts/generate-icon.ps1 -Output $iconSource
@@ -75,8 +74,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Step 4: Clean up temporary syso
-Remove-Item "$cmdDir/resource.syso" -ErrorAction SilentlyContinue
-Remove-Item $versionInfoPath -ErrorAction SilentlyContinue
+Remove-FileDoItem -Path @("$cmdDir/resource.syso", $versionInfoPath) -Permanent -IgnoreErrors
 
 Write-Host "Build completed: $Output (icon embedded)"
 
@@ -87,8 +85,8 @@ if ($LASTEXITCODE -ne 0) { throw "version assertion failed for $Output (exit $LA
 
 # Step 5: Copy exe to deploy folder
 $deployDir = "C:\GD\tc\SZA\_APP"
-New-Item -ItemType Directory -Force -Path $deployDir | Out-Null
-Copy-Item -Path $absOutput -Destination $deployDir -Force
+New-FileDoDirectory -Path $deployDir
+Copy-FileDoItem -Source $absOutput -Destination $deployDir -Replace -Permanent
 
 Write-Host "Copied to $deployDir"
 

@@ -47,8 +47,10 @@ export async function modeChecks(browser, base, report, { openPage }) {
       const sel = getComputedStyle(document.querySelector('.rail-item[aria-selected="true"]'));
       document.getElementById('tab-about').click();
       const sm = document.querySelector('#aboutSupport > summary');
-      const markerColor = getComputedStyle(sm, '::before').backgroundColor;
-      return { fill, mark, outline, canvas, selBg: sel.backgroundColor, selInk: sel.color, markerColor, markerMask: getComputedStyle(sm, '::before').maskImage !== 'none' };
+      const tri = sm.querySelector('.uk-tri');
+      const triStyle = tri ? getComputedStyle(tri) : getComputedStyle(sm, '::before');
+      const markerColor = triStyle.backgroundColor;
+      return { fill, mark, outline, canvas, selBg: sel.backgroundColor, selInk: sel.color, markerColor, markerMask: triStyle.maskImage !== 'none' };
     });
     report.check('forced.checkbox-mark-visible', m.mark !== 'rgba(0, 0, 0, 0)' && m.mark !== m.fill && m.outline !== m.canvas, `checked mark ${m.mark} on a ${m.fill} square, outline ${m.outline} on ${m.canvas}`);
     report.check('forced.rail-selection-is-a-system-pair', m.selBg !== m.canvas && m.selBg !== 'rgba(0, 0, 0, 0)' && m.selInk !== m.selBg, `selected row ${m.selBg} with ink ${m.selInk}, page ${m.canvas}`);

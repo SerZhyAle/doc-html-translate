@@ -19,11 +19,15 @@ import (
 var (
 	gdi32 = windows.NewLazySystemDLL("gdi32.dll")
 
-	procGetDC             = user32.NewProc("GetDC")
-	procReleaseDC         = user32.NewProc("ReleaseDC")
-	procGetClientRect     = user32.NewProc("GetClientRect")
-	procSetForegroundWind = user32.NewProc("SetForegroundWindow")
-	procIsWindowVisible   = user32.NewProc("IsWindowVisible")
+	procGetDC              = user32.NewProc("GetDC")
+	procReleaseDC          = user32.NewProc("ReleaseDC")
+	procGetClientRect      = user32.NewProc("GetClientRect")
+	procSetForegroundWind  = user32.NewProc("SetForegroundWindow")
+	procBringWindowToTop   = user32.NewProc("BringWindowToTop")
+	procShowWindow         = user32.NewProc("ShowWindow")
+	procSwitchToThisWindow = user32.NewProc("SwitchToThisWindow")
+	procGetWindowThreadPID = user32.NewProc("GetWindowThreadProcessId")
+	procIsWindowVisible    = user32.NewProc("IsWindowVisible")
 
 	gdiCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
 	gdiCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
@@ -149,14 +153,63 @@ func findWindowsByTitle(marker string) ([]uintptr, error) {
 	return found, nil
 }
 
-// bringWindowToFront makes the stand's own marker window foreground, the precondition of
+// bringWindowToFront makes the stand's own marker/app window foreground, the precondition of
 // the key-injection probe. It is never called on a window the stand did not open.
 func bringWindowToFront(hwnd uintptr) error {
-	r, _, _ := procSetForegroundWind.Call(hwnd)
-	if r == 0 {
+	_, _, _ = procShowWindow.Call(hwnd, 9 /*SW_RESTORE*/)
+	_, _, _ = procBringWindowToTop.Call(hwnd)
+	_, _, _ = procSetForegroundWind.Call(hwnd)
+	fg, _, _ := procGetForegroundWindow.Call()
+	if fg == hwnd {
+		return nil
+	}
+	_, _, _ = procSwitchToThisWindow.Call(hwnd, 1)
+	fg, _, _ = procGetForegroundWindow.Call()
+	if fg != hwnd {
 		return fmt.Errorf("SetForegroundWindow refused (the foreground lock belongs to the user's session)")
 	}
 	return nil
+}
+
+// findWindowsByPID returns visible top-level windows owned by rootPID or any of its descendants.
+func findWindowsByPID(rootPID int) ([]uintptr, error) {
+	if rootPID <= 0 {
+		return nil, nil
+	}
+	pids := map[uint32]bool{uint32(rootPID): true}
+	for _, d := range descendantProcs(rootPID) {
+		pids[uint32(d.PID)] = true
+	}
+	var found []uintptr
+	cb := windows.NewCallback(func(hwnd, lparam uintptr) uintptr {
+		vis, _, _ := procIsWindowVisible.Call(hwnd)
+		if vis == 0 {
+			return 1
+		}
+		var winPID uint32
+		_, _, _ = procGetWindowThreadPID.Call(hwnd, uintptr(unsafe.Pointer(&winPID)))
+		if pids[winPID] {
+			found = append(found, hwnd)
+		}
+		return 1
+	})
+	r, _, err := procEnumWindows.Call(cb, 0)
+	if r == 0 {
+		return nil, fmt.Errorf("EnumWindows: %v", err)
+	}
+	return found, nil
+}
+
+// pingWindowOnce executes a single P1 SendMessageTimeout(WM_NULL) against hwnd.
+func pingWindowOnce(hwnd uintptr) (float64, error) {
+	const timeoutMs = 2000
+	var res uintptr
+	start := time.Now()
+	r, _, err := procSendMessageTimeoutW.Call(hwnd, wmNull, 0, 0, smtoAbortIfHung, timeoutMs, uintptr(unsafe.Pointer(&res)))
+	if r == 0 {
+		return 0, fmt.Errorf("SendMessageTimeout failed: %v", err)
+	}
+	return float64(time.Since(start).Nanoseconds()) / 1e6, nil
 }
 
 // waitWindowPaint is the capture-diff fallback's timer: it takes a baseline of the window

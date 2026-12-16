@@ -73,9 +73,9 @@ test("every data-i18n key used in markup is defined", () => {
 // used only through a wrapper would otherwise ship missing from all thirteen files.
 test("every t()/msg() key used in the sources is defined", () => {
   const en = readLocale("en");
-  const call = /\b(?:t|msg)\(\s*"([A-Za-z0-9_]+)"/g;
+  const call = /\b(?:t|msg|tr)\(\s*"([A-Za-z0-9_]+)"/g;
   let seen = 0;
-  for (const file of ["viewer.js", "options.js", "popup.js", "i18n.js", "ocr-lang.js", "ocr-lang-ui.js", "ocr.js",
+  for (const file of ["viewer.js", "bookmarks.js", "reader-search.js", "options.js", "popup.js", "i18n.js", "ocr-lang.js", "ocr-lang-ui.js", "ocr.js",
     "options-about.js", "options-data.js", "ui-help.js", "ui-dialog.js"]) {
     const js = fs.readFileSync(path.join(srcDir, file), "utf8");
     for (const m of js.matchAll(call)) {
@@ -140,7 +140,7 @@ test("the popup and options pages carry no sliding switch", () => {
     const html = fs.readFileSync(path.join(srcDir, file), "utf8");
     assert.doesNotMatch(html, /class="switch"|class="slider"/, `${file}: a sliding switch is back`);
     for (const m of html.matchAll(/<input type="checkbox"([^>]*)>/g)) {
-      assert.match(m[1], /class="opt-box"/, `${file}: a checkbox outside the .opt component: ${m[0]}`);
+      assert.match(m[1], /class="[^"]*\bopt-box\b[^"]*"/, `${file}: a checkbox outside the .opt component: ${m[0]}`);
     }
   }
   for (const file of ["ui-components.css", "popup.css", "options.css"]) {

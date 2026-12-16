@@ -151,7 +151,7 @@ Three rules bind the whole table:
 ## Adapting it
 
 - Replace `YYYY-MM-DD_<slug>` with whatever id scheme you like (`T0042`, `JIRA-123`, a date-slug).
-- Replace `DEV/plan` with your docs location.
+- Replace `PLAN` with your docs location.
 - If you do not want block states, drop them - the linear flow still works.
 - If your team already has tickets in an external tracker, keep the *file* as the spec and
   link the tracker id; the discipline is in the document, not the tool.

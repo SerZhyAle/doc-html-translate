@@ -139,3 +139,35 @@ func TestNoiseComicIsTheSizeItClaims(t *testing.T) {
 		t.Error("a page would exceed the pixel budget; the fixture would be refused instead of converted")
 	}
 }
+
+func TestS15ExplicitEnglishLocaleOnRussianOS(t *testing.T) {
+	t.Setenv("AUDITSTAND_STUB_CLI", "1")
+	t.Setenv("AUDITSTAND_STUB_MODE", "os-ru")
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	fixtures := filepath.Join(root, "fixtures")
+	if err := os.MkdirAll(fixtures, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"rtf-nested.rtf", "tiff-multiframe.tif", "tiff-over-cap.tif", "comic-big-2gb.cbz"} {
+		if err := os.WriteFile(filepath.Join(fixtures, f), []byte("not read by the stub"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env := &runEnv{artifactsDir: filepath.Join(root, "artifacts"), fixturesDir: fixtures, appPath: bin, isolation: "B-env", sceneRunID: "RUN"}
+	rec, err := runSceneS15(env, context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.OutcomeChecks) != 4 {
+		t.Fatalf("outcome checks = %d, want 4", len(rec.OutcomeChecks))
+	}
+	for _, oc := range rec.OutcomeChecks {
+		if !oc.NamedOutcome || !oc.BoundaryLogFound || !oc.StateConsistent {
+			t.Errorf("%s: %+v", oc.Injection, oc)
+		}
+	}
+}

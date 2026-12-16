@@ -5,9 +5,11 @@ package main
 import (
 	"encoding/binary"
 	"runtime"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 var (
@@ -59,9 +61,57 @@ func reportWindow() uintptr {
 	return launcherWindow()
 }
 
+func readRegistryString(root registry.Key, subkey, name string) (string, bool) {
+	k, err := registry.OpenKey(root, subkey, registry.QUERY_VALUE)
+	if err != nil {
+		return "", false
+	}
+	defer k.Close()
+	val, _, err := k.GetStringValue(name)
+	if err != nil {
+		return "", false
+	}
+	return val, true
+}
+
+func mapiClientRegistered() bool {
+	return hasMAPIProvider(func(hkcu bool, subkey, name string) (string, bool) {
+		root := registry.LOCAL_MACHINE
+		if hkcu {
+			root = registry.CURRENT_USER
+		}
+		return readRegistryString(root, subkey, name)
+	})
+}
+
+func hasMAPIProvider(readVal func(hkcu bool, subkey, name string) (string, bool)) bool {
+	const mailClientsKey = `SOFTWARE\Clients\Mail`
+	client := ""
+	for _, hkcu := range []bool{true, false} {
+		if v, ok := readVal(hkcu, mailClientsKey, ""); ok {
+			if trimmed := strings.TrimSpace(v); trimmed != "" {
+				client = trimmed
+				break
+			}
+		}
+	}
+	if client == "" {
+		return false
+	}
+	clientKey := mailClientsKey + `\` + client
+	for _, hkcu := range []bool{true, false} {
+		for _, valName := range []string{"DLLPathEx", "DLLPath", "MSIComponentID"} {
+			if v, ok := readVal(hkcu, clientKey, valName); ok && strings.TrimSpace(v) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func composeReportMail(path, recipient, subject, body string) reportMailResult {
 	hwnd := reportWindow()
-	if hwnd == 0 || procMAPISendMailW.Find() != nil {
+	if hwnd == 0 || !mapiClientRegistered() || procMAPISendMailW.Find() != nil {
 		return mailUnavailable
 	}
 	address, _ := windows.UTF16PtrFromString("SMTP:" + recipient)

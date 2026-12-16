@@ -48,7 +48,7 @@
     "description": "Tooltip on the toolbar button."
   },
   "storeDescription": {
-    "message": "Your browser has an excellent built-in translator that translates any webpage instantly and for free. But it doesn't work on books and documents:\n1. PDFs are rendered on a canvas, making the text invisible to the browser's translator.\n2. EPUBs cannot be opened in the browser at all; they just trigger a download.\n\nThis extension quietly solves both problems - and opens nine more document formats too!\n\nHow it works:\nWhen you open a supported document, this extension converts its text into a clean, reflowed HTML webpage. Since it is now a normal webpage, you can simply right-click and select \"Translate to [Your Language]\"!\n\nKey features:\n- EPUB reader: unpacks EPUB books and combines chapters into a single scrollable document for seamless translation.\n- PDF reflow: extracts text and lays it out as readable paragraphs, so the translator doesn't break, overlap, or double the text.\n- More formats: also opens many other e-book and document formats, each converted to clean, translatable text, with no Calibre or any other app required.\n- Table of contents: automatically imports the document's original outline as a collapsible navigation tree.\n- Reading mode: light, sepia, dark, and night themes with adjustable font sizes.\n- Image OCR: recognize and translate text inside images - right-click an image, open a local image file, or turn on image OCR for PDFs and EPUBs; English is built-in, extra languages download on demand.\n- Local conversion: documents are converted on your device and never uploaded to any server.\n- One-click original: instantly toggle back to the browser's native viewer.\n\nHow to use:\n1. Install the extension.\n2. Open any supported document in your browser (or click the extension icon to pick a local file).\n3. Right-click anywhere on the page and choose \"Translate\" to translate the whole document into your language for free!\n\nPrivacy: conversion runs on your device, and the extension never uploads your documents - it has no server to send them to. It goes online only for the document you open, the pictures you ask it to read, the images a document links to once you allow them, and an OCR language you choose to download; the translation is your browser's own feature, which you trigger yourself.\n\nLimitations: scanned or image-only PDFs have no text to translate (the extension detects this and offers the original); files served without a \".pdf\"/\".epub\" address aren't auto-detected; EPUBs are shown with the viewer's own clean reading style rather than the book's original design; DRM-protected EPUBs can't be read.",
+    "message": "Your browser has an excellent built-in translator that translates any webpage instantly and for free. But it doesn't work on books and documents:\n1. PDFs are rendered on a canvas, making the text invisible to the browser's translator.\n2. EPUBs cannot be opened in the browser at all; they just trigger a download.\n\nThis extension quietly solves both problems - and opens nine more document formats too!\n\nHow it works:\nWhen you open a supported document, this extension converts its text into a clean, reflowed HTML webpage. Since it is now a normal webpage, you can simply right-click and select \"Translate to [Your Language]\"!\n\nKey features:\n- EPUB reader: unpacks EPUB books and combines chapters into a single scrollable document for seamless translation.\n- PDF reflow: extracts text and lays it out as readable paragraphs, so the translator doesn't break, overlap, or double the text.\n- More formats: also opens many other e-book and document formats, each converted to clean, translatable text, with no Calibre or any other app required.\n- Table of contents: automatically imports the document's original outline as a collapsible navigation tree.\n- Reading mode: light, sepia, dark, and night themes with adjustable font sizes.\n- Image OCR - translate text in pictures: right-click any image (\"OCR & translate this image\"), open a local image file with the \"Open file\" button, or turn on \"Use OCR for images\" for PDFs and EPUBs - the extension recognizes the text baked into pictures and lays it over them as real text, so the browser's \"Translate page\" translates that too. The plates cover the lettering they replace, and a plate that would span most of a picture is split back into its own lines, so a screenshot or a form keeps its layout. English is built in. Download other languages once to use them offline. If you clear the extension storage, download the language again in the OCR language settings.\n- Save media for translation: right-click a picture, video, audio or a page and choose \"Save media file for translation\" - the file goes to your browser's download folder, with no extra permission.\n- Local conversion: documents are converted on your device and never uploaded to any server.\n- One-click original: instantly toggle back to the browser's native viewer.\n- Choose sites for automatic reflow: automatic interception starts off. If enabled, it covers all sites except those you disable by default, or only the sites you list. Switch modes without losing either list.\n\nHow to use:\n1. Install the extension. Its settings open once - turn on \"Use OCR for images\" there if you want text inside pictures translated too.\n2. Open any supported document in your browser (or click the extension icon to pick a local file).\n3. Right-click anywhere on the page and choose \"Translate\" to translate the whole document into your language for free!\n\nPrivacy: conversion runs on your device, and the extension never uploads your documents - it has no server to send them to. It goes online only for the document you open, the pictures you ask it to read, the images a document links to once you allow them, and an OCR language you choose to download; the translation is your browser's own feature, which you trigger yourself.\n\nLimitations: scanned or image-only PDFs have no text to translate (the extension detects this and offers the original); files served without a \".pdf\"/\".epub\" address aren't auto-detected; EPUBs are shown with the viewer's own clean reading style rather than the book's original design; DRM-protected EPUBs can't be read; ligatures in some PDF fonts may render imperfectly (a PDF.js limitation).",
     "description": "Long store-listing description; paste into the dashboard per language."
   },
   "shot1Caption": {
@@ -123,7 +123,10 @@
     "message": "Downloading",
     "description": "Button label while a language pack downloads."
   },
-  "ocrPackMissing": {"message":"Download {1} again in the OCR language settings for this extension.","description":"Action when a previously downloaded OCR language is missing. {1} is the language."},
+  "ocrPackMissing": {
+    "message": "Download {1} again in the OCR language settings for this extension.",
+    "description": "Action when a previously downloaded OCR language is missing. {1} is the language."
+  },
   "ocrInstalled": {
     "message": "installed",
     "description": "Marks an OCR language as already installed."
@@ -512,6 +515,10 @@
     "message": "Couldn't read the file",
     "description": "Viewer runtime string."
   },
+  "vReadFileFailBody": {
+    "message": "This file could not be read. Check that it is not damaged or locked by another program, then pick it again.",
+    "description": "Viewer runtime string."
+  },
   "vPwdTitle": {
     "message": "Password required",
     "description": "Viewer runtime string."
@@ -783,40 +790,115 @@
   "ariaCollapse": {
     "message": "Collapse",
     "description": "Accessible name of an open table-of-contents branch's chevron (nav.collapse)."
-  }
-,
-  "vSearch": {"message":"Search"},
-  "vSearchText": {"message":"Search text"},
-  "vSearchScope": {"message":"Scope"},
-  "vSearchPage": {"message":"This page"},
-  "vSearchBook": {"message":"Whole book"},
-  "vSearchClose": {"message":"Close"},
-  "vSearchPrompt": {"message":"Enter text to search"},
-  "vSearchWorking": {"message":"Searching.."},
-  "vSearchCount": {"message":"Matches: {1} - {2}"},
-  "vSearchPlates": {"message":"OCR text plates"},
-  "vSearchNoText": {"message":"Scanned pages need OCR text plates"},
-  "vExportPartialLine": {"message":"Partial export: the document has {1} pages, and the file would hold pages 1-{2}."},
-  "vExportPrepareHint": {"message":"Prepares the remaining pages here in the viewer first, then saves a complete file. You can stop it at any time."},
-  "vExportPrepareBtn": {"message":"Prepare all {1} pages"},
-  "vExportPartialBtn": {"message":"Export partial ({1} pages)"},
-  "vExportCancel": {"message":"Cancel"},
-  "vExportImpossibleLine": {"message":"A complete export is not possible for this document: {1}."},
-  "vExportReasonPages": {"message":"preparing the remaining {1} pages is above the limit of {2}"},
-  "vExportReasonBytes": {"message":"the complete file would be about {1}, more than a browser tab holds reliably"},
-  "vExportReasonStalled": {"message":"the remaining pages would not render"},
-  "vExportPreparing": {"message":"Preparing page {1} of {2}.."},
-  "vExportStop": {"message":"Cancel"},
-  "vExportStopped": {"message":"Preparation stopped - nothing was saved"},
-  "vStatusSaving": {"message":"Saving HTML.."},
-  "vSavedCompletePages": {"message":"Saved - complete, all {1} pages"},
-  "vSavedCompleteDoc": {"message":"Saved - the complete document"},
-
-  "vExportPartialLineComic": {"message":"Partial export: the file would hold {1} of {2} pages."},
-
-  "vResumeAt": {"message":"Continue reading from page {1}?"},
-  "vResumeContinue": {"message":"Continue reading"},
-  "vResumeReset": {"message":"Start over"},
+  },
+  "vSearch": {
+    "message": "Search"
+  },
+  "vSearchText": {
+    "message": "Search text"
+  },
+  "vSearchScope": {
+    "message": "Scope"
+  },
+  "vSearchPage": {
+    "message": "This page"
+  },
+  "vSearchBook": {
+    "message": "Whole book"
+  },
+  "vSearchClose": {
+    "message": "Close"
+  },
+  "vSearchPrompt": {
+    "message": "Enter text to search"
+  },
+  "vSearchWorking": {
+    "message": "Searching.."
+  },
+  "vSearchCount": {
+    "message": "Matches: {1} - {2}"
+  },
+  "vSearchPlates": {
+    "message": "OCR text plates"
+  },
+  "vSearchNoMatches": {
+    "message": "No matches found - {1}"
+  },
+  "vSearchAllImagesPage": {
+    "message": "This page is an image without recognized text. Recognize text in images to search it."
+  },
+  "vSearchAllImagesBook": {
+    "message": "No searchable text - pages are images without recognized text. Recognize text in images to search them."
+  },
+  "vSearchPartialImages": {
+    "message": "Unsearchable image pages: {1}"
+  },
+  "vSearchMixedNone": {
+    "message": "No matches in searchable text ({1} - unsearchable image pages: {2}). Recognize text in images to search them."
+  },
+  "vSearchRunOcr": {
+    "message": "Recognize text in images"
+  },
+  "vSearchOcrRunning": {
+    "message": "Recognizing text.."
+  },
+  "vExportPartialLine": {
+    "message": "Partial export: the document has {1} pages, and the file would hold pages 1-{2}."
+  },
+  "vExportPrepareHint": {
+    "message": "Prepares the remaining pages here in the viewer first, then saves a complete file. You can stop it at any time."
+  },
+  "vExportPrepareBtn": {
+    "message": "Prepare all {1} pages"
+  },
+  "vExportPartialBtn": {
+    "message": "Export partial ({1} pages)"
+  },
+  "vExportCancel": {
+    "message": "Cancel"
+  },
+  "vExportImpossibleLine": {
+    "message": "A complete export is not possible for this document: {1}."
+  },
+  "vExportReasonPages": {
+    "message": "preparing the remaining {1} pages is above the limit of {2}"
+  },
+  "vExportReasonBytes": {
+    "message": "the complete file would be about {1}, more than a browser tab holds reliably"
+  },
+  "vExportReasonStalled": {
+    "message": "the remaining pages would not render"
+  },
+  "vExportPreparing": {
+    "message": "Preparing page {1} of {2}.."
+  },
+  "vExportStop": {
+    "message": "Cancel"
+  },
+  "vExportStopped": {
+    "message": "Preparation stopped - nothing was saved"
+  },
+  "vStatusSaving": {
+    "message": "Saving HTML.."
+  },
+  "vSavedCompletePages": {
+    "message": "Saved - complete, all {1} pages"
+  },
+  "vSavedCompleteDoc": {
+    "message": "Saved - the complete document"
+  },
+  "vExportPartialLineComic": {
+    "message": "Partial export: the file would hold {1} of {2} pages."
+  },
+  "vResumeAt": {
+    "message": "Continue reading from page {1}?"
+  },
+  "vResumeContinue": {
+    "message": "Continue reading"
+  },
+  "vResumeReset": {
+    "message": "Start over"
+  },
   "ariaNightMode": {
     "message": "Night mode",
     "description": "Accessible name of the night-mode quick toggle. Same words as the desktop reader."
@@ -853,106 +935,433 @@
     "message": "Full width",
     "description": "Column width option: no width cap. Same words as the desktop reader."
   },
-  "siteModeLabel": {"message": "Site mode"},
-  "siteModeAll": {"message": "All sites except disabled sites"},
-  "siteModeAllowlist": {"message": "Only listed sites"},
-  "siteModeHint": {"message": "Automatic reflow is off by default. Turn it on above, then choose which sites it applies to. Switching modes keeps both lists."},
-  "popupInAllowlist": {"message": "In the allowlist"},
-  "popupNotInAllowlist": {"message": "Not in the allowlist"},
-  "popupInDisablelist": {"message": "In the disable list"},
-  "popupNotInDisablelist": {"message": "Not in the disable list"},
-  "optAllowedSites": {"message": "Sites where reflow is on in only listed sites mode"},
-  "optAllowedSitesHint": {"message": "Manage these from the toolbar popup's \"On this site\" switch while only listed sites mode is selected."},
-  "optSettingsHeading": {"message": "Settings file"},
-  "optSettingsHint": {"message": "Exports extension options, interface language and both site lists. Reading positions, document content, OCR output and history are excluded. Reader text size and font remain in this browser profile."},
-  "optSettingsExport": {"message": "Export settings"},
-  "optSettingsImport": {"message": "Import settings"},
-  "optSettingsReset": {"message": "Reset settings"},
-  "optSettingsExported": {"message": "Settings file downloaded."},
-  "optSettingsImported": {"message": "Imported. Changed: {1}"},
-  "optSettingsNone": {"message": "none"},
-  "optSettingsResetConfirm": {"message": "Reset all extension settings to their defaults?"},
-  "optSettingsResetDone": {"message": "Settings reset to defaults."},
-  "popupConvertNote": {"message": "Off by default. Or right-click a document link and choose “{1}”.", "description": "Popup note under the reflow switch. {1} is the right-click menu item's name (convertDocMenu)."},
-  "popupGuide": {"message": "Guide & help", "description": "Popup link to the extension's guide page on the product site."},
-  "optIntro": {"message": "Re-renders documents (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) as clean, reflowed HTML so the browser's built-in \"Translate page\" works. Everything runs locally; the only thing that phones home is the browser's own translator - and only when you ask it to.", "description": "Options page: the introduction under the heading."},
-  "optReflowAuto": {"message": "Reflow documents automatically", "description": "Options checkbox label: intercept supported document links automatically."},
-  "optReflowAutoHint": {"message": "Auto-intercepts PDF, EPUB, MOBI, AZW3, FB2 and RTF links. When off, they open or download the way the browser normally handles them - i.e. back to square one. (Other formats always open via the file picker.)", "description": "Hint under the automatic-reflow checkbox."},
-  "optSourceLangHint": {"message": "Sets {1} so the browser offers the right translation. Auto-detect works for most documents (EPUBs also use their declared language) - and guesses right more often than not.", "description": "Hint under the source-language select. {1} is the HTML attribute <html lang>, shown as code."},
-  "optOcrHint": {"message": "Recognize text baked into images - in your documents, and via the right-click \"OCR & translate this image\" - then translate it with the browser's \"Translate page\". English works offline; other languages download on demand and are cached locally.", "description": "Hint under the image-OCR checkbox on the options page. Names the image context-menu item (ocrImageMenu) and the browser's own Translate page."},
-  "optNoSites": {"message": "None", "description": "Options page: shown in a site list that holds no site yet."},
-  "optDisabledSitesHint": {"message": "Manage these from the toolbar popup's \"On this site\" switch.", "description": "Hint under the list of sites where reflow is off. Quotes the popup's per-site switch (popupOnThisSite)."},
-  "pagesLabel": {"message": "Pages", "description": "Same wording as the desktop launcher's pagesLabel."},
-  "pageOcr": {"message": "Image OCR", "description": "Same wording as the desktop launcher's pageOcr."},
-  "purposeOcr": {"message": "Recognize text in pictures so that translation reaches it too.", "description": "Same wording as the desktop launcher's purposeOcr."},
-  "pageInterface": {"message": "Interface", "description": "Same wording as the desktop launcher's pageInterface."},
-  "purposeInterface": {"message": "How large the controls and the text are, and how they are operated.", "description": "Same wording as the desktop launcher's purposeInterface."},
-  "purposeAbout": {"message": "The program, its version, help and where to get support.", "description": "Same wording as the desktop launcher's purposeAbout."},
-  "optUiSize": {"message": "Interface size", "description": "Same wording as the desktop launcher's lblUiSize."},
-  "optTextSize": {"message": "Text size", "description": "Same wording as the desktop launcher's lblTextSize."},
-  "optInputProfile": {"message": "Controls", "description": "Same wording as the desktop launcher's lblInputProfile."},
-  "optSizeCompact": {"message": "Compact", "description": "Same wording as the desktop launcher's uiSizeCompact."},
-  "optSizeOrdinary": {"message": "Ordinary", "description": "Same wording as the desktop launcher's uiSizeOrdinary."},
-  "optSizeLarge": {"message": "Large", "description": "Same wording as the desktop launcher's uiSizeLarge."},
-  "optSizeXlarge": {"message": "Extra large", "description": "Same wording as the desktop launcher's uiSizeXlarge."},
-  "optSizeHuge": {"message": "Huge", "description": "Same wording as the desktop launcher's uiSizeHuge."},
-  "optInputAuto": {"message": "Automatic", "description": "Same wording as the desktop launcher's inputAuto."},
-  "optInputPointer": {"message": "Mouse and keyboard", "description": "Same wording as the desktop launcher's inputPointer."},
-  "optInputTouch": {"message": "Touch", "description": "Same wording as the desktop launcher's inputTouch."},
-  "hintUiSize": {"message": "Scales the buttons, options, headers and menu together - text, icons, spacing and click targets.", "description": "Same wording as the desktop launcher's hintUiSize."},
-  "hintTextSize": {"message": "Enlarges the text first and the layout with it; the icons grow only moderately. It stacks with the interface size.", "description": "Same wording as the desktop launcher's hintTextSize."},
-  "hintInputProfile": {"message": "Touch makes every target larger. Automatic picks once when the window opens; it never changes while you work. Choose here on a device that has both.", "description": "Same wording as the desktop launcher's hintInputProfile."},
-  "helpOptLabel": {"message": "Help: {1}", "description": "Same wording as the desktop launcher's helpOptLabel."},
-  "aboutVersion": {"message": "Version", "description": "Same wording as the desktop launcher's aboutVersion."},
-  "aboutAuthor": {"message": "Author", "description": "Author label on the About page (ABOUT-PAGE rule 3)."},
-  "aboutLicence": {"message": "Licence", "description": "Same wording as the desktop launcher's aboutLicence."},
-  "grpSupport": {"message": "Support and diagnostics", "description": "Same wording as the desktop launcher's grpSupport."},
-  "grpResources": {"message": "Resources", "description": "Same wording as the desktop launcher's grpResources."},
-  "grpRelated": {"message": "Related products", "description": "Same wording as the desktop launcher's grpRelated."},
-  "aboutLicenceLink": {"message": "Licence text", "description": "Same wording as the desktop launcher's aboutLicenceLink."},
-  "aboutPrivacy": {"message": "Privacy", "description": "Same wording as the desktop launcher's aboutPrivacy."},
-  "aboutRepo": {"message": "Source code", "description": "Same wording as the desktop launcher's aboutRepo."},
-  "aboutReleases": {"message": "Download page", "description": "Same wording as the desktop launcher's aboutReleases."},
-  "resOcrEngine": {"message": "Recognizes text in pictures", "description": "Same wording as the desktop launcher's resTesseract."},
-  "resMobi": {"message": "Opens MOBI and AZW3 books", "description": "Same wording as the desktop launcher's resCalibre."},
-  "relPortal": {"message": "All projects of the same author", "description": "Same wording as the desktop launcher's relPortal."},
-  "relOpen": {"message": "Open", "description": "Same wording as the desktop launcher's relOpen."},
-  "dlgConfirmTitle": {"message": "Please confirm", "description": "Same wording as the desktop launcher's dlgConfirmTitle."},
-  "dlgCancel": {"message": "Cancel", "description": "Same wording as the desktop launcher's btnCancel."},
-  "dlgClose": {"message": "Close", "description": "Same wording as the desktop launcher's dlgClose."},
-  "pageGeneral": {"message": "General", "description": "Options page rail: the first destination (language, theme, the main settings)."},
-  "purposeGeneral": {"message": "Language, appearance and when documents are reflowed.", "description": "One-line purpose under the General page title."},
-  "pageSites": {"message": "Sites", "description": "Options page rail: the destination for site mode, site lists and remote images."},
-  "purposeSites": {"message": "Which websites get automatic reflow, and whether documents may load remote images.", "description": "One-line purpose under the Sites page title."},
-  "pageData": {"message": "Data", "description": "Options page rail: the destination for the settings file (export, import, reset)."},
-  "purposeData": {"message": "Back up, restore or reset every extension setting in one file.", "description": "One-line purpose under the Data page title."},
-  "optChromeTheme": {"message": "Interface theme", "description": "Label of the selector for the colours of the extension's own pages (not the reading theme)."},
-  "optThemeSystem": {"message": "System", "description": "Interface theme choice that follows the browser's light or dark setting."},
-  "optChromeThemeHint": {"message": "Colours of this page and the toolbar popup. \"System\" follows the browser's light or dark setting as it changes.", "description": "Note under the interface theme selector. The word in quotes is the System choice."},
-  "helpOptReflow": {"message": "Opens supported documents in the reader by itself.\n\nOn: PDF, EPUB, MOBI, AZW3, FB2 and RTF links open as reflowed pages, on the sites chosen under Sites. Off: the browser handles them as usual; the right-click convert item and the toolbar popup still convert one document when you ask.", "description": "Local help of the automatic reflow option: a short summary, a blank line, then the rest. The summary is what hover shows; both come from this one string."},
-  "helpOptRemote": {"message": "Lets documents load pictures from the internet.\n\nOff: pictures a document links from the internet are blocked, so nobody can tell that you opened it; the viewer offers to load them for one document at a time. On: they load for every document, and their servers see your address and the time.", "description": "Local help of the remote images option: a short summary, a blank line, then the rest."},
-  "aboutNotices": {"message": "Third-party notices", "description": "About page link to the file with third-party licence notices."},
-  "optUpdatesNote": {"message": "Updates arrive through your browser's extension store; the extension never checks by itself:", "description": "About page: where updates come from; the store links follow it."},
-  "optResIntro": {"message": "What the extension carries inside it and what it fetches only when you ask. Nothing else is installed or contacted.", "description": "About page, Resources group: one sentence above the list of what the extension carries."},
-  "resPdfjs": {"message": "Opens PDF files", "description": "Resource index: purpose of the PDF reader library."},
-  "resOcrData": {"message": "Recognition data per language: English is built in, the others download when you ask", "description": "Resource index: purpose of the OCR language data."},
-  "resMarkdown": {"message": "Reads Markdown files", "description": "Resource index: purpose of the Markdown library."},
-  "resZip": {"message": "Unpacks EPUB, comic and other ZIP-based files", "description": "Resource index: purpose of the ZIP library."},
-  "resJxl": {"message": "Shows JPEG XL pictures", "description": "Resource index: purpose of the JPEG XL decoder."},
-  "resGlyphs": {"message": "The interface icons", "description": "Resource index: purpose of the Material Icons drawings."},
-  "relDesktop": {"message": "The Windows app of this product: converts the same documents to HTML, with translation by Google or a local Ollama", "description": "Related products: the Windows desktop app of the same product."},
-  "relFiledo": {"message": "Encrypted secret files - the Windows app of this product can read them", "description": "Related products: FileDO, the encrypted-file tool the Windows app can read."},
-  "optSettingsImportConfirm": {"message": "Replace your current settings with the ones in {1}? This changes: {2}.", "description": "Confirmation text before an import overwrites settings. {1} is the file name, {2} the list of settings that change."},
-  "popupSiteNoSite": {"message": "This tab is not a website, so there is no site to switch.", "description": "Popup: why the per-site switch is disabled on a tab that is not a website."},
-  "popupSiteNeedsReflow": {"message": "Turn on “{1}” above first; then this switch sets it for this site.", "description": "Popup: why the per-site switch is disabled while automatic reflow is off. {1} is the name of that switch."},
-  "reportPrivacy": {"message": "This file contains app settings and a summary of your last conversion. Review it before sharing."},
-  "reportPreview": {"message": "Preview report"},
-  "reportDownload": {"message": "Download ZIP"},
-  "reportShare": {"message": "Share file"},
-  "reportBuildFailed": {"message": "Could not prepare diagnostics. Try again."},
-  "reportShareFailed": {"message": "Sharing is unavailable. Download the file and attach it to your message."},
-  "optDiagSaved": {"message": "Diagnostics downloaded. Attach the ZIP to your message."},
-  "btnSaveDiag": {"message": "Review diagnostics"},
-  "reportFileFacts": {"message": "{1} ({2} bytes)"},
-  "reportCancel": {"message": "Cancel"}
+  "siteModeLabel": {
+    "message": "Site mode"
+  },
+  "siteModeAll": {
+    "message": "All sites except disabled sites"
+  },
+  "siteModeAllowlist": {
+    "message": "Only listed sites"
+  },
+  "siteModeHint": {
+    "message": "Automatic reflow is off by default. Turn it on above, then choose which sites it applies to. Switching modes keeps both lists."
+  },
+  "popupInAllowlist": {
+    "message": "In the allowlist"
+  },
+  "popupNotInAllowlist": {
+    "message": "Not in the allowlist"
+  },
+  "popupInDisablelist": {
+    "message": "In the disable list"
+  },
+  "popupNotInDisablelist": {
+    "message": "Not in the disable list"
+  },
+  "optAllowedSites": {
+    "message": "Sites where reflow is on in only listed sites mode"
+  },
+  "optAllowedSitesHint": {
+    "message": "Manage these from the toolbar popup's \"On this site\" switch while only listed sites mode is selected."
+  },
+  "optSettingsHeading": {
+    "message": "Settings file"
+  },
+  "optSettingsHint": {
+    "message": "Exports extension options, interface language and both site lists. Reading positions, document content, OCR output and history are excluded. Reader text size and font remain in this browser profile."
+  },
+  "optSettingsExport": {
+    "message": "Export settings"
+  },
+  "optSettingsImport": {
+    "message": "Import settings"
+  },
+  "optSettingsReset": {
+    "message": "Reset settings"
+  },
+  "optSettingsExported": {
+    "message": "Settings file downloaded."
+  },
+  "optSettingsImported": {
+    "message": "Imported. Changed: {1}"
+  },
+  "optSettingsNone": {
+    "message": "none"
+  },
+  "optSettingsResetConfirm": {
+    "message": "Reset all extension settings to their defaults?"
+  },
+  "optSettingsResetDone": {
+    "message": "Settings reset to defaults."
+  },
+  "popupConvertNote": {
+    "message": "Off by default. Or right-click a document link and choose “{1}”.",
+    "description": "Popup note under the reflow switch. {1} is the right-click menu item's name (convertDocMenu)."
+  },
+  "popupGuide": {
+    "message": "Guide & help",
+    "description": "Popup link to the extension's guide page on the product site."
+  },
+  "optIntro": {
+    "message": "Re-renders documents (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) as clean, reflowed HTML so the browser's built-in \"Translate page\" works. Everything runs locally; the only thing that phones home is the browser's own translator - and only when you ask it to.",
+    "description": "Options page: the introduction under the heading."
+  },
+  "optReflowAuto": {
+    "message": "Reflow documents automatically",
+    "description": "Options checkbox label: intercept supported document links automatically."
+  },
+  "optReflowAutoHint": {
+    "message": "Auto-intercepts PDF, EPUB, MOBI, AZW3, FB2 and RTF links. When off, they open or download the way the browser normally handles them - i.e. back to square one. (Other formats always open via the file picker.)",
+    "description": "Hint under the automatic-reflow checkbox."
+  },
+  "optSourceLangHint": {
+    "message": "Sets {1} so the browser offers the right translation. Auto-detect works for most documents (EPUBs also use their declared language) - and guesses right more often than not.",
+    "description": "Hint under the source-language select. {1} is the HTML attribute <html lang>, shown as code."
+  },
+  "optOcrHint": {
+    "message": "Recognize text baked into images - in your documents, and via the right-click \"OCR & translate this image\" - then translate it with the browser's \"Translate page\". English works offline; other languages download on demand and are cached locally.",
+    "description": "Hint under the image-OCR checkbox on the options page. Names the image context-menu item (ocrImageMenu) and the browser's own Translate page."
+  },
+  "optNoSites": {
+    "message": "None",
+    "description": "Options page: shown in a site list that holds no site yet."
+  },
+  "optDisabledSitesHint": {
+    "message": "Manage these from the toolbar popup's \"On this site\" switch.",
+    "description": "Hint under the list of sites where reflow is off. Quotes the popup's per-site switch (popupOnThisSite)."
+  },
+  "pagesLabel": {
+    "message": "Pages",
+    "description": "Same wording as the desktop launcher's pagesLabel."
+  },
+  "pageOcr": {
+    "message": "Image OCR",
+    "description": "Same wording as the desktop launcher's pageOcr."
+  },
+  "purposeOcr": {
+    "message": "Recognize text in pictures so that translation reaches it too.",
+    "description": "Same wording as the desktop launcher's purposeOcr."
+  },
+  "pageInterface": {
+    "message": "Interface",
+    "description": "Same wording as the desktop launcher's pageInterface."
+  },
+  "purposeInterface": {
+    "message": "How large the controls and the text are, and how they are operated.",
+    "description": "Same wording as the desktop launcher's purposeInterface."
+  },
+  "purposeAbout": {
+    "message": "The program, its version, help and where to get support.",
+    "description": "Same wording as the desktop launcher's purposeAbout."
+  },
+  "optUiSize": {
+    "message": "Interface size",
+    "description": "Same wording as the desktop launcher's lblUiSize."
+  },
+  "optTextSize": {
+    "message": "Text size",
+    "description": "Same wording as the desktop launcher's lblTextSize."
+  },
+  "optInputProfile": {
+    "message": "Controls",
+    "description": "Same wording as the desktop launcher's lblInputProfile."
+  },
+  "optSizeCompact": {
+    "message": "Compact",
+    "description": "Same wording as the desktop launcher's uiSizeCompact."
+  },
+  "optSizeOrdinary": {
+    "message": "Ordinary",
+    "description": "Same wording as the desktop launcher's uiSizeOrdinary."
+  },
+  "optSizeLarge": {
+    "message": "Large",
+    "description": "Same wording as the desktop launcher's uiSizeLarge."
+  },
+  "optSizeXlarge": {
+    "message": "Extra large",
+    "description": "Same wording as the desktop launcher's uiSizeXlarge."
+  },
+  "optSizeHuge": {
+    "message": "Huge",
+    "description": "Same wording as the desktop launcher's uiSizeHuge."
+  },
+  "optInputAuto": {
+    "message": "Automatic",
+    "description": "Same wording as the desktop launcher's inputAuto."
+  },
+  "optInputPointer": {
+    "message": "Mouse and keyboard",
+    "description": "Same wording as the desktop launcher's inputPointer."
+  },
+  "optInputTouch": {
+    "message": "Touch",
+    "description": "Same wording as the desktop launcher's inputTouch."
+  },
+  "hintUiSize": {
+    "message": "Scales the buttons, options, headers and menu together - text, icons, spacing and click targets.",
+    "description": "Same wording as the desktop launcher's hintUiSize."
+  },
+  "hintTextSize": {
+    "message": "Enlarges the text first and the layout with it; the icons grow only moderately. It stacks with the interface size.",
+    "description": "Same wording as the desktop launcher's hintTextSize."
+  },
+  "hintInputProfile": {
+    "message": "Touch makes every target larger. Automatic picks once when the window opens; it never changes while you work. Choose here on a device that has both.",
+    "description": "Same wording as the desktop launcher's hintInputProfile."
+  },
+  "helpOptLabel": {
+    "message": "Help: {1}",
+    "description": "Same wording as the desktop launcher's helpOptLabel."
+  },
+  "aboutVersion": {
+    "message": "Version",
+    "description": "Same wording as the desktop launcher's aboutVersion."
+  },
+  "aboutAuthor": {
+    "message": "Author",
+    "description": "Author label on the About page (ABOUT-PAGE rule 3)."
+  },
+  "aboutLicence": {
+    "message": "Licence",
+    "description": "Same wording as the desktop launcher's aboutLicence."
+  },
+  "grpSupport": {
+    "message": "Support and diagnostics",
+    "description": "Same wording as the desktop launcher's grpSupport."
+  },
+  "grpResources": {
+    "message": "Resources",
+    "description": "Same wording as the desktop launcher's grpResources."
+  },
+  "grpRelated": {
+    "message": "Related products",
+    "description": "Same wording as the desktop launcher's grpRelated."
+  },
+  "aboutLicenceLink": {
+    "message": "Licence text",
+    "description": "Same wording as the desktop launcher's aboutLicenceLink."
+  },
+  "aboutPrivacy": {
+    "message": "Privacy",
+    "description": "Same wording as the desktop launcher's aboutPrivacy."
+  },
+  "aboutRepo": {
+    "message": "Source code",
+    "description": "Same wording as the desktop launcher's aboutRepo."
+  },
+  "aboutReleases": {
+    "message": "Download page",
+    "description": "Same wording as the desktop launcher's aboutReleases."
+  },
+  "resOcrEngine": {
+    "message": "Recognizes text in pictures",
+    "description": "Same wording as the desktop launcher's resTesseract."
+  },
+  "resMobi": {
+    "message": "Opens MOBI and AZW3 books",
+    "description": "Same wording as the desktop launcher's resCalibre."
+  },
+  "relPortal": {
+    "message": "All projects of the same author",
+    "description": "Same wording as the desktop launcher's relPortal."
+  },
+  "relOpen": {
+    "message": "Open",
+    "description": "Same wording as the desktop launcher's relOpen."
+  },
+  "dlgConfirmTitle": {
+    "message": "Please confirm",
+    "description": "Same wording as the desktop launcher's dlgConfirmTitle."
+  },
+  "dlgCancel": {
+    "message": "Cancel",
+    "description": "Same wording as the desktop launcher's btnCancel."
+  },
+  "dlgClose": {
+    "message": "Close",
+    "description": "Same wording as the desktop launcher's dlgClose."
+  },
+  "pageGeneral": {
+    "message": "General",
+    "description": "Options page rail: the first destination (language, theme, the main settings)."
+  },
+  "purposeGeneral": {
+    "message": "Language, appearance and when documents are reflowed.",
+    "description": "One-line purpose under the General page title."
+  },
+  "pageSites": {
+    "message": "Sites",
+    "description": "Options page rail: the destination for site mode, site lists and remote images."
+  },
+  "purposeSites": {
+    "message": "Which websites get automatic reflow, and whether documents may load remote images.",
+    "description": "One-line purpose under the Sites page title."
+  },
+  "pageData": {
+    "message": "Data",
+    "description": "Options page rail: the destination for the settings file (export, import, reset)."
+  },
+  "purposeData": {
+    "message": "Back up, restore or reset every extension setting in one file.",
+    "description": "One-line purpose under the Data page title."
+  },
+  "optChromeTheme": {
+    "message": "Interface theme",
+    "description": "Label of the selector for the colours of the extension's own pages (not the reading theme)."
+  },
+  "optThemeSystem": {
+    "message": "System",
+    "description": "Interface theme choice that follows the browser's light or dark setting."
+  },
+  "optChromeThemeHint": {
+    "message": "Colours of this page and the toolbar popup. \"System\" follows the browser's light or dark setting as it changes.",
+    "description": "Note under the interface theme selector. The word in quotes is the System choice."
+  },
+  "helpOptReflow": {
+    "message": "Opens supported documents in the reader by itself.\n\nOn: PDF, EPUB, MOBI, AZW3, FB2 and RTF links open as reflowed pages, on the sites chosen under Sites. Off: the browser handles them as usual; the right-click convert item and the toolbar popup still convert one document when you ask.",
+    "description": "Local help of the automatic reflow option: a short summary, a blank line, then the rest. The summary is what hover shows; both come from this one string."
+  },
+  "helpOptRemote": {
+    "message": "Lets documents load pictures from the internet.\n\nOff: pictures a document links from the internet are blocked, so nobody can tell that you opened it; the viewer offers to load them for one document at a time. On: they load for every document, and their servers see your address and the time.",
+    "description": "Local help of the remote images option: a short summary, a blank line, then the rest."
+  },
+  "aboutNotices": {
+    "message": "Third-party notices",
+    "description": "About page link to the file with third-party licence notices."
+  },
+  "optUpdatesNote": {
+    "message": "Updates arrive through your browser's extension store; the extension never checks by itself:",
+    "description": "About page: where updates come from; the store links follow it."
+  },
+  "optResIntro": {
+    "message": "What the extension carries inside it and what it fetches only when you ask. Nothing else is installed or contacted.",
+    "description": "About page, Resources group: one sentence above the list of what the extension carries."
+  },
+  "resPdfjs": {
+    "message": "Opens PDF files",
+    "description": "Resource index: purpose of the PDF reader library."
+  },
+  "resOcrData": {
+    "message": "Recognition data per language: English is built in, the others download when you ask",
+    "description": "Resource index: purpose of the OCR language data."
+  },
+  "resMarkdown": {
+    "message": "Reads Markdown files",
+    "description": "Resource index: purpose of the Markdown library."
+  },
+  "resZip": {
+    "message": "Unpacks EPUB, comic and other ZIP-based files",
+    "description": "Resource index: purpose of the ZIP library."
+  },
+  "resJxl": {
+    "message": "Shows JPEG XL pictures",
+    "description": "Resource index: purpose of the JPEG XL decoder."
+  },
+  "resGlyphs": {
+    "message": "The interface icons",
+    "description": "Resource index: purpose of the Material Icons drawings."
+  },
+  "relDesktop": {
+    "message": "The Windows app of this product: converts the same documents to HTML, with translation by Google or a local Ollama",
+    "description": "Related products: the Windows desktop app of the same product."
+  },
+  "relFiledo": {
+    "message": "Encrypted secret files - the Windows app of this product can read them",
+    "description": "Related products: FileDO, the encrypted-file tool the Windows app can read."
+  },
+  "optSettingsImportConfirm": {
+    "message": "Replace your current settings with the ones in {1}? This changes: {2}.",
+    "description": "Confirmation text before an import overwrites settings. {1} is the file name, {2} the list of settings that change."
+  },
+  "popupSiteNoSite": {
+    "message": "This tab is not a website, so there is no site to switch.",
+    "description": "Popup: why the per-site switch is disabled on a tab that is not a website."
+  },
+  "popupSiteNeedsReflow": {
+    "message": "Turn on “{1}” above first; then this switch sets it for this site.",
+    "description": "Popup: why the per-site switch is disabled while automatic reflow is off. {1} is the name of that switch."
+  },
+  "reportPrivacy": {
+    "message": "This file contains app settings and a summary of your last conversion. Review it before sharing."
+  },
+  "reportPreview": {
+    "message": "Preview report"
+  },
+  "reportDownload": {
+    "message": "Download ZIP"
+  },
+  "reportShare": {
+    "message": "Share file"
+  },
+  "reportBuildFailed": {
+    "message": "Could not prepare diagnostics. Try again."
+  },
+  "reportShareFailed": {
+    "message": "Sharing is unavailable. Download the file and attach it to your message."
+  },
+  "optDiagSaved": {
+    "message": "Diagnostics downloaded. Attach the ZIP to your message."
+  },
+  "btnSaveDiag": {
+    "message": "Review diagnostics"
+  },
+  "reportFileFacts": {
+    "message": "{1} ({2} bytes)"
+  },
+  "reportCancel": {
+    "message": "Cancel"
+  },
+  "vBookmarks": {
+    "message": "Bookmarks"
+  },
+  "vBookmarkAdd": {
+    "message": "Add bookmark"
+  },
+  "vBookmarkLabel": {
+    "message": "Bookmark label"
+  },
+  "vBookmarksEmpty": {
+    "message": "No bookmarks in this book yet"
+  },
+  "vBookmarkPage": {
+    "message": "Page {1}"
+  },
+  "vBookmarkRename": {
+    "message": "Rename"
+  },
+  "vBookmarkSave": {
+    "message": "Save"
+  },
+  "vBookmarkCancel": {
+    "message": "Cancel"
+  },
+  "vBookmarkRemove": {
+    "message": "Remove"
+  },
+  "vBookmarkSaved": {
+    "message": "Bookmark saved"
+  },
+  "vBookmarkRenamed": {
+    "message": "Bookmark renamed"
+  },
+  "vBookmarkRemoved": {
+    "message": "Bookmark removed"
+  },
+  "vBookmarkStorageError": {
+    "message": "Could not save bookmark. Browser storage is full or unavailable."
+  },
+  "vBookmarkMoved": {
+    "message": "This bookmark's spot moved after re-conversion (saved on page {1})."
+  },
+  "vBookmarkGoNearest": {
+    "message": "Go to page {1}"
+  },
+  "vHideToolbar": {
+    "message": "Hide toolbar"
+  },
+  "vShowToolbar": {
+    "message": "Show toolbar"
+  }
 }

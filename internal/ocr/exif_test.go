@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -82,12 +83,12 @@ func TestPrepareForOCRAppliesEXIFRotation(t *testing.T) {
 	}
 	frame, scale, _, cleanup := prepareForOCR(path)
 	defer cleanup()
-	if frame.path == path {
-		t.Fatal("a rotated photo was handed to tesseract unchanged")
+	if frame.path != "stdin" || len(frame.payload) == 0 {
+		t.Fatalf("rotated photo: path=%q payload=%d bytes, want stdin with encoded PNG", frame.path, len(frame.payload))
 	}
-	im := decodeImage(frame.path)
-	if im == nil {
-		t.Fatal("staged copy is not decodable")
+	im, err := png.Decode(bytes.NewReader(frame.payload))
+	if err != nil {
+		t.Fatalf("staged payload is not decodable: %v", err)
 	}
 	// 40x20 is low-res enough to be enlarged as well, so the check is on the ratio.
 	if w, h := im.Bounds().Dx(), im.Bounds().Dy(); w != 20*scale || h != 40*scale {

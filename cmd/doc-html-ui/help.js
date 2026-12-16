@@ -63,7 +63,7 @@
     // contextOf says which surface F1 asks about: an open dialog, else the main window; and, in the
     // window, the region the focus is in (the nearest [data-help] ancestor).
     function contextOf(doc) {
-        const dlg = doc.querySelector('dialog[open]');
+        const dlg = doc.querySelector('sza-dialog[data-open], dialog[open]');
         if (dlg) return {surface: dlg.dataset.surface || '', element: ''};
         const active = doc.activeElement;
         // F1 on the help button opens the beginning of the surface's help, never the entry that explains the

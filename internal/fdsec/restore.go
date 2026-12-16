@@ -21,9 +21,10 @@ const SecretEnv = "DOCHT_FDSEC_SECRET"
 // nothing else of FileDO's output is read: a successful restore prints the sealed true name there.
 var bannerBuild = regexp.MustCompile(`sza@ukr\.net (\d{10})`)
 
-// reasonDestinationName is the closed token of FDSEC-BEHAVIOUR 1.7 section 19: the one stderr line
-// FileDO prints beside exit 5 when the destination cannot create the name sealed in a container
-// that authenticated. It carries no name, path or credential. An older FileDO prints nothing.
+// reasonDestinationName is the closed token of FDSEC-BEHAVIOUR sections 18 and 19: the one stderr line
+// FileDO prints beside exit 14 when the destination cannot create the name sealed in a container
+// that authenticated (exit 5 before the 2.0 unified vocabulary, section 24). It carries no name, path
+// or credential. An older FileDO prints nothing.
 const reasonDestinationName = "reason=destination-name"
 
 // hasReasonLine reports whether stderr holds a line that equals want, byte for byte; only the
@@ -50,7 +51,7 @@ func hasReasonLine(stderr []byte, want string) bool {
 // An empty password carries no secret, so it uses the visible empty form (FileDO refuses an
 // empty variable). The returned error is built here and never wraps the helper's own error,
 // whose text carries FileDO's stderr; FileDO's output is never copied anywhere, and the only
-// thing taken from its stderr is whether the closed destination-name line is there (exit 5 only).
+// thing taken from its stderr is whether the closed destination-name line is there (exit 14 only).
 // secret is cleared before returning, best effort.
 func restore(ctx context.Context, filedo, container, dir string, secret []byte) (string, error) {
 	name := filepath.Base(container)
@@ -84,23 +85,33 @@ func restore(ctx context.Context, filedo, container, dir string, secret []byte) 
 	if ctx.Err() != nil {
 		return build, ctx.Err()
 	}
+	// FDSEC-BEHAVIOUR 2.0 section 7.1 - the unified FileDO exit-code vocabulary (owner-approved
+	// 2026-12-14, section 24; no transition period: FileDO ships it ahead of every consumer, so
+	// the legacy digits 2-6 are read no more and a pre-2.0 FileDO is misread as the unexpected-stop
+	// class): 10 usage, 20 wrong credential / not a container / tampering, 21 damaged,
+	// 22 unsupported, 11-15 the I/O split - of which 14 also carries the closed destination-name
+	// line of sections 18-19. A stop (16) is a stop this app did not ask for: --stop-file is not in
+	// the hand-off and a Ctrl+C cancels the context, answered above by ctx.Err(), so 16 and every
+	// unknown code keep Failed.
 	class := Failed
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		switch exit.ExitCode() {
-		case 2:
+		case 10:
 			class = RefusedCall
-		case 3:
+		case 20:
 			class = Credential
-		case 4:
+		case 21:
 			class = Damaged
-		case 5:
+		case 22:
+			class = Unsupported
+		case 11, 12, 13, 15:
+			class = IO
+		case 14:
 			class = IO
 			if hasReasonLine(res.Stderr, reasonDestinationName) {
 				class = DestinationName
 			}
-		case 6:
-			class = Unsupported
 		}
 	}
 	return build, &Error{Class: class, Name: name, Build: build}

@@ -20,15 +20,31 @@
   A run in which no test executed (a module without test files, or every test skipped) is not a
   pass either: "test: COULD NOT VERIFY (no test ran)".
 
+  Where a tests/ folder exists the run has two passes: every package without TestConvertTestDoc (the
+  conversion of the local corpus), then that test alone. A failed first pass ends the run without the
+  second and says so; a tests/ folder without that test is COULD NOT VERIFY. With -ReuseCorpus (used by
+  scripts/check.ps1 -Rerun when corpus inputs are provably unchanged) the second pass is skipped and
+  recorded as reused in temp/logs/test-state.json.
+
   Last line: "test: PASS (run=N skipped=M)", "test: PASS WITH ADVISORIES (run=N skipped=M
   advisories=A)", "test: FAIL (n)" or "test: COULD NOT VERIFY (n)".
-  Raw events go to temp/logs/test.json, the readable log to temp/logs/test.log.
+  Raw events go to temp/logs/test.json, the readable log to temp/logs/test.log, and corpus pass metadata
+  to temp/logs/test-state.json.
 #>
+param(
+    [switch]$ReuseCorpus
+)
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/gobuildtags.ps1"
+$script:TestFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:TestFileDoHelper) { . $script:TestFileDoHelper }
 
-New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
+    New-FileDoDirectory -Path "temp/logs"
+} else {
+    New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
+}
 
 # Test the arch we actually ship: amd64, pure Go (matches build.ps1, build-ui.ps1
 # and release.yml). A dev machine's Go may default to 386, whose ~2 GB address
@@ -93,51 +109,99 @@ function Get-SkipReason([string]$key) {
     return '(no reason printed)'
 }
 
+# Two passes (D2HTML-0278). Converting the local corpus takes minutes and loads every core with text recognition, so
+# it runs last and alone: a failed small check ends the run early, and no timing-sensitive check runs beside it.
+$corpusTest = 'TestConvertTestDoc'
+$hasCorpus = Test-Path -LiteralPath 'tests' -PathType Container
+$passes = [System.Collections.Generic.List[string[]]]::new()
+$passes.Add([string[]]@('./...', '-skip', "^$corpusTest`$"))
+if ($hasCorpus -and -not $ReuseCorpus) { $passes.Add([string[]]@('./tests', '-run', "^$corpusTest`$")) }
+$goExit = 0
+$corpusSeen = $false
+$corpusTestPassed = $false
+$corpusHeld = $false
+$corpusSeconds = 0.0
+
+if ($hasCorpus -and $ReuseCorpus) {
+    Out-Line "corpus: reused ($corpusTest inputs unchanged; verified in prior run)"
+}
+
 try {
-    # -timeout 30m: the tests package converts the whole local corpus (TestConvertTestDoc, about 400 files and 1.1 GB)
-    # and needs about 10 minutes, which is go test's default per-package limit; a run that reaches it dies with
-    # "panic: test timed out" and hides every verdict of the package, so the limit is raised to name a real hang only.
-    & go test -json ./... -count=1 -timeout 30m 2>&1 | ForEach-Object {
-        $line = "$_"
-        $raw.WriteLine($line)
-        if (-not $line.StartsWith('{')) { Out-Line $line; return }
-        $ev = $line | ConvertFrom-Json
-        $key = "$($ev.Package) $($ev.Test)"
-        switch ($ev.Action) {
-            'output' {
-                if ($ev.Test) {
-                    if (-not $buffers.ContainsKey($key)) { $buffers[$key] = [System.Collections.Generic.List[string]]::new() }
-                    $buffers[$key].Add($ev.Output.TrimEnd())
-                    if ($ev.Output -match '^\s*\S+\.go:\d+: advisory: (.*)$') { $advisories.Add("$($ev.Package) $($ev.Test): $($Matches[1].Trim())") }
-                } else {
-                    $text = $ev.Output.TrimEnd()
-                    if ($text -and $text -ne 'PASS' -and $text -notmatch '^testing: warning: no tests to run') { Out-Line $text }
+    for ($i = 0; $i -lt $passes.Count; $i++) {
+        if ($i -gt 0 -and ($goExit -ne 0 -or $failedTests.Count -gt 0 -or $failedPkgs.Count -gt 0)) {
+            $corpusHeld = $true
+            break
+        }
+        $passArgs = $passes[$i]
+        $passSw = [System.Diagnostics.Stopwatch]::StartNew()
+        # -timeout 30m: go test's default per-package limit is 10 minutes, a whole-comic run of the corpus
+        # (DOC_HTML_TEST_COMIC_PAGES=0) is longer, and a run that reaches the limit dies with "panic: test timed
+        # out" and hides every verdict of the package - so the limit names a real hang only.
+        & go test -json @passArgs -count=1 -timeout 30m 2>&1 | ForEach-Object {
+            $line = "$_"
+            $raw.WriteLine($line)
+            if (-not $line.StartsWith('{')) { Out-Line $line; return }
+            $ev = $line | ConvertFrom-Json
+            $key = "$($ev.Package) $($ev.Test)"
+            if ($ev.Test -eq $corpusTest) { $corpusSeen = $true }
+            switch ($ev.Action) {
+                'output' {
+                    if ($ev.Test) {
+                        if (-not $buffers.ContainsKey($key)) { $buffers[$key] = [System.Collections.Generic.List[string]]::new() }
+                        $buffers[$key].Add($ev.Output.TrimEnd())
+                        if ($ev.Output -match '^\s*\S+\.go:\d+: advisory: (.*)$') { $advisories.Add("$($ev.Package) $($ev.Test): $($Matches[1].Trim())") }
+                    } else {
+                        $text = $ev.Output.TrimEnd()
+                        if ($text -and $text -ne 'PASS' -and $text -notmatch '^testing: warning: no tests to run') { Out-Line $text }
+                    }
                 }
-            }
-            'build-output' { Out-Line $ev.Output.TrimEnd() }
-            'pass' { if ($ev.Test) { $passed++ } }
-            'skip' {
-                if ($ev.Test) {
-                    $reason = Get-SkipReason $key
-                    $entry = "$($ev.Package) $($ev.Test): $reason"
-                    if ($reason -match '^input absent:') { $inputAbsent.Add($entry) } else { $envSkips.Add($entry) }
+                'build-output' { Out-Line $ev.Output.TrimEnd() }
+                'pass' {
+                    if ($ev.Test) {
+                        $passed++
+                        if ($ev.Test -eq $corpusTest) { $corpusTestPassed = $true }
+                    }
                 }
-            }
-            'fail' {
-                if ($ev.Test) {
-                    $failedTests.Add("$($ev.Package) $($ev.Test)")
-                    if ($buffers.ContainsKey($key)) { foreach ($l in $buffers[$key]) { Out-Line $l } }
-                } else {
-                    $failedPkgs.Add($ev.Package)
+                'skip' {
+                    if ($ev.Test) {
+                        $reason = Get-SkipReason $key
+                        $entry = "$($ev.Package) $($ev.Test): $reason"
+                        if ($reason -match '^input absent:') { $inputAbsent.Add($entry) } else { $envSkips.Add($entry) }
+                    }
+                }
+                'fail' {
+                    if ($ev.Test) {
+                        $failedTests.Add("$($ev.Package) $($ev.Test)")
+                        if ($buffers.ContainsKey($key)) { foreach ($l in $buffers[$key]) { Out-Line $l } }
+                    } else {
+                        $failedPkgs.Add($ev.Package)
+                    }
                 }
             }
         }
+        if ($LASTEXITCODE -ne 0) { $goExit = $LASTEXITCODE }
+        if ($i -eq 1) { $corpusSeconds = [math]::Round($passSw.Elapsed.TotalSeconds, 1) }
     }
-    $goExit = $LASTEXITCODE
 } finally {
     $log.Dispose()
     $raw.Dispose()
 }
+
+# A renamed or removed corpus test would leave the second pass empty and green.
+if ($hasCorpus -and -not $ReuseCorpus -and -not $corpusHeld -and -not $corpusSeen) {
+    $inputAbsent.Add("$($corpusTest): input absent: tests/ holds no test of that name, so the corpus was not converted")
+}
+
+$corpusPassedNow = $hasCorpus -and ($ReuseCorpus -or ($corpusTestPassed -and $inputAbsent.Count -eq 0 -and -not $corpusHeld))
+$stateObj = [ordered]@{
+    hasCorpus     = $hasCorpus
+    corpusReused  = [bool]($hasCorpus -and $ReuseCorpus)
+    corpusRan     = [bool]($hasCorpus -and -not $ReuseCorpus -and $corpusSeen)
+    corpusPassed  = [bool]$corpusPassedNow
+    corpusSeconds = $corpusSeconds
+    time          = (Get-Date).ToString('o')
+}
+$stateObj | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath "temp/logs/test-state.json" -Encoding utf8
 
 Write-Host ""
 if ($envSkips.Count -gt 0) {
@@ -151,6 +215,7 @@ if ($goExit -ne 0 -or $failedTests.Count -gt 0 -or $failedPkgs.Count -gt 0) {
     Write-Host "failed:" -ForegroundColor Red
     foreach ($f in $failedTests) { Write-Host "  - $f" -ForegroundColor Red }
     foreach ($p in $pkgOnly) { Write-Host "  - $p (package)" -ForegroundColor Red }
+    if ($corpusHeld) { Write-Host "the corpus was not converted: the first pass failed" -ForegroundColor Red }
     Write-Host "See temp/logs/test.log"
     Exit-Verdict 'test' 1 "$([Math]::Max(1, $failedTests.Count + $pkgOnly.Count))"
 }

@@ -1,13 +1,27 @@
 package tests
 
 import (
+	"archive/tar"
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"hash/crc32"
+	"image"
+	"image/color"
+	"image/png"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 
+	"doc-html-translate/internal/comic"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/pipeline"
 )
@@ -25,6 +39,354 @@ func sampleMaxBytes() int64 {
 		}
 	}
 	return maxMB * 1024 * 1024
+}
+
+// comicSamplePages is how many pages of a comic archive the corpus test converts. A comic is recognised page by
+// page, so whole archives took 850 s of a 963 s run (D2HTML-0278); the first pages take the same path through
+// the reader, the recognition and the index. Override with DOC_HTML_TEST_COMIC_PAGES (0 converts whole comics).
+func comicSamplePages() int {
+	if v := os.Getenv("DOC_HTML_TEST_COMIC_PAGES"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return n
+		}
+	}
+	return 3
+}
+
+// shortComic returns a copy of a comic archive, under the same name in a temporary folder, that holds its first
+// page images; the sample itself is only read. Zip, tar, 7z and RAR containers are each shortened in their own
+// container format; any unreadable container comes back as it is.
+func shortComic(t *testing.T, path string, pages int) string {
+	t.Helper()
+	short := filepath.Join(t.TempDir(), filepath.Base(path))
+	for _, copyPages := range []func(src, dst string, pages int) (int, error){shortZip, shortTar, short7z, shortRar} {
+		if n, err := copyPages(path, short, pages); err == nil && n > 0 {
+			t.Logf("converting the first %d page(s) of %s", n, filepath.Base(path))
+			return short
+		}
+		_ = os.Remove(short)
+	}
+	return path
+}
+
+// isSamplePage matches the archive entries internal/comic reads as pages.
+func isSamplePage(name string) bool {
+	base := name[strings.LastIndexAny(name, `/\`)+1:]
+	if strings.HasPrefix(base, ".") || strings.Contains(name, "__MACOSX") {
+		return false
+	}
+	switch strings.ToLower(filepath.Ext(base)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".jxl":
+		return true
+	}
+	return false
+}
+
+func shortZip(src, dst string, pages int) (copied int, err error) {
+	r, err := zip.OpenReader(src)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = r.Close() }()
+	out, err := os.Create(dst)
+	if err != nil {
+		return 0, err
+	}
+	w := zip.NewWriter(out)
+	defer func() { err = errors.Join(err, w.Close(), out.Close()) }()
+	for _, f := range r.File {
+		if copied == pages {
+			break
+		}
+		if !f.Mode().IsRegular() || !isSamplePage(f.Name) {
+			continue
+		}
+		if err := w.Copy(f); err != nil {
+			return copied, err
+		}
+		copied++
+	}
+	return copied, nil
+}
+
+func shortTar(src, dst string, pages int) (copied int, err error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.Create(dst)
+	if err != nil {
+		return 0, err
+	}
+	r, w := tar.NewReader(in), tar.NewWriter(out)
+	defer func() { err = errors.Join(err, w.Close(), out.Close()) }()
+	for copied < pages {
+		hdr, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return copied, err
+		}
+		if hdr.Typeflag != tar.TypeReg || !isSamplePage(hdr.Name) {
+			continue
+		}
+		if err := w.WriteHeader(hdr); err != nil {
+			return copied, err
+		}
+		if _, err := io.Copy(w, r); err != nil {
+			return copied, err
+		}
+		copied++
+	}
+	return copied, nil
+}
+
+func hasMagic(path string, magic []byte) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, len(magic))
+	n, _ := io.ReadFull(f, buf)
+	return n == len(magic) && bytes.Equal(buf, magic)
+}
+
+func sevenZipTestArgs(cmd string, rest ...string) []string {
+	args := []string{cmd, "-bd"}
+	if runtime.GOOS == "windows" {
+		args = append(args, "-sccUTF-8")
+	}
+	return append(args, rest...)
+}
+
+func parseSevenZipTestPages(out string, limit int) []string {
+	type entry struct {
+		path string
+		dir  bool
+		link bool
+	}
+	var items []entry
+	var cur *entry
+	started := false
+	for _, line := range strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n") {
+		if !started {
+			started = strings.TrimSpace(line) == "----------"
+			continue
+		}
+		key, val, ok := strings.Cut(line, " = ")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "Path":
+			items = append(items, entry{path: val})
+			cur = &items[len(items)-1]
+		case "Folder":
+			if cur != nil && val == "+" {
+				cur.dir = true
+			}
+		case "Attributes":
+			if cur != nil {
+				if strings.HasPrefix(val, "D") {
+					cur.dir = true
+				}
+				for _, f := range strings.Fields(val) {
+					if len(f) == 10 && f[0] == 'l' {
+						cur.link = true
+					}
+				}
+			}
+		case "Symbolic Link", "Hard Link", "Link":
+			if cur != nil && val != "" {
+				cur.link = true
+			}
+		}
+	}
+	var pages []string
+	for _, it := range items {
+		if it.dir || it.link || !isSamplePage(it.path) {
+			continue
+		}
+		pages = append(pages, it.path)
+		if len(pages) == limit {
+			break
+		}
+	}
+	return pages
+}
+
+func extractFirstSevenZipPages(bin, src string, pages int) (string, []string, error) {
+	out, err := exec.Command(bin, sevenZipTestArgs("l", "-slt", src)...).Output()
+	if err != nil {
+		return "", nil, err
+	}
+	chosen := parseSevenZipTestPages(string(out), pages)
+	if len(chosen) == 0 {
+		return "", nil, errors.New("no page entries found in archive")
+	}
+
+	listFile, err := os.CreateTemp("", "doc-html-shortlist-*.txt")
+	if err != nil {
+		return "", nil, err
+	}
+	defer func() { _ = os.Remove(listFile.Name()) }()
+	for _, name := range chosen {
+		if _, err := fmt.Fprintln(listFile, name); err != nil {
+			_ = listFile.Close()
+			return "", nil, err
+		}
+	}
+	if err := listFile.Close(); err != nil {
+		return "", nil, err
+	}
+
+	tmpDir, err := os.MkdirTemp("", "doc-html-shortcomic-*")
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := exec.Command(bin, sevenZipTestArgs("x", src, "-y", "-spd", "-scsUTF-8", "-o"+tmpDir, "@"+listFile.Name())...).CombinedOutput(); err != nil {
+		_ = os.RemoveAll(tmpDir)
+		return "", nil, err
+	}
+
+	var unpacked []string
+	for _, name := range chosen {
+		p := filepath.Join(tmpDir, filepath.FromSlash(name))
+		rel, err := filepath.Rel(tmpDir, p)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			continue
+		}
+		if fi, err := os.Lstat(p); err == nil && fi.Mode().IsRegular() {
+			unpacked = append(unpacked, name)
+		}
+	}
+	if len(unpacked) == 0 {
+		_ = os.RemoveAll(tmpDir)
+		return "", nil, errors.New("no regular page files extracted")
+	}
+	return tmpDir, unpacked, nil
+}
+
+func short7z(src, dst string, pages int) (int, error) {
+	if !hasMagic(src, []byte("7z\xbc\xaf\x27\x1c")) {
+		return 0, errors.New("not a 7z archive")
+	}
+	bin := comic.SevenZipPath()
+	if bin == "" {
+		return 0, errors.New("7-Zip not found")
+	}
+	tmpDir, names, err := extractFirstSevenZipPages(bin, src, pages)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+
+	packList, err := os.CreateTemp("", "doc-html-shortpack-*.txt")
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = os.Remove(packList.Name()) }()
+	for _, name := range names {
+		if _, err := fmt.Fprintln(packList, name); err != nil {
+			_ = packList.Close()
+			return 0, err
+		}
+	}
+	if err := packList.Close(); err != nil {
+		return 0, err
+	}
+
+	cmd := exec.Command(bin, sevenZipTestArgs("a", "-t7z", "-mx0", "-y", "-spd", "-scsUTF-8", dst, "@"+packList.Name())...)
+	cmd.Dir = tmpDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return 0, fmt.Errorf("7z pack: %w: %s", err, string(out))
+	}
+	return len(names), nil
+}
+
+type rarEntry struct {
+	name string
+	data []byte
+}
+
+// writeStoredRar writes a minimal valid RAR4 archive using the store method (0x30) so 7-Zip
+// lists and extracts it through the real RAR code path without needing WinRAR to create it.
+func writeStoredRar(dst string, entries []rarEntry) error {
+	var buf bytes.Buffer
+	// Marker block (RAR 1.5-4.x).
+	buf.Write([]byte{0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00})
+
+	// Archive header (MAIN_HEAD).
+	mainHdr := make([]byte, 13)
+	mainHdr[2] = 0x73
+	binary.LittleEndian.PutUint16(mainHdr[5:7], 13)
+	binary.LittleEndian.PutUint16(mainHdr[0:2], uint16(crc32.ChecksumIEEE(mainHdr[2:])))
+	buf.Write(mainHdr)
+
+	for _, e := range entries {
+		nameBytes := []byte(e.name)
+		headSize := 32 + len(nameBytes)
+		hdr := make([]byte, headSize)
+		hdr[2] = 0x74                                                 // FILE_HEAD
+		binary.LittleEndian.PutUint16(hdr[3:5], 0x8000)               // LONG_BLOCK (PACK_SIZE follows)
+		binary.LittleEndian.PutUint16(hdr[5:7], uint16(headSize))     // HEAD_SIZE
+		binary.LittleEndian.PutUint32(hdr[7:11], uint32(len(e.data))) // PACK_SIZE
+		binary.LittleEndian.PutUint32(hdr[11:15], uint32(len(e.data)))
+		hdr[15] = 2 // HOST_OS = Win32
+		binary.LittleEndian.PutUint32(hdr[16:20], crc32.ChecksumIEEE(e.data))
+		hdr[24] = 20   // UNP_VER = 2.0
+		hdr[25] = 0x30 // METHOD = store
+		binary.LittleEndian.PutUint16(hdr[26:28], uint16(len(nameBytes)))
+		binary.LittleEndian.PutUint32(hdr[28:32], 0x20) // ATTR = archive
+		copy(hdr[32:], nameBytes)
+		binary.LittleEndian.PutUint16(hdr[0:2], uint16(crc32.ChecksumIEEE(hdr[2:])))
+		buf.Write(hdr)
+		buf.Write(e.data)
+	}
+
+	// End-of-archive block (ENDARC_HEAD).
+	endHdr := make([]byte, 7)
+	endHdr[2] = 0x7B
+	binary.LittleEndian.PutUint16(endHdr[3:5], 0x4000)
+	binary.LittleEndian.PutUint16(endHdr[5:7], 7)
+	binary.LittleEndian.PutUint16(endHdr[0:2], uint16(crc32.ChecksumIEEE(endHdr[2:])))
+	buf.Write(endHdr)
+
+	return os.WriteFile(dst, buf.Bytes(), 0o644)
+}
+
+func shortRar(src, dst string, pages int) (int, error) {
+	if !hasMagic(src, []byte("Rar!\x1a\x07")) {
+		return 0, errors.New("not a RAR archive")
+	}
+	bin := comic.SevenZipPath()
+	if bin == "" {
+		return 0, errors.New("7-Zip not found")
+	}
+	tmpDir, names, err := extractFirstSevenZipPages(bin, src, pages)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = os.RemoveAll(tmpDir) }()
+
+	entries := make([]rarEntry, 0, len(names))
+	for i, name := range names {
+		data, err := os.ReadFile(filepath.Join(tmpDir, filepath.FromSlash(name)))
+		if err != nil {
+			return 0, err
+		}
+		entries = append(entries, rarEntry{
+			name: fmt.Sprintf("page_%03d%s", i+1, strings.ToLower(filepath.Ext(name))),
+			data: data,
+		})
+	}
+	if err := writeStoredRar(dst, entries); err != nil {
+		return 0, err
+	}
+	return len(entries), nil
 }
 
 // testDocDir returns the directory holding the local sample documents.
@@ -108,17 +470,10 @@ func TestConvertTestDoc(t *testing.T) {
 				}
 			}
 			// CBR/CB7 comics shell out to 7-Zip (RAR/7z have no pure-Go decoder).
-			// CBZ/CBT need no external tool. See internal/comic.
+			// Reuse the product's own lookup so a 7-Zip installed outside PATH is found.
 			if ext == ".cbr" || ext == ".cb7" {
-				sevenZip := false
-				for _, n := range []string{"7z", "7za", "7zr"} {
-					if _, err := exec.LookPath(n); err == nil {
-						sevenZip = true
-						break
-					}
-				}
-				if !sevenZip {
-					t.Skipf("7-Zip not on PATH - skipping %s", name)
+				if !comic.SevenZipAvailable() {
+					t.Skipf("7-Zip not found - skipping %s", name)
 				}
 			}
 
@@ -137,8 +492,14 @@ func TestConvertTestDoc(t *testing.T) {
 				_ = os.RemoveAll(outFolder)
 			})
 
+			// A comic is converted from a short copy (see comicSamplePages).
+			source := inputPath
+			if pages := comicSamplePages(); pages > 0 && comic.IsComic(ext) {
+				source = shortComic(t, inputPath, pages)
+			}
+
 			cfg := config.Config{
-				InputFile:    inputPath,
+				InputFile:    source,
 				OutputFolder: outFolder,
 				NoTranslate:  true,
 				NoOpen:       true,
@@ -191,4 +552,76 @@ func findIndexHTML(root string) string {
 		return nil
 	})
 	return found
+}
+
+// TestShortComicSevenZip proves that shortComic shortens both CB7 (7z) and CBR (RAR) archives
+// to the requested page count while ignoring non-page entries, and that internal/comic extracts
+// the shortened archives through the real 7-Zip binary (probed via comic.SevenZipPath).
+func TestShortComicSevenZip(t *testing.T) {
+	bin := comic.SevenZipPath()
+	if bin == "" {
+		t.Skip("7-Zip not found")
+	}
+
+	var pngBuf bytes.Buffer
+	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
+	img.Set(0, 0, color.RGBA{R: 255, G: 255, B: 255, A: 255})
+	if err := png.Encode(&pngBuf, img); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	pageBytes := pngBuf.Bytes()
+
+	// Build a 5-page CB7 archive + metadata with 7-Zip (including spaces and # in a filename).
+	cb7SrcDir := t.TempDir()
+	pageNames := []string{"page 01 #cov.png", "page_02.png", "page_03.png", "page_04.png", "page_05.png"}
+	for _, pageName := range pageNames {
+		if err := os.WriteFile(filepath.Join(cb7SrcDir, pageName), pageBytes, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(cb7SrcDir, "ComicInfo.xml"), []byte("<ComicInfo/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cb7Path := filepath.Join(t.TempDir(), "sample.cb7")
+	cmd := exec.Command(bin, sevenZipTestArgs("a", "-t7z", "-mx0", "-y", cb7Path, ".")...)
+	cmd.Dir = cb7SrcDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("create synthetic cb7: %v: %s", err, string(out))
+	}
+
+	// Build a 5-page CBR archive + metadata with writeStoredRar.
+	cbrEntries := []rarEntry{{name: "ComicInfo.xml", data: []byte("<ComicInfo/>")}}
+	for _, pageName := range pageNames {
+		cbrEntries = append(cbrEntries, rarEntry{name: pageName, data: pageBytes})
+	}
+	cbrPath := filepath.Join(t.TempDir(), "sample.cbr")
+	if err := writeStoredRar(cbrPath, cbrEntries); err != nil {
+		t.Fatalf("create synthetic cbr: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		src   string
+		magic []byte
+	}{
+		{name: "cb7", src: cb7Path, magic: []byte("7z\xbc\xaf\x27\x1c")},
+		{name: "cbr", src: cbrPath, magic: []byte("Rar!\x1a\x07")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			short := shortComic(t, tc.src, 3)
+			if short == tc.src {
+				t.Fatalf("shortComic did not shorten %s", tc.src)
+			}
+			if !hasMagic(short, tc.magic) {
+				t.Fatalf("shortened %s lost its container signature", tc.name)
+			}
+			book, err := comic.Extract(context.Background(), short, t.TempDir())
+			if err != nil {
+				t.Fatalf("comic.Extract(%s): %v", tc.name, err)
+			}
+			if len(book.Spine) != 3 {
+				t.Fatalf("extracted %d pages, want 3", len(book.Spine))
+			}
+		})
+	}
 }

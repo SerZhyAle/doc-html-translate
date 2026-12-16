@@ -174,6 +174,11 @@
       "name": { "en": "Options", "ru": "Параметры", "uk": "Параметри" },
       "one": { "en": "Four switches for the shape of the result and how the run behaves.", "ru": "Четыре переключателя: вид результата и поведение запуска.", "uk": "Чотири перемикачі: вигляд результату й поведінка запуску." },
       "items": [
+        { "nameKey": "lblPreset", "one": {
+          "en": "Named bundles of conversion options ({k:presetFreeLocal}, {k:presetComicsOcr}, {k:presetOllamaLocal}, or your own via {k:btnPresetSave}, {k:btnPresetUpdate}, {k:btnPresetRename}, {k:btnPresetDelete}) with a one-line summary; manual tweaks switch to {k:presetCustom}. Output folder stays global, Google cost confirmation stays active, and a running queue keeps its starting options.",
+          "ru": "Именованные наборы параметров конвертации ({k:presetFreeLocal}, {k:presetComicsOcr}, {k:presetOllamaLocal} или свои через {k:btnPresetSave}, {k:btnPresetUpdate}, {k:btnPresetRename}, {k:btnPresetDelete}) со строкой сводки; ручные правки переключают на {k:presetCustom}. Папка вывода остаётся общей, подтверждение стоимости Google сохраняется, а запущенная очередь работает с исходными параметрами.",
+          "uk": "Іменовані набори параметрів конвертації ({k:presetFreeLocal}, {k:presetComicsOcr}, {k:presetOllamaLocal} або власні через {k:btnPresetSave}, {k:btnPresetUpdate}, {k:btnPresetRename}, {k:btnPresetDelete}) з рядком зведення; ручні зміни перемикають на {k:presetCustom}. Тека виводу лишається спільною, підтвердження вартості Google зберігається, а запущена черга працює з початковими параметрами."
+        } },
         { "nameKey": "chkSingle", "oneKey": "hintSingle" },
         { "nameKey": "chkNoOpen", "oneKey": "hintNoOpen" },
         { "nameKey": "chkForce", "oneKey": "hintForce" },

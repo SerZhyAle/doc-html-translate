@@ -42,13 +42,29 @@ type browserTarget struct {
 
 // browserSession owns the instrumented browser instance for one run.
 type browserSession struct {
-	exe    string
-	port   int
-	marker string // marker page URL
-	title  string // marker tab title (markerTitlePrefix + per-run suffix)
-	proc   *exec.Cmd
-	owned  bool // true when this stand started the process that owns the port
+	exe         string
+	port        int
+	marker      string // marker page URL
+	title       string // marker tab title (markerTitlePrefix + per-run suffix)
+	userDataDir string // dedicated --user-data-dir when set
+	pid         int
+	proc        *exec.Cmd
+	owned       bool // true when this stand started the process that owns the port
 }
+
+// browserLaunchOpts configures an instrumented browser launch.
+type browserLaunchOpts struct {
+	Exe         string
+	Port        int
+	URL         string
+	Title       string
+	UserDataDir string
+	AppMode     bool
+}
+
+// auditBrowserOverride allows unit tests to supply a stub browser executable path without
+// probing system Program Files locations.
+var auditBrowserOverride = ""
 
 // appBrowserCandidates mirrors cmd/doc-html-ui's openAppWindow preference order (Edge,
 // then Chrome, then the shell default): the instrument must predict where the app's window
@@ -75,6 +91,9 @@ func appBrowserCandidates() []string {
 
 // pickAppBrowser returns the first browser candidate that exists on this machine.
 func pickAppBrowser() (string, error) {
+	if auditBrowserOverride != "" {
+		return auditBrowserOverride, nil
+	}
 	for _, p := range appBrowserCandidates() {
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return p, nil
@@ -102,21 +121,56 @@ func freeLoopbackPort() (int, error) {
 var browserReadyTimeout = 20 * time.Second
 
 // prelaunchBrowser starts exe with the debugging port and the marker page. The real browser
-// profile is used deliberately (step 00.08); no --user-data-dir is passed, because a
-// throwaway profile would change what the audit measures. If the debugging endpoint does
-// not answer in time the session is returned with owned=false and the fallback sentinel.
+// profile is used deliberately when userDataDir is empty; dedicated profiles pass UserDataDir
+// via prelaunchBrowserWithOpts. If the debugging endpoint does not answer in time the session
+// is returned with owned=false and the fallback sentinel.
 func prelaunchBrowser(exe string, port int, markerURL, markerTitle string) (*browserSession, error) {
-	cmd := exec.Command(exe,
-		fmt.Sprintf("--remote-debugging-port=%d", port),
+	return prelaunchBrowserWithOpts(browserLaunchOpts{
+		Exe:   exe,
+		Port:  port,
+		URL:   markerURL,
+		Title: markerTitle,
+	})
+}
+
+// prelaunchBrowserWithOpts starts exe with remote debugging enabled and optional dedicated
+// --user-data-dir / --app=<URL> mode.
+func prelaunchBrowserWithOpts(opts browserLaunchOpts) (*browserSession, error) {
+	args := []string{
+		fmt.Sprintf("--remote-debugging-port=%d", opts.Port),
 		"--no-first-run",
 		"--no-default-browser-check",
-		markerURL,
-	)
+	}
+	if opts.UserDataDir != "" {
+		if err := os.MkdirAll(opts.UserDataDir, 0o755); err != nil {
+			return nil, fmt.Errorf("create browser profile dir: %w", err)
+		}
+		args = append(args,
+			"--user-data-dir="+opts.UserDataDir,
+			"--disable-background-mode",
+			"--no-service-autorun",
+		)
+	}
+	if opts.AppMode {
+		args = append(args, "--app="+opts.URL, "--window-size=1160,760")
+	} else {
+		args = append(args, opts.URL)
+	}
+	cmd := exec.Command(opts.Exe, args...)
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	s := &browserSession{exe: exe, port: port, marker: markerURL, title: markerTitle, proc: cmd, owned: true}
-	endpoint := fmt.Sprintf("http://127.0.0.1:%d", port)
+	s := &browserSession{
+		exe:         opts.Exe,
+		port:        opts.Port,
+		marker:      opts.URL,
+		title:       opts.Title,
+		userDataDir: opts.UserDataDir,
+		pid:         cmd.Process.Pid,
+		proc:        cmd,
+		owned:       true,
+	}
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d", opts.Port)
 	deadline := time.Now().Add(browserReadyTimeout)
 	for time.Now().Before(deadline) {
 		if err := browserEndpointReady(endpoint); err == nil {
@@ -215,15 +269,56 @@ func (s *browserSession) appTarget(ctx context.Context, hostOrigin string) (brow
 	return browserTarget{}, fmt.Errorf("no instrumented page under %s (the app window did not land in the instrumented instance)", hostOrigin)
 }
 
-// close terminates the instance this stand started and verifies the debugging port is gone.
-// A session that never owned the port is never killed: the stand does not close a program
-// it did not start (the same discipline as the control's app precondition).
+// gracefulClose sends CDP Browser.close so Chromium flushes localStorage/session state to
+// --user-data-dir before shutting down, waits up to 4 s for the process tree to exit, and
+// falls back to close() if needed. Always verifies the debugging port is closed.
+func (s *browserSession) gracefulClose(ctx context.Context, probe *browserProbe) error {
+	if s == nil {
+		return nil
+	}
+	if probe != nil && probe.conn != nil {
+		closeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_ = probe.call(closeCtx, "Browser.close", map[string]any{}, nil)
+		cancel()
+		_ = probe.conn.Close()
+		probe.conn = nil
+	}
+	if !s.owned || s.proc == nil || s.proc.Process == nil {
+		return nil
+	}
+	desc := descendantProcs(s.pid)
+	done := make(chan struct{})
+	go func() {
+		_, _ = s.proc.Process.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		_, surv := waitTreeExit(s.pid, desc, 3*time.Second)
+		if len(surv) == 0 {
+			return s.waitPortClosed(5 * time.Second)
+		}
+	case <-time.After(4 * time.Second):
+	}
+	return s.close()
+}
+
+// close terminates the instance this stand started (and any browser renderer/GPU children)
+// and verifies the debugging port is gone. A session that never owned the port is never killed:
+// the stand does not close a program it did not start.
 func (s *browserSession) close() error {
 	if !s.owned || s.proc == nil || s.proc.Process == nil {
 		return nil
 	}
+	desc := descendantProcs(s.pid)
 	_ = s.proc.Process.Kill()
 	_, _ = s.proc.Process.Wait()
+	for _, d := range desc {
+		if pr, err := os.FindProcess(d.PID); err == nil {
+			_ = pr.Kill()
+		}
+	}
+	_, _ = waitTreeExit(s.pid, desc, 3*time.Second)
 	return s.waitPortClosed(5 * time.Second)
 }
 
@@ -263,7 +358,7 @@ func startMarkerServer() (*markerServer, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		fmt.Fprintf(w, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>%s</title></head><body><h1>%s</h1><button id=\"audit-marker-target\">marker</button></body></html>", title, title)
+		fmt.Fprintf(w, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>%s</title></head><body><h1>%s</h1><button id=\"audit-marker-target\">marker</button><button id=\"audit-marker-target-2\">marker 2</button></body></html>", title, title)
 	})
 	m.srv = &http.Server{Handler: mux}
 	m.server = l

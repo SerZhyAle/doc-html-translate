@@ -16,7 +16,7 @@
       may fall and never rise (CHECK-BASELINE); it is compared with `git show HEAD:configs/help-baseline.txt`, a line
       HEAD did not hold fails unless the update path recorded a reason for it
       (`go run ./tools/helpcheck -accept-baseline "<reason>"`);
-    - help/ at the repository root is the same bytes as the embedded set;
+    - site/help/ is the same bytes as the embedded set;
     - freshness: the set records the digests of its inputs, and an input that changed after the last generation is
       named. Between releases that is an advisory (exit 3) - the screenshot half of the fix builds the GUI, which the
       5 s line does not allow, so CONTEXT-HELP rule 18 carries a dated exception for it (ticket E0125); the wording

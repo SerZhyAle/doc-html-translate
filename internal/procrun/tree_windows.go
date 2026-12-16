@@ -18,9 +18,15 @@ type processTree struct {
 }
 
 // Helpers communicate through pipes and must not create a Windows Terminal window, even
-// when the caller is the windowed GUI and has no console to inherit.
-func prepareTree(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+// when the caller is the windowed GUI and has no console to inherit. Batch helpers that opt into
+// lowPriority run at BELOW_NORMAL_PRIORITY_CLASS so they yield promptly to normal-priority desktop
+// and disk workloads without giving up idle CPU.
+func prepareTree(cmd *exec.Cmd, lowPriority bool) {
+	flags := uint32(windows.CREATE_NO_WINDOW)
+	if lowPriority {
+		flags |= windows.BELOW_NORMAL_PRIORITY_CLASS
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: flags}
 }
 
 // attachTree puts the started helper into a new job. It returns nil when that fails (an old
@@ -62,7 +68,7 @@ func killTree(cmd *exec.Cmd, t *processTree) error {
 	}
 	// taskkill walks the parent-pid links, which is what the job would have given us.
 	taskkill := exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid))
-	prepareTree(taskkill)
+	prepareTree(taskkill, false)
 	_ = taskkill.Run()
 	return cmd.Process.Kill()
 }

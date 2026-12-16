@@ -17,8 +17,17 @@ body {
 /* The first frame is held back until the saved language, theme, size and page are applied
    (SETTINGS-NAVIGATION 5 rule 1); ui-boot.js reveals it anyway if the settings never arrive. */
 html[data-boot] body { visibility: hidden; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-a { color: var(--link); }
+:focus-visible,
+.uk-btn:focus-visible,
+.uk-select:focus-visible,
+.uk-input:focus-visible,
+.uk-checkbox:focus-visible,
+.uk-nav-row:focus-visible,
+.uk-group > summary:focus-visible,
+.uk-dialog :focus-visible,
+.uk-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+a, a.uk-link { color: var(--link); }
+hr.uk-rule { border: 0; border-top: 1px solid var(--border); margin: var(--gap-group) 0; }
 code { font-family: "Cascadia Code", Consolas, monospace; font-size: 0.92em; background: var(--control); padding: 1px 4px; border-radius: calc(3px * var(--s)); }
 .hint { font-size: var(--fs-note); color: var(--text-muted); margin: calc(4px * var(--s)) 0 0; line-height: 1.4; }
 .hint.fail { color: var(--danger); }
@@ -36,7 +45,7 @@ a.ext { display: inline-flex; align-items: center; gap: calc(4px * var(--s)); mi
    and grows. Ranks are separate from behaviour: ordinary (the neutral face), secondary (a transparent face),
    primary (the accent, one per task surface) and destructive (the danger face of a confirmation's acting
    button). */
-button {
+button, .uk-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -59,17 +68,18 @@ button {
   overflow-wrap: anywhere;
 }
 /* The hidden attribute wins over the display of the button face. */
-button[hidden] { display: none; }
-button:hover { background: var(--control-hover); }
-button:active { background: var(--control-pressed); }
-button:disabled { opacity: 0.6; cursor: not-allowed; }
-button:disabled:hover { background: var(--control); }
-button.secondary { background: transparent; }
-button.secondary:hover { background: var(--control-hover); }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
-button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-button.danger { background: var(--danger); color: var(--danger-ink); border-color: var(--danger); }
-button.danger:hover { background: var(--danger); filter: brightness(1.12); }
+button[hidden], .uk-btn[hidden] { display: none; }
+button:hover, .uk-btn:hover { background: var(--control-hover); }
+button:active, .uk-btn:active { background: var(--control-pressed); }
+button:disabled, .uk-btn:disabled { opacity: 0.6; cursor: not-allowed; background: var(--control); color: var(--text-primary); border-color: var(--border-strong); }
+button:disabled:hover, .uk-btn:disabled:hover { background: var(--control); }
+button.secondary, .uk-btn.uk-btn-flat { background: transparent; border-color: var(--border-strong); }
+button.secondary:hover, .uk-btn.uk-btn-flat:hover { background: var(--control-hover); border-color: var(--border-strong); }
+button.primary, .uk-btn.uk-btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; box-shadow: none; }
+button.primary:hover, .uk-btn.uk-btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.danger, .uk-btn.uk-btn-destructive { background: var(--danger); color: var(--danger-ink); border-color: var(--danger); }
+button.danger:hover, .uk-btn.uk-btn-destructive:hover { background: var(--danger); filter: brightness(1.12); }
+.uk-btn.uk-btn-icon { padding: 0; width: var(--tgt); height: var(--tgt); }
 /* A command panel is a wrapping flex row: whole buttons wrap to the next line, widths stay their content
    widths and spare space stays empty, and every button of one line takes the height of that line's tallest
    member (flex-line stretch), recomputed by the engine after every wrap. */
@@ -91,7 +101,7 @@ button.danger:hover { background: var(--danger); filter: brightness(1.12); }
 
 /* Editors keep the platform's own arrow and popup but take the target height; they are not buttons
    (BUTTONS 6). */
-select, input[type="text"] {
+select, input[type="text"], .uk-select, .uk-input {
   min-height: var(--tgt);
   padding: calc(4px * var(--s)) calc(10px * var(--s));
   background: var(--control);
@@ -101,12 +111,14 @@ select, input[type="text"] {
   font: inherit;
   font-size: var(--fs);
 }
-select { cursor: pointer; max-width: 100%; }
+select, .uk-select { min-width: 0; appearance: auto; -webkit-appearance: auto; background-image: none; background-color: var(--control); cursor: pointer; max-width: 100%; }
 select option { background: var(--control); color: var(--text-primary); }
-select:disabled { opacity: 0.6; cursor: not-allowed; }
+select:disabled, .uk-select:disabled { opacity: 0.6; cursor: not-allowed; }
 /* A labelled editor: the caption, the editor and its note, one topic of a page. */
-.field { margin: var(--gap-group) 0; }
-.field > label, .field > .label { display: block; font-weight: 600; margin-bottom: calc(4px * var(--s)); }
+.field, .uk-row.field { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: calc(4px * var(--s)); column-gap: 0; padding: 0; margin: var(--gap-group) 0; }
+.field > label, .field > .label, .uk-row.field > .uk-row-caption { display: block; font-size: var(--fs); font-weight: 600; margin: 0; }
+.uk-row.field > .uk-row-editor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); min-width: 0; }
+.uk-row.field > .uk-row-desc { margin: 0; font-size: var(--fs-note); color: var(--text-muted); line-height: 1.4; }
 /* An exclusive choice (the OCR language list): a native radio at the box size inside a row whose label is
    the target. Not a command and not a boolean option. */
 .choice { display: flex; align-items: center; gap: var(--gap); min-height: var(--tgt); cursor: pointer; }
@@ -127,7 +139,7 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
    overlaps its neighbour. A click on the checkbox, the caption or the glyph toggles once; the explanation
    and the help button never do. */
 .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr)); gap: var(--gap) var(--gap-group); margin: calc(4px * var(--s)) 0; }
-.opt { display: grid; grid-template-columns: var(--box) minmax(0, 1fr); column-gap: var(--gap); align-items: start; margin: var(--gap) 0; }
+.opt, .uk-check.opt { display: grid; grid-template-columns: var(--box) minmax(0, 1fr); column-gap: var(--gap); align-items: start; margin: var(--gap) 0; }
 .opts > .opt { margin: 0; }
 .opt-box {
   appearance: none;
@@ -143,6 +155,7 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
   border-radius: var(--radius);
   cursor: pointer;
 }
+.uk-checkbox.opt-box:checked { background: none; border-color: transparent; }
 .opt-box::before {
   content: "";
   position: absolute;
@@ -151,7 +164,7 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
   border-radius: var(--radius);
   background: var(--control);
 }
-.opt-box:checked::before { background: var(--accent); border-color: var(--accent); }
+.opt-box:checked::before, .uk-checkbox.opt-box:checked::before { background: var(--accent); border-color: var(--accent); width: auto; height: auto; transform: none; }
 .opt-box:checked::after {
   content: "";
   position: absolute;
@@ -160,7 +173,7 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M9%2016.17L4.83%2012l-1.42%201.41L9%2019%2021%207l-1.41-1.41z%27%2F%3E%3C%2Fsvg%3E") center / 82% no-repeat;
   mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M9%2016.17L4.83%2012l-1.42%201.41L9%2019%2021%207l-1.41-1.41z%27%2F%3E%3C%2Fsvg%3E") center / 82% no-repeat;
 }
-.opt-box:disabled { cursor: not-allowed; }
+.opt-box:disabled, .uk-checkbox.opt-box:disabled { cursor: not-allowed; background: none; border-color: transparent; outline: none; }
 .opt-box:disabled::before { border-color: var(--text-disabled); border-style: dashed; background: transparent; }
 .opt-box:disabled:checked::before { background: var(--text-disabled); border-style: solid; }
 .opt-cell { min-width: 0; }
@@ -175,8 +188,11 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
    toggles the option. */
 .opt-help-wrap { position: relative; display: inline-flex; }
 .opt-help { padding: 0; width: var(--tgt); height: var(--tgt); background: transparent; border-color: transparent; }
+.uk-btn.uk-btn-flat.opt-help { border-color: transparent; }
 html[data-input="touch"] .opt-help { width: auto; height: auto; padding: calc(5px * var(--s)) var(--pad); border-color: var(--border-strong); background: var(--control); }
 html[data-input="touch"] .opt-help::after { content: attr(title); content: attr(title) / ""; }
+html[data-input="touch"] .dlg-close { width: auto; height: auto; padding: calc(5px * var(--s)) var(--pad); }
+html[data-input="touch"] .dlg-close::after { content: attr(title); content: attr(title) / ""; }
 .opt-pop {
   position: absolute;
   z-index: 20;
@@ -203,8 +219,8 @@ html[data-input="touch"] .opt-help::after { content: attr(title); content: attr(
    right-to-left interface) and the whole header is the one toggle target. The body opens in normal flow below
    it, and nothing resizes the window. The triangle is drawn by a mask, never typed as an arrow the font could
    replace. */
-.group { border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-raised); margin: var(--gap) 0; }
-.group > summary {
+.group, .uk-group.group { border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-raised); margin: var(--gap) 0; }
+.group > summary, .uk-group > summary {
   display: flex;
   align-items: center;
   gap: var(--gap);
@@ -221,46 +237,51 @@ html[data-input="touch"] .opt-help::after { content: attr(title); content: attr(
   overflow-wrap: anywhere;
 }
 .group > summary::-webkit-details-marker { display: none; }
-.group > summary:hover { background: var(--surface-header-hover); }
-.group[open] > summary { border-end-start-radius: 0; border-end-end-radius: 0; border-bottom: 1px solid var(--border-strong); }
-.group > summary::before {
-  content: "";
+.group > summary:hover, .uk-group > summary:hover { background: var(--surface-header-hover); }
+.group[open] > summary, .uk-group[open] > summary { border-end-start-radius: 0; border-end-end-radius: 0; border-bottom: 1px solid var(--border-strong); }
+.uk-group .uk-tri {
   flex: none;
   width: var(--glyph);
   height: var(--glyph);
+  border: 0;
   background-color: var(--text-primary);
   -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M8%205v14l11-7z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M8%205v14l11-7z%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  transform: none;
 }
-:root[dir="rtl"] .group > summary::before { transform: scaleX(-1); }
-.group[open] > summary::before {
+:root[dir="rtl"] .uk-group .uk-tri { transform: scaleX(-1); }
+.uk-group[open] .uk-tri {
   -webkit-mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%208h14l-7%2011z%27%2F%3E%3C%2Fsvg%3E");
   mask-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M5%208h14l-7%2011z%27%2F%3E%3C%2Fsvg%3E");
+  transform: none;
 }
-:root[dir="rtl"] .group[open] > summary::before { transform: none; }
-.group > .body { padding: var(--gap) calc(12px * var(--s)) calc(12px * var(--s)); }
+:root[dir="rtl"] .uk-group[open] .uk-tri { transform: none; }
+.group > .body, .uk-group-body.body { display: block; padding: var(--gap) calc(12px * var(--s)) calc(12px * var(--s)); }
 
-/* The product dialog (BUTTONS 4 rules 4 and 5): modal, centred, sized by its text. The answers read Cancel
-   first, then the acting one; the safe answer holds the focus; the acting button of an irreversible
-   confirmation alone takes the danger face. */
-dialog.dlg {
-  margin: auto;
-  max-width: min(calc(560px * var(--s)), calc(100vw - 32px));
-  min-width: min(calc(340px * var(--s)), calc(100vw - 32px));
+/* Notices (.uk-notice, UI-30). */
+.uk-notice { border-radius: var(--radius); font-size: var(--fs-note); line-height: 1.45; gap: var(--gap); padding: var(--gap) var(--pad); color: var(--text-primary); }
+.uk-notice[hidden] { display: none; }
+
+/* The product dialog (<sza-dialog>, UI-37..UI-40, BUTTONS 4 rules 4 and 5): modal, centred, sized by its text.
+   The answers read Cancel first, then the acting one; the safe answer holds the focus; the acting button of an
+   irreversible confirmation alone takes the danger face. */
+.uk-dialog {
+  max-width: min(calc(560px * var(--s)), calc(100vw - calc(32px * var(--s))));
+  min-width: min(calc(340px * var(--s)), calc(100vw - calc(32px * var(--s))));
   background: var(--surface-raised);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
   border-radius: calc(9px * var(--s));
-  padding: calc(18px * var(--s)) calc(20px * var(--s)) calc(16px * var(--s));
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
   font-size: var(--fs);
 }
-dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
-.dlg h2 { margin: 0 0 var(--gap); font-size: calc(16px * var(--s) * var(--t)); font-weight: 600; }
-.dlg p { margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.dlg-actions { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: flex-end; gap: var(--gap); margin-top: calc(16px * var(--s)); }
+.uk-dialog-caption { min-height: var(--tgt); padding: calc(12px * var(--s)) calc(16px * var(--s)) calc(8px * var(--s)); border-bottom: 1px solid var(--border); gap: var(--gap); }
+.uk-dialog-caption .uk-dialog-title { margin: 0; font-size: calc(16px * var(--s) * var(--t)); font-weight: 600; }
+.uk-dialog-body { padding: calc(12px * var(--s)) calc(16px * var(--s)); display: grid; gap: var(--gap); }
+.uk-dialog-body p { margin: 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.uk-answer-row.dlg-actions { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: flex-end; gap: var(--gap); padding: calc(10px * var(--s)) calc(16px * var(--s)) calc(14px * var(--s)); min-height: 0; margin-top: 0; border-top: 1px solid var(--border); }
 .dlg-actions > button { flex: 0 0 auto; }
-.dlg-actions button.danger .glyph { color: var(--danger-ink); }
+.dlg-actions button.danger .glyph, .dlg-actions button.uk-btn-destructive .glyph { color: var(--danger-ink); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -270,7 +291,7 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
    Canvas-on-Canvas - invisible. They opt out and take system colours instead; the inline glyphs fill with
    currentColor, which forced colours already resolve. The visible focus ring stays (a system colour). */
 @media (forced-colors: active) {
-  .group > summary::before { forced-color-adjust: none; background-color: CanvasText; }
+  .uk-group .uk-tri { forced-color-adjust: none; background-color: CanvasText; }
   .opt-box:checked::after { forced-color-adjust: none; background-color: CanvasText; }
   .opt-box::before { border-color: CanvasText; background: Canvas; }
   .opt-box:checked::before { border-color: CanvasText; background: Canvas; }
@@ -279,12 +300,12 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, 0.45); }
   /* The accent and danger faces are replaced by the system face, and a shadow is dropped, so a rank names its
      system colours itself: the primary takes the selection pair, the destructive acting button the inverted
      button pair. */
-  button.primary { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
-  button.primary .glyph { color: HighlightText; }
-  button.danger { forced-color-adjust: none; background: ButtonText; color: ButtonFace; border-color: ButtonText; }
-  button.danger .glyph { color: ButtonFace; }
+  button.primary, .uk-btn.uk-btn-primary { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  button.primary .glyph, .uk-btn.uk-btn-primary .glyph { color: HighlightText; }
+  button.danger, .uk-btn.uk-btn-destructive { forced-color-adjust: none; background: ButtonText; color: ButtonFace; border-color: ButtonText; }
+  button.danger .glyph, .uk-btn.uk-btn-destructive .glyph { color: ButtonFace; }
   :focus-visible { outline-color: Highlight; }
 }
 @media (prefers-contrast: more) {
-  button, select, input[type="text"], .group { border-color: currentColor; }
+  button, .uk-btn, select, .uk-select, input[type="text"], .uk-input, .group, .uk-group, .uk-dialog { border-color: currentColor; }
 }

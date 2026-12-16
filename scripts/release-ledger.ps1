@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Forwarder to the sza plugin's release-ledger tool (DEV/releases/).
+  Forwarder to the sza plugin's release-ledger tool (dev/releases/).
 
 .DESCRIPTION
   Runs tools/harness/releases/release-ledger.ps1 against this repository. With no
@@ -19,7 +19,7 @@ if (-not $scriptPath) {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$pwsh = (Get-Process -Id $PID).Path
+$pwsh = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) { Get-FileDoProcessPath -ProcessId $PID } else { (Get-Process -Id $PID).Path }
 if (-not $pwsh -or -not (Test-Path -LiteralPath $pwsh)) { $pwsh = 'pwsh' }
 
 Push-Location $repoRoot

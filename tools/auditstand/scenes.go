@@ -23,10 +23,42 @@ type sceneFunc func(env *runEnv, ctx context.Context, cycles int) (*record, erro
 // not implemented: the runner says so with exit 2 and names the owning phase - recorded, never
 // silent.
 var implementedScenes = map[sceneID]sceneFunc{
+	"S01": runSceneS01,
+	"S02": runSceneS02,
 	"S03": runSceneS03,
+	"S04": runSceneS04,
+	"S05": runSceneS05,
+	"S06": runSceneS06,
+	"S07": runSceneS07,
 	"S08": runSceneS08,
+	"S09": runSceneS09,
+	"S10": runSceneS10,
+	"S11": runSceneS11,
+	"S12": runSceneS12,
+	"S14": runSceneS14,
 	"S15": runSceneS15,
 	"S16": runSceneS16,
+	"S17": runSceneS17,
+	"S18": runSceneS18,
+}
+
+func sceneNAReason(id sceneID) (string, bool) {
+	cells := matrixCellsFor(id)
+	if len(cells) == 0 {
+		return "", false
+	}
+	seen := map[string]bool{}
+	var ids []string
+	for _, c := range cells {
+		if c.state != cellNA {
+			return "", false
+		}
+		if c.na != "" && !seen[c.na] {
+			seen[c.na] = true
+			ids = append(ids, c.na)
+		}
+	}
+	return strings.Join(ids, ", "), true
 }
 
 // sceneResult is what main.go turns into the verdict.
@@ -43,9 +75,12 @@ func runScene(env *runEnv, id sceneID, cycles int) (res sceneResult, resultErr e
 	if !ok {
 		return res, cannotVerify(fmt.Errorf("unknown scene %s (see -Plan for the catalog)", id))
 	}
+	if naIDs, isNA := sceneNAReason(id); isNA {
+		return res, cannotVerify(fmt.Errorf("scene %s (%s) is n/a (%s)", id, s.title, naIDs))
+	}
 	fn, implemented := implementedScenes[id]
 	if !implemented {
-		return res, cannotVerify(fmt.Errorf("scene %s (%s) has no implemented steps yet; it is owned by phase %02d of DEV/plan/113_2026-10-11_dynamic-behaviour-audit/", id, s.title, s.phase))
+		return res, cannotVerify(fmt.Errorf("scene %s (%s) has no implemented steps yet; it is owned by phase %02d of PLAN/113_2026-10-11_dynamic-behaviour-audit/", id, s.title, s.phase))
 	}
 
 	// Registry-touching scenes refuse to start until the Level-B key backup exists (Phase 0
@@ -239,8 +274,14 @@ func runScene(env *runEnv, id sceneID, cycles int) (res sceneResult, resultErr e
 // probe has a same-day control p95, the relative 2x form. The hard bar (H1's watchdog tick) is
 // absolute-only and P1 by definition.
 func budgetCheck(b budget, observed string, ms float64, ctrl *record, probe string) budgetVerdict {
+	return budgetCheckWithLimit(b, absoluteBudgetMsOf(b), observed, ms, ctrl, probe)
+}
+
+// budgetCheckWithLimit evaluates a two-form budget against an explicit absolute ceiling
+// (for scene-specific forms such as S01's 3000 ms warm GUI start or S14's 100 ms storm H2).
+func budgetCheckWithLimit(b budget, limitMs float64, observed string, ms float64, ctrl *record, probe string) budgetVerdict {
 	v := budgetVerdict{ID: b.id, Observed: observed, Limit: b.limit}
-	absolutePass := ms <= absoluteBudgetMsOf(b)
+	absolutePass := ms <= limitMs
 	if b.id == "H1" && ms > 5000 {
 		v.Verdict = "fail"
 		return v

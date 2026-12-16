@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   The documentation registry check of the local, git-ignored engineering corpus (DOC-INTERNAL-QUALITY 0.10, ticket
-  122): DEV/DOCUMENT_REGISTRY.jsonl against DEV/plan and DEV/private, in both directions, and the links of those
+  122; REPO-LAYOUT 0.13): dev/DOCUMENT_REGISTRY_LOCAL.jsonl against PLAN and dev/private, in both directions, and the links of those
   documents. Ends in one CHECK-VERDICT line.
 
 .DESCRIPTION
@@ -9,17 +9,17 @@
   are git-ignored, so the tracked registry names none of them (it fails if it does) and this check holds their own
   registry true:
 
-    - DEV/DOCUMENT_REGISTRY.jsonl is itself git-ignored; every record is valid JSON in record shape 1, with a unique
+    - dev/DOCUMENT_REGISTRY_LOCAL.jsonl is itself git-ignored; every record is valid JSON in record shape 1, with a unique
       kebab-case id, non-empty product_areas and update_triggers, published and indexable false, and notes of four
       words or more;
     - every explicit path exists, every record resolves to a file, no file has two home records, and no path leaves the
       local trees (a document a clone can open belongs to the tracked registry);
-    - every .md and .html file under DEV/plan and DEV/private is claimed by a record (reverse coverage);
+    - every .md and .html file under PLAN and dev/private is claimed by a record (reverse coverage);
     - every relative link and heading anchor of those documents resolves (go test ./tests -run TestLocalDocLinks, the
       same scanner the committed corpus is held to, here judging the links into the local trees as well).
 
   The corpus exists only on the owner's machine and is edited by many sessions at once, so this is a hand-run check
-  (configs/check-placement.jsonl): on a clone without DEV/plan it can only say COULD NOT VERIFY. Run it after adding,
+  (configs/check-placement.jsonl): on a clone without PLAN it can only say COULD NOT VERIFY. Run it after adding,
   moving or renaming a ticket, a research note or a phase file.
 
   Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS, 1 FAIL, 2 COULD NOT VERIFY (no git checkout, no
@@ -38,6 +38,9 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/docregistry.ps1"
+. "$PSScriptRoot/lib/release-ledger.ps1"
+$script:DocRegLocalFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+if (Test-Path -LiteralPath $script:DocRegLocalFileDoHelper) { . $script:DocRegLocalFileDoHelper }
 
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) {
@@ -70,7 +73,12 @@ foreach ($ignored in (@($DocRegistryLocalPath) + $trees)) {
 # The files on disk under the local trees (the documents the reverse coverage judges, and every target a path may name).
 $files = [System.Collections.Generic.List[string]]::new()
 foreach ($tree in $trees) {
-    foreach ($f in (Get-ChildItem -LiteralPath $tree -Recurse -File)) {
+    $treeFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+        @(Get-FileDoFiles -Path $tree)
+    } else {
+        @(Get-ChildItem -LiteralPath $tree -Recurse -File)
+    }
+    foreach ($f in $treeFiles) {
         $files.Add($f.FullName.Substring($root.Length + 1).Replace('\', '/'))
     }
 }
@@ -79,8 +87,9 @@ $read = Read-JsonLines $DocRegistryLocalPath
 foreach ($e in $read.Errors) { Add-Finding $e }
 $records = @($read.Entries | ForEach-Object Record)
 $required = @('id', 'title', 'category', 'audience', 'paths', 'published', 'indexable', 'product_areas', 'update_triggers', 'generated')
-$known = $required + @('notes')
+$known = $required + @('notes', 'frozen_archive', 'generator', 'drift_check')
 $kebab = '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+$frozenArchives = 0
 
 $ids = @{}
 $owner = @{}
@@ -98,6 +107,15 @@ foreach ($entry in $read.Entries) {
         foreach ($v in $vals) { if ([string]$v -notmatch $kebab) { Add-Finding "${at}: $facet value '$v' is not kebab-case" } }
     }
     if ($r.published -or $r.indexable) { Add-Finding "${at}: a local record is neither published nor indexable - an index of files a clone cannot open is not to be published" }
+    if ($fields -contains 'frozen_archive') {
+        if ($r.frozen_archive -isnot [bool]) { Add-Finding "${at}: frozen_archive must be a boolean" }
+        elseif ($r.frozen_archive) { $frozenArchives++ }
+    }
+    if ($r.generated) {
+        if ([string]::IsNullOrWhiteSpace([string]$r.generator) -or [string]::IsNullOrWhiteSpace([string]$r.drift_check)) {
+            Add-Finding "${at}: a generated local document must declare both generator and drift_check (DOC-INTERNAL-QUALITY item W)"
+        }
+    }
     $words = @(([string]$r.notes -split '\s+') | Where-Object { $_ })
     if ($words.Count -lt 4) { Add-Finding "${at}: notes do not say what the record holds (four words or more)" }
 
@@ -153,7 +171,33 @@ if (-not $SkipLinks) {
     }
 }
 
+# generated document drift check (DOC-INTERNAL-QUALITY item W): dev/releases/RELEASES.md
+$renderNote = 'no RELEASES.md'
+$releasesRender = 'dev/releases/RELEASES.md'
+if (Test-Path -LiteralPath $releasesRender -PathType Leaf) {
+    $rlScript = Find-ReleaseLedgerScript
+    $rlLib = if ($rlScript) { Join-Path (Split-Path -Parent $rlScript) '_lib.ps1' } else { $null }
+    if (-not $rlLib -or -not (Test-Path -LiteralPath $rlLib -PathType Leaf)) {
+        Write-Host "doc-registry-local: sza release-ledger _lib.ps1 not found - cannot check $releasesRender drift."
+        Exit-Verdict 'doc-registry-local' 2 'release-ledger renderer absent'
+    }
+    $relDir = Join-Path $root 'dev/releases'
+    $expectedRender = (& {
+        . $rlLib
+        $snap = Get-RlSnapshot $relDir
+        $hist = Read-RlHistory $relDir
+        (Format-RlMarkdown -Snapshot $snap -Events $hist.events).Replace("`r`n", "`n")
+    })
+    $actualRender = Read-TextNormalized $releasesRender
+    if ($expectedRender -cne $actualRender) {
+        Add-Finding "$releasesRender drifted from dev/releases/{channels.json,builds.json,history.jsonl} - run ./scripts/release-ledger.ps1 render"
+        $renderNote = 'RELEASES.md drifted'
+    } else {
+        $renderNote = 'RELEASES.md fresh'
+    }
+}
+
 foreach ($m in $errors) { Write-Host "  $m" -ForegroundColor Red }
-$summary = "$($records.Count) record(s), $covered document file(s) covered, $linkNote"
+$summary = "$($records.Count) record(s), $covered document file(s) covered, $frozenArchives frozen archive(s), $renderNote, $linkNote"
 if ($errors.Count -gt 0) { Exit-Verdict 'doc-registry-local' 1 "$($errors.Count): $summary" }
 Exit-Verdict 'doc-registry-local' 0 $summary

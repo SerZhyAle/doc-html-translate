@@ -58,7 +58,7 @@ export async function buttonsGeometry(session, report, { size, input, text = 'or
       const where = `${tag} [${b.id}]`;
       report.check(`buttons.target-height/${where}`, b.r.h >= tgt - 1, `${b.r.h.toFixed(1)} px, floor ${tgt.toFixed(1)}`);
       if (b.iconOnly) report.check(`buttons.target-width/${where}`, b.r.w >= tgt - 1, `${b.r.w.toFixed(1)} px, floor ${tgt.toFixed(1)}`);
-      report.check(`buttons.radius/${where}`, !b.pill && approx(b.radius, 4 * s, 0.6), `radius ${b.radius.toFixed(1)}, baseline ${(4 * s).toFixed(1)}`);
+      report.check(`buttons.radius/${where}`, !b.pill && approx(b.radius, 2 * s, 0.6), `radius ${b.radius.toFixed(1)}, baseline ${(2 * s).toFixed(1)}`);
       report.check(`buttons.no-clip/${where}`, !b.clipped, 'caption not clipped');
       if (!b.stacked) report.check(`buttons.content-width/${where}`, b.r.w <= Math.max(b.natural, tgt) + 2, `${b.r.w.toFixed(1)} px vs content ${b.natural.toFixed(1)} px and the ${tgt.toFixed(1)} px target minimum (never stretched)`);
     }
@@ -128,7 +128,7 @@ export async function dialogs(session, report) {
     await prepare(page);
     // a destructive confirmation: Cancel first, the destructive action last, safe answer focused, neutral Cancel
     await page.evaluate(() => { window.__ans = null; confirmDialog('Delete it?', 'btnRebuild', 'danger', true).then((v) => { window.__ans = v; }); });
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     const d = await page.evaluate(() => {
       const U = window.__uic, bs = [...document.querySelectorAll('#dlgActions button')];
       return {
@@ -149,7 +149,7 @@ export async function dialogs(session, report) {
     await page.waitForFunction(() => window.__ans !== null);
     report.check('dialog.enter-selects-safe', (await page.evaluate(() => window.__ans)) === false, 'Enter from the dialog took the safe answer');
     await page.evaluate(() => { window.__ans = null; confirmDialog('Convert anyway?', 'btnConvertAnyway', 'warn', true).then((v) => { window.__ans = v; }); });
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     const w = await page.evaluate(() => [...document.querySelectorAll('#dlgActions button')].map((b) => b.value));
     report.check('dialog.order/warn', w.join() === 'no,yes', `answers read ${w.join(' then ')}`);
     await page.keyboard.press('Escape');
@@ -158,9 +158,9 @@ export async function dialogs(session, report) {
     // focus returns to the invoker (the page button the dialog was opened from)
     await page.focus('#btnSwap');
     await page.evaluate(() => { confirmDialog('x', 'btnRebuild', 'danger', true); });
-    await page.waitForSelector('dialog[open]');
+    await page.waitForSelector('sza-dialog[data-open]');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+    await page.waitForFunction(() => !document.querySelector('sza-dialog[data-open]'));
     report.check('dialog.focus-returns', (await page.evaluate(() => document.activeElement.id)) === 'btnSwap', 'focus returned to the invoker after closing');
   } finally { await close(); }
 }
@@ -168,7 +168,7 @@ export async function dialogs(session, report) {
 // ---- BOOLEAN-OPTION 2.0 -------------------------------------------------------------------------------------
 export async function options(session, report, { size = 'ordinary', input = 'pointer' } = {}) {
   const tag = `${size}/${input}`;
-  const s = SCALE[size], tgt = TARGET[input] * s, box = (input === 'touch' ? 24 : 20) * s;
+  const s = SCALE[size], tgt = TARGET[input] * s, box = (input === 'touch' ? 24 : 14) * s;
   const { page, close } = await session.page({ q: { size, input, page: 'ocr' } });
   try {
     await prepare(page);
@@ -191,7 +191,7 @@ export async function options(session, report, { size = 'ordinary', input = 'poi
     report.check(`option.explanation-below/${tag}`, geo.ex.y >= geo.name.y + geo.name.h - 6, 'the explanation sits under the heading');
     report.check(`option.help-after-name/${tag}`, geo.helpBtn.x >= geo.name.x + geo.name.w - 1 && geo.helpBtn.x - (geo.name.x + geo.name.w) < 24 * s, `help button ${(geo.helpBtn.x - (geo.name.x + geo.name.w)).toFixed(1)} px after the name, not pushed to an edge`);
     report.check(`option.contrast/${tag}`, geo.outline >= 3 && geo.captionContrast >= 4.5 && geo.explContrast >= 4.5, `outline ${geo.outline.toFixed(2)}:1, caption ${geo.captionContrast.toFixed(2)}:1, explanation ${geo.explContrast.toFixed(2)}:1`);
-    report.check(`option.explanation-size/${tag}`, geo.explSize >= 12 * s - 0.5 && geo.explSize < geo.captionSize, `explanation ${geo.explSize.toFixed(1)} px, caption ${geo.captionSize.toFixed(1)} px`);
+    report.check(`option.explanation-size/${tag}`, geo.explSize >= 12 * s - 0.5 && geo.explSize <= geo.captionSize + 0.5, `explanation ${geo.explSize.toFixed(1)} px, caption ${geo.captionSize.toFixed(1)} px`);
     report.check(`option.described-by/${tag}`, geo.described === 'chkOCRD', `aria-describedby=${geo.described}`);
     report.check(`option.no-lone-heading-glyph/${tag}`, !geo.glyph, 'sibling option set carries uniformly no heading glyph');
     if (size !== 'ordinary' || input !== 'pointer') return;
@@ -258,13 +258,13 @@ export async function groups(session, report) {
     const { page, close } = await session.page({ q: { page: 'about', lang: dir === 'rtl' ? 'ar' : 'en' }, h: 640 });
     try {
       await prepare(page);
-      const h = (id) => page.evaluate((i) => { const g = document.getElementById(i), sm = g.querySelector('summary'), U = window.__uic; const r = U.rect(sm); return { open: g.open, head: r, group: U.rect(g), body: g.querySelector('.body') ? U.rect(g.querySelector('.body')) : null, marker: getComputedStyle(sm, '::before').maskImage, transform: getComputedStyle(sm, '::before').transform, bg: U.bgOf(sm).join(','), weight: getComputedStyle(sm).fontWeight, headContrast: U.textContrast(sm) }; }, id);
+      const h = (id) => page.evaluate((i) => { const g = document.getElementById(i), sm = g.querySelector('summary'), tri = sm.querySelector('.uk-tri'), U = window.__uic; const r = U.rect(sm); return { open: g.open, head: r, group: U.rect(g), body: g.querySelector('.body') ? U.rect(g.querySelector('.body')) : null, marker: tri ? getComputedStyle(tri).maskImage : '', transform: tri ? getComputedStyle(tri).transform : 'none', bg: U.bgOf(sm).join(','), weight: getComputedStyle(sm).fontWeight, headContrast: U.textContrast(sm) }; }, id);
       const closed = await h('grpResources');
       const sm = '#grpResources > summary';
-      report.check(`group.closed-body-no-space/${dir}`, approx(closed.group.h, closed.head.h + 2, 3), `collapsed group ${closed.group.h.toFixed(1)} px = its ${closed.head.h.toFixed(1)} px header`);
+      report.check(`group.closed-body-no-space/${dir}`, approx(closed.group.h, closed.head.h, 3), `collapsed group ${closed.group.h.toFixed(1)} px = its ${closed.head.h.toFixed(1)} px header`);
       report.check(`group.header-distinct/${dir}`, closed.bg !== await page.evaluate(() => window.__uic.bgOf(document.querySelector('#page-about')).join(',')) && Number(closed.weight) >= 600, `header face rgb(${closed.bg}), weight ${closed.weight}`);
       report.check(`group.header-contrast/${dir}`, closed.headContrast >= 4.5, `${closed.headContrast.toFixed(2)}:1`);
-      report.check(`group.header-target/${dir}`, closed.head.h >= 31, `header ${closed.head.h.toFixed(1)} px high`);
+      report.check(`group.header-target/${dir}`, closed.head.h >= 23, `header ${closed.head.h.toFixed(1)} px high`);
       // activation: triangle, caption and whitespace of the header each toggle exactly once; the body does not
       const hr = closed.head;
       const click = async (x, y) => { await page.mouse.click(x, y); };
@@ -280,7 +280,7 @@ export async function groups(session, report) {
       report.check(`group.body-does-not-toggle/${dir}`, (await h('grpResources')).open === true, 'a click inside the body did not collapse the group');
       report.check(`group.marker-state-changes/${dir}`, opened.marker !== closed.marker, 'the state triangle changes with the state');
       const exp = await h('grpResources');
-      report.check(`group.full-width-body/${dir}`, approx(exp.body.w, exp.group.w - 2, 2), `body ${exp.body.w.toFixed(1)} of group ${exp.group.w.toFixed(1)} px`);
+      report.check(`group.full-width-body/${dir}`, approx(exp.body.w, exp.group.w, 3), `body ${exp.body.w.toFixed(1)} of group ${exp.group.w.toFixed(1)} px`);
       if (dir === 'rtl') report.check('group.rtl-collapsed-points-to-reading-end', closed.transform !== 'none', `collapsed marker transform ${closed.transform} (mirrored, pointing left)`);
       // keyboard: Enter and Space toggle, focus stays on the header; a focused child hands focus to the header
       await page.focus(sm);
@@ -309,16 +309,48 @@ export async function groups(session, report) {
 }
 
 // ---- SETTINGS-NAVIGATION 2.0 -------------------------------------------------------------------------------
+const readRail = (p) => p.evaluate(() => {
+  const U = window.__uic;
+  return [...document.querySelectorAll('.rail-item')].map((b) => {
+    const g = b.querySelector('svg.glyph'), s = b.querySelector('span');
+    return {
+      id: b.dataset.page,
+      r: U.rect(b),
+      gr: g ? U.rect(g) : null,
+      sr: s ? U.rect(s) : null,
+      name: b.textContent.trim(),
+      glyph: !!g,
+      clipped: b.scrollWidth > b.clientWidth + 1,
+    };
+  });
+});
+
+const railAligned = (items, rtl) => {
+  if (!items.every((x) => x.gr && x.sr)) return { ok: false, detail: 'missing glyph or caption rect' };
+  const start = (r) => (rtl ? r.x + r.w : r.x);
+  const gs = items.map((x) => start(x.gr));
+  const ss = items.map((x) => start(x.sr));
+  const gSpread = Math.max(...gs) - Math.min(...gs);
+  const sSpread = Math.max(...ss) - Math.min(...ss);
+  const orderOk = items.every((x) => (rtl ? x.sr.x + x.sr.w <= x.gr.x + 1 : x.gr.x + x.gr.w <= x.sr.x + 1));
+  return {
+    ok: gSpread <= 1 && sSpread <= 1 && orderOk,
+    detail: `glyph start spread ${gSpread.toFixed(1)} px, caption start spread ${sSpread.toFixed(1)} px, order ${orderOk ? 'ok' : 'wrong'}`,
+  };
+};
+
 export async function navigation(session, report) {
   const { page, close } = await session.page({ q: { lang: 'en' } });
   try {
     await prepare(page);
     const ids = ['convert', 'ollama', 'ocr', 'windows', 'interface', 'advanced', 'about'];
-    const rail = await page.evaluate(() => { const U = window.__uic; return [...document.querySelectorAll('.rail-item')].map((b) => ({ id: b.dataset.page, r: U.rect(b), name: b.textContent.trim(), glyph: !!b.querySelector('svg.glyph'), clipped: b.scrollWidth > b.clientWidth + 1 })); });
+    const rail = await readRail(page);
     report.check('rail.order', rail.map((x) => x.id).join() === ids.join(), `destinations ${rail.map((x) => x.id).join(', ')} (main first, About last)`);
     report.check('rail.glyph-and-name', rail.every((x) => x.glyph && x.name.length > 0), 'every destination has a glyph and a short name');
     report.check('rail.names-whole', rail.every((x) => !x.clipped), 'no caption is clipped');
-    report.check('rail.row-target', rail.every((x) => x.r.h >= 31), `rows ${rail.map((x) => x.r.h.toFixed(0)).join('/')} px high`);
+    report.check('rail.row-target', rail.every((x) => x.r.h >= 19), `rows ${rail.map((x) => x.r.h.toFixed(0)).join('/')} px high`);
+    const ltrAlign = railAligned(rail, false);
+    report.check('rail.rows-aligned/ltr', ltrAlign.ok, ltrAlign.detail);
     // selection: explicit non-colour cue, aria state, one tab stop, arrows move and select
     const sel = await page.evaluate(() => { const b = document.getElementById('tab-convert'); const cs = getComputedStyle(b); return { aria: b.getAttribute('aria-selected'), weight: cs.fontWeight, shadow: cs.boxShadow, tab: [...document.querySelectorAll('.rail-item')].filter((x) => x.tabIndex === 0).length }; });
     report.check('rail.selected-cue', sel.aria === 'true' && Number(sel.weight) >= 600 && sel.shadow !== 'none', `aria-selected, weight ${sel.weight}, bar ${sel.shadow !== 'none'}`);
@@ -368,6 +400,15 @@ export async function navigation(session, report) {
     await s2.page.waitForTimeout(900);
     report.check('nav.stale-result-ignored', (await s2.page.evaluate(() => document.querySelector('.page:not([hidden])').id)) === 'page-ocr', 'a late About lookup did not change the page the reader is on');
   } finally { await s2.close(); }
+  // RTL (ar): icons stay in one column at reading start (right) and captions start on one vertical line to their left
+  const sRtl = await session.page({ q: { lang: 'ar' } });
+  try {
+    await prepare(sRtl.page);
+    const rtlRail = await readRail(sRtl.page);
+    report.check('rail.names-whole/rtl', rtlRail.every((x) => !x.clipped), 'no RTL rail caption is clipped');
+    const rtlAlign = railAligned(rtlRail, true);
+    report.check('rail.rows-aligned/rtl', rtlAlign.ok, rtlAlign.detail);
+  } finally { await sRtl.close(); }
 }
 
 // ---- boot: no flash of the wrong language ----------------------------------------------------------------

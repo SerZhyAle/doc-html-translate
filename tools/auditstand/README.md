@@ -1,10 +1,10 @@
 # auditstand - the deep dynamic audit's measuring stand
 
-The instrument of ticket 113 (`DEV/plan/D2HTML-0113_dynamic-behaviour-audit.md` locally): it
+The instrument of ticket 113 (`PLAN/D2HTML-0113_dynamic-behaviour-audit.md` locally): it
 measures what the built desktop program *does* to the user, the UI thread and the rest of Windows
 while a person uses it - responsiveness, wrapped errors, no system blocking, leaks,
 understandability. The strategic spec owns the why and the budgets; the tactical folder
-(`DEV/plan/113_2026-10-11_dynamic-behaviour-audit/INDEX.md`) owns the phases and
+(`PLAN/113_2026-10-11_dynamic-behaviour-audit/INDEX.md`) owns the phases and
 the step lists; this tool is the only way a scene runs.
 
 Like the ocrlab precedent: a developer tool. No build script compiles it, it ships in no package,
@@ -20,8 +20,8 @@ From the repository root (PowerShell or a shell with `go` on PATH):
     go run ./tools/auditstand -Control [-declared-load qemu-system-x86_64.exe]
     go run ./tools/auditstand -BrowserCheck [-allow-key-inject]
     go run ./tools/auditstand -Scene S03 -isolation B-full
-    go run ./tools/auditstand -Summary
-    go run ./tools/auditstand -Plan
+    go run ./tools/auditstand -Summary [-approval path]
+    go run ./tools/auditstand -Plan [-approval path]
 
 - **-SelfTest** - matrix integrity (90 cells, budgets, the n/a register), capability coverage
   re-derived from CLAUDE.md/AGENTS.md against the pinned inventory (fails in both directions: a
@@ -75,7 +75,7 @@ The keyboard-hook probe (its full implementation lands with S14) injects keys on
 ## Records
 
 `temp/auditstand/artifacts/<run-id>/record.json` - the format is
-`DEV/plan/113_2026-10-11_dynamic-behaviour-audit/RUN_RECORD.md` (field
+`PLAN/113_2026-10-11_dynamic-behaviour-audit/RUN_RECORD.md` (field
 names are a contract; bump `format` together with it). Every run records the SHA-256 of the
 binaries it started, the isolation it used, the per-probe distributions, the P4 samples, the P7
 outcome checks and the cell results with their two-form budget verdicts (absolute hypothesis
@@ -104,19 +104,36 @@ are deleted at campaign end - the ticket folder gets verdicts and aggregates onl
     validity.go     the foreign-load validity rule (names the offending images, tolerates a declared load)
     slope.go        P5: OLS slope with its 95% confidence band
     record.go       the run-record format
+    closure.go      Decision 6 approval loader, summary-time closure judge, findings routing
     summary.go      -Summary
 
 ## Current increment and remaining work
+
+Every scene writes an entry for every budget its matrix row names (D2HTML-0264): CLI scenes run the
+full citizen set (`cliCitizenProbes`, H9 included), H12 is read from the focus observer's foreign
+foreground transitions (`h12FocusVerdict`), and S08, S15 and S16 gained a GUI half (`guimember.go`:
+host ping, window ping, P3 key reaction, P6 citizens; every dialog answered with Enter on its focused
+safe answer and checked to close and return focus) - S08 the paid-translation question in `ru`, S15
+the over-cap TIFF refusal, S16 the corrupt archive in `uk`. Without a UI binary a GUI half is
+recorded as pending and its cells stay open.
 
 S11's `-dry-run` prints the backup inventory without executing the scene. `-Recover <manifest>`
 and read-only `-VerifyRecovery <manifest>` require `-recovery-sha256 <hash from record.json>`;
 for renamed binaries supply the same `-app`/`-ui` names used for backup. Registry restore does
 not remove retained exports or clear a campaign halt automatically.
 
-Records are format 2. Closure requires verified full isolation, tree stability, all declared
-budget evidence and an approved same-day control. Baseline sign-off recording is still part of
-Phase 0's pending work; controls default to unsigned. Empty and subset scenes remain advisory.
-No implemented scene currently closes the whole scene matrix.
+Records are format 2. Summary-time closure is driven by the Decision 6 approval file
+(`PLAN/113_2026-10-11_dynamic-behaviour-audit/baseline-approval.json`, overridable with `-approval`):
+while sealed run records stay immutable, `-Summary` judges advisory budgets against the signed
+budgets (absolute form where no control probe applies, outcome checks for H8, outcome + toggle
+checks for H14, peak memory for S15 H13, and `<= max(2x control p95, 15 ms)` for H10
+`P6.fsync-writer` on VM storage; sub-resolution zero-p95 controls use `zero_control_p95_floor_ms`),
+accepts `B-env` records for scenes with `touchesRegistry=false` while keeping `B-full` +
+restore verification mandatory for `S01`, `S02`, `S11` and `S14`, resolves record-level P0/P1
+findings routed in `FINDINGS.md`, and prints the exact open reason for every open cell.
+Without an approval file, `closingRecord` retains the strict `B-full` + `baseline_approved`
+guard. Missing cell records and missing budget entries in existing scenes remain open until
+their closing runs land.
 
 `browser_probe.go` provides a loopback-only CDP transport, DOM/heap counters and a Tab focus-change
 measurement helper. `browserlaunch.go` (step 00.08, owner-approved) pre-launches the browser the

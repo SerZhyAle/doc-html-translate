@@ -16,8 +16,8 @@ import (
 const repoRoot = "../.."
 
 var gateFiles = []string{
-	"cmd/doc-html-ui/help", "help", "cmd/doc-html-ui/ui.html", "cmd/doc-html-ui/main.go", "cmd/doc-html-ui/i18n.js",
-	"configs/help-baseline.txt", "tools/helpgen", "assets/sza-kit.css", "index.html", "docs.html", "docs.ru.html", "docs.uk.html",
+	"cmd/doc-html-ui/help", "site/help", "cmd/doc-html-ui/ui.html", "cmd/doc-html-ui/main.go", "cmd/doc-html-ui/i18n.js",
+	"configs/help-baseline.txt", "tools/helpgen", "assets/sza-kit.css", "site/index.html", "site/docs.html", "site/docs.ru.html", "site/docs.uk.html",
 	"assets/identity/out/help-head.svg", "assets/glyphs",
 }
 
@@ -100,10 +100,10 @@ func TestAPageGitIgnoresFails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte("*secret*\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "help", "en", "secret-file-password.html"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "site", "help", "en", "secret-file-password.html"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	mustFail(t, run(t, root), "help/en/secret-file-password.html is ignored by git")
+	mustFail(t, run(t, root), "site/help/en/secret-file-password.html is ignored by git")
 }
 
 func TestTheRepositoryPasses(t *testing.T) {

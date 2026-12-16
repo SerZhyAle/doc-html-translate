@@ -68,6 +68,9 @@ html {
   --danger-ink: #ffffff;
   --success: #236b12;
   --warning: #8a4b00;
+  --success-tint: rgba(35, 107, 18, 0.1);
+  --warning-tint: rgba(138, 75, 0, 0.1);
+  --danger-tint: rgba(192, 13, 51, 0.1);
   --accent-soft: rgba(37, 99, 235, 0.12);
   color-scheme: light dark;
 }
@@ -77,6 +80,9 @@ html {
     --danger-ink: #11111b;
     --success: #a6e3a1;
     --warning: #f9e2af;
+    --success-tint: rgba(166, 227, 161, 0.14);
+    --warning-tint: rgba(249, 226, 175, 0.14);
+    --danger-tint: rgba(243, 139, 168, 0.14);
     --accent-soft: rgba(91, 141, 255, 0.16);
   }
 }
@@ -86,6 +92,9 @@ html[data-chrome-theme="light"] {
   --danger-ink: #ffffff;
   --success: #236b12;
   --warning: #8a4b00;
+  --success-tint: rgba(35, 107, 18, 0.1);
+  --warning-tint: rgba(138, 75, 0, 0.1);
+  --danger-tint: rgba(192, 13, 51, 0.1);
   --accent-soft: rgba(37, 99, 235, 0.12);
 }
 html[data-chrome-theme="dark"] {
@@ -94,30 +103,58 @@ html[data-chrome-theme="dark"] {
   --danger-ink: #11111b;
   --success: #a6e3a1;
   --warning: #f9e2af;
+  --success-tint: rgba(166, 227, 161, 0.14);
+  --warning-tint: rgba(249, 226, 175, 0.14);
+  --danger-tint: rgba(243, 139, 168, 0.14);
   --accent-soft: rgba(91, 141, 255, 0.16);
 }
 
-/* Sza.UiKit.Web 0.1.0 additive bridge (D2HTML-0184): binds kit metrics and colour roles to the
+/* Sza.UiKit.Web 0.1.0 bridge: binds kit metrics and colour roles to the
    extension chrome palette (generated from internal/appearance) and UI-SIZING scale (--s). */
 html[data-uk-profile] {
   --uk-scale: var(--s);
   --uk-surface-window: var(--bg);
   --uk-surface-raised: var(--surface-raised);
   --uk-surface-sunken: var(--bg);
+  --uk-surface-selected: var(--accent-soft);
+  --uk-band: var(--surface-header);
+  --uk-band-muted: var(--text-primary);
   --uk-control: var(--control);
   --uk-control-hover: var(--control-hover);
   --uk-control-pressed: var(--control-pressed);
   --uk-border: var(--border-strong);
+  --uk-border-dim: var(--border);
+  --uk-hairline: var(--border);
   --uk-text-primary: var(--text-primary);
   --uk-text-muted: var(--text-muted);
   --uk-text-disabled: var(--text-disabled);
   --uk-accent: var(--accent);
   --uk-accent-ink: var(--accent-ink);
+  --uk-accent-ring: var(--accent);
+  --uk-selection-fill: var(--accent-soft);
+  --uk-selection-ink: var(--text-primary);
   --uk-link: var(--link);
   --uk-info: var(--accent);
+  --uk-info-tint: var(--accent-soft);
   --uk-success: var(--success);
+  --uk-success-tint: var(--success-tint);
   --uk-warning: var(--warning);
+  --uk-warning-tint: var(--warning-tint);
   --uk-danger: var(--danger);
   --uk-danger-frame: var(--danger);
-  --uk-hairline: var(--border);
+  --uk-danger-tint: var(--danger-tint);
+  --uk-lock-tint: var(--control);
+  --uk-crop-shade: rgba(0, 0, 0, 0.45);
+  --uk-m-control-height: var(--tgt);
+  --uk-m-row-height: var(--tgt);
+  --uk-m-group-header-height: var(--tgt);
+  --uk-m-check-size: var(--box);
+  --uk-m-button-pad-x: var(--pad);
+  --uk-m-radius: var(--radius);
+  --uk-m-corner-radius: var(--radius);
+  --uk-m-gap: var(--gap);
+  --uk-m-text: var(--fs);
+  --uk-m-text-small: var(--fs-note);
+  --uk-m-title-text: var(--fs-title);
+  --uk-m-glyph: var(--glyph);
 }

@@ -30,9 +30,13 @@
       (<span id="releaseTag">), the app's JSON-LD "softwareVersion" and the asset names
       (<code data-rf="setup|cli|gui|zip">) equal the newest record, so a release that renders its notes
       renders them too, and a version typed by hand fails here;
-    - the version beside the extension's store buttons (<span data-rf="extension">) equals the source's
-      extension.version, which has the stores' integer shape YY.MDD.Hmm and is written by
-      `node extension/build.mjs record-version` before the ext-cws-v / ext-edge-v tags that name it.
+    - the version beside the extension's store buttons (<span data-rf="extension">) equals the latest
+      tagged extension release (both ext-cws-v<version> and ext-edge-v<version> exist in git);
+      extension.version has the stores' integer shape YY.MDD.Hmm and is written by
+      `node extension/build.mjs record-version` before those tags are pushed. When a newer
+      extension.version is not yet tagged on both stores and a prior tagged release exists, it is
+      read as the extension release in preparation (not rendered to pages; keeping the prior tagged
+      version) until both store tags exist and `scripts/release-notes.ps1 -Render` updates the site.
 
   Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS, 1 FAIL, 2 COULD NOT VERIFY
   (no git checkout, no source, no page, a clone with no release tags at all).
@@ -54,7 +58,7 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 
 $SourcePath = 'docs/release-notes.json'
-$PagePath = 'release-notes.html'
+$PagePath = 'site/release-notes.html'
 $Block = 'releases'
 $ReleasesUrl = 'https://github.com/SerZhyAle/doc-html-translate/releases/tag/'
 # The page keys Ukrainian as `ua` (the site's language value space); the source and the sitemap say `uk`.
@@ -231,29 +235,71 @@ function Get-ReleaseFacts([string]$Text, [string]$V, [string]$Ext) {
 $sitePages = @()
 $stampPath = Join-Path $root '.sza-canon.json'
 if (Test-Path -LiteralPath $stampPath) {
-    try { $sitePages = @(([IO.File]::ReadAllText($stampPath) | ConvertFrom-Json).site.pages) } catch { }
+    try {
+        $stamp = [IO.File]::ReadAllText($stampPath) | ConvertFrom-Json
+        $siteRootPrefix = if ($stamp.site.root -and $stamp.site.root -ne '.') { "$($stamp.site.root.TrimEnd('/'))/" } else { '' }
+        $sitePages = @($stamp.site.pages | Where-Object { $_ } | ForEach-Object { "$siteRootPrefix$_" })
+    } catch { }
     if (-not $sitePages.Count) { Add-Finding ".sza-canon.json: no site.pages, so the release facts of the pages cannot be held" }
 } else {
-    $trackedHtml = @(& git ls-files '*.html' 2>$null | ForEach-Object { ([string]$_).Trim().Replace('\', '/') })
+    $trackedHtml = @(& git ls-files 'site/*.html' 'site/*/*.html' 2>$null | ForEach-Object { ([string]$_).Trim().Replace('\', '/') })
     $sitePages = @($trackedHtml | Where-Object {
-        ($_ -match '^[^/]+\.html$' -and $_ -ne '404.html' -and $_ -notmatch '^google[0-9a-f]+\.html$') -or
-        ($_ -match '^[a-z]{2}/index\.html$')
+        ($_ -match '^site/[^/]+\.html$' -and $_ -ne 'site/404.html' -and $_ -notmatch '^site/google[0-9a-f]+\.html$') -or
+        ($_ -match '^site/[a-z]{2}/index\.html$')
     })
     if (-not $sitePages.Count) { Add-Finding "no tracked site HTML pages found (and .sza-canon.json absent)" }
 }
 $factPages = 0
+function Compare-ExtVersion([string]$A, [string]$B) {
+    $pa = $A.Split('.')
+    $pb = $B.Split('.')
+    for ($i = 0; $i -lt 3; $i++) {
+        $d = [int]$pa[$i] - [int]$pb[$i]
+        if ($d -ne 0) { return $d }
+    }
+    return 0
+}
+function Get-MaxExtVersion([string[]]$Versions) {
+    $best = ''
+    foreach ($ver in $Versions) {
+        if (-not $ver) { continue }
+        if (-not $best -or (Compare-ExtVersion $ver $best) -gt 0) { $best = $ver }
+    }
+    return $best
+}
+$extVersionRx = '^\d{2}\.[1-9]\d{2,3}\.(0|[1-9]\d{0,3})$'
+$cwsExtVersions = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$edgeExtVersions = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($t in $allTags) {
+    if ($t -match '^ext-cws-v(\d{2}\.[1-9]\d{2,3}\.(0|[1-9]\d{0,3}))$') { $null = $cwsExtVersions.Add($Matches[1]) }
+    elseif ($t -match '^ext-edge-v(\d{2}\.[1-9]\d{2,3}\.(0|[1-9]\d{0,3}))$') { $null = $edgeExtVersions.Add($Matches[1]) }
+}
+$bothExtVersions = @($cwsExtVersions | Where-Object { $edgeExtVersions.Contains($_) })
+$anyExtVersions = @($cwsExtVersions) + @($edgeExtVersions)
+$latestPublishedExt = Get-MaxExtVersion $bothExtVersions
+$latestAnyExtTag = Get-MaxExtVersion $anyExtVersions
 $extensionVersion = [string]$data.extension.version
-if ($extensionVersion -and $extensionVersion -notmatch '^\d{2}\.[1-9]\d{2,3}\.(0|[1-9]\d{0,3})$') {
+if ($extensionVersion -and $extensionVersion -notmatch $extVersionRx) {
     Add-Finding "${SourcePath}: extension.version '$extensionVersion' is not the stores' integer shape YY.MDD.Hmm"
 }
 $publishedExtension = $extensionVersion
-if ($extensionVersion -and $extensionVersion -match '^\d{2}\.[1-9]\d{2,3}\.(0|[1-9]\d{0,3})$') {
-    $missingExtTags = @()
-    if ("ext-cws-v$extensionVersion" -notin $allTags) { $missingExtTags += "ext-cws-v$extensionVersion" }
-    if ("ext-edge-v$extensionVersion" -notin $allTags) { $missingExtTags += "ext-edge-v$extensionVersion" }
-    if ($missingExtTags.Count) {
-        Add-Finding "${SourcePath}: extension.version '$extensionVersion' is missing extension release tag(s): $($missingExtTags -join ', ') (never publish an untagged extension version)"
-        $publishedExtension = ''
+if ($extensionVersion -and $extensionVersion -match $extVersionRx) {
+    if ($latestAnyExtTag -and (Compare-ExtVersion $extensionVersion $latestAnyExtTag) -lt 0) {
+        Add-Finding "${SourcePath}: extension.version '$extensionVersion' is older than tagged extension release '$latestAnyExtTag'"
+        $publishedExtension = $latestPublishedExt
+    } else {
+        $missingExtTags = @()
+        if (-not $cwsExtVersions.Contains($extensionVersion)) { $missingExtTags += "ext-cws-v$extensionVersion" }
+        if (-not $edgeExtVersions.Contains($extensionVersion)) { $missingExtTags += "ext-edge-v$extensionVersion" }
+        if ($missingExtTags.Count) {
+            if ($latestPublishedExt) {
+                Write-Host "  extension $extensionVersion is missing tag(s) ($($missingExtTags -join ', ')): read as the extension release in preparation (not rendered to pages; keeping v$latestPublishedExt)." -ForegroundColor Yellow
+                $publishedExtension = $latestPublishedExt
+            } else {
+                Add-Finding "${SourcePath}: extension.version '$extensionVersion' is missing extension release tag(s): $($missingExtTags -join ', ') (never publish an untagged extension version)"
+                $publishedExtension = ''
+            }
+        }
     }
 }
 if ($publishedRecords.Count -and [string]$publishedRecords[0].version -match $versionRx) {

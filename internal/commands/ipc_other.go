@@ -38,9 +38,9 @@ func defaultSpawnFirstInstance() (SpawnedProcess, error) {
 }
 
 func dialAndExchange(_, _ string, req Request, _, _ time.Duration, _ bool, lang string) Response {
-	return notRunningResponse(req.RequestID, lang)
+	return notRunningResponse(req.RequestID, req.Command, lang)
 }
 
 func dialColdAndExchange(_, _ string, req Request, _ time.Time, _ bool, lang string, _ SpawnedProcess) Response {
-	return errorResponse(req.RequestID, lang)
+	return errorResponse(req.RequestID, req.Command, lang)
 }

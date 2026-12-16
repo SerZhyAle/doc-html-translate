@@ -12,20 +12,26 @@ import (
 )
 
 // ocrFrame is the one decoded picture a recognition shares across its passes. The staging step
-// already holds the prepared image in memory, and the grey ladder and the screen pass used to
-// decode the staged PNG again from disk; now they derive from this frame instead.
+// already holds the prepared image in memory, and the grey ladder and the screen pass derive from
+// this frame instead of reading a staged PNG back from disk.
 type ocrFrame struct {
-	path  string      // what tesseract reads
-	img   image.Image // the prepared picture, decoded at most once
-	tried bool
-	gray  *image.Gray
+	path    string      // what tesseract reads ("stdin" when streamed, else an ASCII file path)
+	srcPath string      // original image path on disk (for lazy decode or stdin streaming)
+	payload []byte      // in-memory PNG bytes for a derived rendition passed via stdin
+	img     image.Image // the prepared picture, decoded at most once
+	tried   bool
+	gray    *image.Gray
 }
 
 func (f *ocrFrame) image() image.Image {
 	if !f.tried {
 		f.tried = true
 		if f.img == nil {
-			f.img = decodeImage(f.path)
+			p := f.srcPath
+			if p == "" {
+				p = f.path
+			}
+			f.img = decodeImage(p)
 		}
 	}
 	return f.img

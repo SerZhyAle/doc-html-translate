@@ -67,21 +67,21 @@ type s08Member struct {
 
 func s08Members() []s08Member {
 	ollamaName, ollamaArgs := "ollama-unavailable", func(src, out string) []string {
-		return []string{src, "-noopen", "-ollama", "-folder", out}
+		return []string{src, "-noopen", "-ui-lang", "en", "-ollama", "-folder", out}
 	}
 	if ollamaListening() {
 		// A running service is the owner's; the member then injects the other engine failure the
 		// guard family covers - a model that is not installed. Ollama answers 404, it does not
 		// pull, so nothing is downloaded and no model is loaded.
 		ollamaName, ollamaArgs = "ollama-model-missing", func(src, out string) []string {
-			return []string{src, "-noopen", "-ollama", "-ollama-model", "audit-no-such-model:0", "-folder", out}
+			return []string{src, "-noopen", "-ui-lang", "en", "-ollama", "-ollama-model", "audit-no-such-model:0", "-folder", out}
 		}
 	}
 	return []s08Member{
 		{
 			name: "google-cost-guard",
 			args: func(src, out string) []string {
-				return []string{src, "-noopen", "-google", "-max-cost", "0.01", "-folder", out}
+				return []string{src, "-noopen", "-ui-lang", "en", "-google", "-max-cost", "0.01", "-folder", out}
 			},
 			plantKey:     true,
 			wantExit:     func(c int) bool { return c == 0 },
@@ -104,7 +104,7 @@ func s08Members() []s08Member {
 		{
 			name: "google-no-key",
 			args: func(src, out string) []string {
-				return []string{src, "-noopen", "-google", "-folder", out}
+				return []string{src, "-noopen", "-ui-lang", "en", "-google", "-folder", out}
 			},
 			wantExit:     func(c int) bool { return c == exitAPI },
 			label:        fmt.Sprintf("exit %d (translation unavailable; failure must not read as success)", exitAPI),
@@ -160,6 +160,11 @@ func runSceneS08(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		})
 	} else {
 		appendNote(rec, "subset run: the property-2 cell stays open until every refusal path has measured")
+	}
+	if complete {
+		if err := runS08GUIHalf(env, ctx, rec, src, runDir); err != nil {
+			return rec, err
+		}
 	}
 	if _, err := saveRecord(env.runDir(rec.RunID), rec); err != nil {
 		return rec, err

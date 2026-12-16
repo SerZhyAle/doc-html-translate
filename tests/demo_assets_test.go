@@ -2,7 +2,7 @@ package tests
 
 // Ticket 111, phase 06 (canon PROMOTION section 4 item 4): one silent demo capture under a minute, an
 // MP4 the site plays from its own origin and a GIF in the README, no third-party player. The master is
-// recorded and encoded by tools/store/make-demo.ps1; these checks hold what the encoded files and the
+// recorded and encoded by scripts/store/make-demo.ps1; these checks hold what the encoded files and the
 // pages that reference them must keep true.
 
 import (
@@ -24,7 +24,7 @@ func readAsset(t *testing.T, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "assets", name))
 	if err != nil {
-		t.Fatalf("assets/%s: %v - run tools/store/make-demo.ps1", name, err)
+		t.Fatalf("assets/%s: %v - run scripts/store/make-demo.ps1", name, err)
 	}
 	return b
 }
@@ -72,10 +72,10 @@ func TestDemoGIFIsReadmeSized(t *testing.T) {
 }
 
 func TestDemoIsReferencedWithoutAThirdPartyPlayer(t *testing.T) {
-	landing := readRepoFile(t, "index.html")
+	landing := readSiteFile(t, "index.html")
 	for _, want := range []string{"assets/demo.mp4", "assets/demo-poster.jpg", "<video "} {
 		if !strings.Contains(landing, want) {
-			t.Errorf("index.html does not reference %q", want)
+			t.Errorf("site/index.html does not reference %q", want)
 		}
 	}
 	if _, err := os.Stat(filepath.Join("..", "assets", "demo-poster.jpg")); err != nil {
@@ -86,8 +86,8 @@ func TestDemoIsReferencedWithoutAThirdPartyPlayer(t *testing.T) {
 			t.Errorf("%s does not show assets/demo.gif", p)
 		}
 	}
-	for _, p := range []string{"index.html", "README.md", "README_RU.md", "README_UK.md"} {
-		low := strings.ToLower(readRepoFile(t, p))
+	for _, p := range []string{"site/index.html", "README.md", "README_RU.md", "README_UK.md"} {
+		low := strings.ToLower(readRepoFile(t, strings.Split(p, "/")...))
 		for _, player := range []string{"youtube.com", "youtu.be", "vimeo.com", "<iframe"} {
 			if strings.Contains(low, player) {
 				t.Errorf("%s embeds or links a third-party player: %s", p, player)

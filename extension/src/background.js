@@ -17,6 +17,7 @@ import * as badge from "./badge.js";
 // owns the menu entry that starts it. See DEV/plan/done/2026-09-19_page-ocr-overlay.md.
 import { startRun as startPageOcr } from "./page-ocr.js";
 import { saveMedia } from "./media-save.js";
+import { setUiState } from "./options-store.js";
 
 const RULE_HTTPS = 1;
 const RULE_FILE = 2;
@@ -269,7 +270,19 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   else if (info.menuItemId === CONVERT_PAGE_MENU_ID) openInViewer(info.pageUrl);
 });
 
-chrome.runtime.onInstalled.addListener(() => { syncRules(); setupContextMenu(); });
+// A fresh install starts on the defaults - automatic interception off, image OCR off - and nothing on screen says
+// so, so a reader never learns that OCR can be switched on. Open the settings once, on the Image OCR page where the
+// switch is. Only reason "install" does this: an update or a browser start must not put a tab in front of the reader.
+async function openWelcomeSettings() {
+  try { await setUiState({ page: "ocr" }); } catch (e) { console.warn("welcome page memory failed", e); }
+  try { await chrome.runtime.openOptionsPage(); } catch (e) { console.warn("welcome settings failed", e); }
+}
+
+chrome.runtime.onInstalled.addListener((details) => {
+  syncRules();
+  setupContextMenu();
+  if (details && details.reason === "install") openWelcomeSettings();
+});
 chrome.runtime.onStartup.addListener(() => { syncRules(); setupContextMenu(); });
 
 // Rebuild rules whenever the options change (popup/options page write storage).

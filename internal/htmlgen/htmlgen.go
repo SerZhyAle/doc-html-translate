@@ -112,15 +112,25 @@ func GenerateIndexWithSnippetsDepth(book *epub.Book, outputDir string, snippets 
 	fmt.Fprintf(&sb, "  <h1>%s</h1>\n", html.EscapeString(title))
 	fmt.Fprintf(&sb, "  <p class=\"meta\">%s</p>\n", html.EscapeString(i18n.S("Chapters: %d", len(spineHrefs))))
 	continueLabel := i18n.S("Continue reading")
-	fmt.Fprintf(&sb, "  <div class=\"dht-toolbar\" lang=\"%s\"%s>", i18n.Language(), chromeDirAttr())
+	fmt.Fprintf(&sb, "  <div class=\"dht-toolbar dht-js-only\" lang=\"%s\"%s hidden><template>", i18n.Language(), chromeDirAttr())
 	sb.WriteString(readerControlsHTML())
 	fmt.Fprintf(&sb, `<a id="dht-continue" class="dht-continue" href="#">%s %s</a>`, glyphSVG("feature.continue-reading"), continueLabel)
-	sb.WriteString("</div>\n")
+	sb.WriteString("</template></div>\n")
+	sb.WriteString(jsRevealScript + "\n")
 	sb.WriteString("  <nav>\n")
 	sb.WriteString(navBody)
 	sb.WriteString("  </nav>\n")
+	pageHrefs := make([]string, len(spineHrefs))
+	for i, href := range spineHrefs {
+		full := href
+		if book.BasePath != "" && book.BasePath != "." {
+			full = book.BasePath + "/" + href
+		}
+		pageHrefs[i] = epub.URLPath(full)
+	}
 	sb.WriteString(readerScript(readerKey(book), "", 0, len(spineHrefs)))
 	sb.WriteString(searchScript(readerKey(book), "", "index.html"))
+	sb.WriteString(bookmarksScript(bookmarkKey(book), "", "index.html", 0, len(spineHrefs), pageHrefs))
 	sb.WriteString("</body>\n")
 	sb.WriteString("</html>\n")
 
@@ -284,7 +294,7 @@ func ExtractSnippetFromDoc(doc *gohtml.Node) string {
 	walk = func(n *gohtml.Node) {
 		if n.Type == gohtml.ElementNode {
 			switch n.Data {
-			case "script", "style", "head", "nav", "button":
+			case "script", "style", "template", "head", "nav", "button":
 				return // skip non-content nodes
 			case "div", "header", "footer":
 				// Skip our structural divs (page-header, dht-navbar, etc.)
@@ -402,21 +412,36 @@ func GenerateSinglePageIndex(book *epub.Book, outputDir string) (string, error) 
 	WriteFavicon(outputDir)
 	injectFavicon(filepath.Join(outputDir, filepath.FromSlash(target)), path.Dir(target))
 
-	// JS redirect (instant, preserves browser history correctly vs meta-refresh)
-	html := fmt.Sprintf(`<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <script>location.replace(%s);</script>
-</head>
-<body></body>
-</html>
-`, jsString(epub.URLPath(target)))
-
-	if err := fsutil.WriteFile(indexPath, []byte(html), 0o644); err != nil {
+	if err := fsutil.WriteFile(indexPath, []byte(redirectStubHTML(epub.URLPath(target), book.Title)), 0o644); err != nil {
 		return "", fmt.Errorf("write single-page index: %w", err)
 	}
 	return indexPath, nil
+}
+
+// redirectStubHTML renders the root index.html redirect stub for an EPUB with a base folder:
+// scripts keep the instant history-preserving location.replace, while script-free readers get a
+// meta refresh and a plain body link (OCR-INVOCATION 1.3 Part 1 item A.1). Deliberately carries no
+// legacySignatures tokens so inspectLegacy still follows redirectTarget.
+func redirectStubHTML(target, title string) string {
+	label := strings.TrimSpace(title)
+	if label == "" {
+		label = "Document"
+	}
+	escapedTarget := html.EscapeString(target)
+	escapedLabel := html.EscapeString(label)
+	return fmt.Sprintf(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>%s</title>
+  <script>location.replace(%s);</script>
+  <meta http-equiv="refresh" content="0; url=%s">
+</head>
+<body>
+  <p><a href="%s">%s</a></p>
+</body>
+</html>
+`, escapedLabel, jsString(target), escapedTarget, escapedTarget, escapedLabel)
 }
 
 // chapterLabel creates a human-readable label for a spine entry.

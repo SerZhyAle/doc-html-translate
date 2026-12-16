@@ -73,6 +73,7 @@ func TestSearchCtrlFFocusesTheFieldAndPassesThroughFromIt(t *testing.T) {
 	}
 	page := readFile(t, filepath.Join(dir, "ch_001.html"))
 	for _, want := range []string{
+		`if(mac)button.title=button.title.replace('Ctrl+F','\u2066⌘+F\u2069');`,
 		`e.altKey||e.shiftKey||(mac?!e.metaKey||e.ctrlKey:!e.ctrlKey||e.metaKey)`,
 		`e.key==='f'||e.key==='F'||(e.code==='KeyF'&&`,
 		// Pass-through branch: the browser's own find bar.
@@ -89,5 +90,66 @@ func TestSearchCtrlFFocusesTheFieldAndPassesThroughFromIt(t *testing.T) {
 	}
 	if strings.Index(page, `if(e.target===input)return;`) > strings.Index(page, `e.preventDefault();var opening=panel.hidden;`) {
 		t.Error("the pass-through check must come before the chord is taken")
+	}
+}
+
+func TestSearchIndexFlagsOnlyWholeImagePagesWithoutText(t *testing.T) {
+	dir := t.TempDir()
+	book := writeTextBook(t, dir, 4)
+	// ch_001: plain text page (default from writeTextBook)
+	// ch_002: illustrated text page (text + image) -> NOT image-only
+	ch2 := filepath.Join(dir, "ch_002.html")
+	if err := os.WriteFile(ch2, []byte(`<!DOCTYPE html><html><body><p>Chapter with picture.</p><img src="fig.png"></body></html>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// ch_003: whole image-only page without OCR -> imageOnly: true, text: []
+	ch3 := filepath.Join(dir, "ch_003.html")
+	if err := os.WriteFile(ch3, []byte(`<!DOCTYPE html><html><body><section class="dht-page"><img src="scan.png"></section></body></html>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// ch_004: image page with desktop OCR plate (.ocr-fig / .ocr-box) -> NOT image-only, plate: true
+	ch4 := filepath.Join(dir, "ch_004.html")
+	if err := os.WriteFile(ch4, []byte(`<!DOCTYPE html><html><body><div class="ocr-fig"><img src="scan2.png"><span class="ocr-box">Recognized line</span></div></body></html>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := InjectNavBars(book, dir, "mixed.pdf"); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSearchIndex(book, dir); err != nil {
+		t.Fatal(err)
+	}
+	js := readFile(t, filepath.Join(dir, "dht-search-index.js"))
+	const prefix = "window.dhtSearchIndex="
+	var data struct {
+		Pages []struct {
+			Href      string   `json:"href"`
+			Text      []string `json:"text"`
+			Plate     []bool   `json:"plate"`
+			ImageOnly bool     `json:"imageOnly"`
+		} `json:"pages"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSuffix(strings.TrimPrefix(js, prefix), ";\n")), &data); err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Pages) != 4 {
+		t.Fatalf("expected 4 pages, got %d", len(data.Pages))
+	}
+	if data.Pages[0].ImageOnly {
+		t.Error("plain text page must not be flagged imageOnly")
+	}
+	if data.Pages[1].ImageOnly {
+		t.Error("illustrated text page must not be flagged imageOnly")
+	}
+	if !data.Pages[2].ImageOnly {
+		t.Error("whole image-only page without OCR must be flagged imageOnly")
+	}
+	if data.Pages[2].Text == nil || len(data.Pages[2].Text) != 0 {
+		t.Errorf("image-only page text must be empty non-nil slice, got %#v", data.Pages[2].Text)
+	}
+	if data.Pages[3].ImageOnly {
+		t.Error("OCR-plated image page must not be flagged imageOnly")
+	}
+	if len(data.Pages[3].Plate) != 1 || !data.Pages[3].Plate[0] {
+		t.Errorf("desktop .ocr-box text must be marked as plate, got %#v", data.Pages[3].Plate)
 	}
 }

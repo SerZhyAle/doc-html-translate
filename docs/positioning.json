@@ -15,7 +15,7 @@
     {
       "id": "store-app",
       "names": { "en": "Microsoft Store app", "ru": "Приложение из Microsoft Store", "uk": "Застосунок із Microsoft Store" },
-      "derivesFrom": ["msix/AppxManifest.xml"],
+      "derivesFrom": ["publishing/msix/AppxManifest.xml"],
       "channels": ["microsoft-store"]
     },
     {
@@ -36,7 +36,7 @@
   "interfaceLanguages": {
     "count": 13,
     "codes": ["en", "ru", "uk", "de", "it", "es", "fr", "pt", "ar", "hi", "bn", "ur", "zh"],
-    "derivesFrom": ["internal/i18n/i18n.go", "extension/_locales", "tools/store/listing"]
+    "derivesFrom": ["internal/i18n/i18n.go", "extension/_locales", "publishing/store/listing"]
   },
   "deviceClasses": ["Windows desktop", "Desktop Chromium browser"],
   "retiredNames": [

@@ -26,6 +26,9 @@ func TestRegistrationUnsupportedOffWindows(t *testing.T) {
 	if reg, err := RegisterHandler(); err == nil || len(reg.Default) != 0 {
 		t.Errorf("RegisterHandler = %+v, %v; want nothing and an error", reg, err)
 	}
+	if reg, err := RegisterHandlerFor("/usr/bin/app"); err == nil || len(reg.Default) != 0 {
+		t.Errorf("RegisterHandlerFor = %+v, %v; want nothing and an error", reg, err)
+	}
 	if OpenDefaultAppsSettings() == nil {
 		t.Error("OpenDefaultAppsSettings succeeded off Windows")
 	}

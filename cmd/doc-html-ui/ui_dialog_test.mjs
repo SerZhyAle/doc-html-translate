@@ -27,9 +27,14 @@ function harness() {
     const dlg = {
         returnValue: '',
         dataset: {},
+        attrs: {},
+        setAttribute(k, v) { this.attrs[k] = v; },
+        removeAttribute(k) { delete this.attrs[k]; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
         addEventListener(event, fn) { listeners.set(event, fn); },
-        showModal() { opened.push(title.textContent); },
-        close() { listeners.get('close')(); },
+        dispatchEvent(ev) { const fn = listeners.get(ev.type); if (fn) fn(ev); },
+        open() { this.setAttribute('data-open', ''); opened.push(title.textContent); },
+        close() { this.removeAttribute('data-open'); listeners.get('close')(); },
     };
     const title = {textContent: ''};
     const message = {textContent: ''};
@@ -37,7 +42,7 @@ function harness() {
     const elements = {dlg, dlgTitle: title, dlgMsg: message, dlgActions: actions, dlgHelp: {hidden: true},
         dlgGuideRow: {hidden: true}, dlgGuide: {}};
     const context = vm.createContext({
-        Promise, AbortController, TextDecoder, console,
+        Promise, AbortController, TextDecoder, console, Event: class Event { constructor(t) { this.type = t; } },
         el: id => elements[id],
         document: {createElement: () => ({focus() {}})},
         t: key => key,
@@ -227,12 +232,13 @@ function secretHarness() {
         return e;
     };
     const dlg = {returnValue: '', dataset: {}, addEventListener(ev, fn) { listeners.set(ev, fn); },
-        showModal() { opened.push(true); }, close() { listeners.get('close')(); }};
+        open() { opened.push(true); }, close() { listeners.get('close')(); }};
     const actions = {innerHTML: '', lastChild: null, buttons: [],
         appendChild(b) { this.lastChild = b; this.buttons.push(b); },
         before(box) { lastBox = box; lastInput = box.children[1]; }};
+    const dlgBody = {appendChild(box) { lastBox = box; lastInput = box.children[1]; }};
     const guideRow = {hidden: true}, guide = {};
-    const elements = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
+    const elements = {dlg, dlgBody, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
         dlgGuideRow: guideRow, dlgGuide: guide};
     const context = vm.createContext({
         Promise, console,
@@ -377,4 +383,261 @@ test('close-after-conversion waits for a successful result and saves the current
     checked = false; await close(); assert.equal(closed, 0); assert.equal(saved, null);
     checked = true; ok = false; await close(); assert.equal(closed, 0);
     ok = true; await close(); assert.deepEqual(saved, {closeAfter: true}); assert.equal(closed, 1);
+});
+
+test('sza-dialog answer buttons apply UiKit classes, set returnValue, and close', async () => {
+    const listeners = new Map(), attrs = {};
+    const buttons = [];
+    const dlg = {
+        returnValue: '', dataset: {},
+        setAttribute(k, v) { attrs[k] = v; },
+        removeAttribute(k) { delete attrs[k]; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        addEventListener(ev, fn) { listeners.set(ev, fn); },
+        dispatchEvent(ev) { const fn = listeners.get(ev.type); if (fn) fn(ev); },
+        open() { this.setAttribute('data-open', ''); },
+        close() { const w = this.hasAttribute('data-open'); this.removeAttribute('data-open'); if (w) listeners.get('close')(); },
+    };
+    const actions = {innerHTML: '', lastChild: null, appendChild(b) { this.lastChild = b; buttons.push(b); }};
+    const elements = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
+        dlgGuideRow: {hidden: true}, dlgGuide: {}};
+    const context = vm.createContext({
+        Promise, console, Event: class Event { constructor(t) { this.type = t; } },
+        el: id => elements[id],
+        document: {createElement: () => ({handlers: {}, focus() {}, addEventListener(ev, fn) { this.handlers[ev] = fn; }})},
+        t: key => key,
+    });
+    vm.runInContext(guideSection, context);
+    vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), context);
+    const pending = vm.runInContext('openDialog', context)({
+        title: 'Delete?', message: 'Sure?', surface: 'dlg-confirm',
+        buttons: [
+            {id: 'no', key: 'btnCancel', glyph: 'action.cancel', focus: true},
+            {id: 'yes', key: 'btnDeletePrev', kind: 'danger', glyph: 'action.delete'},
+        ],
+        cancel: 'no',
+    });
+    await tick();
+    assert.equal(dlg.hasAttribute('data-open'), true);
+    assert.ok(buttons[0].className.includes('uk-btn-primary'));
+    assert.ok(buttons[1].className.includes('uk-btn-destructive'));
+    buttons[1].handlers.click();
+    const res = await pending;
+    assert.equal(res, 'yes');
+    assert.equal(dlg.hasAttribute('data-open'), false);
+});
+
+test('openDialog sets autofocus and recovers focus from container or window focus without stealing from inside', async () => {
+    const dlgListeners = new Map();
+    const winListeners = new Map();
+    const attrs = {};
+    const buttons = [];
+    const rafQueue = [];
+    const cancelledRaf = [];
+    const doc = {
+        activeElement: null,
+        body: {tag: 'BODY'},
+        createElement: () => {
+            const btn = {
+                attrs: {}, handlers: {}, clicks: 0, focusCalls: 0,
+                setAttribute(k, v) { btn.attrs[k] = v; },
+                addEventListener(ev, fn) { btn.handlers[ev] = fn; },
+                focus() { btn.focusCalls++; doc.activeElement = btn; },
+                click() { btn.clicks++; if (btn.handlers.click) btn.handlers.click(); },
+            };
+            return btn;
+        },
+    };
+    const dlg = {
+        returnValue: '', dataset: {},
+        contains(node) { return node === dlg || buttons.includes(node); },
+        setAttribute(k, v) { attrs[k] = v; },
+        removeAttribute(k) { delete attrs[k]; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        addEventListener(ev, fn) {
+            if (!dlgListeners.has(ev)) dlgListeners.set(ev, new Set());
+            dlgListeners.get(ev).add(fn);
+        },
+        removeEventListener(ev, fn) {
+            const s = dlgListeners.get(ev);
+            if (s) s.delete(fn);
+        },
+        dispatchEvent(ev) {
+            const s = dlgListeners.get(ev.type);
+            if (s) for (const fn of [...s]) fn(ev);
+        },
+        open() { this.setAttribute('data-open', ''); },
+        close() {
+            const w = this.hasAttribute('data-open');
+            this.removeAttribute('data-open');
+            if (w) this.dispatchEvent(new context.Event('close'));
+        },
+    };
+    const actions = {innerHTML: '', lastChild: null, appendChild(b) { this.lastChild = b; buttons.push(b); }};
+    const elements = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
+        dlgGuideRow: {hidden: true}, dlgGuide: {}, btnRun: {disabled: false, offsetParent: {}, focus() { doc.activeElement = this; }}};
+    const win = {
+        addEventListener(ev, fn) {
+            if (!winListeners.has(ev)) winListeners.set(ev, new Set());
+            winListeners.get(ev).add(fn);
+        },
+        removeEventListener(ev, fn) {
+            const s = winListeners.get(ev);
+            if (s) s.delete(fn);
+        },
+        dispatch(ev) {
+            const s = winListeners.get(ev);
+            if (s) for (const fn of [...s]) fn({type: ev});
+        },
+    };
+    const context = vm.createContext({
+        Promise, console, Event: class Event { constructor(t) { this.type = t; } },
+        el: id => elements[id],
+        document: doc,
+        window: win,
+        requestAnimationFrame: fn => { rafQueue.push(fn); return rafQueue.length; },
+        cancelAnimationFrame: id => { cancelledRaf.push(id); },
+        t: key => key,
+    });
+    vm.runInContext(guideSection, context);
+    vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), context);
+    const pending = vm.runInContext('openDialog', context)({
+        title: 'Cost?', message: 'Spend?', surface: 'dlg-cost',
+        buttons: [
+            {id: 'no', key: 'costNo', glyph: 'action.cancel', focus: true},
+            {id: 'yes', key: 'costYes', kind: 'danger', glyph: 'action.translate'},
+        ],
+        cancel: 'no',
+    });
+    await tick();
+    assert.equal(buttons[0].autofocus, true);
+    assert.equal(buttons[0].attrs.autofocus, '');
+    assert.equal(doc.activeElement, buttons[0]);
+    assert.equal(rafQueue.length, 1);
+
+    // Simulate Chromium dropping focus on the dialog container before rAF runs.
+    doc.activeElement = dlg;
+    rafQueue[0]();
+    assert.equal(doc.activeElement, buttons[0]);
+
+    // If user tabbed to the second answer inside the dialog, window focus must not steal it.
+    doc.activeElement = buttons[1];
+    const focusCallsBefore = buttons[0].focusCalls;
+    win.dispatch('focus');
+    assert.equal(doc.activeElement, buttons[1]);
+    assert.equal(buttons[0].focusCalls, focusCallsBefore);
+
+    // If focus is on the dialog container or body, dlg focus and window focus recover it to safe answer.
+    doc.activeElement = dlg;
+    dlg.dispatchEvent(new context.Event('focus'));
+    assert.equal(doc.activeElement, buttons[0]);
+    doc.activeElement = doc.body;
+    win.dispatch('focus');
+    assert.equal(doc.activeElement, buttons[0]);
+
+    dlg.returnValue = 'no';
+    dlg.close();
+    const res = await pending;
+    assert.equal(res, 'no');
+    assert.equal(winListeners.get('focus').size, 0);
+    assert.equal(dlgListeners.get('focus').size, 0);
+    assert.equal(cancelledRaf.length, 0);
+});
+
+test('openDialog cancels pending animation frame on early close and Enter fallback clicks safe button from container', async () => {
+    const dlgListeners = new Map();
+    const docListeners = new Map();
+    const winListeners = new Map();
+    const attrs = {};
+    const buttons = [];
+    const rafQueue = [];
+    const cancelledRaf = [];
+    const doc = {
+        activeElement: null,
+        body: {tag: 'BODY'},
+        querySelector: () => null,
+        addEventListener(ev, fn) { docListeners.set(ev, fn); },
+        createElement: () => {
+            const btn = {
+                attrs: {}, handlers: {}, clicks: 0,
+                setAttribute(k, v) { btn.attrs[k] = v; },
+                addEventListener(ev, fn) { btn.handlers[ev] = fn; },
+                focus() { doc.activeElement = btn; },
+                click() { btn.clicks++; if (btn.handlers.click) btn.handlers.click(); },
+            };
+            return btn;
+        },
+    };
+    const dlg = {
+        returnValue: '', dataset: {},
+        contains(node) { return node === dlg || buttons.includes(node); },
+        setAttribute(k, v) { attrs[k] = v; },
+        removeAttribute(k) { delete attrs[k]; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        addEventListener(ev, fn) {
+            if (!dlgListeners.has(ev)) dlgListeners.set(ev, new Set());
+            dlgListeners.get(ev).add(fn);
+        },
+        removeEventListener(ev, fn) {
+            const s = dlgListeners.get(ev);
+            if (s) s.delete(fn);
+        },
+        dispatchEvent(ev) {
+            const s = dlgListeners.get(ev.type);
+            if (s) for (const fn of [...s]) fn(ev);
+        },
+        open() { this.setAttribute('data-open', ''); },
+        close() {
+            const w = this.hasAttribute('data-open');
+            this.removeAttribute('data-open');
+            if (w) this.dispatchEvent(new context.Event('close'));
+        },
+    };
+    const actions = {innerHTML: '', lastChild: null, appendChild(b) { this.lastChild = b; buttons.push(b); }};
+    const btnRun = {disabled: false, offsetParent: {}, focus() { doc.activeElement = btnRun; }};
+    const elements = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
+        dlgGuideRow: {hidden: true}, dlgGuide: {}, btnRun};
+    const win = {
+        addEventListener(ev, fn) {
+            if (!winListeners.has(ev)) winListeners.set(ev, new Set());
+            winListeners.get(ev).add(fn);
+        },
+        removeEventListener(ev, fn) {
+            const s = winListeners.get(ev);
+            if (s) s.delete(fn);
+        },
+    };
+    const context = vm.createContext({
+        Promise, console, Event: class Event { constructor(t) { this.type = t; } },
+        el: id => elements[id],
+        document: doc,
+        window: win,
+        requestAnimationFrame: fn => { rafQueue.push(fn); return rafQueue.length; },
+        cancelAnimationFrame: id => { cancelledRaf.push(id); },
+        t: key => key,
+    });
+    vm.runInContext(guideSection, context);
+    vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), context);
+    vm.runInContext('let runAbort = null, queueBusy = false;\n' +
+        section('// ── keyboard shortcuts ──────────────────────────────────', '</script>'), context);
+
+    const pending = vm.runInContext('openDialog', context)({
+        title: 'Failed', message: 'Cause', surface: 'dlg-run-failed',
+        buttons: [
+            {id: 'close', key: 'dlgClose', glyph: 'nav.close', focus: true},
+            {id: 'retry', key: 'btnRetry', kind: 'ok', glyph: 'action.retry'},
+        ],
+        cancel: 'close',
+    });
+    await tick();
+    // Simulate focus stuck on the dialog container; Enter on document triggers safe button and cancels pending rAF.
+    doc.activeElement = dlg;
+    let prevented = false;
+    docListeners.get('keydown')({key: 'Enter', preventDefault() { prevented = true; }});
+    const res = await pending;
+    assert.equal(prevented, true);
+    assert.equal(res, 'close');
+    assert.equal(buttons[0].clicks, 1);
+    assert.deepEqual(cancelledRaf, [1]);
+    assert.equal(doc.activeElement, btnRun);
 });

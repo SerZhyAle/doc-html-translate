@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+const captureDiffSensitivity = 12
+
 func captureWindowGrid(uintptr) ([]byte, error) { return nil, errNotWindows }
 
 func gridMaxDiff(a, b []byte) int {
@@ -28,5 +30,9 @@ func gridMaxDiff(a, b []byte) int {
 func findWindowsByTitle(string) ([]uintptr, error) { return nil, errNotWindows }
 
 func bringWindowToFront(uintptr) error { return errNotWindows }
+
+func findWindowsByPID(int) ([]uintptr, error) { return nil, errNotWindows }
+
+func pingWindowOnce(uintptr) (float64, error) { return 0, errNotWindows }
 
 func waitWindowPaint(uintptr, time.Duration) (float64, bool, error) { return 0, false, errNotWindows }

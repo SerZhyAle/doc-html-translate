@@ -69,7 +69,7 @@ func TestPaneStartsWithTitleAndPurpose(t *testing.T) {
 	for _, id := range []string{"convert", "ollama", "ocr", "windows", "interface", "advanced", "about"} {
 		start := strings.Index(uiHTML, `id="page-`+id+`"`)
 		head := uiHTML[start:min(start+1500, len(uiHTML))]
-		if !regexp.MustCompile(`<h2[^>]*data-i18n="page[A-Za-z]+"[^>]*>[^<]+</h2>\s*(?:<!--[^>]*-->\s*)?<p class="hint purpose" data-i18n="[A-Za-z]+">[^<]+</p>`).MatchString(head) {
+		if !regexp.MustCompile(`<h2[^>]*data-i18n="page[A-Za-z]+"[^>]*>[^<]+</h2>\s*(?:<!--[^>]*-->\s*)?<p class="hint purpose uk-purpose" data-i18n="[A-Za-z]+">[^<]+</p>`).MatchString(head) {
 			t.Errorf("page %s does not start with its title and a muted, translated purpose line", id)
 		}
 	}
@@ -92,7 +92,7 @@ func TestSettingsRowsCarryAMutedHint(t *testing.T) {
 		for strings.HasPrefix(next, "<!--") {
 			next = strings.TrimSpace(next[strings.Index(next, "-->")+3:])
 		}
-		if !strings.HasPrefix(next, `<div class="hint" data-i18n`) {
+		if !strings.HasPrefix(next, `<div class="uk-row-desc hint" data-i18n`) {
 			t.Errorf("setting %s has no muted hint below its row: %.60q", id, next)
 		}
 	}
@@ -207,7 +207,9 @@ func TestListRowStatesMeetWCAGAA(t *testing.T) {
 	rest := roleOf(t, cssRule(t, "#queueList, #recentList"), "background")
 	text := roleOf(t, cssRule(t, ".qsel"), "color")
 	hover := roleOf(t, cssRule(t, ".qsel:hover"), "background")
-	selected := roleOf(t, cssRule(t, ".qsel.selected"), "color")
+	sel := cssRule(t, ".qsel.selected")
+	selected := roleOf(t, sel, "color")
+	selectedBG := roleOf(t, sel, "background")
 	selHoverBG, selHoverFG := hover, selected
 	if strings.Contains(uiStyle(t), "\n.qsel.selected:hover {") {
 		sh := cssRule(t, ".qsel.selected:hover")
@@ -216,7 +218,7 @@ func TestListRowStatesMeetWCAGAA(t *testing.T) {
 	pairs := [][3]string{
 		{"resting", text, rest},
 		{"hovered", text, hover},
-		{"selected", selected, rest},
+		{"selected", selected, selectedBG},
 		{"selected and hovered", selHoverFG, selHoverBG},
 	}
 	for i, theme := range []string{"light", "dark"} {
@@ -396,11 +398,11 @@ func TestFocusRingIsNeverSuppressed(t *testing.T) {
 // refusal) are different roles. Only the caveats below are painted warning; everything else
 // that went wrong is a failure.
 func TestWarningAndDangerAreDistinct(t *testing.T) {
-	if got := roleOf(t, cssRule(t, ".hint.warn"), "color"); got != "warning" {
-		t.Errorf(".hint.warn is --%s, want --warning", got)
+	if got := roleOf(t, cssRule(t, ".hint.warn"), "color"); got != "warning-ink" {
+		t.Errorf(".hint.warn is --%s, want --warning-ink", got)
 	}
-	if got := roleOf(t, cssRule(t, ".hint.fail"), "color"); got != "danger" {
-		t.Errorf(".hint.fail is --%s, want --danger", got)
+	if got := roleOf(t, cssRule(t, ".hint.fail"), "color"); got != "danger-ink" {
+		t.Errorf(".hint.fail is --%s, want --danger-ink", got)
 	}
 	caveats := []string{"googleKeyNone", "googleKeySavedUnverified", "registerBlocked", "registerUnknown", "registerPartial", "unregisterStill"}
 	script := uiHTML[strings.Index(uiHTML, "<script>"):]
@@ -416,7 +418,27 @@ func TestWarningAndDangerAreDistinct(t *testing.T) {
 	if warned == 0 || !strings.Contains(script, "'fail')") {
 		t.Fatal("found no warning or no failure status; the scan is wrong")
 	}
-	if !strings.Contains(uiHTML, `<div class="hint fail" id="cliWarn"`) {
+	if !strings.Contains(uiHTML, `<div class="uk-notice uk-notice-error" id="cliWarn"`) {
 		t.Error("the missing-converter notice says Convert cannot work; it is a failure, not a caveat")
+	}
+}
+
+// TestInputParityNonHoverHintsAndQueueReason verifies INPUT-PARITY 0.9 rule 1:
+// GUI shortcut hints are visible inline without pointer hover, and blocked queue row reasons
+// appear inline (with aria-describedby) rather than relying on hover-only .qstate tooltips.
+func TestInputParityNonHoverHintsAndQueueReason(t *testing.T) {
+	for _, want := range []string{
+		`<kbd class="kbd-hint" dir="ltr">Ctrl+Shift+F</kbd>`,
+		`<kbd class="kbd-hint" dir="ltr">Ctrl+Enter</kbd>`,
+		`<kbd class="kbd-hint" dir="ltr">Esc</kbd>`,
+		`txt.id = 'qnote-' + it.id;`,
+		`name.setAttribute('aria-describedby', 'qnote-' + it.id);`,
+	} {
+		if !strings.Contains(uiHTML, want) {
+			t.Errorf("ui.html missing %q (INPUT-PARITY 0.9 rule 1)", want)
+		}
+	}
+	if strings.Contains(uiHTML, `st.title = readinessIssueText`) {
+		t.Error("ui.html still attaches hover-only st.title for blocked queue row reason")
 	}
 }

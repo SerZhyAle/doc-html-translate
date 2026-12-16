@@ -6,7 +6,7 @@
 package fsutil
 
 import (
-	"bytes"
+	"bufio"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,10 +14,14 @@ import (
 	"time"
 )
 
+// writeBufSize batches small writes (such as gohtml.Render's per-token writes) into 64 KiB
+// sequential syscalls before closing and renaming the temp file.
+const writeBufSize = 64 << 10
+
 // WriteFile replaces path with data atomically. perm applies to the new file.
 func WriteFile(path string, data []byte, perm os.FileMode) error {
 	return Write(path, perm, func(w io.Writer) error {
-		_, err := io.Copy(w, bytes.NewReader(data))
+		_, err := w.Write(data)
 		return err
 	})
 }
@@ -44,15 +48,25 @@ func Write(path string, perm os.FileMode, fill func(io.Writer) error) (err error
 			_ = os.Remove(tmpName)
 		}
 	}()
-	if err = fill(tmp); err != nil {
+	bw := bufio.NewWriterSize(tmp, writeBufSize)
+	if err = fill(bw); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err = bw.Flush(); err != nil {
 		_ = tmp.Close()
 		return err
 	}
 	if err = tmp.Close(); err != nil {
 		return err
 	}
-	if err = os.Chmod(tmpName, perm); err != nil {
-		return err
+	// On Windows, CreateTemp creates a writable normal file; os.Chmod only toggles the read-only
+	// attribute, so skipping it when writable avoids a redundant NTFS SetFileAttributes metadata
+	// write on every page during bulk extraction.
+	if runtime.GOOS != "windows" || perm&0o200 == 0 {
+		if err = os.Chmod(tmpName, perm); err != nil {
+			return err
+		}
 	}
 	return rename(tmpName, path)
 }

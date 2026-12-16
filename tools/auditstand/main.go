@@ -13,6 +13,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -25,6 +26,7 @@ Usage:
   auditstand -Fixtures [-Big]
   auditstand -Control [-declared-load <image[,image..]>]
   auditstand -BrowserCheck [-allow-key-inject]
+  auditstand -Phase4 [-isolation B-full] [-allow-key-inject]
   auditstand -Scene <id> [-Cycles N]
   auditstand -Summary
   auditstand -Plan
@@ -40,6 +42,7 @@ Actions (exactly one per run):
   -BrowserCheck  pre-launch the instrumented browser (step 00.08: touches the real browser
                  profile) and verify the marker page, the optional injected key, the
                  capture-diff fallback and the closed port
+  -Phase4        run Phase 4 (P8 GUI toggles, 13-locale capture, keyboard-only & UIA flows)
   -Scene <id>    run a scene; refuses without a same-day control and without fixtures; scenes
                  that can write the registry refuse until the Level-B key backup exists
   -Summary       campaign state from the recorded runs; exit 0 only when every cell is measured
@@ -49,6 +52,7 @@ Actions (exactly one per run):
 Common flags:
   -artifacts <dir>   run-record root (default temp/auditstand/artifacts)
   -fixtures <dir>    fixture root (default temp/auditstand/fixtures)
+  -approval <path>   Decision 6 baseline approval JSON (default PLAN/113_2026-10-11_dynamic-behaviour-audit/baseline-approval.json)
   -app <path>        the CLI binary under test (default: a HEAD build under temp/auditstand/bin)
   -ui <path>         the GUI binary under test (recorded, used by the GUI scenes)
   -window <title>    the P1 window-marker substring (default DOC-HTML-UI)
@@ -69,6 +73,7 @@ func main() {
 	selfTest := fs.Bool("SelfTest", false, "matrix integrity, capability coverage, fixture presence")
 	control := fs.Bool("Control", false, "run the probe set on the idle desktop")
 	browserCheck := fs.Bool("BrowserCheck", false, "pre-launch the instrumented browser and verify step 00.08")
+	phase4 := fs.Bool("Phase4", false, "run Phase 4 (P8 toggles, 13-locale capture, keyboard-only & UIA)")
 	fixtures := fs.Bool("Fixtures", false, "generate the synthetic corpus")
 	big := fs.Bool("Big", false, "with -Fixtures: also build the multi-GB fixtures")
 	summary := fs.Bool("Summary", false, "print the campaign state")
@@ -81,10 +86,14 @@ func main() {
 	dryRun := fs.Bool("dry-run", false, "with -Scene: print the isolation backup plan without touching the registry or launching the app")
 	artifacts := fs.String("artifacts", "", "run-record root")
 	fixturesDir := fs.String("fixtures", "", "fixture root")
+	approvalFile := fs.String("approval", "", "Decision 6 baseline approval JSON path")
 	app := fs.String("app", "", "CLI binary under test")
 	ui := fs.String("ui", "", "GUI binary under test")
 	window := fs.String("window", "", "P1 window-marker substring")
 	probeDuration := fs.Duration("probe-duration", 10*time.Second, "per-probe control duration")
+	soakDuration := fs.Duration("soak-duration", 5*time.Minute+20*time.Second, "per-state idle-soak duration for S17 (default 5m20s >= 30 samples at 0.1 Hz)")
+	s12NoTSDiscon := fs.Bool("s12-no-tsdiscon", false, "skip tsdiscon/tscon session disconnect in S12 (use WM_POWERBROADCAST only)")
+	idleControlChild := fs.Bool("idle-control-child", false, "internal helper: sleep until stdin EOF for S17 idle wakeup control")
 	declaredLoad := fs.String("declared-load", "", "with -Control: comma-separated image names of a tolerated, named background load")
 	keyInjectFlag := fs.Bool("allow-key-inject", false, "opt in to the hook probe's key injection")
 	isolation := fs.String("isolation", "B-env", `isolation level recorded into every run: "B-env" (redirected environment; registry-touching scenes refuse), "B-full" or "A" once their step lands`)
@@ -92,6 +101,10 @@ func main() {
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		emitVerdict("-Arguments", verdictCouldNotVerify, err.Error())
 		os.Exit(2)
+	}
+	if *idleControlChild {
+		_, _ = io.Copy(io.Discard, os.Stdin)
+		os.Exit(0)
 	}
 	args := fs.Args()
 	if len(args) > 0 {
@@ -113,6 +126,9 @@ func main() {
 	if *fixturesDir != "" {
 		env.fixturesDir = *fixturesDir
 	}
+	if *approvalFile != "" {
+		env.approvalPath = *approvalFile
+	}
 	if *app != "" {
 		env.appPath = *app
 	}
@@ -128,9 +144,13 @@ func main() {
 	if *isolation != "" {
 		env.isolation = *isolation
 	}
+	if *soakDuration > 0 {
+		env.soakDuration = *soakDuration
+	}
+	env.s12NoTSDiscon = *s12NoTSDiscon
 
 	actions := 0
-	for _, b := range []*bool{selfTest, control, browserCheck, fixtures, summary, plan} {
+	for _, b := range []*bool{selfTest, control, browserCheck, phase4, fixtures, summary, plan} {
 		if *b {
 			actions++
 		}
@@ -215,7 +235,8 @@ func main() {
 		}
 		if res.verdict == verdictPass || res.verdict == verdictAdvisory {
 			recs, _ := loadAllRecords(env.artifactsDir)
-			printMatrixState(recs)
+			approval, _ := loadBaselineApproval(env.approvalPath)
+			printMatrixStateWithApproval(recs, approval)
 		}
 		emitVerdict("-SelfTest", res.verdict, res.detail)
 		os.Exit(exitCode(res.verdict))
@@ -276,6 +297,20 @@ func main() {
 		emitVerdict(check, res.verdict, res.detail)
 		os.Exit(exitCode(res.verdict))
 
+	case *phase4:
+		check := "-Phase4"
+		res, err := runPhase4(env)
+		if err != nil {
+			fmt.Fprintln(os.Stdout, "auditstand -Phase4:", err)
+			emitVerdict(check, verdictCouldNotVerify, err.Error())
+			os.Exit(2)
+		}
+		if res.runID != "" {
+			fmt.Printf("run record: %s\n", env.runDir(res.runID))
+		}
+		emitVerdict(check, res.verdict, res.detail)
+		os.Exit(exitCode(res.verdict))
+
 	case *scene != "":
 		check := "-Scene " + *scene
 		if *dryRun {
@@ -314,7 +349,8 @@ func main() {
 
 	case *plan:
 		recs, _ := loadAllRecords(env.artifactsDir)
-		printMatrixState(recs)
+		approval, _ := loadBaselineApproval(env.approvalPath)
+		printMatrixStateWithApproval(recs, approval)
 		emitVerdict("-Plan", verdictPass, "")
 		os.Exit(0)
 	}

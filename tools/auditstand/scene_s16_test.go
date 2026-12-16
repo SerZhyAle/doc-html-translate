@@ -139,3 +139,110 @@ func TestNoCompletionRecordOnFailureTellsOwnershipFromCompletion(t *testing.T) {
 		t.Error("a failed run that left a completion record would let the output reopen as finished")
 	}
 }
+
+func TestS16ExplicitEnglishLocaleOnRussianOS(t *testing.T) {
+	oc := runS16MemberAgainstStub(t, "os-ru", runMissingFileDO)
+	if !oc.NamedOutcome || !oc.BoundaryLogFound || !oc.StateConsistent {
+		t.Fatalf("missing FileDO on Russian OS must pass with explicit -ui-lang en: %+v", oc)
+	}
+}
+
+func TestS16DiskFullPassesAndDetectsBadStates(t *testing.T) {
+	volDir := filepath.Join(t.TempDir(), "vol")
+	orig := newDiskFullVolume
+	newDiskFullVolume = func(string) (*diskFullVolume, error) {
+		if err := os.MkdirAll(volDir, 0o755); err != nil {
+			return nil, err
+		}
+		return &diskFullVolume{OutDir: volDir, Close: func() error { return nil }}, nil
+	}
+	t.Cleanup(func() { newDiskFullVolume = orig })
+
+	oc := runS16MemberAgainstStub(t, "disk-full", runDiskFull)
+	if !oc.NamedOutcome || !oc.BoundaryLogFound || !oc.StateConsistent || oc.CanaryHits != 0 {
+		t.Fatalf("disk-full must pass H8 checks: %+v", oc)
+	}
+
+	ocExit0 := runS16MemberAgainstStub(t, "disk-full-exit0", runDiskFull)
+	if ocExit0.NamedOutcome {
+		t.Fatalf("disk-full returning exit 0 must fail NamedOutcome: %+v", ocExit0)
+	}
+
+	ocComplete := runS16MemberAgainstStub(t, "disk-full-claims-complete", runDiskFull)
+	if ocComplete.StateConsistent {
+		t.Fatalf("disk-full leaving a completion record must fail StateConsistent: %+v", ocComplete)
+	}
+}
+
+func TestS16NetworkDeadPassesAndCatchesPartialOrUpdateLeak(t *testing.T) {
+	origBlock := newNetworkBlock
+	newNetworkBlock = func(string, []string) (func() error, error) {
+		return func() error { return nil }, nil
+	}
+	t.Cleanup(func() { newNetworkBlock = origBlock })
+
+	bin, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	runWithMode := func(mode string) outcomeCheck {
+		t.Helper()
+		t.Setenv("AUDITSTAND_STUB_CLI", "1")
+		t.Setenv("AUDITSTAND_STUB_UI", "1")
+		t.Setenv("AUDITSTAND_STUB_MODE", mode)
+		root := t.TempDir()
+		env := &runEnv{
+			artifactsDir: filepath.Join(root, "artifacts"),
+			fixturesDir:  filepath.Join(root, "fixtures"),
+			appPath:      bin,
+			uiPath:       bin,
+			isolation:    "B-env",
+			sceneRunID:   "RUN",
+		}
+		if err := os.MkdirAll(env.fixturesDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		appBin, err := env.resolveApp()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := &record{Canary: "dht-audit-canary-net", Binaries: map[string]binaryID{"app": appBin}}
+		runDir := filepath.Join(env.runDir("RUN"), "c1")
+		inj, err := runNetworkDead(env, rec, runDir)
+		if err != nil {
+			t.Fatalf("runNetworkDead(%q): %v", mode, err)
+		}
+		return judgeInjection("network-dead", inj, rec.Canary)
+	}
+
+	oc := runWithMode("network-dead")
+	if !oc.NamedOutcome || !oc.BoundaryLogFound || !oc.StateConsistent || oc.CanaryHits != 0 {
+		t.Fatalf("network-dead must pass when tessdata and update-check fail cleanly: %+v", oc)
+	}
+
+	ocTmp := runWithMode("network-dead-leaves-tmp")
+	if !ocTmp.NamedOutcome || ocTmp.BoundaryLogFound || !strings.Contains(ocTmp.Detail, "tessdata folder retained") {
+		t.Fatalf("network-dead leaving partial tessdata temp file must fail on tessdata residue: %+v", ocTmp)
+	}
+
+	ocNewer := runWithMode("network-dead-update-check-returns-newer")
+	if !ocNewer.NamedOutcome || ocNewer.BoundaryLogFound || !strings.Contains(ocNewer.Detail, "update-check failed:") {
+		t.Fatalf("network-dead returning non-unavailable update status must fail on update-check: %+v", ocNewer)
+	}
+}
+
+func TestDiskpartScriptsKeepSingleBackslashes(t *testing.T) {
+	vhd := `C:\ExchangeLab\run\diskfull.vhd`
+	mount := diskpartMountScript(vhd, "Z")
+	if !strings.Contains(mount, `file="C:\ExchangeLab\run\diskfull.vhd"`) {
+		t.Fatalf("mount script lost literal Windows path: %s", mount)
+	}
+	if strings.Contains(mount, `\\`) {
+		t.Fatalf("mount script must not double-escape backslashes: %s", mount)
+	}
+	detach := diskpartDetachScript(vhd)
+	if !strings.Contains(detach, `file="C:\ExchangeLab\run\diskfull.vhd"`) || strings.Contains(detach, `\\`) {
+		t.Fatalf("detach script invalid: %s", detach)
+	}
+}

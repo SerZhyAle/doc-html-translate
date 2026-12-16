@@ -50,8 +50,11 @@ const context = await chromium.launchPersistentContext(profile, {
   executablePath, headless: false, acceptDownloads: true,
   args: [`--headless=new`, `--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
-let failed = 0;
-const check = (name, ok, detail = "") => { console.log(`${ok ? "PASS" : "FAIL"} ${name} ${detail}`); if (!ok) failed++; };
+const failures = [];
+const check = (name, ok, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` ${detail}` : ""}`);
+  if (!ok) failures.push(name);
+};
 try {
   const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
@@ -59,7 +62,9 @@ try {
   check("no downloads permission held", !perms.permissions.includes("downloads"), perms.permissions.join(","));
   const seen = [];
   const errors = [];
+  const pageClosed = new WeakMap();
   context.on("page", (p) => {
+    pageClosed.set(p, new Promise((resolve) => p.once("close", () => resolve(Date.now()))));
     p.on("download", (d) => seen.push({ page: p, d }));
     p.on("pageerror", (e) => errors.push(String(e)));
   });
@@ -75,6 +80,26 @@ try {
   }, { info, siteBase });
 
   const wait = async (n, ms = 30000) => { const end = Date.now() + ms; while (seen.length < n && Date.now() < end) await new Promise((r) => setTimeout(r, 100)); };
+  const waitClosed = async (page, ms = 45000) => {
+    if (page.isClosed()) return { ok: true, detail: "already-closed" };
+    const start = Date.now();
+    const closedP = pageClosed.get(page) || page.waitForEvent("close", { timeout: ms }).then(() => Date.now());
+    let timer;
+    const res = await Promise.race([
+      closedP.then((at) => ({ ok: true, detail: `closed in ${at - start}ms` })),
+      new Promise((resolve) => { timer = setTimeout(() => resolve({ ok: false, detail: `still open after ${ms}ms` }), ms); }),
+    ]);
+    clearTimeout(timer);
+    if (!res.ok && page.isClosed()) return { ok: true, detail: "closed" };
+    if (!res.ok) {
+      try {
+        const st = await page.locator("#status").textContent({ timeout: 2000 });
+        const lis = await page.locator("#files li").allTextContents();
+        res.detail += ` status=${JSON.stringify(st)} files=${JSON.stringify(lis)}`;
+      } catch { /* page closed or unreachable while inspecting */ }
+    }
+    return res;
+  };
   const cases = [["/photo.png?x=1", "photo.png", png], ["/named", "server name.png", png], ["/private.jpg", "private.jpg", png], ["/clip", "clip.mp4", big]];
   for (const [path, name, body] of cases) {
     const before = seen.length;
@@ -82,10 +107,17 @@ try {
     await wait(before + 1);
     const got = seen[before];
     if (!got) { check(`save ${path}`, false, `no download (${JSON.stringify(res)})`); continue; }
-    const closed = got.page.waitForEvent("close", { timeout: 20000 }).then(() => true, () => false);
-    const saved = readFileSync(await got.d.path());
+    const closed = waitClosed(got.page);
+    const savedPath = await got.d.path();
+    if (!savedPath) {
+      check(`save ${path}`, false, `no saved path (failure=${await got.d.failure()})`);
+      await closed;
+      continue;
+    }
+    const saved = readFileSync(savedPath);
     check(`save ${path}`, got.d.suggestedFilename() === name && sha(saved) === sha(body), `name="${got.d.suggestedFilename()}" bytes=${saved.length} failure=${await got.d.failure()}`);
-    check(`tab closes itself after ${path}`, await closed);
+    const closeRes = await closed;
+    check(`tab closes itself after ${path}`, closeRes.ok, closeRes.detail);
   }
   // Several files from one saving page, one of them refused by the server.
   const before = seen.length;
@@ -95,14 +127,15 @@ try {
   multi.on("download", (d) => { if (!seen.some((s) => s.d === d)) seen.push({ page: multi, d }); });
   await multi.goto(`chrome-extension://${id}/src/save.html#multi`);
   await wait(before + 2);
-  await multi.waitForTimeout(1500);
+  await multi.locator("#files li").nth(2).waitFor({ timeout: 15000 }).catch(() => {});
   const lines = await multi.locator("#files li").allTextContents();
-  check("several files saved, the refused one reported", seen.length === before + 2 && lines.length === 3 && /404/.test(lines[1]), JSON.stringify(lines));
-  check("the page of several files stays open", !multi.isClosed());
+  check("several files saved, the refused one reported", seen.length === before + 2 && lines.length === 3 && /404/.test(lines[1]), `seen=${seen.length - before}/2 lines=${JSON.stringify(lines)}`);
+  check("the page of several files stays open", !multi.isClosed(), `isClosed=${multi.isClosed()}`);
   if (process.argv[2]) await multi.screenshot({ path: join(process.argv[2], "save-page.png") });
   await multi.reload();
-  await multi.waitForTimeout(800);
-  check("a reload saves nothing again", seen.length === before + 2 && /Nothing to save/.test(await multi.locator("#status").textContent()));
+  await multi.waitForFunction(() => /Nothing to save/.test(document.querySelector("#status")?.textContent || ""), { timeout: 15000 }).catch(() => {});
+  const statusAfterReload = await multi.locator("#status").textContent();
+  check("a reload saves nothing again", seen.length === before + 2 && /Nothing to save/.test(statusAfterReload || ""), `seen=${seen.length - before}/2 status=${JSON.stringify(statusAfterReload)}`);
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally {
   await context.close();
@@ -110,5 +143,5 @@ try {
   site.close();
   rmSync(profile, { recursive: true, force: true });
 }
-console.log(failed ? `save-media-e2e: FAIL (${failed})` : "save-media-e2e: PASS");
-process.exit(failed ? 1 : 0);
+console.log(failures.length ? `save-media-e2e: FAIL (${failures.length}: ${failures.join("; ")})` : "save-media-e2e: PASS");
+process.exit(failures.length ? 1 : 0);

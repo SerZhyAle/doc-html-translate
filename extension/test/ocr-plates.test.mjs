@@ -350,3 +350,23 @@ test("fitPlate restores the source top before every fit, so a lift is undone", (
     assert.equal(p.style.top, "40%", "the text fits again, so the plate is back on its source line");
   });
 });
+
+test("plateSpecs shrinks tight plates statically while keeping baseFontCqw in data-ocr-cqw", () => {
+  const container = document.createElement("div");
+  const specs = plateSpecs({
+    width: 800,
+    height: 1091,
+    blocks: [
+      { text: "TREACHEROUS", bbox: { x0: 594, y0: 570, x1: 715, y1: 598 }, lineHeight: 23, typeHeight: 23 },
+      { text: "OK", bbox: { x0: 100, y0: 100, x1: 400, y1: 200 }, lineHeight: 24, typeHeight: 24 },
+    ],
+  });
+  renderPlates(container, specs);
+  const plates = container.querySelectorAll(".ocr-plate");
+  const tightStatic = parseFloat(plates[0].style.fontSize);
+  const tightBase = parseFloat(plates[0].dataset.ocrCqw);
+  assert.ok(tightBase > 0 && tightStatic < tightBase, `tight plate should shrink: static=${tightStatic}, base=${tightBase}`);
+  const looseStatic = parseFloat(plates[1].style.fontSize);
+  const looseBase = parseFloat(plates[1].dataset.ocrCqw);
+  assert.equal(looseStatic, looseBase, "loose plate keeps base font size");
+});

@@ -22,6 +22,8 @@ type runEnv struct {
 	artifactsDir string
 	fixturesDir  string
 	binDir       string
+	approvalPath string
+	findingsFile string
 
 	appPath string // -app override; otherwise a HEAD build under binDir
 	uiPath  string // -ui override
@@ -29,11 +31,14 @@ type runEnv struct {
 	isolation     string   // "B-env" (redirected environment) or "none"
 	declaredLoad  []string // -declared-load on -Control: images the validity rule tolerates
 	probeDuration time.Duration
+	soakDuration  time.Duration // per-state S17 idle-soak duration
+	s12NoTSDiscon bool          // skip tsdiscon/tscon in S12 if host environment cannot unlock via tscon
 	sceneRunID    string
 	recovery      *profileRecovery
 	profiles      []string
 	watch         *validityWatch
 	resolvedApp   *binaryID
+	resolvedUI    *binaryID
 }
 
 // newRunEnv resolves the default locations. The stand runs from the repository root like every
@@ -47,8 +52,11 @@ func newRunEnv() (*runEnv, error) {
 		artifactsDir:  filepath.Join(cwd, "temp", "auditstand", "artifacts"),
 		fixturesDir:   filepath.Join(cwd, "temp", "auditstand", "fixtures"),
 		binDir:        filepath.Join(cwd, "temp", "auditstand", "bin"),
+		approvalPath:  approvalPath(),
+		findingsFile:  findingsPath(),
 		isolation:     "B-env",
 		probeDuration: 10 * time.Second,
+		soakDuration:  5*time.Minute + 20*time.Second,
 	}, nil
 }
 
@@ -95,6 +103,58 @@ func (e *runEnv) resolveApp() (binaryID, error) {
 	return *e.resolvedApp, nil
 }
 
+// resolveUI returns the GUI host binary path and its hash, looking at -ui first, then beside
+// resolveApp, or building ./cmd/doc-html-ui from HEAD with -tags nodynamic.
+func (e *runEnv) resolveUI() (binaryID, error) {
+	if e.resolvedUI != nil {
+		return *e.resolvedUI, nil
+	}
+	const name = "doc-html-ui.exe"
+	p := e.uiPath
+	if p != "" {
+		var err error
+		p, err = filepath.Abs(p)
+		if err != nil {
+			return binaryID{}, err
+		}
+		if _, err := os.Stat(p); err != nil {
+			return binaryID{}, fmt.Errorf("ui binary %s absent", p)
+		}
+	} else {
+		if appBin, err := e.resolveApp(); err == nil {
+			beside := filepath.Join(filepath.Dir(appBin.Path), name)
+			if _, err := os.Stat(beside); err == nil {
+				p = beside
+			}
+		}
+		if p == "" {
+			p = filepath.Join(e.binDir, name)
+			var err error
+			p, err = filepath.Abs(p)
+			if err != nil {
+				return binaryID{}, err
+			}
+			if _, statErr := os.Stat(p); statErr != nil {
+				if err := os.MkdirAll(e.binDir, 0o755); err != nil {
+					return binaryID{}, err
+				}
+				cmd := exec.Command("go", "build", "-tags", "nodynamic", "-o", p, "./cmd/doc-html-ui")
+				cmd.Dir = repoRoot()
+				out, err := cmd.CombinedOutput()
+				if err != nil {
+					return binaryID{}, fmt.Errorf("building the ui under test: %v: %s", err, strings.TrimSpace(string(out)))
+				}
+			}
+		}
+	}
+	sum, err := sha256File(p)
+	if err != nil {
+		return binaryID{}, err
+	}
+	e.resolvedUI = &binaryID{Path: p, SHA256: sum}
+	return *e.resolvedUI, nil
+}
+
 // repoRoot is the working directory the stand was started in; run from the repository root.
 func repoRoot() string {
 	cwd, err := os.Getwd()
@@ -129,6 +189,7 @@ type execOptions struct {
 	MinimalPath bool   // strip PATH to the system directories (the missing-helper injection)
 	ExtraEnv    []string
 	Dir         string // working directory for the run
+	Stdin       string // optional stdin fed to the child process
 }
 
 // execApp starts the app binary under the redirected environment, streams its output with
@@ -153,6 +214,9 @@ func (e *runEnv) execApp(ctx context.Context, bin string, args []string, opts ex
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = opts.Dir
 	cmd.Env = e.childEnv(opts.ProfileDir, opts.MinimalPath, canary, opts.ExtraEnv)
+	if opts.Stdin != "" {
+		cmd.Stdin = strings.NewReader(opts.Stdin)
+	}
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

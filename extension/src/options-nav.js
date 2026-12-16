@@ -100,6 +100,8 @@ export function showPage(id, opts = {}) {
     el(`page-${p}`).hidden = !on;
     const tab = el(`tab-${p}`);
     tab.setAttribute("aria-selected", on ? "true" : "false");
+    if (on) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
     tab.tabIndex = on ? 0 : -1;
   }
   current = id;

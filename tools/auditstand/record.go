@@ -111,7 +111,10 @@ type record struct {
 	Samples          []sample            `json:"samples"`
 	Measurements     []measurement       `json:"measurements"`
 	OutcomeChecks    []outcomeCheck      `json:"outcome_checks"`
-	StateChecks      []toggleCheck       `json:"state_checks,omitempty"` // P8, one per exercised GUI toggle
+	StateChecks      []toggleCheck       `json:"state_checks,omitempty"`  // P8, one per exercised GUI toggle
+	LocaleChecks     []localeToggleCheck `json:"locale_checks,omitempty"` // Phase 4 13-locale captures
+	A11yChecks       []a11yFlowCheck     `json:"a11y_checks,omitempty"`   // Phase 4 keyboard-only & UIA flow checks
+	UIAEvents        []uiaEventSummary   `json:"uia_events,omitempty"`    // Phase 4 UIA announcement/focus summary
 	Cells            []cellResult        `json:"cells"`
 	Notes            string              `json:"notes"`
 	RecoveryManifest string              `json:"recovery_manifest,omitempty"`

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  "What must I read before touching this?" - queries docs/DOCUMENT_REGISTRY.jsonl by product area,
+  "What must I read before touching this?" - queries dev/DOCUMENT_REGISTRY.jsonl by product area,
   change trigger, or file.
 
 .DESCRIPTION

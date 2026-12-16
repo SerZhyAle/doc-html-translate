@@ -94,3 +94,32 @@ test("sza-uikit.js initializes cleanly in a DOM and handles themes, RTL, and str
   assert.equal(document.documentElement.getAttribute("dir"), "ltr");
   assert.equal(kit.t("Копировать"), "Copy");
 });
+
+test("extension UI pages migrate to Sza.UiKit.Web component forms with start-aligned rail", () => {
+  const optionsHtml = fs.readFileSync(path.join(extRoot, "src", "options.html"), "utf8");
+  for (const cls of ["uk-shell", "uk-rail", "uk-nav-row", "uk-page-header", "uk-group", "uk-row", "uk-check", "uk-btn", "<sza-dialog"]) {
+    assert.ok(optionsHtml.includes(cls), `options.html missing ${cls}`);
+  }
+  const optionsCss = fs.readFileSync(path.join(extRoot, "src", "options.css"), "utf8");
+  assert.match(optionsCss, /justify-content:\s*flex-start;/, "rail rows stay start-aligned");
+  assert.match(optionsCss, /text-align:\s*start;/, "rail rows align text to start");
+
+  const popupHtml = fs.readFileSync(path.join(extRoot, "src", "popup.html"), "utf8");
+  for (const cls of ["uk-page-header", "uk-notice", "uk-btn", "uk-check", "uk-group"]) {
+    assert.ok(popupHtml.includes(cls), `popup.html missing ${cls}`);
+  }
+  const viewerHtml = fs.readFileSync(path.join(extRoot, "src", "viewer.html"), "utf8");
+  for (const cls of ["uk-command-bar", "uk-btn", "uk-select", "uk-number", "uk-input", "uk-status-line"]) {
+    assert.ok(viewerHtml.includes(cls), `viewer.html missing ${cls}`);
+  }
+  const saveHtml = fs.readFileSync(path.join(extRoot, "src", "save.html"), "utf8");
+  for (const cls of ["uk-page-header", "uk-status-line", "uk-notice", "uk-btn"]) {
+    assert.ok(saveHtml.includes(cls), `save.html missing ${cls}`);
+  }
+  const ocrHtml = fs.readFileSync(path.join(extRoot, "src", "ocr.html"), "utf8");
+  for (const cls of ["uk-status-line", "uk-page"]) {
+    assert.ok(ocrHtml.includes(cls), `ocr.html missing ${cls}`);
+  }
+  const ocrDoc = parseHTML(ocrHtml).document;
+  assert.equal(ocrDoc.documentElement.hasAttribute("lang"), false, "ocr.html keeps chrome lang unset");
+});

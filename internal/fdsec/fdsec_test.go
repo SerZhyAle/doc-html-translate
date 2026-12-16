@@ -168,6 +168,10 @@ func TestUnwrapPicture(t *testing.T) {
 }
 
 func TestOutcomeClasses(t *testing.T) {
+	// Every unified exit code of FDSEC-BEHAVIOUR 2.0 section 7.1 the wrapper switches on has a
+	// row: 10 usage, 20 credential, 21 damaged, 22 unsupported, 11/12/13/15 the I/O split (the
+	// "io" mode answers 13), 14 with and without the destination-name token, 16 stopped, and one
+	// unknown code (crash, 1). The legacy digits 2-6 are read no more.
 	cases := []struct {
 		mode string
 		want Class
@@ -175,11 +179,15 @@ func TestOutcomeClasses(t *testing.T) {
 		{"wrong", Credential},
 		{"damaged", Damaged},
 		{"io", IO},
+		{"io-missing", IO},
+		{"io-permission", IO},
+		{"io-net", IO},
 		{"destination-name", DestinationName},
 		{"destination-name-near", IO},
 		{"destination-name-code", Damaged},
 		{"unsupported", Unsupported},
 		{"usage", RefusedCall},
+		{"stopped", Failed},
 		{"crash", Failed},
 		{"ok-folder", Folder},
 		{"ok-nested", Nested},
@@ -209,8 +217,9 @@ func TestOutcomeClasses(t *testing.T) {
 	}
 }
 
-// The destination-name token (FDSEC-BEHAVIOUR 1.7 section 19) is matched as a whole line and only
-// beside exit 5; nothing else of FileDO's stderr is read or forwarded.
+// The destination-name token (FDSEC-BEHAVIOUR sections 18-19; exit 14 since the 2.0 unified
+// vocabulary, section 24) is matched as a whole line and only beside exit 14; nothing else of
+// FileDO's stderr is read or forwarded.
 func TestHasReasonLine(t *testing.T) {
 	const want = reasonDestinationName
 	cases := []struct {
@@ -270,8 +279,9 @@ func TestDestinationNameMessage(t *testing.T) {
 	}
 }
 
-// An older FileDO prints no token: exit 5 stays the plain I/O class with its generic wording, and
-// the lines that only look like the token do not change that.
+// Exit 14 without the closed token keeps the plain I/O class and its generic wording: a genuine
+// hardware or low-level filesystem I/O failure (sections 18-19 are only one of its causes), or
+// stderr lines that only look like the token.
 func TestIOWithoutTheTokenStaysGeneric(t *testing.T) {
 	for _, mode := range []string{"io", "destination-name-near"} {
 		container, _ := fixture(t, mode, "")

@@ -20,15 +20,17 @@ const projectURL = "https://serzhyale.github.io/doc-html-translate/"
 
 // NavInfo describes navigation links for a single chapter page.
 type NavInfo struct {
-	PrevHref   string // empty if first page
-	NextHref   string // empty if last page
-	IndexHref  string // relative path to index.html
-	Title      string
-	SourceName string // original source file name, shown on the left of the bar
-	Current    int
-	Total      int
-	BookKey    string // stable per-book id for localStorage (reading position)
-	SelfHref   string // this page's href relative to the book root
+	PrevHref    string // empty if first page
+	NextHref    string // empty if last page
+	IndexHref   string // relative path to index.html
+	Title       string
+	SourceName  string // original source file name, shown on the left of the bar
+	Current     int
+	Total       int
+	BookKey     string   // stable per-book id for localStorage (reading position)
+	BookmarkKey string   // split-independent per-book id for localStorage (local bookmarks)
+	SelfHref    string   // this page's href relative to the book root
+	PageHrefs   []string // book-root URL paths of all spine pages in reading order
 }
 
 // navBarCSS is the inline style for the sticky navigation bar. Colours come from the
@@ -73,7 +75,42 @@ const navBarCSS = `
     max-width: 30%;
     padding-inline-end: 12px;
   }
+  /* INPUT-PARITY 0.9 rule 1: truncated file name and book title are focusable and expand in full
+     on keyboard focus (and hover), so sighted keyboard users never rely on a pointer tooltip. */
+  .dht-navbar .nav-file:focus-visible, .dht-navbar .nav-file:focus, .dht-navbar .nav-file:hover,
+  .dht-navbar .nav-title:focus-visible, .dht-navbar .nav-title:focus, .dht-navbar .nav-title:hover {
+    max-width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
   .dht-navbar .nav-turn a.dht-next { font-weight: 600; }
+  html.dht-bar-collapsed .dht-navbar { display: none; }
+  .dht-bar-expand {
+    display: none;
+    position: fixed;
+    top: 4px;
+    inset-inline-end: 8px;
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: var(--dht-tgt);
+    min-height: var(--dht-tgt);
+    padding: 0;
+    background: var(--dht-bar-bg);
+    color: var(--dht-bar-fg);
+    border: 1px solid var(--dht-border);
+    border-radius: var(--dht-radius);
+    font-family: "Segoe UI", system-ui, Arial, sans-serif;
+    font-size: var(--dht-fs);
+    cursor: pointer;
+  }
+  html.dht-bar-collapsed .dht-bar-expand { display: inline-flex; }
+  .dht-bar-expand:hover { border-color: var(--dht-accent); }
+  .dht-bar-expand:focus-visible { outline: 2px solid var(--dht-accent); outline-offset: 2px; }
+  @media print { .dht-bar-expand { display: none !important; } }
   img {
     max-height: 100vh;
     height: auto;
@@ -404,7 +441,7 @@ var readerCSS = `
   }
 ` + chromeUICSS + missingImageCSS + `
 </style>
-` + searchCSS + missingImageScript
+` + searchCSS + bookmarksCSS + missingImageScript
 
 // readerMarker opens the reader script; its presence marks a page as already injected.
 const readerMarker = `<script id="dht-reader">`
@@ -528,6 +565,28 @@ func readerScript(bookKey, self string, idx, total int) string {
 	if (lsel) lsel.addEventListener("change", function(){ storeSetting(LEAD_KEY, lsel.value); applyLeading(lsel.value); });
 	var wsel = document.getElementById("dht-width-sel");
 	if (wsel) wsel.addEventListener("change", function(){ storeSetting(WIDTH_KEY, wsel.value); applyWidth(wsel.value); });
+
+	// Collapsible reader toolbar (D2HTML-0284): global persistence in localStorage so small-screen
+	// readers do not have to re-hide the bar on every chapter.
+	var BAR_KEY = "dht_bar_collapsed";
+	var barCollapse = document.getElementById("dht-bar-collapse");
+	var barExpand = document.getElementById("dht-bar-expand");
+	function applyBarCollapsed(collapsed){
+		document.documentElement.classList.toggle("dht-bar-collapsed", !!collapsed);
+		if (barCollapse) barCollapse.setAttribute("aria-expanded", collapsed ? "false" : "true");
+		if (barExpand) barExpand.setAttribute("aria-expanded", collapsed ? "false" : "true");
+	}
+	applyBarCollapsed(readStored(BAR_KEY) === "1");
+	if (barCollapse) barCollapse.addEventListener("click", function(){
+		storeSetting(BAR_KEY, "1");
+		applyBarCollapsed(true);
+		if (barExpand) barExpand.focus();
+	});
+	if (barExpand) barExpand.addEventListener("click", function(){
+		storeSetting(BAR_KEY, "0");
+		applyBarCollapsed(false);
+		if (barCollapse) barCollapse.focus();
+	});
 
 	// Font family (dropdown).
 	function getFam(){ try { return localStorage.getItem(FAM_KEY) || "serif"; } catch(e){ return "serif"; } }
@@ -699,14 +758,14 @@ func buildNavBarHTML(nav NavInfo) string {
 
 	var fileEl string
 	if strings.TrimSpace(nav.SourceName) != "" {
-		fileEl = fmt.Sprintf(`<span class="nav-file" title="%s">%s</span>`,
-			html.EscapeString(nav.SourceName), html.EscapeString(nav.SourceName))
+		fileEl = fmt.Sprintf(`<span class="nav-file" tabindex="0">%s</span>`,
+			html.EscapeString(nav.SourceName))
 	}
 
 	var titleEl string
 	if strings.TrimSpace(nav.Title) != "" {
-		titleEl = fmt.Sprintf(`<span class="nav-title" title="%s">%s</span>`,
-			html.EscapeString(nav.Title), html.EscapeString(nav.Title))
+		titleEl = fmt.Sprintf(`<span class="nav-title" tabindex="0">%s</span>`,
+			html.EscapeString(nav.Title))
 	}
 
 	versionLink := fmt.Sprintf(
@@ -721,15 +780,55 @@ func buildNavBarHTML(nav NavInfo) string {
 		searchIndexHref = ""
 	}
 
+	bmKey := nav.BookmarkKey
+	if bmKey == "" {
+		bmKey = nav.BookKey
+	}
+
 	// The bar declares its own language and direction. <html lang> carries the *document's*
 	// language - that is what makes Chrome offer "Translate page", the product's free flow - so
 	// interface words in a different language must be attributed to themselves here, or the
 	// detector can be pulled towards the chrome and the offer never appears.
-	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s%s%s</div>%s</div>%s%s%s`,
+	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s%s%s%s</div>%s</div>%s%s%s%s%s%s`,
 		i18n.Language(), chromeDirAttr(),
-		fileEl, titleEl, indexLink, readerControlsHTML(), versionLink, info, turn, progressBarHTML(), navBarScript,
-		readerScript(nav.BookKey, nav.SelfHref, nav.Current, nav.Total), searchScript(nav.BookKey, nav.SelfHref, searchIndexHref))
+		fileEl, titleEl, indexLink, jsOnlyHTML(readerControlsHTML()), versionLink, info, turn, jsOnlyHTML(barCollapseButtonHTML()), jsOnlyHTML(progressBarHTML()), jsOnlyHTML(barExpandButtonHTML()), jsRevealScript, navBarScript,
+		readerScript(nav.BookKey, nav.SelfHref, nav.Current, nav.Total), searchScript(nav.BookKey, nav.SelfHref, searchIndexHref),
+		bookmarksScript(bmKey, nav.SelfHref, nav.IndexHref, nav.Current, nav.Total, nav.PageHrefs))
 }
+
+func barCollapseButtonHTML() string {
+	return iconButton("dht-bar-collapse", "nav.collapse", html.EscapeString(i18n.S("Hide toolbar")), ` aria-expanded="true"`)
+}
+
+func barExpandButtonHTML() string {
+	label := html.EscapeString(i18n.S("Show toolbar"))
+	return fmt.Sprintf(`<button id="dht-bar-expand" class="dht-btn dht-ico dht-bar-expand" type="button" lang="%s"%s aria-expanded="false" title="%[3]s" aria-label="%[3]s">%[4]s</button>`,
+		i18n.Language(), chromeDirAttr(), label, glyphSVG("nav.expand"))
+}
+
+// jsOnlyHTML wraps controls that require JavaScript so readers with scripts disabled see no
+// inert buttons, selects, or progress bars, while jsRevealScript unwraps them on load.
+func jsOnlyHTML(inner string) string {
+	return `<div class="dht-js-only" hidden><template>` + inner + `</template></div>`
+}
+
+const jsRevealScript = `<script id="dht-js-reveal">//<![CDATA[
+(function(){
+	document.documentElement.classList.add("dht-js");
+	var nodes=document.querySelectorAll(".dht-js-only");
+	for(var i=0;i<nodes.length;i++){
+		var el=nodes[i],t=el.firstElementChild;
+		if(el.classList.contains("dht-toolbar")){
+			el.hidden=false;el.classList.remove("dht-js-only");
+			if(t&&t.tagName==="TEMPLATE")t.replaceWith(t.content);
+		}else if(t&&t.tagName==="TEMPLATE"){
+			el.replaceWith(t.content);
+		}else{
+			el.hidden=false;el.classList.remove("dht-js-only");
+		}
+	}
+})();
+//]]></script>`
 
 // chromeDirAttr returns ` dir="rtl"` for a right-to-left interface language, or "" otherwise.
 // It applies to the chrome only: an Arabic *interface* over a left-to-right book must not
@@ -802,7 +901,7 @@ func readerControlsHTML() string {
 			titleWidth, tDefault, tNarrow, tNormal, tWide, tFull),
 		fmt.Sprintf(`<span class="dht-sel">%[1]s<select id="dht-theme-sel" title="%[2]s" aria-label="%[2]s"><option value="light">%[3]s</option><option value="sepia">%[4]s</option><option value="dark">%[5]s</option><option value="night">%[6]s</option></select></span>`,
 			glyphSVG("app.theme"), titleTheme, tLight, tSepia, tDark, tNight))
-	return textSize + toggles + selects + chromeGroup(searchControlsHTML())
+	return textSize + toggles + selects + chromeGroup(searchControlsHTML(), bookmarksControlsHTML())
 }
 
 // versionLabel formats the running app version for display in the navbar.
@@ -829,15 +928,18 @@ func InjectNavBars(book *epub.Book, outputDir, sourceName string) error {
 	}
 	WriteFavicon(outputDir)
 	bookKey := readerKey(book)
+	bmKey := bookmarkKey(book)
 
 	// Build full href paths (with BasePath prefix)
 	fullHrefs := make([]string, total)
+	urlFullHrefs := make([]string, total)
 	for i, href := range spineHrefs {
 		if book.BasePath != "" && book.BasePath != "." {
 			fullHrefs[i] = book.BasePath + "/" + href
 		} else {
 			fullHrefs[i] = href
 		}
+		urlFullHrefs[i] = epub.URLPath(fullHrefs[i])
 	}
 
 	for i, href := range fullHrefs {
@@ -856,15 +958,17 @@ func InjectNavBars(book *epub.Book, outputDir, sourceName string) error {
 		indexRel := relativePath(thisDir, "index.html")
 
 		nav := NavInfo{
-			PrevHref:   prevRel,
-			NextHref:   nextRel,
-			IndexHref:  indexRel,
-			Title:      book.Title,
-			SourceName: sourceName,
-			Current:    i + 1,
-			Total:      total,
-			BookKey:    bookKey,
-			SelfHref:   epub.URLPath(href),
+			PrevHref:    prevRel,
+			NextHref:    nextRel,
+			IndexHref:   indexRel,
+			Title:       book.Title,
+			SourceName:  sourceName,
+			Current:     i + 1,
+			Total:       total,
+			BookKey:     bookKey,
+			BookmarkKey: bmKey,
+			SelfHref:    urlFullHrefs[i],
+			PageHrefs:   urlFullHrefs,
 		}
 
 		if err := injectNavIntoFile(filePath, nav); err != nil {

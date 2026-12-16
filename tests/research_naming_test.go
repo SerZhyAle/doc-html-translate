@@ -2,7 +2,7 @@ package tests
 
 // Research notes carry the RESEARCH_ type prefix (REPO-LAYOUT rule 3; the naming is declared in
 // CLAUDE.md, "Research notes"). The notes written before the rule keep their names, because tickets
-// and the frozen DEV/plan/done/ archive link to them; this list is that set, and it only shrinks - an
+// and the frozen PLAN/DONE/ archive link to them; this list is that set, and it only shrinks - an
 // entry whose note is gone fails too, so the list never describes a folder that no longer exists.
 
 import (
@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-// namedBeforeTheRule are the entries of DEV/research/ that predate the RESEARCH_ prefix
+// namedBeforeTheRule are the entries of dev/research/ that predate the RESEARCH_ prefix
 // (2026-09-25). Never add to it: a new note takes the prefix.
 var namedBeforeTheRule = map[string]bool{
 	"audit_2026-09-24":                       true,
@@ -49,11 +49,11 @@ var methodReferences = map[string]bool{
 var researchNoteName = regexp.MustCompile(`^RESEARCH_[A-Za-z0-9][A-Za-z0-9_-]*_\d{4}-\d{2}-\d{2}(\.md)?$`)
 
 func TestResearchNoteNaming(t *testing.T) {
-	dir := filepath.Join("..", "DEV", "research")
+	dir := filepath.Join("..", "dev", "research")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			t.Skip("local-only DEV/research not present")
+			t.Skip("local-only dev/research not present")
 		}
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestResearchNoteNaming(t *testing.T) {
 		case namedBeforeTheRule[name], methodReferences[name]:
 		case researchNoteName.MatchString(name):
 		default:
-			t.Errorf("DEV/research/%s: a new research note is named RESEARCH_<topic-slug>_<YYYY-MM-DD>.md (CLAUDE.md, \"Research notes\")", name)
+			t.Errorf("dev/research/%s: a new research note is named RESEARCH_<topic-slug>_<YYYY-MM-DD>.md (CLAUDE.md, \"Research notes\")", name)
 		}
 	}
 	var gone []string
@@ -81,7 +81,7 @@ func TestResearchNoteNaming(t *testing.T) {
 	}
 	sort.Strings(gone)
 	for _, name := range gone {
-		t.Errorf("DEV/research/%s is listed in this test but no longer exists - drop it from the list", name)
+		t.Errorf("dev/research/%s is listed in this test but no longer exists - drop it from the list", name)
 	}
 }
 

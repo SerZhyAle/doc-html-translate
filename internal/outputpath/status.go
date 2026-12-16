@@ -76,6 +76,7 @@ type Status struct {
 	Reason      string `json:"reason,omitempty"`
 	OutputDir   string `json:"outputDir,omitempty"`
 	EntryFile   string `json:"entryFile,omitempty"`
+	PageFile    string `json:"pageFile,omitempty"`
 	Translation string `json:"translation,omitempty"`
 	ToolVersion string `json:"toolVersion,omitempty"`
 }
@@ -95,9 +96,11 @@ func StatusFor(input, folder string, want Options) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	st := Status{Exists: true, OutputDir: dir, EntryFile: filepath.Join(dir, "index.html")}
+	indexFile := filepath.Join(dir, "index.html")
+	st := Status{Exists: true, OutputDir: dir, EntryFile: indexFile, PageFile: indexFile}
 	if m, merr := ReadMarker(dir); merr == nil && m.Complete != nil {
 		st.Complete = true
+		st.PageFile = PageFile(dir, m.Complete)
 		st.Translation = m.Complete.Translation
 		st.ToolVersion = m.Complete.ToolVersion
 	}

@@ -35,7 +35,7 @@ type capabilityRow struct {
 const (
 	claudemd        = "CLAUDE.md"
 	agentsmd        = "AGENTS.md"
-	contractsRoster = "docs/contracts/README.md"
+	contractsRoster = "dev/contracts/README.md"
 )
 
 // capabilityInventory is the 17-row pinned inventory of strategic section 5.3.
@@ -181,6 +181,7 @@ var outOfScopeBullets = map[string]string{
 	"Platform-specific code is split":        "an editing constraint on the source layout, not a runtime capability",
 	"House text style binds":                 "an editing constraint held by tests/typography_test.go, not a runtime capability",
 	"A user-visible change in the GUI":       "an editing constraint (help changes with the launcher), not a runtime capability",
+	"Site":                                   "the product site (GitHub Pages) is not a runtime capability of the shipped program; site gates cover it separately",
 }
 
 // deriveBullets extracts the capability list exactly where the spec names it: AGENTS.md's

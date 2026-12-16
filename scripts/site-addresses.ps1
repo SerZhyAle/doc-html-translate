@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   The held-addresses check (SITE-STRUCTURE rule 8): every address of this site that a surface outside
   the site holds is listed in configs/site-held-addresses.jsonl, and every listed address still answers.
@@ -67,7 +67,7 @@ if (-not (Test-Path -LiteralPath $ListPath)) {
 }
 $base = Get-SiteBase $root
 if (-not $base) {
-    Write-Host "site-addresses: robots.txt names no Sitemap address, so the site base is unknown."
+    Write-Host "site-addresses: site/robots.txt names no Sitemap address, so the site base is unknown."
     Exit-Verdict 'site-addresses' 2 'no site base'
 }
 $files = Get-RepoFiles $root
@@ -134,16 +134,17 @@ function Resolve-HeldAddress([string]$Address) {
     if ($rest.Contains('?')) { $i = $rest.IndexOf('?'); $query = $rest.Substring($i + 1); $rest = $rest.Substring(0, $i) }
     $path = $rest.TrimStart('/')
     if ($path -eq '' -or $path.EndsWith('/')) { $path += 'index.html' }
-    if (-not $fileSet.Contains($path)) { return "answers with no file ($path is not in the tree) - restore the page or leave a forwarder there" }
+    $repoPath = if ($path.StartsWith('assets/') -or $path.StartsWith('tools/store/')) { $path } else { "site/$path" }
+    if (-not $fileSet.Contains($repoPath)) { return "answers with no file ($repoPath is not in the tree) - restore the page or leave a forwarder there" }
     if ($null -ne $query) {
         if ($path -notmatch '\.html$') { return "carries a query on a file that is not a page" }
         if ($query -notmatch '^(?:lang|l)=([a-z]+)$' -or $Matches[1] -notin $Languages) { return "carries the query '$query'; only lang=$($Languages -join '|') (legacy l=) is part of the address scheme" }
     }
     if ($fragment) {
         if ($path -notmatch '\.html$') { return "names the section '$fragment' of a file that is not a page" }
-        $text = [System.IO.File]::ReadAllText((Join-Path $root $path))
+        $text = [System.IO.File]::ReadAllText((Join-Path $root $repoPath))
         $esc = [regex]::Escape($fragment)
-        if ($text -notmatch "(?i)\b(?:id|name)\s*=\s*[""']$esc[""']") { return "names the section '$fragment', which $path no longer has - a section anchor an outside surface links is never renamed" }
+        if ($text -notmatch "(?i)\b(?:id|name)\s*=\s*[""']$esc[""']") { return "names the section '$fragment', which $repoPath no longer has - a section anchor an outside surface links is never renamed" }
     }
     return $null
 }
@@ -151,7 +152,13 @@ function Resolve-HeldAddress([string]$Address) {
 # ── list -> tree ──────────────────────────────────────────────
 $resolved = 0
 foreach ($h in $held.Values) {
-    if (-not $fileSet.Contains($h.holder)) { Add-Finding "$($h.holder): listed as a holder but the file does not exist"; continue }
+    if (-not $fileSet.Contains($h.holder)) {
+        if ($h.surface -eq 'store-listing' -and $h.holder -like 'extension/store/*') {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $h.holder) -PathType Leaf)) { continue }
+        } else {
+            Add-Finding "$($h.holder): listed as a holder but the file does not exist"; continue
+        }
+    }
     if (Test-Ignored $h.holder) { Add-Finding "$($h.holder): is both listed as a holder and ignored" }
     $text = [System.IO.File]::ReadAllText((Join-Path $root $h.holder))
     foreach ($a in @($h.addresses)) {

@@ -27,6 +27,7 @@ const fakeCLIEnv = "DHT_FAKE_CLI"
 const longLineLen = 1 << 20
 
 func TestMain(m *testing.M) {
+	runFakeViewerIfAsked()
 	switch os.Getenv(fakeCLIEnv) {
 	case "":
 		os.Exit(m.Run())
@@ -72,6 +73,28 @@ func TestMain(m *testing.M) {
 	case "grandchild":
 		time.Sleep(60 * time.Second)
 		os.Exit(0)
+	case "graceful":
+		// Simulates a converter that stages a temp file, waits for graceful interrupt,
+		// removes the temp file in its defer, and exits with code 130.
+		tmpPath := os.Getenv("DHT_FAKE_TEMP")
+		if tmpPath != "" {
+			if err := os.WriteFile(tmpPath, []byte("staged"), 0o600); err != nil {
+				fmt.Println("temp:", err)
+				os.Exit(1)
+			}
+		}
+		code := 0
+		func() {
+			defer func() {
+				if tmpPath != "" {
+					_ = os.Remove(tmpPath)
+				}
+			}()
+			fmt.Printf("pid %d\nready\n", os.Getpid())
+			waitForGracefulCancel()
+			code = 130
+		}()
+		os.Exit(code)
 	case "ask":
 		// The paid-translation question, through the real dialog package: the answer decides
 		// the exit code, so the test sees which answer arrived.
@@ -326,7 +349,68 @@ func waitGone(t *testing.T, pids ...int) {
 	}
 }
 
+func shortCancelGrace(t *testing.T) {
+	t.Helper()
+	prev := cancelGrace
+	cancelGrace = 150 * time.Millisecond
+	t.Cleanup(func() { cancelGrace = prev })
+}
+
+func TestCancelSignalsGracefulCleanupBeforeKill(t *testing.T) {
+	tmpFile := filepath.Join(t.TempDir(), "docht-ocr-staged.png")
+	t.Setenv("DHT_FAKE_TEMP", tmpFile)
+	srv, tok, body := fakeRun(t, "graceful")
+	resp := startRun(context.Background(), t, srv, tok, body)
+	defer resp.Body.Close()
+	br := bufio.NewReader(resp.Body)
+
+	var pid int
+	for {
+		line, err := br.ReadString('\n')
+		if err != nil {
+			t.Fatalf("stream ended before child became ready: %v", err)
+		}
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "pid" {
+			pid, _ = strconv.Atoi(f[1])
+		}
+		if strings.TrimSpace(line) == "ready" {
+			break
+		}
+	}
+	if _, err := os.Stat(tmpFile); err != nil {
+		t.Fatalf("expected temp file to exist before cancel: %v", err)
+	}
+
+	start := time.Now()
+	c := call(t, srv, http.MethodPost, "/api/cancel", body, withToken(tok), withJSON())
+	if c.StatusCode != http.StatusOK {
+		t.Fatalf("cancel = %d", c.StatusCode)
+	}
+
+	done := make(chan string, 1)
+	go func() { rest, _ := io.ReadAll(br); done <- string(rest) }()
+	select {
+	case rest := <-done:
+		if !strings.Contains(rest, endLine(runEnd{State: "cancelled"})) {
+			t.Errorf("the log does not say the run was cancelled: %q", tail(rest))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run did not end after Cancel")
+	}
+	elapsed := time.Since(start)
+	if elapsed >= cancelGrace {
+		t.Errorf("graceful cancel took %v (grace %v); fell back to hard kill instead of graceful exit", elapsed, cancelGrace)
+	}
+	if _, err := os.Stat(tmpFile); !os.IsNotExist(err) {
+		t.Fatalf("deferred temp cleanup did not run on graceful cancel: %v", err)
+	}
+	if pid != 0 {
+		waitGone(t, pid)
+	}
+}
+
 func TestCancelStopsTheWholeTree(t *testing.T) {
+	shortCancelGrace(t)
 	srv, tok, body := fakeRun(t, "sleep")
 	resp := startRun(context.Background(), t, srv, tok, body)
 	defer resp.Body.Close()
@@ -352,6 +436,7 @@ func TestCancelStopsTheWholeTree(t *testing.T) {
 }
 
 func TestDroppedRequestStopsTheChild(t *testing.T) {
+	shortCancelGrace(t)
 	srv, tok, body := fakeRun(t, "sleep")
 	ctx, cancel := context.WithCancel(context.Background())
 	resp := startRun(ctx, t, srv, tok, body)
@@ -387,6 +472,7 @@ func TestRunEndsWhenALeftoverProcessHoldsThePipe(t *testing.T) {
 }
 
 func TestSecondRunOnTheSameOutputIsRefused(t *testing.T) {
+	shortCancelGrace(t)
 	srv, tok, body := fakeRun(t, "sleep")
 	resp := startRun(context.Background(), t, srv, tok, body)
 	defer resp.Body.Close()
@@ -590,5 +676,60 @@ func TestAliveStreamIsCountedWhileOpen(t *testing.T) {
 			t.Fatal("a closed alive stream is still counted")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestHandleVersionCachesPayloadAndTracksUpdates(t *testing.T) {
+	orig := Version
+	defer func() { Version = orig }()
+
+	Version = "26.1215.0100"
+	p1 := versionPayload()
+	if string(p1) != "{\"version\":\"26.1215.0100\"}\n" {
+		t.Fatalf("unexpected payload %q", string(p1))
+	}
+	if allocs := testing.AllocsPerRun(50, func() { _ = versionPayload() }); allocs != 0 {
+		t.Fatalf("versionPayload allocated %.1f times per call on cache hit, want 0", allocs)
+	}
+
+	Version = "26.1215.0200"
+	p2 := versionPayload()
+	if string(p2) != "{\"version\":\"26.1215.0200\"}\n" {
+		t.Fatalf("cache did not refresh on Version change: got %q", string(p2))
+	}
+}
+
+func TestRunRepeatedCyclesReleaseMapAndPoolBuffers(t *testing.T) {
+	for i := 0; i < 15; i++ {
+		key := fmt.Sprintf("cycle-out-%d", i)
+		if _, err := claimRun(key, func() {}); err != nil {
+			t.Fatalf("claimRun(%q): %v", key, err)
+		}
+		lines := make(chan string, 8)
+		stop := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(1)
+		go pumpLines(strings.NewReader("line-1\nline-2\n"), "", lines, stop, &wg)
+		wg.Wait()
+		close(lines)
+		var got []string
+		for l := range lines {
+			got = append(got, l)
+		}
+		if len(got) != 2 || got[0] != "line-1\n" || got[1] != "line-2\n" {
+			t.Fatalf("cycle %d lines = %q, want [line-1\\n line-2\\n]", i, got)
+		}
+		releaseRun(key)
+	}
+	if n := conversionsCount(); n != 0 {
+		t.Fatalf("conversionsCount() = %d after releasing all cycles, want 0", n)
+	}
+	br := pumpReaderPool.Get().(*bufio.Reader)
+	defer pumpReaderPool.Put(br)
+	if sz := br.Size(); sz != 64<<10 {
+		t.Fatalf("pooled reader size = %d, want %d", sz, 64<<10)
+	}
+	if br.Buffered() != 0 {
+		t.Fatalf("pooled reader retained %d buffered bytes", br.Buffered())
 	}
 }

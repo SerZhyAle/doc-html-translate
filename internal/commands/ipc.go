@@ -44,10 +44,19 @@ const (
 
 // Response statuses of APP-COMMANDS rule 7.
 const (
-	StatusDone    = "done"
-	StatusRefused = "refused"
-	StatusFailed  = "failed"
-	StatusBusy    = "busy"
+	StatusDone     = "done"
+	StatusAccepted = "accepted"
+	StatusRefused  = "refused"
+	StatusFailed   = "failed"
+	StatusBusy     = "busy"
+)
+
+// Response verdict words of APP-COMMANDS 0.6 rule 7 (CLI-EVENT-STREAM rule 10).
+const (
+	VerdictDone      = "Done"
+	VerdictFailed    = "Failed"
+	VerdictNotProven = "Not proven"
+	VerdictStopped   = "Stopped"
 )
 
 // Exported i18n message keys shared with the launcher's InstanceHandler.
@@ -73,15 +82,40 @@ type Request struct {
 	ResultPath    string   `json:"resultPath,omitempty"`
 }
 
-// Response is the JSON Lines response of APP-COMMANDS rule 7.
+// Response is the JSON Lines response of APP-COMMANDS rule 7 (0.6 adds optional command and verdict).
 type Response struct {
 	SchemaVersion int             `json:"schemaVersion"`
 	RequestID     string          `json:"requestId"`
+	Command       string          `json:"command,omitempty"`
 	Status        string          `json:"status"`
+	Verdict       string          `json:"verdict,omitempty"`
 	ExitCode      int             `json:"exitCode"`
 	Reason        string          `json:"reason,omitempty"`
 	Message       string          `json:"message"`
 	Data          json.RawMessage `json:"data,omitempty"`
+}
+
+// VerdictForResponse maps an APP-COMMANDS rule 7 response status and exit code to its
+// CLI-EVENT-STREAM rule 10 verdict word (APP-COMMANDS 0.6 rule 7, rule 11 container band 20-24).
+func VerdictForResponse(status string, exitCode int) string {
+	switch {
+	case status == StatusDone || status == StatusAccepted:
+		return VerdictDone
+	case exitCode == 16:
+		return VerdictStopped
+	case status == StatusRefused || status == StatusBusy:
+		return VerdictNotProven
+	case status == StatusFailed:
+		if exitCode == ExitNotProven || (exitCode >= 10 && exitCode <= 15) || (exitCode >= 22 && exitCode <= 24) {
+			return VerdictNotProven
+		}
+		return VerdictFailed
+	default:
+		if exitCode == ExitDone {
+			return VerdictDone
+		}
+		return VerdictFailed
+	}
 }
 
 // StatusData is the data payload of `status`.
@@ -185,10 +219,12 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 			Message:       i18n.T(lang, msgPipeFailed),
 		}), nil
 	}
+	reqCmd := strings.TrimSpace(req.Command)
 	if req.SchemaVersion < 1 || req.SchemaVersion > SchemaVersion {
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       reqCmd,
 			Status:        StatusRefused,
 			ExitCode:      ExitNotProven,
 			Reason:        ReasonSchema,
@@ -199,6 +235,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       reqCmd,
 			Status:        StatusRefused,
 			ExitCode:      ExitUsage,
 			Reason:        ReasonBadArgument,
@@ -210,6 +247,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       reqCmd,
 			Status:        StatusRefused,
 			ExitCode:      ExitUsage,
 			Reason:        ReasonUnknownVerb,
@@ -220,6 +258,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       cmd.Name,
 			Status:        StatusRefused,
 			ExitCode:      ExitUsage,
 			Reason:        uerr.Reason,
@@ -231,6 +270,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       cmd.Name,
 			Status:        StatusRefused,
 			ExitCode:      ExitUsage,
 			Reason:        uerr.Reason,
@@ -242,6 +282,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       cmd.Name,
 			Status:        StatusRefused,
 			ExitCode:      ExitUsage,
 			Reason:        uerr.Reason,
@@ -252,6 +293,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 		return encodePipeResponse(lang, Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     req.RequestID,
+			Command:       cmd.Name,
 			Status:        StatusRefused,
 			ExitCode:      ExitUsage,
 			Reason:        uerr.Reason,
@@ -269,6 +311,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 	resp := Response{
 		SchemaVersion: SchemaVersion,
 		RequestID:     req.RequestID,
+		Command:       cmd.Name,
 	}
 	switch cmd.Name {
 	case "status":
@@ -295,6 +338,7 @@ func HandlePipeRequest(ctx context.Context, m *Manifest, h InstanceHandler, lang
 			return encodePipeResponse(lang, Response{
 				SchemaVersion: SchemaVersion,
 				RequestID:     req.RequestID,
+				Command:       cmd.Name,
 				Status:        StatusRefused,
 				ExitCode:      ExitUsage,
 				Reason:        uerr.Reason,
@@ -347,6 +391,9 @@ func statusForExit(code int, reason string) string {
 }
 
 func encodePipeResponse(lang string, r Response) []byte {
+	if r.Verdict == "" {
+		r.Verdict = VerdictForResponse(r.Status, r.ExitCode)
+	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
@@ -357,7 +404,9 @@ func encodePipeResponse(lang string, r Response) []byte {
 		_ = enc.Encode(Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     r.RequestID,
+			Command:       r.Command,
 			Status:        StatusFailed,
+			Verdict:       VerdictFailed,
 			ExitCode:      ExitFailed,
 			Reason:        ReasonResponseTooLarge,
 			Message:       i18n.T(lang, msgPipeFailed),

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -23,11 +24,11 @@ import (
 )
 
 // kitSHA256 is the SHA-256 of the PAGE-STYLE reference kit (contracts catalog,
-// product-web-pages/reference/sza-kit.css, 3.14, 31992 bytes, LF) measured 2026-12-03. The catalog is the
+// product-web-pages/reference/sza-kit.css, 3.16, 32139 bytes, LF) measured 2026-12-13. The catalog is the
 // source, this constant only follows it: assets/sza-kit.css and both help copies must stay byte copies;
 // page-local rules go into assets/site.css. Re-vendor the file and update this constant only together with
 // a catalog change of the reference (tools/sitecheck B4a compares the served kit with the catalog copy directly).
-const kitSHA256 = "b784a1b0237a86aa554757abd249b12dba62773704f4e14e061864e281c550da"
+const kitSHA256 = "40061d690214ab92a8350901739caaa8d101dfcd51b0105272ec73df45e7bd03"
 
 // pageResolverText is the pre-paint resolver of PAGE-STYLE section 7, whitespace removed. Every page
 // carries exactly this text in its <head> (SITE-EXPERIENCE rule 7); a foreign stored sza-theme or
@@ -65,6 +66,8 @@ var familyURLs = []string{
 	"https://serzhyale.github.io/DeviceInfo_Android/",
 	"https://serzhyale.github.io/Tourist_Android/",
 	"https://serzhyale.github.io/Filler_Android/",
+	"https://knc.sza.od.ua/",
+	"https://serzhyale.github.io/sza-windows-suite/",
 	"https://sza.od.ua",
 }
 
@@ -83,18 +86,23 @@ var familyLabels = map[string]string{
 	"https://serzhyale.github.io/DeviceInfo_Android/":     "DeviceInfo",
 	"https://serzhyale.github.io/Tourist_Android/":        "Tourist",
 	"https://serzhyale.github.io/Filler_Android/":         "Filler",
+	"https://knc.sza.od.ua/":                              "KnC: Kryvavitsa and the Monster",
+	"https://serzhyale.github.io/sza-windows-suite/":      "SZA Windows Suite",
 }
 
 func TestSiteKitIsReferenceCopy(t *testing.T) {
 	// Raw bytes on purpose: .gitattributes keeps these files -text, so a CRLF checkout is a failure.
 	for _, rel := range []string{
 		filepath.Join("assets", "sza-kit.css"),
-		filepath.Join("help", "sza-kit.css"),
+		filepath.Join(siteDir, "help", "sza-kit.css"),
 		filepath.Join("cmd", "doc-html-ui", "help", "sza-kit.css"),
 	} {
 		b, err := os.ReadFile(filepath.Join("..", rel))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(b) != 32139 {
+			t.Errorf("%s is %d bytes; PAGE-STYLE 3.16 requires 32139", rel, len(b))
 		}
 		sum := sha256.Sum256(b)
 		if got := hex.EncodeToString(sum[:]); got != kitSHA256 {
@@ -106,7 +114,7 @@ func TestSiteKitIsReferenceCopy(t *testing.T) {
 func TestSitePagesLoadCyrillicFontPair(t *testing.T) {
 	const wantLink = `https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap`
 	for _, p := range append(sitePages(), "404.html") {
-		raw := readRepoFile(t, strings.Split(p, "/")...)
+		raw := readSiteFile(t, p)
 		if !strings.Contains(raw, wantLink) {
 			t.Errorf("%s does not load the PAGE-STYLE 3.13 Cyrillic font pair (%s)", p, wantLink)
 		}
@@ -122,11 +130,15 @@ func TestSitePagesListedInCanonStamp(t *testing.T) {
 	}
 	var stamp struct {
 		Site struct {
+			Root  string   `json:"root"`
 			Pages []string `json:"pages"`
 		} `json:"site"`
 	}
 	if err := json.Unmarshal([]byte(readRepoFile(t, ".sza-canon.json")), &stamp); err != nil {
 		t.Fatal(err)
+	}
+	if stamp.Site.Root != siteDir {
+		t.Errorf(".sza-canon.json site.root = %q, want %q", stamp.Site.Root, siteDir)
 	}
 	got := append([]string{}, stamp.Site.Pages...)
 	want := sitePages()
@@ -140,7 +152,7 @@ func TestSitePagesListedInCanonStamp(t *testing.T) {
 func TestSitePagesUseKitThenSiteStylesheet(t *testing.T) {
 	re := regexp.MustCompile(`<link rel="stylesheet" href="(?:\.\./)?assets/sza-kit\.css">\s*<link rel="stylesheet" href="(?:\.\./)?assets/site\.css">`)
 	for _, p := range sitePages() {
-		if !re.MatchString(readRepoFile(t, strings.Split(p, "/")...)) {
+		if !re.MatchString(readSiteFile(t, p)) {
 			t.Errorf("%s does not link assets/sza-kit.css immediately followed by assets/site.css", p)
 		}
 	}
@@ -171,7 +183,7 @@ func TestSiteUsesFullDeviceWidth(t *testing.T) {
 func TestSitePagesCarryTheCatalogResolver(t *testing.T) {
 	script := regexp.MustCompile(`(?s)<script>(.*?)</script>`)
 	for _, p := range sitePages() {
-		html := readRepoFile(t, strings.Split(p, "/")...)
+		html := readSiteFile(t, p)
 		head := html[:strings.Index(html, "</head>")]
 		var resolvers []string
 		for _, m := range script.FindAllStringSubmatch(head, -1) {
@@ -192,7 +204,7 @@ func TestSitePagesCarryTheCatalogResolver(t *testing.T) {
 func TestSiteFooterCarriesTheFamilyMap(t *testing.T) {
 	footerRe := regexp.MustCompile(`(?s)<footer class="site-footer">.*?</footer>`)
 	for _, p := range append(sitePages(), "404.html") {
-		footer := footerRe.FindString(readRepoFile(t, strings.Split(p, "/")...))
+		footer := footerRe.FindString(readSiteFile(t, p))
 		if footer == "" {
 			t.Errorf("%s has no site-footer", p)
 			continue
@@ -280,6 +292,26 @@ func TestSiteFooterCarriesTheFamilyMap(t *testing.T) {
 				t.Errorf("%s: StreamsPlayer (Android) card lacks the SITE-FAMILY-MAP 1.20 English Type cell", p)
 			}
 		}
+		const kncURL = "https://knc.sza.od.ua/"
+		if n := strings.Count(grid, `href="`+kncURL+`"`); n != 1 {
+			t.Errorf("%s: KnC card appears %d times in the grid, want 1", p, n)
+		}
+		if _, landing := landingWindowsType[strings.TrimSuffix(p, "/index.html")]; !landing {
+			const kncCard = `<a href="https://knc.sza.od.ua/" target="_blank" rel="noopener"><b>KnC: Kryvavitsa and the Monster</b><span>Turn-based survival puzzle</span></a>`
+			if !strings.Contains(grid, kncCard) {
+				t.Errorf("%s: KnC card lacks the SITE-FAMILY-MAP 1.22 English Type cell", p)
+			}
+		}
+		const suiteURL = "https://serzhyale.github.io/sza-windows-suite/"
+		if n := strings.Count(grid, `href="`+suiteURL+`"`); n != 1 {
+			t.Errorf("%s: SZA Windows Suite card appears %d times in the grid, want 1", p, n)
+		}
+		if _, landing := landingWindowsType[strings.TrimSuffix(p, "/index.html")]; !landing {
+			const suiteCard = `<a href="https://serzhyale.github.io/sza-windows-suite/" target="_blank" rel="noopener"><b>SZA Windows Suite</b><span>Windows application catalog and installer</span></a>`
+			if !strings.Contains(grid, suiteCard) {
+				t.Errorf("%s: SZA Windows Suite card lacks the SITE-FAMILY-MAP 1.23 English Type cell", p)
+			}
+		}
 		if strings.Contains(footer, `<a href="https://github.com/SerZhyAle">GitHub</a>`) {
 			t.Errorf("%s: the footer's link to the author's profile is labelled bare GitHub, the word the page uses for the repository (site audit F29)", p)
 		}
@@ -312,12 +344,12 @@ func TestSiteLandingFooterTypesAreInThePageLanguage(t *testing.T) {
 			footerTerms = append(footerTerms, e)
 		}
 	}
-	if len(footerTerms) < 13 {
-		t.Fatalf("configs/termbase.json has only %d footer family-map terms, want 13", len(footerTerms))
+	if len(footerTerms) < 15 {
+		t.Fatalf("configs/termbase.json has only %d footer family-map terms, want 15", len(footerTerms))
 	}
-	english := []string{"Android media sorter", "Windows media and file manager", "Windows layout fixer", "Windows storage CLI", "Windows stream player", "Android and Wear OS stream player", "Windows tray launcher", "AI-dev methodology", "Android and Wear OS device information", "Android and Wear OS hiking kit", "Android and Wear OS storage filler", "Browser media sorter"}
+	english := []string{"Android media sorter", "Windows media and file manager", "Windows layout fixer", "Windows storage CLI", "Windows stream player", "Android and Wear OS stream player", "Windows tray launcher", "AI-dev methodology", "Android and Wear OS device information", "Android and Wear OS hiking kit", "Android and Wear OS storage filler", "Browser media sorter", "Turn-based survival puzzle", "Windows application catalog and installer"}
 	for _, c := range localeLandings {
-		grid := regexp.MustCompile(`(?s)<div class="tools-grid">.*?</div>`).FindString(readRepoFile(t, c, "index.html"))
+		grid := regexp.MustCompile(`(?s)<div class="tools-grid">.*?</div>`).FindString(readSiteFile(t, c+"/index.html"))
 		for _, cell := range english {
 			if strings.Contains(grid, "<span>"+cell+"</span>") {
 				t.Errorf("%s/index.html: the footer grid still reads %q in English", c, cell)
@@ -333,6 +365,12 @@ func TestSiteLandingFooterTypesAreInThePageLanguage(t *testing.T) {
 			}
 			if term.ID == "family-type-streamsplayer-android" && !strings.Contains(grid, `<b>StreamsPlayer</b><span>`+want+`</span>`) {
 				t.Errorf("%s/index.html: StreamsPlayer card lacks localized Type %q", c, want)
+			}
+			if term.ID == "family-type-knc" && !strings.Contains(grid, `<b>KnC: Kryvavitsa and the Monster</b><span>`+want+`</span>`) {
+				t.Errorf("%s/index.html: KnC card lacks localized Type %q", c, want)
+			}
+			if term.ID == "family-type-sza-windows-suite" && !strings.Contains(grid, `<b>SZA Windows Suite</b><span>`+want+`</span>`) {
+				t.Errorf("%s/index.html: SZA Windows Suite card lacks localized Type %q", c, want)
 			}
 			if !strings.Contains(grid, "<span>"+want+"</span>") {
 				t.Errorf("%s/index.html: footer grid lacks termbase Type %q (%s)", c, want, term.ID)
@@ -353,7 +391,7 @@ func TestSiteLandingsLeadWithTheInstallControl(t *testing.T) {
 		pages = append(pages, c+"/index.html")
 	}
 	for _, p := range pages {
-		raw := readRepoFile(t, strings.Split(p, "/")...)
+		raw := readSiteFile(t, p)
 		if !first.MatchString(raw) {
 			t.Errorf("%s: the tagline is not followed by the Microsoft Store button and the link to #get", p)
 		}
@@ -375,7 +413,7 @@ func TestSiteOneLinkTextOneTarget(t *testing.T) {
 	for _, p := range append(sitePages(), "404.html") {
 		doc := parseSitePage(t, p)
 		langs := []string{""}
-		if strings.Contains(readRepoFile(t, strings.Split(p, "/")...), `data-l="ua"`) {
+		if strings.Contains(readSiteFile(t, p), `data-l="ua"`) {
 			langs = []string{"en", "ru", "ua"}
 		}
 		for _, lang := range langs {
@@ -408,9 +446,18 @@ func TestSiteOneLinkTextOneTarget(t *testing.T) {
 }
 
 func TestSiteOneContactAddress(t *testing.T) {
-	files := append(sitePages(), "extension/store/PRIVACY.md", "README.md", "README_RU.md", "README_UK.md")
+	files := append(sitePages(), "README.md", "README_RU.md", "README_UK.md")
+	if _, err := os.Stat(filepath.Join("..", "extension", "store", "PRIVACY.md")); err == nil {
+		files = append(files, "extension/store/PRIVACY.md")
+	}
 	for _, f := range files {
-		if strings.Contains(readRepoFile(t, strings.Split(f, "/")...), "serzhyale@gmail.com") {
+		var raw string
+		if strings.HasSuffix(f, ".html") {
+			raw = readSiteFile(t, f)
+		} else {
+			raw = readRepoFile(t, strings.Split(f, "/")...)
+		}
+		if strings.Contains(raw, "serzhyale@gmail.com") {
 			t.Errorf("%s states serzhyale@gmail.com; the one contact is sza@ukr.net (SITE-FAMILY-MAP rule 3)", f)
 		}
 	}
@@ -422,7 +469,7 @@ func TestSiteOneContactAddress(t *testing.T) {
 func TestSiteLanguageValueSpace(t *testing.T) {
 	bad := regexp.MustCompile(`data-(?:l|lang|set-lang)="uk"`)
 	for _, p := range sitePages() {
-		raw := readRepoFile(t, strings.Split(p, "/")...)
+		raw := readSiteFile(t, p)
 		if m := bad.FindString(raw); m != "" {
 			t.Errorf("%s keys Ukrainian as %s; the value is ua", p, m)
 		}
@@ -438,7 +485,7 @@ func TestSiteLanguageValueSpace(t *testing.T) {
 func TestSiteNoBranchLinksForBinaries(t *testing.T) {
 	re := regexp.MustCompile(`github\.com/SerZhyAle/doc-html-translate/(?:tree|blob|raw)/(?:master|main)/build`)
 	for _, p := range sitePages() {
-		if m := re.FindString(readRepoFile(t, strings.Split(p, "/")...)); m != "" {
+		if m := re.FindString(readSiteFile(t, p)); m != "" {
 			t.Errorf("%s links a binary on a branch (%s); link /releases/latest", p, m)
 		}
 	}
@@ -449,7 +496,7 @@ func TestSiteNoBranchLinksForBinaries(t *testing.T) {
 func TestSiteAuthorPagesTypography(t *testing.T) {
 	strip := regexp.MustCompile(`(?s)<script\b.*?</script>|<style\b.*?</style>|<title>.*?</title>`)
 	for _, p := range authorPages {
-		raw := readRepoFile(t, p)
+		raw := readSiteFile(t, p)
 		prose := strip.ReplaceAllString(raw, "")
 		for _, bad := range []string{"—", "…", "..."} {
 			if strings.Contains(prose, bad) {
@@ -470,7 +517,7 @@ func TestSiteAuthorPagesTypography(t *testing.T) {
 func TestSiteFooterLinksTheSupportPage(t *testing.T) {
 	footerRe := regexp.MustCompile(`(?s)<footer class="site-footer">.*?</footer>`)
 	for _, p := range append(sitePages(), "404.html") {
-		footer := footerRe.FindString(readRepoFile(t, strings.Split(p, "/")...))
+		footer := footerRe.FindString(readSiteFile(t, p))
 		want := `href="support.html"`
 		switch {
 		case p == "404.html":
@@ -487,7 +534,7 @@ func TestSiteFooterLinksTheSupportPage(t *testing.T) {
 // The Support page states its routes where the privacy page and the manual state them: the issue tracker, the
 // one author contact, the diagnostics archive of the app (-report) and the extension's Copy diagnostics button.
 func TestSiteSupportPageStatesItsRoutes(t *testing.T) {
-	raw := readRepoFile(t, "support.html")
+	raw := readSiteFile(t, "support.html")
 	for _, want := range []string{
 		`https://github.com/SerZhyAle/doc-html-translate/issues`, `mailto:sza@ukr.net`, `<code>-report</code>`,
 		`Send logs to the author`, `Copy diagnostics`, `docs.html#logs`, `docs.ru.html#logs`, `docs.uk.html#logs`,
@@ -498,5 +545,121 @@ func TestSiteSupportPageStatesItsRoutes(t *testing.T) {
 	}
 	if strings.Contains(raw, `noindex`) {
 		t.Error("support.html is marked noindex; a Support page is announced and indexed")
+	}
+}
+
+// PAGE-STYLE 3.16 section 4.2: standalone locale lists place RU, EN, UA first (followed by the remaining
+// locales in canonical order), and core-locale links write sza-lang before navigating while further locales
+// never write sza-lang.
+func TestSiteLocaleListOrderAndStorageWrite(t *testing.T) {
+	wantStandalone := []string{"ru", "en", "uk", "de", "it", "es", "fr", "pt", "ar", "hi", "bn", "ur", "zh"}
+	coreSetLang := map[string]string{"ru": "ru", "en": "en", "uk": "ua"}
+	for _, c := range localeLandings {
+		page := c + "/index.html"
+		raw := readSiteFile(t, page)
+		if !strings.Contains(raw, `<script src="../assets/site.js"></script>`) {
+			t.Errorf("%s does not load ../assets/site.js", page)
+		}
+		doc := parseSitePage(t, page)
+		nav := findElement(doc, func(n *html.Node) bool {
+			return n.DataAtom == atom.Nav && hasClass(n, "langs")
+		})
+		if nav == nil {
+			t.Errorf("%s lacks <nav class=\"langs\">", page)
+			continue
+		}
+		var got []string
+		for child := nav.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type != html.ElementNode {
+				continue
+			}
+			lang, _ := attrOf(child, "lang")
+			got = append(got, lang)
+			setLang, hasSetLang := attrOf(child, "data-set-lang")
+			if hasClass(child, "cur") {
+				if lang != c {
+					t.Errorf("%s: .cur item has lang=%q, want %q", page, lang, c)
+				}
+				if hasSetLang {
+					t.Errorf("%s: .cur item for %q must not carry data-set-lang", page, lang)
+				}
+				continue
+			}
+			if wantSet, isCore := coreSetLang[lang]; isCore {
+				if !hasSetLang || setLang != wantSet {
+					t.Errorf("%s: core-locale link %q has data-set-lang=%q, want %q", page, lang, setLang, wantSet)
+				}
+			} else if hasSetLang {
+				t.Errorf("%s: further-locale link %q must not carry data-set-lang (got %q)", page, lang, setLang)
+			}
+		}
+		if !slices.Equal(got, wantStandalone) {
+			t.Errorf("%s: <nav class=\"langs\"> order = %v, want %v", page, got, wantStandalone)
+		}
+	}
+
+	// index.html carries RU, UK first then the remaining locales in canonical order.
+	wantIndexLangs := []string{"ru", "uk", "de", "it", "es", "fr", "pt", "ar", "hi", "bn", "ur", "zh"}
+	indexDoc := parseSitePage(t, "index.html")
+	indexNav := findElement(indexDoc, func(n *html.Node) bool {
+		return n.DataAtom == atom.Nav && hasClass(n, "langs")
+	})
+	if indexNav == nil {
+		t.Fatal("index.html lacks <nav class=\"langs\">")
+	}
+	var gotIndex []string
+	for child := indexNav.FirstChild; child != nil; child = child.NextSibling {
+		if child.Type != html.ElementNode {
+			continue
+		}
+		lang, _ := attrOf(child, "lang")
+		gotIndex = append(gotIndex, lang)
+		setLang, hasSetLang := attrOf(child, "data-set-lang")
+		if wantSet, isCore := coreSetLang[lang]; isCore {
+			if !hasSetLang || setLang != wantSet {
+				t.Errorf("index.html: core-locale link %q has data-set-lang=%q, want %q", lang, setLang, wantSet)
+			}
+		} else if hasSetLang {
+			t.Errorf("index.html: further-locale link %q must not carry data-set-lang (got %q)", lang, setLang)
+		}
+	}
+	if !slices.Equal(gotIndex, wantIndexLangs) {
+		t.Errorf("index.html: <nav class=\"langs\"> order = %v, want %v", gotIndex, wantIndexLangs)
+	}
+
+	// Segmented switchers on authorPages and 404.html stay RU, EN, UA.
+	wantSeg := []string{"ru", "en", "ua"}
+	for _, page := range append(append([]string{}, authorPages...), "404.html") {
+		doc := parseSitePage(t, page)
+		seg := findElement(doc, func(n *html.Node) bool {
+			return hasClass(n, "seg")
+		})
+		if seg == nil {
+			t.Errorf("%s lacks .seg language switcher", page)
+			continue
+		}
+		var gotSeg []string
+		for child := seg.FirstChild; child != nil; child = child.NextSibling {
+			if child.Type != html.ElementNode {
+				continue
+			}
+			if v, ok := attrOf(child, "data-set-lang"); ok {
+				gotSeg = append(gotSeg, v)
+			}
+		}
+		if !slices.Equal(gotSeg, wantSeg) {
+			t.Errorf("%s: .seg [data-set-lang] order = %v, want %v", page, gotSeg, wantSeg)
+		}
+	}
+
+	// assets/site.js must persist sza-lang before link return, and scope active-state updates to .seg.
+	js := readRepoFile(t, "assets", "site.js")
+	if !strings.Contains(js, "each('.seg [data-set-lang]'") {
+		t.Error("assets/site.js: applyLang must scope aria-pressed/aria-current updates to .seg [data-set-lang]")
+	}
+	setIdx := strings.Index(js, "localStorage.setItem('sza-lang', l)")
+	retIdx := strings.Index(js, "if (b.tagName === 'A') return;")
+	if setIdx < 0 || retIdx < 0 || setIdx > retIdx {
+		t.Error("assets/site.js: [data-set-lang] click handler must write localStorage 'sza-lang' before returning for <a> links")
 	}
 }

@@ -9,7 +9,7 @@
        or, with -Tag, takes it from the release tag and refuses a tree that is not that tag's.
     2. Builds CLI + GUI for amd64 AND 386 (pure Go, CGO off, icon + version embedded).
     3. Stages the payload under temp\installer-staging (x64\, x86\, tessdata\, icon, docs).
-    4. Compiles installer\doc-html-translate.iss with ISCC -> dist\doc-html-translate-setup-<ver>.exe.
+    4. Compiles publishing\installer\doc-html-translate.iss with ISCC -> dist\doc-html-translate-setup-<ver>.exe.
 
   The setup is per-user (installs to %LocalAppData%\Programs, no admin) and, on 64-bit
   Windows, deploys the x64 binaries; on 32-bit Windows, the x86 binaries. There is no
@@ -17,7 +17,7 @@
   external process, so GOARCH=386 cross-compiles with no changes.
 
   For the plain compile+deploy path use build.ps1; for the Store package use
-  msix\build-msix.ps1; to publish use scripts\release.ps1.
+  publishing\msix\build-msix.ps1; to publish use scripts\release.ps1.
 
 .PARAMETER Tag
   Release build: the app tag (vYY.MMDD.HHmm) the installer is attached to. The version comes
@@ -66,6 +66,7 @@ if (-not (Get-Command go -ErrorAction SilentlyContinue))            { throw "go 
 . (Join-Path $PSScriptRoot "lib/goversioninfo.ps1")
 . (Join-Path $PSScriptRoot "lib/gobuildtags.ps1")
 . (Join-Path $PSScriptRoot "lib/release-ledger.ps1")
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 
 # ── release tree (ticket 37) ─────────────────────────────────
 # -Tag: HEAD must be the tag's commit and nothing may be uncommitted, so the working tree the build
@@ -101,8 +102,8 @@ Write-Host "Version: $Stamp" -ForegroundColor Cyan
 # ── staging layout ───────────────────────────────────────────
 $Staging = Join-Path $RepoRoot "temp\installer-staging"
 $OutDir  = Join-Path $RepoRoot "dist"
-Remove-Item $Staging -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path $Staging, (Join-Path $Staging "x64"), (Join-Path $Staging "x86"), $OutDir | Out-Null
+Remove-FileDoItem -Path $Staging -Permanent -IgnoreErrors
+New-FileDoDirectory -Path @($Staging, (Join-Path $Staging "x64"), (Join-Path $Staging "x86"), $OutDir)
 
 # ── icon (shared) ────────────────────────────────────────────
 $icon = Join-Path $Staging "doc-html-translate.ico"
@@ -134,8 +135,7 @@ function Build-Exe([string]$CmdDir, [string]$OutExe, [string]$Arch, [string]$Ext
         go build -trimpath -ldflags "-s -w -X main.Version=$Stamp $ExtraLdflags" -o $OutExe .
         if ($LASTEXITCODE -ne 0) { throw "go build failed for $CmdDir ($Arch)" }
     } finally {
-        Remove-Item "resource.syso" -ErrorAction SilentlyContinue
-        Remove-Item $vinfo -ErrorAction SilentlyContinue
+        Remove-FileDoItem -Path @((Join-Path (Get-Location).Path "resource.syso"), $vinfo) -Permanent -IgnoreErrors
         Pop-Location
     }
     Write-Host "  built $Arch/$(Split-Path $OutExe -Leaf)" -ForegroundColor DarkGray
@@ -153,10 +153,10 @@ foreach ($arch in "amd64", "386") {
 # "English OCR data bundled" line.
 . (Join-Path $PSScriptRoot "lib/tessdata.ps1")
 Install-EngTessdata -DestDir $Staging
-Copy-Item (Join-Path $RepoRoot "LICENSE")   $Staging -Force
-Copy-Item (Join-Path $RepoRoot "README.md") $Staging -Force
+Copy-FileDoItem -Source (Join-Path $RepoRoot "LICENSE") -Destination $Staging -Replace -Permanent
+Copy-FileDoItem -Source (Join-Path $RepoRoot "README.md") -Destination $Staging -Replace -Permanent
 # third-party material inside the binaries (the Material Icons glyphs of the reader chrome and GUI)
-Copy-Item (Join-Path $RepoRoot "THIRD-PARTY-NOTICES.txt") $Staging -Force
+Copy-FileDoItem -Source (Join-Path $RepoRoot "THIRD-PARTY-NOTICES.txt") -Destination $Staging -Replace -Permanent
 
 # ── compile the installer ────────────────────────────────────
 Write-Host "== compile installer (ISCC) ==" -ForegroundColor Cyan
@@ -164,10 +164,10 @@ Write-Host "== compile installer (ISCC) ==" -ForegroundColor Cyan
     "/DAppVersion=$Stamp" `
     "/DStaging=$Staging" `
     "/DOutput=$OutDir" `
-    (Join-Path $RepoRoot "installer\doc-html-translate.iss")
+    (Join-Path $RepoRoot "publishing\installer\doc-html-translate.iss")
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 
-if (-not $KeepStaging) { Remove-Item $Staging -Recurse -Force -ErrorAction SilentlyContinue }
+if (-not $KeepStaging) { Remove-FileDoItem -Path $Staging -Permanent -IgnoreErrors }
 
 # The icon step redraws committed files; a release build whose tree moved did not build the tag.
 if ($Tag) {

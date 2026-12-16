@@ -50,6 +50,7 @@ type ConvertResult struct {
 	Outcome     string                 `json:"outcome"`
 	OutputDir   string                 `json:"outputDir"`
 	EntryFile   string                 `json:"entryFile"`
+	PageFile    string                 `json:"pageFile"`
 	Translation string                 `json:"translation"`
 	Complete    *outputpath.Completion `json:"complete"`
 	ExitCode    int                    `json:"exitCode"`
@@ -198,6 +199,7 @@ func BuildConvertResult(cfg config.Config, before time.Time, exit int) (ConvertR
 	res := ConvertResult{
 		OutputDir:   dir,
 		EntryFile:   filepath.Join(dir, "index.html"),
+		PageFile:    outputpath.PageFile(dir, c),
 		Translation: c.Translation,
 		Complete:    c,
 		ExitCode:    exit,
@@ -305,7 +307,7 @@ func ReadableStatus(st outputpath.Status) string {
 	line("complete", st.Complete)
 	line("stale", st.Stale)
 	for _, kv := range [][2]string{
-		{"reason", st.Reason}, {"outputDir", st.OutputDir}, {"entryFile", st.EntryFile},
+		{"reason", st.Reason}, {"outputDir", st.OutputDir}, {"entryFile", st.EntryFile}, {"pageFile", st.PageFile},
 		{"translation", st.Translation}, {"toolVersion", st.ToolVersion},
 	} {
 		if kv[1] != "" {

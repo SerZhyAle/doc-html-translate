@@ -51,13 +51,16 @@ export function plateSpecs({ blocks, width, height }) {
   for (const b of blocks || []) {
     if (!b || !b.text) continue;
     const { x0, y0, x1, y1 } = b.conceal?.bounds || b.bbox;
+    const baseCqw = (fontBasis(b) / width) * 100 * FONT_FIT;
+    const staticCqw = fitStaticFontCqw(b.text, x1 - x0, y1 - y0, width, baseCqw);
     specs.push({
       text: b.text,
       left: `${(x0 / width) * 100}%`,
       top: `${(y0 / height) * 100}%`,
       width: `${((x1 - x0) / width) * 100}%`,
       minHeight: `${((y1 - y0) / height) * 100}%`,
-      fontSize: `${((fontBasis(b) / width) * 100 * FONT_FIT).toFixed(2)}cqw`,
+      fontSize: `${staticCqw.toFixed(2)}cqw`,
+      baseFontCqw: baseCqw > 0 ? baseCqw.toFixed(2) : "",
       ink: b.colors ? b.colors.ink : "",
       bg: b.colors ? b.colors.bg : "",
       // The concealment mode (ocr-conceal.js) and the background it paints, "" for the fill.
@@ -68,6 +71,96 @@ export function plateSpecs({ blocks, width, height }) {
     });
   }
   return specs;
+}
+
+// fitStaticFontCqw shrinks the written cqw font size when needed so the recognized text fits
+// inside its plate box even when page scripts do not run (OCR-INVOCATION 1.3 Part 1 item J.3).
+// The original baseCqw travels alongside in data-ocr-cqw so fitPlate still fits and grows from
+// the exact same baseline when scripts are enabled. Mirrors overlay.go fitStaticFontCqw.
+export function fitStaticFontCqw(text, boxW, boxH, imgW, baseCqw) {
+  if (!(boxW > 0 && boxH > 0 && imgW > 0 && baseCqw > 0) || !String(text || "").trim()) {
+    return baseCqw;
+  }
+  const basePx = (baseCqw * imgW) / 100;
+  if (staticPlateFits(text, boxW, boxH, basePx)) {
+    return baseCqw;
+  }
+  const floorPx = Math.min(basePx, Math.max(4, basePx * 0.25));
+  let lo = floorPx;
+  let hi = basePx;
+  let best = floorPx;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    if (staticPlateFits(text, boxW, boxH, mid)) {
+      best = mid;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (best / imgW) * 100;
+}
+
+function staticPlateFits(text, boxW, boxH, fs) {
+  if (!(fs > 0)) return false;
+  const availW = boxW - 0.62 * fs;
+  const availH = boxH - 0.2 * fs;
+  const lineH = 1.16 * fs;
+  if (availW <= 0 || availH < lineH) return false;
+  const spaceW = 0.32 * fs;
+  let lines = 0;
+  for (const para of String(text).split("\n")) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      lines++;
+      continue;
+    }
+    lines++;
+    let curW = 0;
+    for (const word of words) {
+      const ww = estimateWordWidth(word, fs);
+      if (ww > availW) return false;
+      if (curW === 0) {
+        curW = ww;
+      } else if (curW + spaceW + ww <= availW) {
+        curW += spaceW + ww;
+      } else {
+        lines++;
+        curW = ww;
+      }
+    }
+  }
+  return lines * lineH <= availH;
+}
+
+function estimateWordWidth(word, fs) {
+  let total = 0;
+  for (const ch of word) {
+    total += estimateCharEm(ch) * fs;
+  }
+  return total;
+}
+
+const NARROW_CHARS = new Set([..."ilI1jtfr.,:;!|'\"()[]"]);
+const WIDE_CHARS = new Set([..."WMmw@%&ЖШЩЮФЫжшщюфы"]);
+
+function estimateCharEm(ch) {
+  if (ch === " ") return 0.32;
+  if (NARROW_CHARS.has(ch)) return 0.4;
+  if (WIDE_CHARS.has(ch)) return 0.98;
+  const cp = ch.codePointAt(0);
+  if (
+    (cp >= 0x2e80 && cp <= 0x9fff) ||
+    (cp >= 0xac00 && cp <= 0xd7af) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xff00 && cp <= 0xffef)
+  ) {
+    return 1.05;
+  }
+  if ((cp >= 48 && cp <= 57) || ch === "#" || ch === "$" || ch === "?" || (ch !== ch.toLowerCase() && ch === ch.toUpperCase())) {
+    return 0.76;
+  }
+  return 0.62;
 }
 
 // renderPlates appends one opaque plate per spec to a container that is already sized to the
@@ -92,6 +185,7 @@ export function renderPlates(container, specs) {
     if (s.ink || s.bg) { plate.style.color = s.ink; plate.style.background = s.background || s.bg; }
     // data-ocr-mode is what the lab's probe records. Mirrors overlay.go wrapImage.
     if (s.mode) { plate.dataset.ocrMode = s.mode; plate.dataset.ocrModeConf = s.modeConf; }
+    if (s.baseFontCqw) plate.dataset.ocrCqw = s.baseFontCqw;
     plate.textContent = s.text;
     container.append(plate);
   }

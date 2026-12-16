@@ -277,3 +277,43 @@ func TestGenerateIndexCarriesDocumentLang(t *testing.T) {
 		}
 	}
 }
+
+func TestGenerateSinglePageIndexScriptFreeRedirect(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "OEBPS")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub, "ch1.html"), []byte("<html><head></head><body><p>Hi</p></body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	book := &epub.Book{
+		Title:    "Single & <Chapter>",
+		BasePath: "OEBPS",
+		Manifest: []epub.ManifestItem{{ID: "c1", Href: "ch1.html"}},
+		Spine:    []epub.SpineItem{{IDRef: "c1"}},
+	}
+	indexPath, err := GenerateSinglePageIndex(book, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(indexPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub := string(raw)
+	for _, want := range []string{
+		`<script>location.replace("OEBPS/ch1.html");</script>`,
+		`<meta http-equiv="refresh" content="0; url=OEBPS/ch1.html">`,
+		`<a href="OEBPS/ch1.html">Single &amp; &lt;Chapter&gt;</a>`,
+	} {
+		if !strings.Contains(stub, want) {
+			t.Errorf("stub missing %q:\n%s", want, stub)
+		}
+	}
+	for _, banned := range []string{"--dht-", "data-dht-", `class="dht-`, `id="dht-`, `class="nav-file"`} {
+		if strings.Contains(stub, banned) {
+			t.Errorf("stub must not carry legacy signature %q", banned)
+		}
+	}
+}

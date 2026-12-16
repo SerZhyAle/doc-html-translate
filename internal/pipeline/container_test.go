@@ -17,6 +17,7 @@ import (
 
 func TestMain(m *testing.M) {
 	fdsectest.RunFakeIfAsked()
+	runFakeResultViewerIfAsked()
 	os.Exit(m.Run())
 }
 
@@ -155,6 +156,9 @@ func TestSecretFileFailureClasses(t *testing.T) {
 		{"unsupported", knownPassword, ExitParse, "kind of secret file it does not support"},
 		{"usage", knownPassword, ExitParse, "did not accept the call"},
 		{"crash", knownPassword, ExitParse, "stopped unexpectedly"},
+		// FDSEC-BEHAVIOUR 2.0: a stop (16) is a stop this app did not ask for, so it keeps the
+		// unexpected-stop class end to end - and never looks like success.
+		{"stopped", knownPassword, ExitParse, "stopped unexpectedly"},
 		{"io", knownPassword, ExitIOError, "could not read or write a file"},
 		{"destination-name", knownPassword, ExitIOError, "file name sealed inside it"},
 		{"destination-name-near", knownPassword, ExitIOError, "could not read or write a file"},
