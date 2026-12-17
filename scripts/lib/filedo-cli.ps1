@@ -86,6 +86,28 @@ function Get-FileDoFrictionFixHint {
     return "Inspect 'filedo $Operation' failure (exit $ExitCode) and log a FileDO fix ticket if unexpected."
 }
 
+function Invoke-FileDoExe {
+    # FileDO writes UTF-8; an OEM console (cp866) would damage non-ASCII paths in the answer.
+    param(
+        [Parameter(Mandatory)][string]$Exe,
+        [Parameter(Mandatory)][string[]]$Arguments
+    )
+    $saved = $null
+    try {
+        $saved = [Console]::OutputEncoding
+        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    } catch {
+        $saved = $null
+    }
+    try {
+        & $Exe @Arguments 2>&1
+    } finally {
+        if ($null -ne $saved) {
+            try { [Console]::OutputEncoding = $saved } catch { }
+        }
+    }
+}
+
 function Resolve-FileDoCli {
     if ($env:FILEDO_CLI_DISABLE -eq '1') {
         return $null
@@ -99,7 +121,10 @@ function Resolve-FileDoCli {
     if (-not [string]::IsNullOrWhiteSpace($env:FILEDO_CLI_EXE)) {
         [void]$candidates.Add($env:FILEDO_CLI_EXE)
     }
-    $cmd = Get-Command filedo -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    # An extensionless PATH 'filedo' (Git Bash shim) opens the "Select an app" dialog: keep an entry with an extension.
+    $cmd = Get-Command filedo -CommandType Application -All -ErrorAction SilentlyContinue |
+        Where-Object { $env:OS -ne 'Windows_NT' -or [IO.Path]::GetExtension($_.Source) } |
+        Select-Object -First 1
     if ($cmd -and $cmd.Source) {
         [void]$candidates.Add($cmd.Source)
     }
@@ -124,7 +149,7 @@ function Resolve-FileDoCli {
     $noHistOps = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     $opOptions = @{}
     try {
-        $raw = & $exe commands --json 2>&1
+        $raw = Invoke-FileDoExe -Exe $exe -Arguments @('commands', '--json')
         $code = $LASTEXITCODE
         $text = ($raw | Out-String).Trim()
         if ($code -ne 0 -or -not $text) {
@@ -236,7 +261,7 @@ function Invoke-FileDoJson {
         [void]$argv.Add('--json')
     }
 
-    $rawLines = @(& $cli.Exe @($argv.ToArray()) 2>&1)
+    $rawLines = @(Invoke-FileDoExe -Exe $cli.Exe -Arguments @($argv.ToArray()))
     $exitCode = $LASTEXITCODE
     $rawText = ($rawLines | ForEach-Object { [string]$_ }) -join "`n"
     $lastLine = @($rawLines | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ }) | Select-Object -Last 1

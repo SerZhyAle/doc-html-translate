@@ -933,7 +933,7 @@ test("the status bar's Cancel carries its glyph and keeps its caption", async ()
 test("every glyph-only toolbar button carries its localized title and coarse-pointer caption rule", async () => {
   const { document } = await bootViewer("", async () => new Response("", { status: 404 }));
   const buttons = [...document.querySelectorAll("#toolbar button.ico")];
-  assert.equal(buttons.length, 5);
+  assert.equal(buttons.length, 6);
   for (const btn of buttons) {
     assert.ok(btn.getAttribute("aria-label"), `${btn.id} lacks aria-label`);
     assert.equal(btn.getAttribute("title"), btn.getAttribute("aria-label"), `${btn.id} title differs from aria-label`);
