@@ -102,11 +102,23 @@ func init() {
 		"Texte plus grand", "Texto maior",
 		"نص أكبر", "बड़ा पाठ", "বড় লেখা", "بڑا متن", "放大文字")
 
-	// view.text-layer's name (ICON-SET 0.15): the toggle's label, tooltip and accessible name.
+	// view.text-layer's name (ICON-SET 0.15): group tooltip and shared control name.
 	Add("Text layer",
 		"Текстовый слой", "Текстовий шар", "Textebene", "Livello di testo", "Capa de texto",
 		"Calque de texte", "Camada de texto",
 		"طبقة النص", "पाठ परत", "লেখার স্তর", "متن کی تہہ", "文字层")
+
+	// Swapping action captions for the OCR text-layer toggle (D2HTML-0338), shared verbatim with
+	// the extension's pageOcrHide / pageOcrShow messages.
+	Add("Hide text",
+		"Скрыть текст", "Сховати текст", "Text ausblenden", "Nascondi il testo", "Ocultar texto",
+		"Masquer le texte", "Ocultar texto",
+		"إخفاء النص", "पाठ छिपाएँ", "লেখা লুকান", "متن چھپائیں", "隐藏文字")
+
+	Add("Show text",
+		"Показать текст", "Показати текст", "Text einblenden", "Mostra il testo", "Mostrar texto",
+		"Afficher le texte", "Mostrar texto",
+		"إظهار النص", "पाठ दिखाएँ", "লেখা দেখান", "متن دکھائیں", "显示文字")
 
 	Add("Go to page",
 		"Перейти к странице", "Перейти до сторінки", "Zu Seite springen",
@@ -162,6 +174,11 @@ func init() {
 		"Глав: %d", "Розділів: %d", "Kapitel: %d", "Capitoli: %d", "Capítulos: %d",
 		"Chapitres : %d", "Capítulos: %d",
 		"الفصول: %d", "अध्याय: %d", "অধ্যায়: %d", "ابواب: %d", "章节：%d")
+
+	Add("Pages: %d",
+		"Страниц: %d", "Сторінок: %d", "Seiten: %d", "Pagine: %d", "Páginas: %d",
+		"Pages : %d", "Páginas: %d",
+		"الصفحات: %d", "पृष्ठ: %d", "পৃষ্ঠা: %d", "صفحات: %d", "页数：%d")
 
 	// Reading-comfort controls (ticket 59). app.night-mode's name: the quick day/night
 	// toggle beside the theme select, whose choices stay words.

@@ -35,7 +35,7 @@ and `ICON-RENDER` 0.13 on 2026-09-25, except the co-signed and open ones named b
 | Continue reading (index) | `▸` | `feature.continue-reading` | Continue reading / Продолжить чтение / Продовжити читання | conforms |
 | Text smaller | `A−` | `action.text-smaller` | Smaller text / Мельче / Дрібніше | conforms |
 | Text larger | `A+` | `action.text-larger` | Larger text / Крупнее / Більше | conforms |
-| Recognized text layer toggle | `▤` | `view.text-layer` / `view.text-layer--off` | Text layer / Текстовый слой / Текстовий шар | conforms since D2HTML-0186 (2026-12-08): draws `view.text-layer` when on and `view.text-layer--off` when off (`ICON-RENDER` rule 4, `ICON-SET` 0.50); `aria-pressed` also carries the state |
+| Recognized text layer toggle | `▤` | `view.text-layer` / `view.text-layer--off` | Hide text / Show text (Скрыть текст / Показать текст, Сховати текст / Показати текст) | conforms since D2HTML-0338 (2026-12-22): draws `view.text-layer` when on and `view.text-layer--off` when off (`ICON-RENDER` rule 4, `ICON-SET` 0.50), with a width-reserved swapping caption and matching `title`/`aria-label`, and no `aria-pressed` (matching the in-page OCR bar) |
 | Night mode quick toggle | - (new 2026-09-29, ticket 59) | `app.night-mode` | Night mode / Ночной режим / Нічний режим | conforms; its state rides `aria-pressed` like the text layer's (pressed = a night-family theme is on) |
 | Reset text size | - (new 2026-09-29, ticket 59) | `action.reset` | Reset text size / Сбросить размер текста / Скинути розмір тексту | conforms - the record's name qualified by its object, as the catalog qualifies `action.convert` by its target |
 | Theme select | `☀ ◑ ☾ ●` on the options | `app.theme` | Theme / Тема / Тема; options Light / Sepia / Dark / Night as words (Светлая / Сепия / Тёмная / Ночная, Світла / Сепія / Темна / Нічна) | conforms (the record's choices are words, named as its note names them) |
@@ -56,7 +56,7 @@ and `ICON-RENDER` 0.13 on 2026-09-25, except the co-signed and open ones named b
 | Export the view as HTML | `↓` in 13 message strings | `action.export` | Export HTML | conforms |
 | Popup external links | `↗` | `nav.open-external` | (link text) | conforms, mirrors in RTL |
 | Text smaller / larger | `A−` / `A+`, English aria-label | `action.text-smaller` / `action.text-larger` | `ariaSmallerText` / `ariaLargerText`, the desktop's words | conforms |
-| Recognized text layer toggle | `▤`, English aria-label | `view.text-layer` / `view.text-layer--off` | Text layer (`ttOcrLayer`) | conforms since D2HTML-0186 (2026-12-08): draws `view.text-layer--off` when off, as in the book |
+| Recognized text layer toggle | `▤`, English aria-label | `view.text-layer` / `view.text-layer--off` | Hide text / Show text (`pageOcrHide` / `pageOcrShow`; `ttOcrLayer` on `#grp-ocr`) | conforms since D2HTML-0338 (2026-12-22): draws `view.text-layer--off` when off, with a width-reserved swapping caption and matching `title`/`aria-label`, and no `aria-pressed`, as in the book |
 | Night mode quick toggle | - (new 2026-09-29, ticket 59) | `app.night-mode` | Night mode (`ariaNightMode`, the desktop's words) | conforms; `aria-pressed` carries the state |
 | Reset text size | - (new 2026-09-29, ticket 59) | `action.reset` | Reset text size (`ariaResetTextSize`, the desktop's words) | conforms |
 | Theme select | - (text) | `app.theme` | Theme (`ariaTheme`) | conforms |

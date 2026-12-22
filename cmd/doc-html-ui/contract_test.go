@@ -489,7 +489,11 @@ func TestGroupsAndPaneContextAreRemembered(t *testing.T) {
 	}
 	// Restoring calls syncEngineUI; only the engine radios' change listener may open the Ollama
 	// group, or every launch would undo the collapse the reader left.
-	sync := uiHTML[strings.Index(uiHTML, "function syncEngineUI() {"):]
+	syncStart := strings.Index(uiHTML, "function syncEngineUI(")
+	if syncStart < 0 {
+		t.Fatal("ui.html has no syncEngineUI definition")
+	}
+	sync := uiHTML[syncStart:]
 	sync = sync[:strings.Index(sync, "\n}")]
 	if strings.Contains(sync, ".open = true") {
 		t.Error("syncEngineUI opens a group - restoring would override a remembered collapse")
@@ -644,6 +648,35 @@ func TestRailItemsAlignToStart(t *testing.T) {
 	for _, want := range []string{"display: flex;", "justify-content: flex-start;", "text-align: start;"} {
 		if !strings.Contains(block, want) {
 			t.Errorf(".rail-item lacks %q - side menu icons/captions would centre per row instead of aligning in one column", want)
+		}
+	}
+}
+
+// D2HTML-0341: chkShellAskParams applies only to chkShellConvertDocs and sits one indentation
+// level deeper inside #shellDocsSubGroup (.shell-subops), while disabled sub-options stay
+// unchecked and preserve the user's remembered choice in shellAskParamsPref.
+func TestWindowsShellSubOptionHierarchyAndState(t *testing.T) {
+	style := uiStyle(t)
+	if !strings.Contains(style, ".shell-subops { margin-inline-start: var(--uk-m-row-indent);") {
+		t.Error(".shell-subops must indent with var(--uk-m-row-indent)")
+	}
+	docsPos := strings.Index(uiHTML, `id="chkShellConvertDocs"`)
+	subPos := strings.Index(uiHTML, `class="shell-subops uk-row-dependent" id="shellDocsSubGroup"`)
+	askPos := strings.Index(uiHTML, `id="chkShellAskParams"`)
+	imgPos := strings.Index(uiHTML, `id="chkShellConvertImages"`)
+	if docsPos < 0 || subPos < 0 || askPos < 0 || imgPos < 0 {
+		t.Fatalf("missing Windows shell sub-option markup (docs=%d sub=%d ask=%d img=%d)", docsPos, subPos, askPos, imgPos)
+	}
+	if docsPos >= subPos || subPos >= askPos || askPos >= imgPos {
+		t.Errorf("expected chkShellAskParams inside #shellDocsSubGroup between chkShellConvertDocs and chkShellConvertImages")
+	}
+	for _, want := range []string{
+		"let shellAskParamsPref = true;",
+		"if (!docsOn) el('chkShellAskParams').checked = false;",
+		"shellAskParams: shellAskParamsPref,",
+	} {
+		if !strings.Contains(uiHTML, want) {
+			t.Errorf("ui.html missing %q", want)
 		}
 	}
 }

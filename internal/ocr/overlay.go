@@ -590,7 +590,15 @@ func wrapImage(img *gohtml.Node, res Result, srcImg image.Image) {
 			Type: gohtml.ElementNode, Data: "span", DataAtom: atom.Span,
 			Attr: append(attrs, gohtml.Attribute{Key: "style", Val: style}),
 		}
-		box.AppendChild(&gohtml.Node{Type: gohtml.TextNode, Data: b.Text})
+		// Keep plate text inside one inner flow wrapper so inline highlights (<mark> from Ctrl+F
+		// search or <font> from browser translation) stay in normal inline flow instead of turning
+		// into sibling flex items inside the display:flex plate box.
+		textSpan := &gohtml.Node{
+			Type: gohtml.ElementNode, Data: "span", DataAtom: atom.Span,
+			Attr: []gohtml.Attribute{{Key: "class", Val: "ocr-text"}},
+		}
+		textSpan.AppendChild(&gohtml.Node{Type: gohtml.TextNode, Data: b.Text})
+		box.AppendChild(textSpan)
 		wrap.AppendChild(box)
 	}
 }
@@ -608,14 +616,23 @@ func maskPlateBounds(b Block, mode Mode, w, h int) Block {
 }
 
 // Only a demonstrably aligned margin overrides centering. The right edge must vary;
-// equally aligned sides could describe centered or justified copy.
+// equally aligned sides could describe centered or justified copy. On blocks of 4+ lines,
+// the first line is excluded from the left-edge spread so a paragraph indent or clustered
+// byline does not force ragged-right prose to center (OCR-PIPELINE 1.11 item B, policy).
 func leftAligned(b Block) bool {
 	if len(b.Lines) < 2 {
 		return false
 	}
-	lo, hi, rlo, rhi := b.Lines[0].X0, b.Lines[0].X0, b.Lines[0].X1, b.Lines[0].X1
-	for _, l := range b.Lines[1:] {
+	leftStart := 0
+	if len(b.Lines) >= 4 {
+		leftStart = 1
+	}
+	lo, hi := b.Lines[leftStart].X0, b.Lines[leftStart].X0
+	for _, l := range b.Lines[leftStart+1:] {
 		lo, hi = min(lo, l.X0), max(hi, l.X0)
+	}
+	rlo, rhi := b.Lines[0].X1, b.Lines[0].X1
+	for _, l := range b.Lines[1:] {
 		rlo, rhi = min(rlo, l.X1), max(rhi, l.X1)
 	}
 	return (hi-lo)*2 <= fontBasis(b) && (rhi-rlo)*2 > fontBasis(b)

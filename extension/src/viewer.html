@@ -11,11 +11,11 @@
 </head>
 <body>
   <div id="toolbar" class="uk-command-bar">
-    <span class="title" id="doc-title" tabindex="0" data-i18n="loading">Loading..</span>
-    <div class="group" data-i18n-title="ttToc" title="Table of contents">
-      <button id="btn-toc" class="uk-btn" type="button" aria-controls="toc" aria-expanded="false"><span data-glyph="nav.contents"></span> <span data-i18n="ttToc">Table of contents</span></button>
+    <span class="title" id="doc-title" tabindex="0" data-i18n="viewerTitle">Reflow viewer</span>
+    <div class="group" id="grp-toc" hidden data-i18n-title="ttToc" title="Table of contents">
+      <button id="btn-toc" class="uk-btn hidden" type="button" aria-controls="toc" aria-expanded="false"><span data-glyph="nav.contents"></span> <span data-i18n="ttToc">Table of contents</span></button>
     </div>
-    <div class="group">
+    <div class="group" id="grp-doc-tools" hidden>
       <button id="btn-search" class="uk-btn" type="button" aria-controls="search-panel" aria-expanded="false" title="Search (Ctrl+F)"><span data-glyph="action.search"></span> <span data-i18n="vSearch">Search</span></button>
       <button id="btn-bookmarks" class="uk-btn" type="button" aria-controls="bookmarks-panel" aria-expanded="false" data-i18n-title="vBookmarks" title="Bookmarks"><span data-i18n="vBookmarks">Bookmarks</span></button>
     </div>
@@ -30,20 +30,26 @@
         <option value="sans" data-i18n="fontSans">Sans</option>
         <option value="mono" data-i18n="fontMono">Mono</option>
       </select>
-      <select id="sel-leading" class="uk-select" data-i18n-aria="ariaLineSpacing" aria-label="Line spacing" data-i18n-title="ariaLineSpacing" title="Line spacing">
-        <option value="" data-i18n="optDefault">Default</option>
-        <option value="1.4">1.4</option>
-        <option value="1.6">1.6</option>
-        <option value="1.9">1.9</option>
-        <option value="2.2">2.2</option>
-      </select>
-      <select id="sel-width" class="uk-select" data-i18n-aria="ariaColumnWidth" aria-label="Column width" data-i18n-title="ariaColumnWidth" title="Column width">
-        <option value="" data-i18n="optDefault">Default</option>
-        <option value="36em" data-i18n="optWidthNarrow">Narrow</option>
-        <option value="46em" data-i18n="optWidthNormal">Normal</option>
-        <option value="64em" data-i18n="optWidthWide">Wide</option>
-        <option value="none" data-i18n="optWidthFull">Full width</option>
-      </select>
+      <span class="toolbar-field">
+        <label for="sel-leading" class="toolbar-label" data-i18n="ariaLineSpacing">Line spacing</label>
+        <select id="sel-leading" class="uk-select" data-i18n-aria="ariaLineSpacing" aria-label="Line spacing" data-i18n-title="ariaLineSpacing" title="Line spacing">
+          <option value="" data-i18n="optDefault">Default</option>
+          <option value="1.4">1.4</option>
+          <option value="1.6">1.6</option>
+          <option value="1.9">1.9</option>
+          <option value="2.2">2.2</option>
+        </select>
+      </span>
+      <span class="toolbar-field">
+        <label for="sel-width" class="toolbar-label" data-i18n="ariaColumnWidth">Column width</label>
+        <select id="sel-width" class="uk-select" data-i18n-aria="ariaColumnWidth" aria-label="Column width" data-i18n-title="ariaColumnWidth" title="Column width">
+          <option value="" data-i18n="optDefault">Default</option>
+          <option value="36em" data-i18n="optWidthNarrow">Narrow</option>
+          <option value="46em" data-i18n="optWidthNormal">Normal</option>
+          <option value="64em" data-i18n="optWidthWide">Wide</option>
+          <option value="none" data-i18n="optWidthFull">Full width</option>
+        </select>
+      </span>
       <span data-glyph="app.theme"></span>
       <select id="sel-theme" class="uk-select" data-i18n-aria="ariaTheme" aria-label="Theme">
         <option value="light" data-i18n="themeLight">Light</option>
@@ -59,9 +65,9 @@
     <!-- Revealed by viewer.js only on a document that carries OCR plates; mirrors the app's
          #dht-ocr-toggle (docs/PARITY.md). -->
     <div class="group" id="grp-ocr" hidden data-i18n-title="ttOcrLayer" title="Text layer">
-      <button id="btn-ocr" type="button" class="uk-btn uk-btn-icon ico" aria-pressed="true" data-i18n-aria="ttOcrLayer" aria-label="Text layer" data-i18n-title="ttOcrLayer" title="Text layer"><span data-glyph="view.text-layer"></span></button>
+      <button id="btn-ocr" type="button" class="uk-btn" data-i18n-aria="pageOcrHide" aria-label="Hide text" data-i18n-title="pageOcrHide" title="Hide text"><span data-glyph="view.text-layer"></span> <span id="btn-ocr-label" class="ocr-toggle-cap" data-i18n="pageOcrHide" data-reserve="Show text">Hide text</span></button>
     </div>
-    <div class="group" data-i18n-title="ttGoToPage" title="Go to page">
+    <div class="group" id="grp-page" hidden data-i18n-title="ttGoToPage" title="Go to page">
       <span data-glyph="nav.go-to-page"></span>
       <span data-i18n="labelPage">Page</span>
       <input id="page-jump" class="uk-number" type="number" min="1" value="1" data-i18n-aria="ttGoToPage" aria-label="Go to page">
@@ -69,13 +75,15 @@
     </div>
     <div class="group">
       <button id="btn-open" class="uk-btn" type="button" data-i18n-title="ttOpenFile" title="Open a local document via the file picker" data-i18n="btnOpenFile">Open file</button>
-      <button id="btn-original" class="uk-btn" type="button" data-i18n-title="ttOriginalPdf" title="Open the untouched PDF in the native viewer" data-i18n="btnOriginalPdf">Original PDF</button>
+      <button id="btn-original" class="uk-btn hidden" type="button" data-i18n-title="ttOriginalPdf" title="Open the untouched PDF in the native viewer" data-i18n="btnOriginalPdf">Original PDF</button>
       <button id="btn-save-src" type="button" class="uk-btn hidden" data-i18n-title="ttSaveSource" title="Save the original document file"><span data-glyph="action.save"></span> <span data-i18n="btnSaveFile">Save file</span></button>
       <button id="btn-save-html" type="button" class="uk-btn hidden" data-i18n-title="ttSaveHtml" title="Export the current view as a standalone HTML file (keeps the translation if you translated the page)"><span data-glyph="action.export"></span> <span data-i18n="btnSaveHtml">Export HTML</span></button>
     </div>
-    <a class="uk-link proj-link" href="https://serzhyale.github.io/doc-html-translate/" target="_blank" rel="noopener" title="doc-html-translate">doc-html-translate <span data-glyph="nav.open-external"></span></a>
-    <a class="uk-link proj-link" href="mailto:sza@ukr.net" data-i18n-title="ttFeedback" title="Feedback"><span data-i18n="linkFeedback">Feedback</span> <span data-glyph="nav.open-external"></span></a>
-    <button id="btn-bar-collapse" type="button" class="uk-btn uk-btn-icon ico" aria-expanded="true" data-i18n-aria="vHideToolbar" aria-label="Hide toolbar" data-i18n-title="vHideToolbar" title="Hide toolbar"><span data-glyph="nav.collapse"></span></button>
+    <div class="group">
+      <a class="uk-link proj-link" href="https://serzhyale.github.io/doc-html-translate/" target="_blank" rel="noopener" title="doc-html-translate">doc-html-translate <span data-glyph="nav.open-external"></span></a>
+      <a class="uk-link proj-link" href="mailto:sza@ukr.net" data-i18n-title="ttFeedback" title="Feedback"><span data-i18n="linkFeedback">Feedback</span> <span data-glyph="nav.open-external"></span></a>
+      <button id="btn-bar-collapse" type="button" class="uk-btn uk-btn-icon ico" aria-expanded="true" data-i18n-aria="vHideToolbar" aria-label="Hide toolbar" data-i18n-title="vHideToolbar" title="Hide toolbar"><span data-glyph="nav.collapse"></span></button>
+    </div>
   </div>
   <button id="btn-bar-expand" type="button" class="uk-btn uk-btn-icon ico" aria-expanded="false" data-i18n-aria="vShowToolbar" aria-label="Show toolbar" data-i18n-title="vShowToolbar" title="Show toolbar"><span data-glyph="nav.expand"></span></button>
   <input id="file-input" type="file" accept="application/pdf,.pdf,application/epub+zip,.epub,.txt,.rtf,.html,.htm,.md,.markdown,.fb2,.mobi,.azw3,image/png,.png,image/jpeg,.jpg,.jpeg,image/gif,.gif,image/bmp,.bmp,image/webp,.webp,image/jxl,.jxl,.cbz,.cbr,.cb7,.cbt" class="hidden">

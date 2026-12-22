@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { assertExtensionArtifactVersion, isStoreVersion, versionFromInstant, versionFromTag, withRecordedVersion } from "./scripts/release-version.mjs";
+import { stagePackage } from "./scripts/stage-package.mjs";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const pdfjs = join(root, "node_modules", "pdfjs-dist");
@@ -249,20 +250,23 @@ async function zip() {
   await mkdir(dist, { recursive: true });
   const out = join(dist, "doc-html-translate-extension.zip");
   await rm(out, { force: true });
+  const stage = join(dist, "stage");
+  await stagePackage(root, stage, PACKAGE);
 
   // Dependency-free zip, cross-platform so CI can run on cheap Linux runners:
   //   - Windows (dev machines): PowerShell Compress-Archive.
-  //   - Linux/macOS (CI, ubuntu-latest): the `zip` CLI, run from `root` so the
+  //   - Linux/macOS (CI, ubuntu-latest): the `zip` CLI, run from `stage` so the
   //     entries land at the archive root (matching Compress-Archive's layout).
   let r;
   if (process.platform === "win32") {
-    const paths = PACKAGE.map((e) => `'${resolve(root, e).replace(/'/g, "''")}'`).join(",");
+    const paths = PACKAGE.map((e) => `'${resolve(stage, e).replace(/'/g, "''")}'`).join(",");
     const ps = `Compress-Archive -Path ${paths} -DestinationPath '${out.replace(/'/g, "''")}' -Force`;
     r = spawnSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "inherit" });
   } else {
-    // -r recurse dirs, -q quiet; relative entry names preserved via cwd: root.
-    r = spawnSync("zip", ["-r", "-q", out, ...PACKAGE], { cwd: root, stdio: "inherit" });
+    // -r recurse dirs, -q quiet; relative entry names preserved via cwd: stage.
+    r = spawnSync("zip", ["-r", "-q", out, ...PACKAGE], { cwd: stage, stdio: "inherit" });
   }
+  await rm(stage, { recursive: true, force: true });
   if (r.status !== 0) {
     console.error("zip failed");
     process.exit(1);

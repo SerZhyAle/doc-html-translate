@@ -113,11 +113,18 @@ export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate
     const matches = [], lang = document.documentElement.lang || undefined;
     for (const node of nodes(target)) {
       const source = node.nodeValue, at = occurrences(source, query, lang), made = [];
+      if (!at.length) continue;
       for (const offset of at) matches.push({
         context: source.slice(Math.max(0, offset - 35), Math.min(source.length, offset + query.length + 45)).trim(),
         plate: !!node.parentElement.closest(".ocr-plate"),
         mark: null,
       });
+      if (node.parentElement && node.parentElement.matches(".ocr-box,.ocr-plate")) {
+        const wrap = document.createElement("span");
+        wrap.className = "ocr-text";
+        node.parentNode.insertBefore(wrap, node);
+        wrap.appendChild(node);
+      }
       for (let i = at.length - 1; i >= 0; i--) {
         const range = document.createRange();
         range.setStart(node, at[i]); range.setEnd(node, at[i] + query.length);
@@ -190,6 +197,7 @@ export function setupReaderSearch({ root, beforeWholeBook, scopeLabel, translate
     // A second Ctrl+F from inside the field is left to the browser, so its own find bar (which
     // also searches the chrome) stays one chord away.
     if (!isSearchChord(event, mac) || event.target === input) return;
+    if (button.hidden || button.closest?.("[hidden]")) return;
     event.preventDefault();
     open();
   });

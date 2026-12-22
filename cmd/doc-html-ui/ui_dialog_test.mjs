@@ -225,9 +225,11 @@ function secretHarness() {
     const listeners = new Map();
     let primaryClicks = 0, lastBox = null, lastInput = null;
     const fakeEl = (tag) => {
-        const e = {tag, children: [], handlers: {}, value: '', textContent: '', attrs: {}, removed: false, clicks: 0,
+        const e = {tag, children: [], handlers: {}, value: '', textContent: '', className: '', attrs: {}, removed: false, clicks: 0,
             focus() {}, click() { e.clicks++; }, append(...c) { e.children.push(...c); },
-            setAttribute(k, v) { e.attrs[k] = v; }, addEventListener(ev, fn) { e.handlers[ev] = fn; },
+            replaceChildren(...c) { e.children = c; },
+            setAttribute(k, v) { e.attrs[k] = v; }, removeAttribute(k) { delete e.attrs[k]; },
+            addEventListener(ev, fn) { e.handlers[ev] = fn; },
             remove() { e.removed = true; }};
         return e;
     };
@@ -237,8 +239,9 @@ function secretHarness() {
         appendChild(b) { this.lastChild = b; this.buttons.push(b); },
         before(box) { lastBox = box; lastInput = box.children[1]; }};
     const dlgBody = {appendChild(box) { lastBox = box; lastInput = box.children[1]; }};
+    const dlgMsg = fakeEl('p');
     const guideRow = {hidden: true}, guide = {};
-    const elements = {dlg, dlgBody, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions, dlgHelp: {hidden: true},
+    const elements = {dlg, dlgBody, dlgTitle: {textContent: ''}, dlgMsg, dlgActions: actions, dlgHelp: {hidden: true},
         dlgGuideRow: guideRow, dlgGuide: guide};
     const context = vm.createContext({
         Promise, console,
@@ -255,7 +258,7 @@ function secretHarness() {
         ask: (q) => vm.runInContext('askSecretForTheRun', context)({input: 'A.fd-sec', output: ''}, q, {active: true}),
         setQueue: (busy) => vm.runInContext(`queueBusy = ${busy}`, context),
         queueSecret: () => vm.runInContext('queueSecret', context),
-        secrets, opened, dlg, actions, guideRow, guide,
+        secrets, opened, dlg, dlgMsg, actions, guideRow, guide,
         setLang: (lang) => vm.runInContext(`currentLang = ${JSON.stringify(lang)}`, context),
         box: () => lastBox, input: () => lastInput,
     };
@@ -360,6 +363,48 @@ test('a queue types the password once and asks again only after a wrong one', as
     await retry;
     assert.equal(h.queueSecret(), 'other-pw');
     assert.equal(h.secrets[2].body.value, 'other-pw');
+});
+
+test('wrong-password retry styles dlgMsg as an error notice and marks secretInput invalid until typed', async () => {
+    const h = secretHarness();
+
+    // Initial prompt: plain message, no alert role, no aria-invalid.
+    const first = h.ask({title: 'FileDO secret file', message: 'Enter the password for diary.fd-sec', retry: false});
+    await tick();
+    assert.equal(h.dlgMsg.className, '');
+    assert.equal(h.dlgMsg.attrs.role, undefined);
+    assert.equal(h.dlgMsg.textContent, 'Enter the password for diary.fd-sec');
+    assert.equal(h.input().attrs['aria-invalid'], undefined);
+    h.dlg.returnValue = 'open';
+    h.dlg.close();
+    await first;
+
+    // Retry prompt: error notice with status-error icon, role=alert, and aria-invalid on input.
+    const retry = h.ask({title: 'FileDO secret file', message: 'That password did not open diary.fd-sec', retry: true});
+    await tick();
+    assert.equal(h.dlgMsg.className, 'uk-notice uk-notice-error');
+    assert.equal(h.dlgMsg.attrs.role, 'alert');
+    assert.equal(h.dlgMsg.children.length, 2);
+    assert.equal(h.dlgMsg.children[0].className, 'gi gi-status-error');
+    assert.equal(h.dlgMsg.children[0].attrs['aria-hidden'], 'true');
+    assert.equal(h.dlgMsg.children[1].className, 'uk-notice-text');
+    assert.equal(h.dlgMsg.children[1].textContent, 'That password did not open diary.fd-sec');
+    assert.equal(h.input().attrs['aria-invalid'], 'true');
+    h.input().handlers.input();
+    assert.equal(h.input().attrs['aria-invalid'], undefined, 'typing clears aria-invalid');
+    h.dlg.returnValue = 'cancel';
+    h.dlg.close();
+    await retry;
+
+    // Subsequent non-retry prompt resets error styling and alert role.
+    const next = h.ask({title: 'FileDO secret file', message: 'Enter the password for next.fd-sec', retry: false});
+    await tick();
+    assert.equal(h.dlgMsg.className, '');
+    assert.equal(h.dlgMsg.attrs.role, undefined);
+    assert.equal(h.dlgMsg.textContent, 'Enter the password for next.fd-sec');
+    h.dlg.returnValue = 'cancel';
+    h.dlg.close();
+    await next;
 });
 test('close-after-conversion waits for a successful result and saves the current choice', async () => {
     let checked = true, closed = 0, saved = null, ok = true;
@@ -640,4 +685,507 @@ test('openDialog cancels pending animation frame on early close and Enter fallba
     assert.equal(buttons[0].clicks, 1);
     assert.deepEqual(cancelledRaf, [1]);
     assert.equal(doc.activeElement, btnRun);
+});
+
+test('setQueueControls swaps btnRun and btnCancel cleanly across queue phases', () => {
+    const cap = {dataset: {i18n: 'btnCancel'}, textContent: 'btnCancel'};
+    const doc = {
+        activeElement: null,
+        querySelectorAll: () => [],
+    };
+    const btnRun = {style: {display: ''}, disabled: false, focus() { doc.activeElement = btnRun; }};
+    const btnCancel = {
+        style: {display: 'none'},
+        disabled: false,
+        querySelector(sel) { return sel === 'span[data-i18n]' ? cap : null; },
+        focus() { doc.activeElement = btnCancel; },
+    };
+    const btnCancelQueue = {style: {display: 'none'}};
+    const btnRetryFailed = {disabled: false};
+    const btnQueueClear = {disabled: false};
+    const queueConcurrency = {disabled: false};
+    const elements = {btnRun, btnCancel, btnCancelQueue, btnRetryFailed, btnQueueClear, queueConcurrency};
+    const reserveCalls = [];
+    const context = vm.createContext({
+        QUEUE_RETRY_STATES: ['failed', 'blocked', 'cancelled'],
+        queue: [{state: 'done'}, {state: 'failed'}],
+        queueBusy: false,
+        runInFlight: false,
+        runTarget: null,
+        dlgOpen: null,
+        document: doc,
+        el: id => elements[id],
+        t: key => key,
+        reserveStacks: () => reserveCalls.push(cap.dataset.i18n),
+    });
+    vm.runInContext(section('function setQueueControls() {', '\nfunction makeItemConfig('), context);
+
+    // Starting a queue hides #btnRun, shows #btnCancel ("btnCancelCurrent") and moves focus from #btnRun.
+    doc.activeElement = btnRun;
+    context.queueBusy = true;
+    context.setQueueControls();
+    assert.equal(btnRun.style.display, 'none');
+    assert.equal(btnRun.disabled, true);
+    assert.equal(btnCancel.style.display, '');
+    assert.equal(btnCancel.disabled, false);
+    assert.equal(cap.dataset.i18n, 'btnCancelCurrent');
+    assert.equal(cap.textContent, 'btnCancelCurrent');
+    assert.equal(btnCancelQueue.style.display, '');
+    assert.equal(doc.activeElement, btnCancel);
+    assert.deepEqual(reserveCalls, ['btnCancelCurrent']);
+
+    // Repeated updates during a running queue do not steal focus from another control.
+    const otherControl = {};
+    doc.activeElement = otherControl;
+    context.setQueueControls();
+    assert.equal(btnRun.style.display, 'none');
+    assert.equal(btnCancel.style.display, '');
+    assert.equal(doc.activeElement, otherControl);
+
+    // Finishing the queue restores #btnRun, hides #btnCancel and resets its label to "btnCancel".
+    doc.activeElement = btnCancel;
+    context.queueBusy = false;
+    context.setQueueControls();
+    assert.equal(btnRun.style.display, '');
+    assert.equal(btnRun.disabled, false);
+    assert.equal(btnCancel.style.display, 'none');
+    assert.equal(cap.dataset.i18n, 'btnCancel');
+    assert.equal(cap.textContent, 'btnCancel');
+    assert.equal(btnCancelQueue.style.display, 'none');
+    assert.equal(btnRetryFailed.disabled, false);
+    assert.equal(doc.activeElement, btnRun);
+
+    // If a single conversion is active, setQueueControls keeps #btnRun hidden and #btnCancel as-is.
+    btnRun.style.display = 'none';
+    btnCancel.style.display = '';
+    btnCancel.disabled = true;
+    context.runTarget = {input: 'a.epub', output: ''};
+    context.runInFlight = true;
+    context.setQueueControls();
+    assert.equal(btnRun.style.display, 'none');
+    assert.equal(btnRun.disabled, true);
+    assert.equal(btnCancel.style.display, '');
+    assert.equal(btnCancel.disabled, true);
+});
+
+test('diagnostic review gives Save its glyph, refreshes log count, and keeps primary emphasis only on Cancel', async () => {
+    const saveSvg = readFileSync(new URL('../../assets/glyphs/action.save.svg', import.meta.url), 'utf8');
+    const savePath = saveSvg.match(/<path[^>]*\sd="([^"]+)"/)[1];
+    const calls = [];
+    let refreshed = 0;
+    const choice = deferred();
+    const button = {addEventListener() {}};
+    const archive = {style: {}, addEventListener() {}};
+    const elements = {btnSendLogs: button, btnOpenArchive: archive, grpSupport: {}, dlgReportStatus: {}};
+    let dialog;
+    const context = vm.createContext({
+        el: id => elements[id],
+        showPage() {},
+        setStatus() {},
+        refreshAboutLogs() { refreshed++; },
+        serviceGone(error) { throw error; },
+        t: key => key,
+        window: {addEventListener() {}, removeEventListener() {}},
+        api: async (route, options) => {
+            calls.push([route, options.body && JSON.parse(options.body)]);
+            if (route === '/api/report') return {json: async () => ({
+                ok: true, path: 'report.zip', name: 'report.zip', bytes: 3104,
+                entries: [{name:'logs/run.log', status:''}], canMail: true,
+            })};
+            return {ok: true, json: async () => ({result: 'cancelled'})};
+        },
+        openDialog(options) { dialog = options; return choice.promise; },
+    });
+    vm.runInContext(section('// Diagnostic report review and handoff.', '// Deleting the logs'), context);
+    const task = vm.runInContext('sendLogs()', context);
+    await tick();
+    assert.equal(refreshed, 1);
+    assert.equal(dialog.buttons.map(b => b.id).join(','), 'cancel,inspect,save,mail');
+    assert.equal(dialog.buttons.find(b => b.id === 'save').glyph, 'action.save');
+    assert.equal(dialog.buttons.find(b => b.id === 'mail').glyph, 'action.email');
+    assert.equal(dialog.buttons.find(b => b.id === 'mail').kind, undefined);
+    choice.resolve('cancel');
+    await task;
+
+    // Render those buttons through openDialog to confirm every button gets an SVG glyph and only Cancel is primary.
+    const listeners = new Map(), attrs = {}, rendered = [];
+    const dlg = {
+        returnValue: '', dataset: {},
+        setAttribute(k, v) { attrs[k] = v; },
+        removeAttribute(k) { delete attrs[k]; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        addEventListener(ev, fn) { listeners.set(ev, fn); },
+        dispatchEvent(ev) { const fn = listeners.get(ev.type); if (fn) fn(ev); },
+        open() { this.setAttribute('data-open', ''); },
+        close() { const w = this.hasAttribute('data-open'); this.removeAttribute('data-open'); if (w) listeners.get('close')(); },
+    };
+    const actions = {innerHTML: '', lastChild: null, appendChild(b) { this.lastChild = b; rendered.push(b); }};
+    const dlgEls = {dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions,
+        dlgHelp: {hidden: true}, dlgGuideRow: {hidden: true}, dlgGuide: {}};
+    const dlgCtx = vm.createContext({
+        Promise, console, Event: class Event { constructor(t) { this.type = t; } },
+        el: id => dlgEls[id],
+        document: {createElement: () => ({handlers: {}, focus() {}, addEventListener(ev, fn) { this.handlers[ev] = fn; }})},
+        t: key => key,
+    });
+    vm.runInContext(guideSection, dlgCtx);
+    vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), dlgCtx);
+    assert.ok(vm.runInContext("BTN_GLYPHS['action.save']", dlgCtx).includes(`d="${savePath}"`));
+    const pending = vm.runInContext('openDialog', dlgCtx)({...dialog, buttons: dialog.buttons});
+    await tick();
+    assert.equal(rendered.length, 4);
+    for (const btn of rendered) {
+        assert.match(btn.innerHTML, /<svg class="glyph(?: mirror)?"/, `missing glyph on ${btn.value}`);
+    }
+    assert.equal(rendered[0].className.includes('uk-btn-primary'), true);
+    assert.equal(rendered[1].className.includes('uk-btn-primary'), false);
+    assert.equal(rendered[2].className.includes('uk-btn-primary'), false);
+    assert.equal(rendered[3].className.includes('uk-btn-primary'), false);
+    dlg.returnValue = 'cancel';
+    dlg.close();
+    await pending;
+});
+
+test('refreshAboutLogs updates #aboutLogs from /api/env, handles unknown null, and ignores stale responses', async () => {
+    const first = deferred();
+    const second = deferred();
+    const queue = [first.promise, second.promise];
+    const aboutLogs = {textContent: ''};
+    const nodes = {
+        aboutEd: {textContent: ''},
+        aboutEng: {textContent: ''},
+        aboutLogs,
+        updateControls: {style: {display: ''}},
+        updateStatus: {textContent: '', append() {}},
+    };
+    const context = vm.createContext({
+        document: {getElementById: id => nodes[id] || null},
+        t: (key, params) => params ? `${key}:${params[1]}:${params[2]}` : key,
+        api: async route => {
+            assert.equal(route, '/api/env');
+            return queue.shift();
+        },
+    });
+    vm.runInContext(section('const aboutFacts =', '// The button stays enabled'), context);
+    const p1 = vm.runInContext('refreshAboutLogs()', context);
+    const p2 = vm.runInContext('refreshAboutLogs()', context);
+    second.resolve({ok: true, json: async () => ({logs: {count: 7, bytes: 3104}})});
+    await p2;
+    assert.equal(aboutLogs.textContent, 'aboutLogsHeld:7:3 KB');
+
+    // A stale earlier response must not overwrite the newer count.
+    first.resolve({ok: true, json: async () => ({logs: {count: 4, bytes: 1024}})});
+    await p1;
+    assert.equal(aboutLogs.textContent, 'aboutLogsHeld:7:3 KB');
+
+    // An unreadable store (null) renders as unknown, never zero.
+    queue.push(Promise.resolve({ok: true, json: async () => ({logs: null})}));
+    await vm.runInContext('refreshAboutLogs()', context);
+    assert.equal(aboutLogs.textContent, 'aboutLogsUnknown');
+
+    assert.match(page, /if \(id === 'about'\) \{ loadResources\(\); refreshAboutLogs\(\); \}/);
+    assert.match(page, /reportRunEnd\([\s\S]*?if \(typeof refreshAboutLogs === 'function'\) refreshAboutLogs\(\);/);
+    assert.match(page, /itemStateText\(it\)[\s\S]*?renderQueue\(\);\n\s*if \(typeof refreshAboutLogs === 'function'\) refreshAboutLogs\(\);/);
+});
+
+test('Escape inside SzaDialog declines cost dialog without bubbling to cancelPressed', async () => {
+    const uikitCode = readFileSync(new URL('./uikit/sza-uikit.js', import.meta.url), 'utf8');
+    const docListeners = new Map();
+    const answers = [];
+    let cancelCalls = 0;
+    const buttons = [];
+    const customEls = new Map();
+
+    class FakeHTMLElement {
+        constructor() {
+            this.attrs = {};
+            this.listeners = new Map();
+            this.returnValue = '';
+            this.dataset = {};
+        }
+        setAttribute(k, v) { this.attrs[k] = v; }
+        removeAttribute(k) { delete this.attrs[k]; }
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); }
+        addEventListener(ev, fn) {
+            if (!this.listeners.has(ev)) this.listeners.set(ev, new Set());
+            this.listeners.get(ev).add(fn);
+        }
+        removeEventListener(ev, fn) {
+            const s = this.listeners.get(ev);
+            if (s) s.delete(fn);
+        }
+        dispatchEvent(ev) {
+            const s = this.listeners.get(ev.type);
+            if (s) for (const fn of [...s]) fn(ev);
+        }
+        querySelector() { return buttons[0] || null; }
+        querySelectorAll() { return buttons; }
+        contains(node) { return node === this || buttons.includes(node); }
+    }
+
+    const doc = {
+        activeElement: null,
+        body: {tagName: 'BODY'},
+        documentElement: {setAttribute() {}, getAttribute() { return ''; }},
+        addEventListener(ev, fn) {
+            if (!docListeners.has(ev)) docListeners.set(ev, new Set());
+            docListeners.get(ev).add(fn);
+        },
+        querySelector(sel) {
+            if (sel === 'sza-dialog[data-open]') return dlg.hasAttribute('data-open') ? dlg : null;
+            return null;
+        },
+        createElement(tag) {
+            const btn = {
+                tagName: tag.toUpperCase(),
+                disabled: false,
+                attrs: {},
+                handlers: {},
+                clicks: 0,
+                setAttribute(k, v) { btn.attrs[k] = v; },
+                addEventListener(ev, fn) { btn.handlers[ev] = fn; },
+                focus() { doc.activeElement = btn; },
+                click() { btn.clicks++; if (btn.handlers.click) btn.handlers.click(); },
+            };
+            return btn;
+        },
+    };
+    const win = {
+        addEventListener() {},
+        removeEventListener() {},
+        matchMedia: () => ({matches: false, addEventListener() {}}),
+        customElements: {define(name, cls) { customEls.set(name, cls); }},
+    };
+    const uikitCtx = vm.createContext({
+        window: win,
+        document: doc,
+        HTMLElement: FakeHTMLElement,
+        console,
+    });
+    vm.runInContext(uikitCode, uikitCtx);
+    const SzaDialog = customEls.get('sza-dialog');
+    assert.ok(SzaDialog, 'sza-uikit.js must register sza-dialog');
+
+    const dlg = new SzaDialog();
+    dlg.connectedCallback();
+    const actions = {innerHTML: '', lastChild: null, appendChild(b) { this.lastChild = b; buttons.push(b); }};
+    const btnRun = {disabled: false, offsetParent: {}, focus() { doc.activeElement = btnRun; }};
+    const elements = {
+        dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions,
+        dlgHelp: {hidden: true}, dlgGuideRow: {hidden: true}, dlgGuide: {}, btnRun,
+    };
+
+    const context = vm.createContext({
+        Promise, AbortController, console,
+        Event: class Event { constructor(t) { this.type = t; } },
+        el: id => elements[id],
+        document: doc,
+        window: win,
+        t: key => key,
+        transientOpen: () => false,
+        closeTransient() {},
+        runPressed() {},
+        cancelPressed() { cancelCalls++; },
+        api: async (path, opts) => {
+            if (path === '/api/answer') answers.push(JSON.parse(opts.body));
+            return {};
+        },
+    });
+    vm.runInContext(guideSection, context);
+    vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), context);
+    vm.runInContext(section('async function askForTheRun(cfg, q, run)', '// The password of a FileDO'), context);
+    vm.runInContext('let runAbort = new AbortController(), queueBusy = false;\n' +
+        section('// ── keyboard shortcuts ──────────────────────────────────', '</script>'), context);
+
+    const run = {active: true};
+    const askTask = vm.runInContext('askForTheRun', context)(
+        {input: 'book.epub', output: 'out'},
+        {title: 'Cost', message: 'Spend $0.04?'},
+        run,
+    );
+    await tick();
+    assert.equal(dlg.hasAttribute('data-open'), true);
+    assert.equal(doc.activeElement, buttons[0]);
+
+    // Simulate Escape keydown bubbling from <sza-dialog> to document (honoring stopPropagation).
+    let stopped = false, prevented = false;
+    const escEv = {
+        type: 'keydown',
+        key: 'Escape',
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        get defaultPrevented() { return prevented; },
+        preventDefault() { prevented = true; },
+        stopPropagation() { stopped = true; },
+    };
+    dlg.dispatchEvent(escEv);
+    if (!stopped) {
+        for (const fn of (docListeners.get('keydown') || [])) fn(escEv);
+    }
+    await askTask;
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(dlg.hasAttribute('data-open'), false);
+    assert.equal(answers.length, 1);
+    assert.equal(answers[0].yes, false);
+    assert.equal(cancelCalls, 0, 'Escape on dlg-cost must not cancel the running conversion');
+
+    // Once the dialog is closed, pressing Escape during an active conversion still cancels it.
+    let cancelPrevented = false;
+    const escRunEv = {
+        type: 'keydown',
+        key: 'Escape',
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        get defaultPrevented() { return cancelPrevented; },
+        preventDefault() { cancelPrevented = true; },
+        stopPropagation() {},
+    };
+    for (const fn of (docListeners.get('keydown') || [])) fn(escRunEv);
+    assert.equal(cancelPrevented, true);
+    assert.equal(cancelCalls, 1);
+});
+
+test('Enter on focused button inside dlg-cost clicks focused button without breaking links or Ctrl+Enter', async () => {
+    const dlgListeners = new Map();
+    const docListeners = new Map();
+    const attrs = {};
+    let buttons = [];
+    const answers = [];
+    let runCalls = 0, cancelCalls = 0;
+
+    const doc = {
+        activeElement: null,
+        body: {tagName: 'BODY'},
+        querySelector(sel) {
+            if (sel === 'sza-dialog[data-open]') return dlg.hasAttribute('data-open') ? dlg : null;
+            return null;
+        },
+        addEventListener(ev, fn) { docListeners.set(ev, fn); },
+        createElement(tag) {
+            const btn = {
+                tagName: tag.toUpperCase(),
+                disabled: false,
+                attrs: {},
+                handlers: {},
+                clicks: 0,
+                setAttribute(k, v) { btn.attrs[k] = v; },
+                addEventListener(ev, fn) { btn.handlers[ev] = fn; },
+                focus() { doc.activeElement = btn; },
+                click() { btn.clicks++; if (btn.handlers.click) btn.handlers.click(); },
+            };
+            return btn;
+        },
+    };
+    const guideLink = {tagName: 'A', disabled: false, clicks: 0, click() { this.clicks++; }};
+    const dlg = {
+        returnValue: '', dataset: {},
+        contains(node) { return node === dlg || node === guideLink || buttons.includes(node); },
+        setAttribute(k, v) { attrs[k] = v; },
+        removeAttribute(k) { delete attrs[k]; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k); },
+        addEventListener(ev, fn) {
+            if (!dlgListeners.has(ev)) dlgListeners.set(ev, new Set());
+            dlgListeners.get(ev).add(fn);
+        },
+        removeEventListener(ev, fn) {
+            const s = dlgListeners.get(ev);
+            if (s) s.delete(fn);
+        },
+        dispatchEvent(ev) {
+            const s = dlgListeners.get(ev.type);
+            if (s) for (const fn of [...s]) fn(ev);
+        },
+        open() { this.setAttribute('data-open', ''); },
+        close() {
+            const w = this.hasAttribute('data-open');
+            this.removeAttribute('data-open');
+            if (w) this.dispatchEvent(new context.Event('close'));
+        },
+    };
+    const actions = {
+        _innerHTML: '',
+        set innerHTML(v) { this._innerHTML = v; if (v === '') buttons = []; },
+        get innerHTML() { return this._innerHTML; },
+        lastChild: null,
+        appendChild(b) { this.lastChild = b; buttons.push(b); },
+    };
+    const btnRun = {disabled: false, offsetParent: {}, focus() { doc.activeElement = btnRun; }};
+    const elements = {
+        dlg, dlgTitle: {textContent: ''}, dlgMsg: {textContent: ''}, dlgActions: actions,
+        dlgHelp: {hidden: true}, dlgGuideRow: {hidden: true}, dlgGuide: guideLink, btnRun,
+    };
+    const context = vm.createContext({
+        Promise, console,
+        Event: class Event { constructor(t) { this.type = t; } },
+        el: id => elements[id],
+        document: doc,
+        window: {addEventListener() {}, removeEventListener() {}},
+        t: key => key,
+        transientOpen: () => false,
+        closeTransient() {},
+        runPressed() { runCalls++; },
+        cancelPressed() { cancelCalls++; },
+        api: async (path, opts) => {
+            if (path === '/api/answer') answers.push(JSON.parse(opts.body));
+            return {};
+        },
+    });
+    vm.runInContext(guideSection, context);
+    vm.runInContext(section('const BTN_GLYPHS', '// informDialog shows'), context);
+    vm.runInContext(section('async function askForTheRun(cfg, q, run)', '// The password of a FileDO'), context);
+    vm.runInContext('let runAbort = {}, queueBusy = false;\n' +
+        section('// ── keyboard shortcuts ──────────────────────────────────', '</script>'), context);
+
+    const askForTheRun = vm.runInContext('askForTheRun', context);
+    const sendDocKey = (key, extra = {}) => {
+        let prevented = false;
+        const ev = {
+            key,
+            ...extra,
+            get defaultPrevented() { return prevented; },
+            preventDefault() { prevented = true; },
+            stopPropagation() {},
+        };
+        docListeners.get('keydown')(ev);
+        return prevented;
+    };
+
+    // 1. Focused safe button ("costNo"): Enter clicks it, declines translation, never cancels conversion.
+    const ask1 = askForTheRun({input: 'a.txt', output: 'out'}, {title: 'Cost', message: '$0.04'}, {active: true});
+    await tick();
+    assert.equal(doc.activeElement, buttons[0]);
+    assert.equal(sendDocKey('Enter', {ctrlKey: true}), false, 'Ctrl+Enter is ignored while dialog is open');
+    assert.equal(runCalls, 0);
+    assert.equal(dlg.hasAttribute('data-open'), true);
+
+    assert.equal(sendDocKey('Enter'), true);
+    await ask1;
+    assert.equal(buttons[0].clicks, 1);
+    assert.equal(buttons[1].clicks, 0);
+    assert.equal(answers[0].yes, false);
+    assert.equal(cancelCalls, 0);
+
+    // 2. Tabbed to acting button ("costYes"): Enter clicks the focused button, not the safe one.
+    const ask2 = askForTheRun({input: 'b.txt', output: 'out'}, {title: 'Cost', message: '$0.04'}, {active: true});
+    await tick();
+    buttons[1].focus();
+    assert.equal(sendDocKey('Enter'), true);
+    await ask2;
+    assert.equal(buttons[0].clicks, 0);
+    assert.equal(buttons[1].clicks, 1);
+    assert.equal(answers[1].yes, true);
+
+    // 3. Focused guide <a> link inside #dlg: Enter is left to native link activation.
+    const ask3 = askForTheRun({input: 'c.txt', output: 'out'}, {title: 'Cost', message: '$0.04'}, {active: true});
+    await tick();
+    doc.activeElement = guideLink;
+    assert.equal(sendDocKey('Enter'), false);
+    assert.equal(dlg.hasAttribute('data-open'), true);
+    assert.equal(guideLink.clicks, 0);
+    dlg.close();
+    await ask3;
+    assert.equal(answers[2].yes, false);
 });

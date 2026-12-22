@@ -16,7 +16,9 @@ const INTERFACE_KEYS = ["uiSize", "textSize", "inputProfile", "chromeTheme"];
 // Keys a shipped build wrote and this one no longer has: such a file still imports, the value is dropped.
 // mediaFolder was written by 26.1126.2356 (the download folder of "Save media file for translation").
 const RETIRED_KEYS = ["mediaFolder"];
-const REQUIRED_KEYS = OPTION_KEYS.filter((key) => !INTERFACE_KEYS.includes(key));
+// Files written before the detailed log lack it; such a file imports with the log off.
+const OPTIONAL_KEYS = ["detailedLog"];
+const REQUIRED_KEYS = OPTION_KEYS.filter((key) => !INTERFACE_KEYS.includes(key) && !OPTIONAL_KEYS.includes(key));
 const UI_LANGS = new Set(["", "en", "ru", "uk", "de", "it", "es", "fr", "pt", "ar", "hi", "bn", "ur", "zh"]);
 const SOURCE_LANGS = new Set(["auto", "en", "ru", "uk", "fr", "de", "es", "it", "pt", "zh", "ja", "ko", "ar"]);
 const THEMES = new Set(["light", "sepia", "dark", "night"]);
@@ -64,6 +66,9 @@ export function validateSettingsFile(value) {
   for (const key of ["enabledByDefault", "ocrImages", "allowRemoteContent"]) {
     if (typeof options[key] !== "boolean") throw new Error(`${key} must be true or false`);
   }
+  if ("detailedLog" in options && typeof options.detailedLog !== "boolean") {
+    throw new Error("detailedLog must be true or false");
+  }
   if (!["all", "allowlist"].includes(options.siteMode)) throw new Error("Invalid site mode");
   if (!SOURCE_LANGS.has(options.sourceLang)) throw new Error("Invalid source language");
   if (!THEMES.has(options.theme)) throw new Error("Invalid reading theme");
@@ -78,7 +83,7 @@ export function validateSettingsFile(value) {
   if (!UI_LANGS.has(value.uiLang)) throw new Error("Invalid interface language");
   if ("ui" in value) object(value.ui, "Interface state");
   return {
-    options: { ...structuredClone(options), ...interfaceSettings(options) },
+    options: { detailedLog: false, ...structuredClone(options), ...interfaceSettings(options) },
     uiLang: value.uiLang,
     ui: exportedUiState(value.ui),
   };

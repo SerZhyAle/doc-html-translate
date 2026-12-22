@@ -82,9 +82,31 @@ h2, .uk-page-header.page-head .uk-title { margin: 0; font-size: var(--fs-title);
 .saved { color: var(--text-primary); font-size: var(--fs-note); opacity: 0; transition: opacity 0.2s; }
 .saved.show { opacity: 1; }
 
-/* The site lists: one row per site, the name and its Remove button. */
-ul.hosts { list-style: none; margin: 0; padding: 0; }
-ul.hosts li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap); min-height: var(--tgt); }
+/* The site lists: one row per site, the name and its Remove button, kept within a readable width with
+   subtle row dividers and active-vs-saved-inactive visual distinction. */
+.site-list-field {
+  border-inline-start: calc(3px * var(--s)) solid var(--border);
+  padding-inline-start: var(--gap);
+  transition: opacity 0.15s, border-color 0.15s;
+}
+.site-list-field[data-list-state="active"] { border-inline-start-color: var(--accent); opacity: 1; }
+.site-list-field[data-list-state="inactive"] { border-inline-start-color: var(--border); opacity: 0.72; }
+.site-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4px * var(--s)) var(--gap); }
+.site-list-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-note);
+  font-weight: 600;
+  padding: calc(1px * var(--s)) calc(6px * var(--s));
+  border-radius: var(--radius);
+  background: var(--control);
+  color: var(--text-muted);
+}
+.site-list-field[data-list-state="active"] .site-list-badge { background: var(--accent-soft); color: var(--text-primary); }
+ul.hosts { list-style: none; margin: 0; padding: 0; max-width: 36em; }
+ul.hosts li { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4px * var(--s)) var(--gap); min-height: var(--tgt); }
+ul.hosts li:not(.none) { padding: calc(4px * var(--s)) calc(6px * var(--s)); border-bottom: 1px solid var(--border); border-radius: var(--radius); }
+ul.hosts li:not(.none):hover { background: var(--control-hover); }
 ul.hosts li > span { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
 ul.hosts li.none { color: var(--text-muted); }
 
@@ -106,15 +128,32 @@ ul.hosts li.none { color: var(--text-muted); }
 #diag-preview { margin: 0; max-block-size: 30dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 #diag-review-status:empty { display: none; }
 .about-links a, .res-table a, .rel-table a { min-height: var(--tgt); display: inline-flex; align-items: center; gap: calc(4px * var(--s)); }
-.res-table, .rel-table { display: grid; gap: calc(4px * var(--s)) var(--gap-group); font-size: var(--fs-note); align-items: center; }
-.res-table { grid-template-columns: max-content minmax(0, 1fr) max-content; }
-.rel-table { grid-template-columns: max-content minmax(0, 1fr) max-content; }
-.res-table > .res-name, .rel-table > .res-name { color: var(--text-primary); font-weight: 600; }
-.res-table > .res-what, .rel-table > .res-what { color: var(--text-muted); }
+.res-table, .rel-table {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: var(--gap-group);
+  row-gap: 0;
+  max-width: 56em;
+  font-size: var(--fs-note);
+  align-items: center;
+}
+.res-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: calc(4px * var(--s)) calc(6px * var(--s));
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.res-row:last-child { border-bottom: 0; }
+.res-row:hover { background: var(--control-hover); }
+.res-table .res-name, .rel-table .res-name { color: var(--text-primary); font-weight: 600; }
+.res-table .res-what, .rel-table .res-what { color: var(--text-muted); }
 .res-table a, .rel-table a { color: var(--link); }
 @container pane (max-width: 40em) {
   .res-table, .rel-table { grid-template-columns: minmax(0, 1fr); }
-  .res-table > .res-name, .rel-table > .res-name { margin-top: var(--gap); }
+  .res-row { row-gap: calc(2px * var(--s)); padding: var(--gap) calc(6px * var(--s)); }
 }
 
 /* SETTINGS-NAVIGATION 2 rule 6: when the window cannot hold the rail and the pane accessibly, the same menu
@@ -145,4 +184,6 @@ ul.hosts li.none { color: var(--text-muted); }
   .uk-nav-row.rail-item[aria-selected="true"], .uk-nav-row.rail-item[aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .uk-nav-row.rail-item[aria-selected="true"] .glyph, .uk-nav-row.rail-item[aria-current="page"] .glyph { color: HighlightText; }
   .uk-rail.rail { border: 1px solid CanvasText; }
+  .site-list-badge { border: 1px solid CanvasText; }
+  .site-list-field[data-list-state="active"] { border-inline-start-color: Highlight; }
 }

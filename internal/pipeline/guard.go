@@ -6,6 +6,7 @@ import (
 	"runtime/debug"
 
 	"doc-html-translate/internal/epub"
+	"doc-html-translate/internal/events"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/logging"
 )
@@ -32,7 +33,11 @@ func (r Runner) RunContext(ctx context.Context) (code int, err error) {
 			code, err = ExitInternal, errors.New(i18n.S("internal error while converting (details in the run log): %v", p))
 		}
 	}()
-	return r.run(ctx)
+	code, err = r.run(ctx)
+	if code == ExitInterrupted && events.Stopped(ctx) {
+		code, err = ExitStopped, errors.New(i18n.S("stopped - the partial output was removed"))
+	}
+	return code, err
 }
 
 // overlayImagesSafe keeps the OCR stage best-effort even against a panic outside the per-image

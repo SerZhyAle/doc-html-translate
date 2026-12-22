@@ -130,6 +130,12 @@ func run(mode string, args []string) int {
 		return 21
 	case "unsupported":
 		return leak(22)
+	case "carried-unsupported":
+		// Only the carried copy is given a state folder; an installed one opens the container.
+		if os.Getenv("FILEDO_STATE_DIR") != "" {
+			return leak(22)
+		}
+		return write(container, dir, TrueName+".txt", txtBody)
 	case "stopped":
 		// FDSEC-BEHAVIOUR 2.0: stopped by caller with no prior defect - a stop this app did
 		// not ask for, so the wrapper keeps it in the unexpected-stop class.

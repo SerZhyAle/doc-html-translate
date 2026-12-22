@@ -74,3 +74,19 @@ func TestIndexASCIIFoldPreservesByteOffsets(t *testing.T) {
 		}
 	}
 }
+
+func TestLastIndexASCIIFoldPreservesByteOffsets(t *testing.T) {
+	content := "<title>İ K " + string([]byte{0xff}) + "</title><BODY><p></body></p></BODY>"
+	idx := lastIndexASCIIFold(content, "</body>")
+	if idx < 0 || content[idx:] != "</BODY>" {
+		t.Fatalf("lastIndexASCIIFold returned %d (%q), want closing </BODY>", idx, func() string {
+			if idx >= 0 && idx < len(content) {
+				return content[idx:]
+			}
+			return ""
+		}())
+	}
+	if got := lastIndexASCIIFold(content, "</html>"); got != -1 {
+		t.Fatalf("expected -1 for absent tag, got %d", got)
+	}
+}

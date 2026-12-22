@@ -5,6 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { parseHTML } from "linkedom";
 
@@ -64,10 +65,12 @@ test("installed languages are radios, the rest offer a Download button", async (
   assert.equal(deu.querySelector("button").textContent, "Download");
 });
 
-test("while OCR is off the list is a call-to-action, not rows", async () => {
+test("while automatic book OCR is off the language picker and download controls stay available", async () => {
   const { el } = await render({ ocrImages: false });
-  assert.equal(el.querySelectorAll(".ocr-lang").length, 0);
-  assert.match(el.querySelector(".hint").textContent, /Turn on to recognize text/);
+  assert.ok(rowFor(el, "English").querySelector("input[type=radio]"), "installed language remains selectable");
+  const deu = rowFor(el, "German");
+  assert.ok(deu, "non-installed languages remain listed");
+  assert.equal(deu.querySelector("button").textContent, "Download");
 });
 
 test("a failed download is reported inline, next to its button, with a retry that works", async () => {
@@ -85,6 +88,7 @@ test("a failed download is reported inline, next to its button, with a retry tha
   const err = el.querySelector(".ocr-error");
   assert.ok(err, "the failure is visible on the page, not only in the console");
   assert.match(err.textContent, /Couldn't download German/);
+  assert.match(err.textContent, /Check your internet connection and try again/);
   assert.equal(err.getAttribute("role"), "alert");
   assert.equal(btn.disabled, false, "the button is back, so the row itself stays usable");
 
@@ -162,4 +166,18 @@ test("missing selected pack keeps eng selectable, offers Download, and preserves
   const restoredRadio = rowFor(el, "German").querySelector("input[type=radio]");
   assert.ok(restoredRadio, "reinstalled pack becomes selectable again");
   assert.equal(restoredRadio.checked, true, "saved ocrLang preference is preserved after reinstall");
+});
+
+test("installed OCR choices and inline download errors keep compact desktop layout rules", () => {
+  const css = readFileSync(new URL("../src/ui-components.css", import.meta.url), "utf8");
+  assert.match(css, /\.ocr-lang > \.name \{[^}]*flex:\s*0 1 7\.5em;/,
+    "non-installed language names keep a fixed column so Download buttons align");
+  assert.match(css, /\.ocr-lang > \.choice \{[^}]*flex:\s*0 1 auto;/,
+    "installed radio labels size to their content instead of wrapping (installed) in 7.5em");
+  assert.doesNotMatch(css, /\.ocr-lang > \.choice,\s*\.ocr-lang > \.name/,
+    "installed radio choices must not share the narrow 7.5em column with .name");
+  assert.match(css, /\.ocr-error \{[^}]*width:\s*fit-content;[^}]*max-width:\s*min\(100%,\s*28em\);/,
+    "inline error banner matches the OCR list width instead of stretching full viewport");
+  assert.match(css, /\.ocr-error > span \{[^}]*flex:\s*0 1 auto;/,
+    "inline error text does not grow to push Retry to the far right edge");
 });

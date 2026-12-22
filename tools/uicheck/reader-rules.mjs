@@ -26,7 +26,8 @@ export function bands(m) {
   for (const it of m.items) {
     const cy = it.y + it.h / 2;
     const b = out.find((x) => cy > x.top - 1 && cy < x.bottom + 1);
-    if (b) b.items.push(it);
+    // a caption wrapped onto a line of its own is a row too: without it the rows around it read as one double gap
+    if (b) b.items.push(it); else out.push({ top: it.y, bottom: it.y + it.h, controls: [], items: [it] });
   }
   return out.sort((a, b) => a.top - b.top);
 }

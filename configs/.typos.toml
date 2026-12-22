@@ -85,12 +85,14 @@ extend-exclude = [
   "internal/i18n/i18n_pipeline.go",
   "internal/i18n/i18n_reader.go",
   "internal/i18n/i18n_tools.go",
+  "internal/i18n/i18n_ui.go",
   # Legacy-encoding fixtures (CP1252 / Latin-1 French text, and the generator that writes them):
   # the non-UTF-8 bytes split French words into fragments no dictionary can read.
   "tests/testdata/legacy-text",
   "internal/app/splash/de.txt", "internal/app/splash/it.txt", "internal/app/splash/es.txt",
   "internal/app/splash/fr.txt", "internal/app/splash/pt.txt",
   "cmd/doc-html-ui/i18n.js",                         # all 13 GUI dictionaries in one file
+  "scripts/store/make-screenshot.ps1",               # localized Alice in Wonderland samples for all 13 languages
   "publishing/store/listing/de.txt", "publishing/store/listing/it.txt", "publishing/store/listing/es.txt",
   "publishing/store/listing/fr.txt", "publishing/store/listing/pt.txt",
   "publishing/winget/SerZhyAle.DocHtmlTranslate.locale.de-DE.yaml",

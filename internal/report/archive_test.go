@@ -644,6 +644,63 @@ func TestBuildOutHidesRegisteredDocuments(t *testing.T) {
 	}
 }
 
+// Regression test for separate-process `report build`: pre-existing timestamped run logs on disk
+// with unredacted Title lines and non-profile absolute paths must be redacted even when hiddenNames
+// is empty in the packing process, and environment.txt/report.txt must leak no raw drive paths.
+func TestBuildRedactsPreExistingTimestampedTitlesAndNonProfilePaths(t *testing.T) {
+	setHome(t)
+	forgetHidden(t)
+	if err := os.MkdirAll(LogsDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logBody := strings.Join([]string{
+		`[23:24:42] doc-html-translate 26.1221.2323`,
+		`[23:24:42]   Title: Le Fantôme de l'Opéra`,
+		`[23:24:42]   Title: The Raven`,
+		`[23:24:42] Book already extracted, forcing rebuild: C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\conv_custom\<document>`,
+		`[23:24:42] TOC created: C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\conv_custom\<document>\index.html`,
+		`[23:24:42]   C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\ownership_default\<document> is taken by other content - using C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\ownership_default\<document>`,
+	}, "\n") + "\n"
+	logPath := RunLogPath(time.Date(2026, 12, 21, 23, 24, 42, 0, time.UTC), 9364)
+	if err := os.WriteFile(logPath, []byte(logBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "logs.zip")
+	if _, _, err := Build(outOpts(out, false)); err != nil {
+		t.Fatal(err)
+	}
+	got := entries(t, out)
+	for name, body := range got {
+		for _, leak := range []string{
+			"Fantôme",
+			"Opéra",
+			"The Raven",
+			"SzaStage",
+			"conv_custom",
+			"ownership_default",
+			"Program Files",
+			`C:\`,
+			`D:\`,
+		} {
+			if strings.Contains(body, leak) {
+				t.Errorf("archive entry %s leaked %q:\n%s", name, leak, body)
+			}
+		}
+	}
+	packedLog := got["logs/"+filepath.Base(logPath)]
+	for _, want := range []string{
+		`[23:24:42]   Title: <document title>`,
+		`[23:24:42] Book already extracted, forcing rebuild: <path>\<document>`,
+		`[23:24:42] TOC created: <path>\index.html`,
+		`[23:24:42]   <path>\<document> is taken by other content - using <path>\<document>`,
+	} {
+		if !strings.Contains(packedLog, want) {
+			t.Errorf("packed log missing %q:\n%s", want, packedLog)
+		}
+	}
+}
+
 // The disk-full errors of the system are the ones the command answers as exit 13.
 func TestIsNoSpace(t *testing.T) {
 	full := syscall.ENOSPC

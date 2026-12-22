@@ -22,6 +22,14 @@ test("review ZIP contains the exact diagnostic envelope", async () => {
   assert.equal(strFromU8(entries[DIAGNOSTIC_ENTRY]), envelope);
 });
 
+test("the review ZIP carries the detailed log as its own entry when one was kept", async () => {
+  const { diagnosticArchive, DIAGNOSTIC_ENTRY, LOG_ENTRY } = await import("../src/diagnostics.js");
+  const file = diagnosticArchive("{}\n", new Date("2026-12-07T01:02:03Z"), "a line\n");
+  const entries = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  assert.deepEqual(Object.keys(entries), [DIAGNOSTIC_ENTRY, LOG_ENTRY]);
+  assert.equal(strFromU8(entries[LOG_ENTRY]), "a line\n");
+});
+
 // diagnostics.js reads chrome.storage and navigator; stub both before importing it.
 const store = {};
 globalThis.chrome = {

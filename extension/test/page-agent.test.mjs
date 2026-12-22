@@ -250,3 +250,111 @@ test("a bar with no storage still appears, at the ordinary size", async () => {
   assert.equal(bar.getAttribute("data-dht-input"), "pointer");
   p.ask({ t: "teardown" });
 });
+
+// ---- D2HTML-0314: cumulative collect counts, stopped-state toggles & Resume, grouped bar actions ----
+
+test("collect reports prior done and failed counts and re-queues only unread pictures after a stop", () => {
+  const p = page(`<img id="a"><img id="b"><img id="c"><img id="d">`);
+  const $ = (id) => p.document.getElementById(id);
+  picture($("a"), { src: "https://x.test/a.png" });
+  picture($("b"), { src: "https://x.test/b.png" });
+  picture($("c"), { src: "https://x.test/c.png" });
+  picture($("d"), { src: "https://x.test/d.png" });
+  p.inject();
+
+  const first = p.ask({ t: "collect" });
+  assert.equal(first.done, 0);
+  assert.equal(first.failed, 0);
+  assert.equal(first.images.length, 4);
+
+  const bySrc = Object.fromEntries(first.images.map((i) => [i.src, i.id]));
+  p.ask({ t: "plates", id: bySrc["https://x.test/a.png"], specs: [], htmlLang: "en" });
+  p.ask({ t: "failed", id: bySrc["https://x.test/b.png"] });
+
+  // Pictures c and d were not finished before the run stopped, so resuming re-collects only them
+  // while reporting the already-processed counts.
+  const resume = p.ask({ t: "collect" });
+  assert.equal(resume.done, 1);
+  assert.equal(resume.failed, 1);
+  assert.deepEqual(resume.images.map((i) => i.src), ["https://x.test/c.png", "https://x.test/d.png"]);
+  assert.equal(resume.images[0].id, bySrc["https://x.test/c.png"]);
+
+  p.ask({ t: "plates", id: bySrc["https://x.test/c.png"], specs: [], htmlLang: "en" });
+  p.ask({ t: "plates", id: bySrc["https://x.test/d.png"], specs: [], htmlLang: "en" });
+
+  const extra = p.document.createElement("img");
+  extra.id = "e";
+  p.document.body.append(extra);
+  picture(extra, { src: "https://x.test/e.png" });
+
+  const rescan = p.ask({ t: "collect" });
+  assert.equal(rescan.done, 3);
+  assert.equal(rescan.failed, 1);
+  assert.deepEqual(rescan.images.map((i) => i.src), ["https://x.test/e.png"]);
+  p.ask({ t: "teardown" });
+});
+
+test("plate toggles stay hidden at 0 read and Resume appears when stopped with unread pictures", () => {
+  const p = page();
+  p.inject();
+  p.ask({ t: "status", running: true, stopped: false, done: 0, failed: 0, total: 4 });
+  const bar = p.document.querySelector("#dht-ocr-bar");
+  const actions = bar.querySelector(".dht-ocr-actions");
+  assert.ok(actions, "bar groups its buttons inside .dht-ocr-actions");
+  const buttons = [...actions.querySelectorAll("button")];
+  const by = (caption) => buttons.find((b) => b.querySelector(".dht-ocr-cap").textContent === caption);
+
+  const stop = by("Cancel");
+  const resume = by("Resume");
+  const rescan = by("Scan new pictures");
+  const hide = by("Hide text");
+  const select = by("Select text");
+  const remove = by("Remove");
+
+  assert.equal(resume.firstElementChild.tagName.toLowerCase(), "svg", "Resume draws a vocabulary glyph before its caption");
+  assert.equal(stop.hidden, false);
+  assert.equal(resume.hidden, true);
+  assert.equal(rescan.hidden, true);
+  assert.equal(hide.hidden, true, "Hide text is hidden while 0 pictures have been read");
+  assert.equal(select.hidden, true, "Select text is hidden while 0 pictures have been read");
+  assert.equal(remove.hidden, false);
+
+  // Stopped immediately at 0 of 4: plate toggles remain hidden and Resume is offered.
+  p.ask({ t: "status", running: false, stopped: true, done: 0, failed: 0, total: 4 });
+  assert.equal(stop.hidden, true);
+  assert.equal(resume.hidden, false);
+  assert.equal(rescan.hidden, true);
+  assert.equal(hide.hidden, true);
+  assert.equal(select.hidden, true);
+  assert.equal(remove.hidden, false);
+
+  // Only a trusted click on Resume triggers a rescan.
+  resume.dispatchEvent(new p.document.defaultView.Event("click"));
+  assert.equal(p.sent.filter((m) => m.t === "rescan").length, 0);
+  const trusted = new p.document.defaultView.Event("click");
+  Object.defineProperty(trusted, "isTrusted", { value: true });
+  resume.dispatchEvent(trusted);
+  assert.equal(p.sent.filter((m) => m.t === "rescan").length, 1);
+
+  // Stopped mid-run at 1 of 4: both plate toggles and Resume are visible.
+  p.ask({ t: "status", running: false, stopped: true, done: 1, failed: 0, total: 4 });
+  assert.equal(resume.hidden, false);
+  assert.equal(hide.hidden, false);
+  assert.equal(select.hidden, false);
+
+  // Finished at 4 of 4: Resume hides while plate toggles stay visible.
+  p.ask({ t: "status", running: false, stopped: false, done: 4, failed: 0, total: 4 });
+  assert.equal(resume.hidden, true);
+  assert.equal(hide.hidden, false);
+  assert.equal(select.hidden, false);
+  p.ask({ t: "teardown" });
+});
+
+test("page-overlay.css gives the bar desktop breathing room and resets the grouped action container", () => {
+  const css = readFileSync(new URL("page-overlay.css", SRC), "utf8");
+  const cap = css.match(/#dht-ocr-bar[\s\S]*?max-width:\s*min\(92vw,\s*calc\((\d+)px \* var\(--dht-s\) \* var\(--dht-t\)\)\)/);
+  assert.ok(cap, "bar declares scaled max-width ceiling");
+  assert.ok(Number(cap[1]) >= 960, `bar desktop max-width ${cap[1]}px must clear wide status + buttons`);
+  assert.match(css, /#dht-ocr-bar\s*\.dht-ocr-actions\s*\{[\s\S]*flex-wrap:\s*wrap\s*!important;/);
+  assert.match(css, /#dht-ocr-bar\s*\.dht-ocr-actions\s*\{[\s\S]*border:\s*0\s*!important;/);
+});

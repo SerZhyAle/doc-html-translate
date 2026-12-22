@@ -186,15 +186,25 @@ export function renderPlates(container, specs) {
     // data-ocr-mode is what the lab's probe records. Mirrors overlay.go wrapImage.
     if (s.mode) { plate.dataset.ocrMode = s.mode; plate.dataset.ocrModeConf = s.modeConf; }
     if (s.baseFontCqw) plate.dataset.ocrCqw = s.baseFontCqw;
-    plate.textContent = s.text;
+    // Keep plate text inside one inner flow wrapper so inline highlights (<mark> from search
+    // or <font> from browser translation) stay in normal inline flow instead of becoming
+    // sibling flex items inside the display:flex plate box (mirrors overlay.go wrapImage).
+    const textSpan = document.createElement("span");
+    textSpan.className = "ocr-text";
+    textSpan.textContent = s.text;
+    plate.append(textSpan);
     container.append(plate);
   }
   return container;
 }
 
+// On blocks of 4+ lines, exclude the first line from the left-edge spread so a paragraph
+// indent or clustered byline does not force ragged-right prose to center (OCR-PIPELINE 1.11
+// item B, policy). Mirrors overlay.go leftAligned (docs/PARITY.md).
 function leftAligned(b) {
   if (!(b.lines?.length >= 2)) return false;
-  const left = b.lines.map((l) => l.x0), right = b.lines.map((l) => l.x1);
+  const leftLines = b.lines.length >= 4 ? b.lines.slice(1) : b.lines;
+  const left = leftLines.map((l) => l.x0), right = b.lines.map((l) => l.x1);
   return (Math.max(...left) - Math.min(...left)) * 2 <= fontBasis(b) &&
     (Math.max(...right) - Math.min(...right)) * 2 > fontBasis(b);
 }
@@ -206,7 +216,10 @@ function leftAligned(b) {
 export function buildOverlay({ imageSrc, imageEl, blocks, width, height }) {
   const container = document.createElement("div");
   container.className = "ocr-overlay";
-  if (width && height) container.style.aspectRatio = `${width} / ${height}`;
+  if (width && height) {
+    container.style.aspectRatio = `${width} / ${height}`;
+    container.style.width = `min(100%, ${width}px)`;
+  }
 
   const img = imageEl || document.createElement("img");
   if (!imageEl) img.src = imageSrc;

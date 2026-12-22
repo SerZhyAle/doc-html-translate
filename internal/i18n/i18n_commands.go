@@ -34,6 +34,20 @@ func init() {
 		`نامعلوم آپشن "%s" ("%s" کے لیے)`,
 		`未知选项 "%s"（用于 "%s"）`)
 
+	Add(`unknown option "%s" for "%s": did you mean "%s"?`,
+		`неизвестный параметр "%s" для "%s": возможно, вы имели в виду "%s"?`,
+		`невідомий параметр "%s" для "%s": можливо, ви мали на увазі "%s"?`,
+		`unbekannte Option "%s" für "%s": meinten Sie "%s"?`,
+		`opzione sconosciuta "%s" per "%s": intendevi "%s"?`,
+		`opción desconocida "%s" para "%s": ¿quiso decir "%s"?`,
+		`option inconnue "%s" pour "%s" : vouliez-vous dire "%s" ?`,
+		`opção desconhecida "%s" para "%s": você quis dizer "%s"?`,
+		`خيار غير معروف "%s" (للأمر "%s"): هل تقصد "%s"؟`,
+		`अज्ञात विकल्प "%s" ("%s" के लिए): क्या आपका आशय "%s" था?`,
+		`অজানা বিকল্প "%s" ("%s"-এর জন্য): আপনি কি "%s" বোঝাতে চেয়েছিলেন?`,
+		`نامعلوم آپشن "%s" ("%s" کے لیے): کیا آپ کی مراد "%s" تھی؟`,
+		`未知选项 "%s"（用于 "%s"）：您是指 "%s" 吗？`)
+
 	Add(`option "%s" needs a value`,
 		`параметру "%s" нужно значение`,
 		`параметру "%s" потрібне значення`,

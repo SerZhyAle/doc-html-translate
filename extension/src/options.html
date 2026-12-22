@@ -113,7 +113,7 @@
             </select>
           </div>
           <!-- Filled by options.js: the attribute name stays a code literal inside the translated sentence. -->
-          <p class="uk-row-desc hint" id="source-lang-hint">Sets <code>&lt;html lang&gt;</code> so the browser offers the right translation. Auto-detect works for most documents (EPUBs also use their declared language) - and guesses right more often than not.</p>
+          <p class="uk-row-desc hint" id="source-lang-hint">Sets <code dir="ltr">&lt;html lang&gt;</code> so the browser offers the right translation. Auto-detect works for most documents (EPUBs also use their declared language) - and guesses right more often than not.</p>
         </div>
       </section>
 
@@ -141,15 +141,15 @@
               <option value="allowlist" data-i18n="siteModeAllowlist">Only listed sites</option>
             </select>
           </div>
-          <p class="uk-row-desc hint" data-i18n="siteModeHint">Automatic reflow is off by default. Turn it on above, then choose which sites it applies to. Switching modes keeps both lists.</p>
+          <p class="uk-row-desc hint" data-i18n="siteModeHint">Automatic reflow is off by default. Turn it on on the General page, then choose which sites it applies to. Switching modes keeps both lists.</p>
         </div>
-        <div class="uk-row uk-row-wide field">
-          <div class="uk-row-caption label" id="hosts-label" data-i18n="optDisabledSites">Sites where reflow is off</div>
+        <div class="uk-row uk-row-wide field site-list-field" id="hosts-field" data-list-state="active">
+          <div class="uk-row-caption label site-list-head"><span id="hosts-label" data-i18n="optDisabledSites">Sites where reflow is off</span><span class="site-list-badge" id="hosts-state" data-i18n="optSiteListActive">Active</span></div>
           <ul class="hosts" id="hosts" aria-labelledby="hosts-label"><li class="none" data-i18n="optNoSites">None</li></ul>
           <p class="uk-row-desc hint" data-i18n="optDisabledSitesHint">Manage these from the toolbar popup's "On this site" switch.</p>
         </div>
-        <div class="uk-row uk-row-wide field">
-          <div class="uk-row-caption label" id="allowed-hosts-label" data-i18n="optAllowedSites">Sites where reflow is on in only listed sites mode</div>
+        <div class="uk-row uk-row-wide field site-list-field" id="allowed-hosts-field" data-list-state="inactive">
+          <div class="uk-row-caption label site-list-head"><span id="allowed-hosts-label" data-i18n="optAllowedSites">Sites where reflow is on in only listed sites mode</span><span class="site-list-badge" id="allowed-hosts-state" data-i18n="optSiteListInactive">Inactive (saved)</span></div>
           <ul class="hosts" id="allowed-hosts" aria-labelledby="allowed-hosts-label"><li class="none" data-i18n="optNoSites">None</li></ul>
           <p class="uk-row-desc hint" data-i18n="optAllowedSitesHint">Manage these from the toolbar popup's "On this site" switch while only listed sites mode is selected.</p>
         </div>
@@ -235,11 +235,21 @@
           <summary><span class="uk-tri" aria-hidden="true"></span><span class="uk-group-title" data-i18n="grpSupport">Support and diagnostics</span></summary>
           <div class="uk-group-body body">
             <ul class="about-links" id="about-support"></ul>
+            <div class="uk-check opt">
+              <input type="checkbox" class="uk-checkbox opt-box" id="detailed-log" aria-describedby="detailed-log-expl">
+              <div class="opt-cell">
+                <div class="opt-headrow">
+                  <label class="opt-name" for="detailed-log"><span data-i18n="optDetailedLog">Keep a detailed log for problem reports</span></label>
+                  <span class="opt-help-wrap" data-opt-help="helpOptDetailedLog" data-opt-name="optDetailedLog"><button type="button" class="uk-btn uk-btn-flat uk-btn-icon opt-help"><span data-glyph="app.help"></span></button><div class="opt-pop" role="note" hidden></div></span>
+                </div>
+                <p class="uk-check-desc opt-expl" id="detailed-log-expl" data-i18n="optDetailedLogHint">Off by default. While on, the extension notes what it does and what fails: web addresses shortened to the site name, no document names or text. The log stays on this device and is added to the diagnostics ZIP. Turning this off deletes it.</p>
+              </div>
+            </div>
             <div class="btn-row">
               <button type="button" class="uk-btn" id="copy-diag"><span data-glyph="action.copy"></span><span data-i18n="btnCopyDiag">Copy diagnostics</span></button>
               <button type="button" class="uk-btn" id="save-diag"><span data-glyph="action.save"></span><span data-i18n="btnSaveDiag">Review diagnostics</span></button>
             </div>
-            <p class="hint" data-i18n="diagHint">Copies a short technical summary - no document text - so you can paste it into a mail to the author.</p>
+            <p class="hint" data-i18n="diagHint">Copy a short technical summary - no document text - to paste into a message, or review and download the diagnostics ZIP archive to attach.</p>
             <p class="hint" id="diag-status" role="status" aria-live="polite"></p>
           </div>
         </details>

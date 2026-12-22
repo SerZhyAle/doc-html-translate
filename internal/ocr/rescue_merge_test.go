@@ -133,6 +133,19 @@ func TestMaskExtentAndSupportedAlignment(t *testing.T) {
 	if leftAligned(b) {
 		t.Fatal("centered text should stay centered")
 	}
+	// OCR-PIPELINE 1.11 item B: 4+ lines exclude the first line from left-edge spread; 3 lines keep it.
+	indented3 := Block{LineH: 20, TypeH: 20, Lines: []LineBox{
+		{150, 100, 300, 120}, {100, 130, 300, 150}, {100, 160, 220, 180},
+	}}
+	if leftAligned(indented3) {
+		t.Fatal("3-line block with offset first line should stay centered")
+	}
+	indented4 := Block{LineH: 20, TypeH: 20, Lines: []LineBox{
+		{150, 100, 300, 120}, {100, 130, 300, 150}, {101, 160, 220, 180}, {100, 190, 280, 210},
+	}}
+	if !leftAligned(indented4) {
+		t.Fatal("4-line block with indented first line should align left")
+	}
 	p := maskPlateBounds(b, ModeMask, 800, 800)
 	if p.X0 >= b.X0 || p.Y0 >= b.Y0 || p.X1 <= b.X1 || p.Y1 <= b.Y1 {
 		t.Fatal("mask padding clipped")

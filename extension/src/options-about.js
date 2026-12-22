@@ -6,7 +6,8 @@
 // The reviewed archive and clipboard summary share the same envelope (diagnostics.js).
 
 import { AUTHOR, LINKS, UPDATE_SOURCES, RESOURCES, RELATED, guideHref } from "./product-inventory.js";
-import { diagnosticArchive, DIAGNOSTIC_ENTRY, reportEnvelope } from "./diagnostics.js";
+import { diagnosticArchive, DIAGNOSTIC_ENTRY, LOG_ENTRY, reportEnvelope } from "./diagnostics.js";
+import { readLog } from "./log.js";
 import { glyph } from "./glyphs.js";
 import { getOptions } from "./options-store.js";
 import { saveBlobFile } from "./save-file.js";
@@ -67,16 +68,23 @@ function cell(className, child) {
   return span;
 }
 
+function row(...cells) {
+  const div = document.createElement("div");
+  div.className = "res-row";
+  div.append(...cells);
+  return div;
+}
+
 function renderTables() {
   const res = [];
   for (const r of RESOURCES) {
     const licence = r.licence ? link({ href: r.licence, local: true }, msg("aboutLicence", "Licence")) : null;
-    res.push(cell("res-name", r.name), cell("res-what", msg(r.key, r.fallback)), cell("res-link", licence));
+    res.push(row(cell("res-name", r.name), cell("res-what", msg(r.key, r.fallback)), cell("res-link", licence)));
   }
   el("res-table").replaceChildren(...res);
   const rel = [];
   for (const r of RELATED) {
-    rel.push(cell("res-name", r.name), cell("res-what", msg(r.key, r.fallback)), cell("res-link", link(r, msg("relOpen", "Open"))));
+    rel.push(row(cell("res-name", r.name), cell("res-what", msg(r.key, r.fallback)), cell("res-link", link(r, msg("relOpen", "Open")))));
   }
   el("rel-table").replaceChildren(...rel);
 }
@@ -149,10 +157,14 @@ export function initDiagnostics() {
     reviewButton.disabled = true;
     try {
       const text = await summary();
-      file = diagnosticArchive(text);
+      const log = await readLog();
+      file = diagnosticArchive(text, new Date(), log);
+      el("diag-privacy").textContent = log
+        ? msg("reportPrivacyLog", "This file contains app settings, a summary of your last conversion and the detailed log, which names the sites you used. Review it before sharing.")
+        : msg("reportPrivacy", "This file contains app settings and a summary of your last conversion. Review it before sharing.");
       el("diag-facts").textContent = msg("reportFileFacts", "{1} ({2} bytes)", file.name, file.size);
-      el("diag-entry").textContent = DIAGNOSTIC_ENTRY;
-      preview.textContent = text;
+      el("diag-entry").textContent = log ? `${DIAGNOSTIC_ENTRY}, ${LOG_ENTRY}` : DIAGNOSTIC_ENTRY;
+      preview.textContent = log ? `${text}\n--- ${LOG_ENTRY} ---\n${log}` : text;
       share.hidden = typeof navigator.share !== "function" || !navigator.canShare?.({ files: [file] });
       share.disabled = false;
       save.disabled = false;

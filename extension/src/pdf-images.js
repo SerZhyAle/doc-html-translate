@@ -75,6 +75,22 @@ export function paintFlips(ctm) {
   return { flipX: a < 0, flipY: d < 0 };
 }
 
+// PDF user-space units are 1/72 in; CSS pixels are 1/96 in.
+export const PDF_PT_TO_CSS_PX = 96 / 72;
+
+// paintDisplaySize returns the image's rendered box on the PDF page in CSS px,
+// derived from the placement CTM [a b c d e f] (an image XObject paints the unit
+// square [0..1] x [0..1]). Returns null when the transform is degenerate.
+export function paintDisplaySize(ctm) {
+  const wPt = Math.hypot(ctm[0], ctm[1]);
+  const hPt = Math.hypot(ctm[2], ctm[3]);
+  if (!(wPt > 0) || !(hPt > 0)) return null;
+  return {
+    displayWidth: Math.max(1, Math.round(wPt * PDF_PT_TO_CSS_PX)),
+    displayHeight: Math.max(1, Math.round(hPt * PDF_PT_TO_CSS_PX)),
+  };
+}
+
 function applyFlips(ctx, width, height, { flipX, flipY }) {
   ctx.translate(flipX ? width : 0, flipY ? height : 0);
   ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
@@ -195,12 +211,16 @@ export const OCR_MIN_SIDE = 64;
 export const NO_OCR_MARK = "data-dht-no-ocr";
 
 // ocrWorthy reports whether a picture of this size is worth recognizing.
-export function ocrWorthy({ width, height }) {
-  return width >= OCR_MIN_SIDE && height >= OCR_MIN_SIDE;
+// High-DPI icon rasters (e.g. a 1200x580 bitmap placed into an 18x9 pt box) are
+// judged by the smaller of their raster and PDF display boxes.
+export function ocrWorthy({ width, height, displayWidth, displayHeight }) {
+  const w = displayWidth > 0 ? Math.min(width, displayWidth) : width;
+  const h = displayHeight > 0 ? Math.min(height, displayHeight) : height;
+  return w >= OCR_MIN_SIDE && h >= OCR_MIN_SIDE;
 }
 
-// Extract embedded raster images from a page as { blob, width, height }. A page-sized
-// same-shape pair is rendered whole so its mask and background stay together. Otherwise
+// Extract embedded raster images from a page as { blob, width, height, displayWidth?, displayHeight? }.
+// A page-sized same-shape pair is rendered whole so its mask and background stay together. Otherwise
 // every painted raster is considered, whatever its size; minSize skips smaller ones
 // when requested (0 keeps all).
 export async function extractPageImages(page, { minSize = 0 } = {}) {
@@ -212,14 +232,16 @@ export async function extractPageImages(page, { minSize = 0 } = {}) {
     return out;
   }
   const seen = new Set();
-  // Track the CTM so images placed with a mirroring matrix can be normalized.
+  // Track the CTM so images placed with a mirroring matrix can be normalized and
+  // high-DPI small graphics keep their PDF display box.
   let ctm = [1, 0, 0, 1, 0, 0];
+  let hasTransform = false;
   const ctmStack = [];
   for (let i = 0; i < opList.fnArray.length; i++) {
     const fn = opList.fnArray[i];
-    if (fn === OPS.save) { ctmStack.push(ctm); continue; }
-    if (fn === OPS.restore) { if (ctmStack.length) ctm = ctmStack.pop(); continue; }
-    if (fn === OPS.transform) { ctm = composeTransform(ctm, opList.argsArray[i]); continue; }
+    if (fn === OPS.save) { ctmStack.push([ctm, hasTransform]); continue; }
+    if (fn === OPS.restore) { if (ctmStack.length) [ctm, hasTransform] = ctmStack.pop(); continue; }
+    if (fn === OPS.transform) { ctm = composeTransform(ctm, opList.argsArray[i]); hasTransform = true; continue; }
     if (fn !== OPS.paintImageXObject && fn !== OPS.paintInlineImageXObject) continue;
     try {
       const args = opList.argsArray[i];
@@ -236,7 +258,10 @@ export async function extractPageImages(page, { minSize = 0 } = {}) {
       const height = imgObj && imgObj.height;
       if (!width || !height || width < minSize || height < minSize) continue;
       const blob = await imageObjToBlob(imgObj, paintFlips(ctm));
-      if (blob) out.push({ blob, width, height });
+      if (blob) {
+        const display = hasTransform ? paintDisplaySize(ctm) : null;
+        out.push(display ? { blob, width, height, ...display } : { blob, width, height });
+      }
     } catch {
       /* skip this image */
     }

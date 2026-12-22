@@ -26,7 +26,8 @@ func WriteSearchIndex(book *epub.Book, outputDir string) error {
 		ImageOnly bool     `json:"imageOnly,omitempty"`
 	}
 	var pages []page
-	for _, href := range book.SpineHrefs() {
+	var firstIsScan, hasAnyText bool
+	for i, href := range book.SpineHrefs() {
 		full := href
 		if book.BasePath != "" && book.BasePath != "." {
 			full = book.BasePath + "/" + href
@@ -39,13 +40,25 @@ func WriteSearchIndex(book *epub.Book, outputDir string) error {
 		if err != nil {
 			return err
 		}
-		texts, plates, hasImage := searchableNodes(doc)
+		texts, plates, hasImage, hasScan := searchablePage(doc)
+		if len(texts) > 0 {
+			hasAnyText = true
+		}
+		if i == 0 {
+			firstIsScan = hasScan
+		}
 		pages = append(pages, page{
 			Href:      epub.URLPath(full),
 			Text:      texts,
 			Plate:     plates,
 			ImageOnly: len(texts) == 0 && hasImage,
 		})
+	}
+	// A standard text book's first spine entry is often an illustrated cover page without text;
+	// omit the unsearchable-image-page flag for that cover when the rest of the book has text
+	// and the cover is not an explicit scan/comic page (.pdf-page-scan or section.dht-page).
+	if len(pages) > 1 && pages[0].ImageOnly && !firstIsScan && hasAnyText {
+		pages[0].ImageOnly = false
 	}
 	encoded, err := json.Marshal(struct {
 		Key   string `json:"key"`
@@ -62,9 +75,14 @@ func WriteSearchIndex(book *epub.Book, outputDir string) error {
 // true when at least one non-chrome document <img> is present, so callers can
 // detect whole image-only pages lacking searchable text.
 func searchableNodes(root *gohtml.Node) ([]string, []bool, bool) {
+	texts, plates, hasImage, _ := searchablePage(root)
+	return texts, plates, hasImage
+}
+
+func searchablePage(root *gohtml.Node) ([]string, []bool, bool, bool) {
 	out := []string{}
 	plates := []bool{}
-	var hasImage bool
+	var hasImage, hasScan bool
 	var walk func(*gohtml.Node, bool, bool)
 	walk = func(n *gohtml.Node, skip, plate bool) {
 		if n.Type == gohtml.ElementNode {
@@ -83,8 +101,15 @@ func searchableNodes(root *gohtml.Node) ([]string, []bool, bool) {
 					skip = true
 				}
 			}
-			if !skip && n.Data == "img" {
-				hasImage = true
+			if !skip {
+				if n.Data == "img" {
+					hasImage = true
+				}
+				for _, a := range n.Attr {
+					if a.Key == "class" && (strings.Contains(" "+a.Val+" ", " pdf-page-scan ") || (n.Data == "section" && strings.Contains(" "+a.Val+" ", " dht-page "))) {
+						hasScan = true
+					}
+				}
 			}
 		}
 		if n.Type == gohtml.TextNode && !skip && strings.TrimSpace(n.Data) != "" {
@@ -96,7 +121,7 @@ func searchableNodes(root *gohtml.Node) ([]string, []bool, bool) {
 		}
 	}
 	walk(root, false, false)
-	return out, plates, hasImage
+	return out, plates, hasImage, hasScan
 }
 
 const searchCSS = `<style id="dht-search-css">
@@ -107,7 +132,7 @@ const searchCSS = `<style id="dht-search-css">
    word is a button, the scope a native select with the target height; the panel is a wrapping row. */
 .dht-search-panel{position:fixed;z-index:10001;inset-block-start:3.5em;inset-inline-end:1em;width:min(30em,calc(100vw - 2em));max-height:75vh;overflow:auto;box-sizing:border-box;padding:1em;background:var(--dht-bar-bg);color:var(--dht-bar-fg);border:1px solid var(--dht-border);box-shadow:0 8px 24px #0005;font:var(--dht-fs,14px)/1.4 system-ui,sans-serif}
 .dht-navbar .dht-search-panel{position:absolute;inset-block-start:calc(100% + 1px + var(--dht-gap) / 2);width:min(30em,calc(100% - 2em))}
-.dht-search-panel[hidden]{display:none}
+.dht-search-panel[hidden],.dht-search-panel [hidden]{display:none}
 .dht-search-panel:not([hidden]){display:flex;flex-wrap:wrap;align-items:stretch;gap:var(--dht-gap)}
 .dht-search-panel label{align-self:center}
 .dht-search-panel input{flex:1 1 100%;min-width:0;box-sizing:border-box;min-height:var(--dht-tgt);padding:0 var(--dht-gap);background:var(--dht-bg);color:var(--dht-fg);border:1px solid var(--dht-border);border-radius:var(--dht-radius);font:inherit}
@@ -175,7 +200,9 @@ if(!button||!panel)return;
 var input=document.getElementById('dht-search-input'),scope=document.getElementById('dht-search-scope');
 var status=document.getElementById('dht-search-status'),list=document.getElementById('dht-search-results');
 var marks=[],hits=[],serial=0,lang=document.documentElement.lang||undefined;
+var scopeLabel=panel.querySelector('label[for="dht-search-scope"]');
 var pageOpt=scope.querySelector('[value="page"]');if(!indexHref||!self){if(pageOpt)pageOpt.remove();scope.value='book';}
+if(scope.options.length<=1){scope.hidden=true;if(scopeLabel)scopeLabel.hidden=true;}
 var skipSel='script,style,template,noscript,svg,nav,button,select,.dht-navbar,.dht-toolbar,.dht-search-panel,.dht-bookmarks-panel,[hidden],[aria-hidden="true"]';
 function textNodes(root){
  var walker=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT);
@@ -195,8 +222,13 @@ function hasDocImage(root){
 function localCoverage(){
  var single=document.querySelector('main.dht-single');
  if(single){
-  var total=0,imageOnly=0,hasText=false,hasImg=false,any=false;
-  var flush=function(){if(!any)return;total++;if(!hasText&&hasImg)imageOnly++;hasText=false;hasImg=false;any=false};
+  var total=0,imageOnly=0,anyText=false,firstCover=false,hasText=false,hasImg=false,hasScan=false,any=false;
+  var flush=function(){
+   if(!any)return;
+   if(hasText)anyText=true;
+   if(!hasText&&hasImg){imageOnly++;if(total===0&&!hasScan)firstCover=true}
+   total++;hasText=false;hasImg=false;hasScan=false;any=false;
+  };
   for(var c=single.firstChild;c;c=c.nextSibling){
    if(c.nodeType===1&&c.matches('hr.dht-chapter-sep,hr.dht-page-sep')){flush();continue}
    if(c.nodeType===3){if(c.nodeValue.trim()){any=true;hasText=true}continue}
@@ -205,9 +237,11 @@ function localCoverage(){
     any=true;
     if(textNodes(c).length)hasText=true;
     if(c.tagName==='IMG'||hasDocImage(c))hasImg=true;
+    if(c.matches('.pdf-page-scan,section.dht-page')||c.querySelector('.pdf-page-scan,section.dht-page'))hasScan=true;
    }
   }
   flush();
+  if(firstCover&&anyText&&imageOnly>0)imageOnly--;
   if(total>0)return {total:total,imageOnly:imageOnly};
  }
  return {total:1,imageOnly:(textNodes(document.body).length===0&&hasDocImage(document.body))?1:0};
@@ -223,9 +257,12 @@ function occurrences(s,q){var needle=fold(q);if(!needle)return[];var text='',map
  return out;
 }
 function clearMarks(){marks.forEach(function(m){if(m.isConnected)m.replaceWith(document.createTextNode(m.textContent))});marks=[];document.body.normalize()}
+function ensureInlinePlateText(node){var p=node.parentElement;if(!p||!p.matches('.ocr-box,.ocr-plate'))return;var w=document.createElement('span');w.className='ocr-text';p.insertBefore(w,node);w.appendChild(node)}
 function markLocal(q){clearMarks();var nodes=textNodes(),found=[],ordinal=0;
  nodes.forEach(function(node){var positions=occurrences(node.nodeValue,q),original=node.nodeValue;
+  if(!positions.length)return;
   positions.forEach(function(at){found.push({ordinal:ordinal++,context:original.slice(Math.max(0,at-35),Math.min(original.length,at+q.length+45)).trim(),plate:!!node.parentElement.closest('.ocr-plate,.ocr-overlay,.ocr-box,.ocr-fig')})});
+  ensureInlinePlateText(node);
   var made=[];for(var i=positions.length-1;i>=0;i--){var range=document.createRange();range.setStart(node,positions[i]);range.setEnd(node,positions[i]+q.length);var mark=document.createElement('mark');mark.className='dht-search-hit';range.surroundContents(mark);made.unshift(mark)}marks.push.apply(marks,made);
  });return found;
 }

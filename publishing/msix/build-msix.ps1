@@ -50,7 +50,9 @@ param(
     # Development build: override the version stamp (YY.MMDD.HHmm). Default: now. No tree check.
     [string]$Stamp,
     # Sign the package with a self-signed cert and print local-install commands.
-    [switch]$SelfSign
+    [switch]$SelfSign,
+    # Development build: stage a local FileDO-<version>-windows-x64.zip instead of downloading latest.
+    [string]$FileDoArchive
 )
 
 $ErrorActionPreference = "Stop"
@@ -116,6 +118,7 @@ function Assert-ReleaseTree([string]$ReleaseTag) {
 
 if ($Tag) {
     if ($Stamp) { throw "-Tag and -Stamp are exclusive: a release build takes its version from the tag" }
+    if ($FileDoArchive) { throw "-Tag and -FileDoArchive are exclusive: a Store release build must stage the published FileDO release" }
     $Stamp = Assert-ReleaseTree $Tag
 } elseif (-not $SelfSign) {
     throw "An unsigned package is the Store upload and must be built from its release tag: pass -Tag vYY.MMDD.HHmm (or -SelfSign for a local test)"
@@ -181,6 +184,10 @@ try {
 
 # third-party material inside the binaries (the Material Icons glyphs of the reader chrome and GUI)
 Copy-FileDoItem -Source (Join-Path $RepoRoot "THIRD-PARTY-NOTICES.txt") -Destination $Staging -Replace -Permanent
+# The carried FileDO: a private copy beside the executables, with no alias and no <Application>.
+$stageArgs = @{ Dest = $Staging; Notices = (Join-Path $Staging 'THIRD-PARTY-NOTICES.txt') }
+if ($FileDoArchive) { $stageArgs['Archive'] = $FileDoArchive }
+& (Join-Path $RepoRoot 'scripts/stage-filedo.ps1') @stageArgs
 
 # Bundled English OCR data next to the exes (tessdata\eng.traineddata, read in place from the
 # package folder by internal/ocr bundledDataDir): pinned, digest verified, or the build stops.

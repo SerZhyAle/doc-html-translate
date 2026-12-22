@@ -26,7 +26,7 @@
   ],
   "elements": [
     {
-      "id": "help", "glyph": "app.help", "shot": "dialog", "sel": "#dlgHelp", "pin": "b",
+      "id": "help", "glyph": "app.help", "shot": "dialog", "sel": "#dlgHelp", "pin": "l",
       "nameKey": "titleHelp",
       "one": { "en": "Opens this page without closing the question.", "ru": "Открывает эту страницу, не закрывая вопрос.", "uk": "Відкриває цю сторінку, не закриваючи питання." },
       "text": { "en": "The question stays open and waits while you read. {kbd:F1} does the same.", "ru": "Вопрос остаётся открытым и ждёт, пока вы читаете. {kbd:F1} делает то же самое.", "uk": "Питання лишається відкритим і чекає, поки ви читаєте. {kbd:F1} робить те саме." }

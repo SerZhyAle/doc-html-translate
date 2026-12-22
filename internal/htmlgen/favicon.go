@@ -63,6 +63,27 @@ func indexASCIIFold(content, tag string) int {
 	return -1
 }
 
+// lastIndexASCIIFold finds the last occurrence of an ASCII HTML tag without changing offsets in the original bytes.
+func lastIndexASCIIFold(content, tag string) int {
+	for i := len(content) - len(tag); i >= 0; i-- {
+		matched := true
+		for j := 0; j < len(tag); j++ {
+			b := content[i+j]
+			if b >= 'A' && b <= 'Z' {
+				b += 'a' - 'A'
+			}
+			if b != tag[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return i
+		}
+	}
+	return -1
+}
+
 // injectFavicon adds the tab-icon link to a page that was already written. The
 // single-spine index path uses it before adding reader controls to the content page.
 // Best-effort, like the rest of the icon handling.

@@ -232,7 +232,7 @@ func buildSinglePageHeader(sourceName, title string, pageCount int, hasContents 
 		fileEl = fmt.Sprintf(`<span class="nav-file" tabindex="0">%s</span>`,
 			html.EscapeString(sourceName))
 	}
-	if strings.TrimSpace(title) != "" {
+	if strings.TrimSpace(title) != "" && !navTitleRedundant(sourceName, title) {
 		titleEl = fmt.Sprintf(`<span class="nav-title" tabindex="0">%s</span>`,
 			html.EscapeString(title))
 	}

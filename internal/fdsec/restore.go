@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 
+	"doc-html-translate/internal/carried"
 	"doc-html-translate/internal/procrun"
 )
 
@@ -62,6 +63,10 @@ func restore(ctx context.Context, filedo, container, dir string, secret []byte) 
 		cred = "pe:" + SecretEnv
 		envEntry = append([]byte(SecretEnv+"="), secret...)
 		env = []string{string(envEntry)}
+	}
+	// The carried copy keeps its state in this product's folder; an installed one keeps its own.
+	if p, ok := carriedPath(); ok && p == filedo {
+		env = append(env, carried.Env()...)
 	}
 	res, err := procrun.Run(ctx, procrun.Cmd{
 		Tool:      "FileDO",

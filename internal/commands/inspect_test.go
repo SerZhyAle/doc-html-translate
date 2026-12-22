@@ -153,12 +153,29 @@ func TestInputCheckVerb(t *testing.T) {
 	if code != ExitDone || res.State != "ready" || res.Issues == nil || len(res.Issues) != 0 || !strings.Contains(c.out.String(), `"issues":[]`) {
 		t.Errorf("a plain .epub: exit %d %+v %s", code, res, c.out.String())
 	}
+	docx := writeDoc(t, "05-unsupported.docx", 16)
+	res, code, _ = check("--in", docx, "--json")
+	if code != ExitDone || res.State != "action" || len(res.Issues) != 1 || res.Issues[0].Code != "unsupportedFormat" || res.Issues[0].Level != "action" || res.Issues[0].Detail != ".docx" {
+		t.Errorf("a .docx input: exit %d %+v", code, res)
+	}
+	_, _, c = check("--in", docx)
+	if !strings.HasPrefix(c.out.String(), "state: action\nissue: unsupportedFormat action .docx\n  Unsupported file format (.docx)") {
+		t.Errorf("readable answer for .docx: %q", c.out.String())
+	}
 	dir := t.TempDir()
 	for name, in := range map[string]string{"an empty file": empty, "a folder": dir} {
 		res, code, _ = check("--in", in, "--json")
 		if code != ExitDone || res.State != "action" || len(res.Issues) != 1 || res.Issues[0].Code != "input" {
 			t.Errorf("%s: exit %d %+v", name, code, res)
 		}
+	}
+	_, _, c = check("--in", empty)
+	if !strings.HasPrefix(c.out.String(), "state: action\nissue: input action\n  The file is empty (0 bytes).") {
+		t.Errorf("readable answer for empty file: %q", c.out.String())
+	}
+	_, _, c = check("--in", dir)
+	if !strings.HasPrefix(c.out.String(), "state: action\nissue: input action\n  The path is a folder, not a file.") {
+		t.Errorf("readable answer for folder: %q", c.out.String())
 	}
 
 	// A path that does not exist is exit 11 with the sentence, and nothing on standard output.
@@ -178,9 +195,10 @@ func TestInputCheckVerb(t *testing.T) {
 		t.Errorf("no --in: %q", c.err.String())
 	}
 
-	// Without --json: the state, then one line per issue.
+	// Without --json: the state, then one line per issue with a plain-language explanation underneath.
 	_, _, c = check("--in", mobi)
-	if c.out.String() != "state: action\nissue: calibre action\n" {
+	if !strings.HasPrefix(c.out.String(), "state: action\nissue: calibre action\n  Calibre (ebook-convert) is missing; it is needed to convert MOBI and AZW3 books.") ||
+		!strings.Contains(c.out.String(), "https://calibre-ebook.com") || !strings.Contains(c.out.String(), `run "doctor"`) {
 		t.Errorf("readable answer: %q", c.out.String())
 	}
 	_, _, c = check("--in", epub)
@@ -266,10 +284,13 @@ func TestOcrLangsVerb(t *testing.T) {
 		t.Errorf("the data names a folder: %s", c.out.String())
 	}
 
-	// Without --json it is the listing the frozen alias prints, byte for byte.
+	// Without --json it prints the readable listing with verb-mode download hints.
 	c, _, code = run(t, "ocr", "langs")
-	if code != ExitDone || c.out.String() != ocr.LangsText() {
-		t.Errorf("exit %d: the readable answer is not the listing of -ocr-langs:\n%s", code, c.out.String())
+	if code != ExitDone || c.out.String() != ocr.LangsTextVerb() {
+		t.Errorf("exit %d: the readable answer is not LangsTextVerb:\n%s", code, c.out.String())
+	}
+	if strings.Contains(c.out.String(), "-ocr-download") {
+		t.Errorf("ocr langs leaked legacy -ocr-download hint:\n%s", c.out.String())
 	}
 	// --result is the data, whole.
 	out := filepath.Join(t.TempDir(), "langs.json")
@@ -331,6 +352,60 @@ func TestInspectGroupIsServedByTheLauncher(t *testing.T) {
 		if !handled || code != ExitDone || c.err.Len() != 0 || c.out.Len() == 0 || c.opened != 1 {
 			t.Errorf("%q: handled=%v exit=%d opened=%d stdout=%q stderr=%q", args, handled, code, c.opened, c.out.String(), c.err.String())
 		}
+	}
+}
+
+func TestReadableInputCheckIssueHints(t *testing.T) {
+	cases := []struct {
+		name        string
+		issue       readiness.Issue
+		inputReason string
+		want        string
+	}{
+		{"input empty", readiness.Issue{Code: "input", Level: "action"}, "empty", "empty (0 bytes)"},
+		{"input dir", readiness.Issue{Code: "input", Level: "action"}, "dir", "folder, not a file"},
+		{"input not-regular", readiness.Issue{Code: "input", Level: "action"}, "not-regular", "not a regular file"},
+		{"input unreadable", readiness.Issue{Code: "input", Level: "action"}, "unreadable", "could not be read"},
+		{"input fallback", readiness.Issue{Code: "input", Level: "action"}, "", "existing, non-empty document file"},
+		{"filedo", readiness.Issue{Code: "filedo", Level: "action"}, "", "winget install SerZhyAle.FileDO"},
+		{"fdsecScreen", readiness.Issue{Code: "fdsecScreen", Level: "action"}, "", "size rules it out"},
+		{"unsupportedFormat detail", readiness.Issue{Code: "unsupportedFormat", Level: "action", Detail: ".docx"}, "", "Unsupported file format (.docx)"},
+		{"unsupportedFormat empty", readiness.Issue{Code: "unsupportedFormat", Level: "action"}, "", `run "doctor"`},
+		{"calibre", readiness.Issue{Code: "calibre", Level: "action"}, "", "MOBI and AZW3"},
+		{"sevenzip", readiness.Issue{Code: "sevenzip", Level: "action"}, "", "https://www.7-zip.org"},
+		{"tesseract", readiness.Issue{Code: "tesseract", Level: "optional"}, "", "Tesseract OCR is missing"},
+		{"ocrData single", readiness.Issue{Code: "ocrData", Level: "optional", Detail: "rus"}, "", `"ocr download --lang rus"`},
+		{"ocrData multiple", readiness.Issue{Code: "ocrData", Level: "optional", Detail: "deu, fra"}, "", `"ocr download --lang deu", "ocr download --lang fra"`},
+		{"ocrData empty", readiness.Issue{Code: "ocrData", Level: "optional"}, "", `"ocr langs"`},
+		{"googleKey", readiness.Issue{Code: "googleKey", Level: "optional"}, "", "omit --google"},
+		{"maxCost detail", readiness.Issue{Code: "maxCost", Level: "action", Detail: "-5"}, "", "Invalid max cost (-5)"},
+		{"maxCost empty", readiness.Issue{Code: "maxCost", Level: "action"}, "", "--max-cost 2"},
+		{"ollamaService", readiness.Issue{Code: "ollamaService", Level: "optional"}, "", "omit --ollama"},
+		{"ollamaModel detail", readiness.Issue{Code: "ollamaModel", Level: "optional", Detail: "gemma3:12b"}, "", `"ollama pull gemma3:12b"`},
+		{"ollamaModel empty", readiness.Issue{Code: "ollamaModel", Level: "optional"}, "", "Pull it in Ollama"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := readableInputCheck(InputCheckData{State: tc.issue.Level, Issues: []readiness.Issue{tc.issue}}, tc.inputReason)
+			wantHeader := "state: " + tc.issue.Level + "\nissue: " + tc.issue.Code + " " + tc.issue.Level
+			if tc.issue.Detail != "" {
+				wantHeader += " " + tc.issue.Detail
+			}
+			wantHeader += "\n  "
+			if !strings.HasPrefix(got, wantHeader) {
+				t.Fatalf("output %q does not start with %q", got, wantHeader)
+			}
+			if !strings.Contains(got, tc.want) {
+				t.Errorf("output %q does not contain %q", got, tc.want)
+			}
+			if strings.Contains(got, "-ocr-download") {
+				t.Errorf("output %q leaked legacy single-dash flag hint", got)
+			}
+		})
+	}
+	// Exported wrapper keeps working with no stat reason.
+	if got := ReadableInputCheck(InputCheckData{State: "action", Issues: []readiness.Issue{{Code: "calibre", Level: "action"}}}); !strings.Contains(got, "MOBI and AZW3") {
+		t.Errorf("ReadableInputCheck(calibre) = %q", got)
 	}
 }
 

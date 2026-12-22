@@ -1,12 +1,23 @@
 package report
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"doc-html-translate/internal/logging"
 )
+
+func setAppDir(t *testing.T, dir string) {
+	t.Helper()
+	saved := appDir
+	appDir = func() string { return dir }
+	t.Cleanup(func() { appDir = saved })
+}
 
 // setHome points both location variables at a temporary profile so the path rules are the
 // same on every machine that runs the test.
@@ -340,5 +351,267 @@ func TestRedactKeywordNamedDocumentPreservesSecretsTitlesAndProfiles(t *testing.
 	}
 	if twice := Redact(got); twice != got {
 		t.Errorf("second Redact pass changed output:\n first:  %s\n second: %s", got, twice)
+	}
+}
+
+func TestRedactNonProfileAbsolutePaths(t *testing.T) {
+	forgetHidden(t)
+	home := setHome(t)
+	const stageBin = `C:\SzaStage\jobs\20261221-232433-ddc88b\work\bin`
+	setAppDir(t, stageBin)
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "program files tesseract in environment.txt",
+			in:   `ocr=C:\Program Files\Tesseract-OCR\tesseract.exe`,
+			want: `ocr=<path>\tesseract.exe`,
+		},
+		{
+			name: "program files x86 in report.txt",
+			in:   `ocr: C:\Program Files (x86)\Tesseract-OCR\tesseract.exe`,
+			want: `ocr: <path>\tesseract.exe`,
+		},
+		{
+			name: "portable appdir tessdata beside localappdata",
+			in:   `ocr_data_dir=` + filepath.Join(home, "AppData", "Local", "doc-html-translate", "tessdata") + `; ` + stageBin + `\tessdata`,
+			want: `ocr_data_dir=%LOCALAPPDATA%\doc-html-translate\tessdata; <appdir>\tessdata`,
+		},
+		{
+			name: "sibling prefix outside appdir does not partially match",
+			in:   stageBin + `_backup\config.ini`,
+			want: `<path>`,
+		},
+		{
+			name: "sibling prefix document outside appdir keeps only format",
+			in:   stageBin + `_backup\secret.txt`,
+			want: `<path>\<document>.txt`,
+		},
+		{
+			name: "different portable tessdata outside appdir",
+			in:   `ocr_data_dir=%LOCALAPPDATA%\doc-html-translate\tessdata; D:\OtherPortable\bin\tessdata`,
+			want: `ocr_data_dir=%LOCALAPPDATA%\doc-html-translate\tessdata; <path>\tessdata`,
+		},
+		{
+			name: "rebuild line with hidden document folder",
+			in:   `[23:24:42] Book already extracted, forcing rebuild: C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\conv_custom\<document>`,
+			want: `[23:24:42] Book already extracted, forcing rebuild: <path>\<document>`,
+		},
+		{
+			name: "toc created line keeps index.html",
+			in:   `[23:24:42] TOC created: C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\conv_custom\<document>\index.html`,
+			want: `[23:24:42] TOC created: <path>\index.html`,
+		},
+		{
+			name: "two paths on one ownership line",
+			in:   `[23:24:42]   C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\ownership_default\<document> is taken by other content - using C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\ownership_default\<document>`,
+			want: `[23:24:42]   <path>\<document> is taken by other content - using <path>\<document>`,
+		},
+		{
+			name: "unredacted output folder in fresh process drops unknown leaf",
+			in:   `[23:24:42] Book already extracted: C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\SecretNovel`,
+			want: `[23:24:42] Book already extracted: <path>`,
+		},
+		{
+			name: "helper path in parentheses keeps balanced x86",
+			in:   `  Extracting comic via 7-Zip (C:\Program Files (x86)\7-Zip\7z.exe)..`,
+			want: `  Extracting comic via 7-Zip (<path>\7z.exe)..`,
+		},
+		{
+			name: "forward slash after native path is not swallowed",
+			in:   `Book extracted: C:\out\book (1/4 done)`,
+			want: `Book extracted: <path> (1/4 done)`,
+		},
+		{
+			name: "document path outside profile keeps extension only",
+			in:   `Opening D:\Personal\Client A\My Book.epub with FileDO`,
+			want: `Opening <path>\<document>.epub with FileDO`,
+		},
+		{
+			name: "document inside appdir hides name and keeps appdir",
+			in:   `Opening ` + stageBin + `\Le Fantome.epub`,
+			want: `Opening <appdir>\<document>.epub`,
+		},
+		{
+			name: "unc paths redact host and folders",
+			in:   `copy \\fileserver\private\books\Dune.epub -> \\fileserver\private\out`,
+			want: `copy <path>\<document>.epub -> <path>`,
+		},
+		{
+			name: "file url outside profile",
+			in:   `file:///D:/Personal%20Docs/Dune%20Messiah.azw3`,
+			want: `<path>/<document>.azw3`,
+		},
+		{
+			name: "json escaped paths stay valid json",
+			in:   `{"tool":"C:\\Program Files\\Tesseract-OCR\\tesseract.exe","dir":"D:\\Secret\\Folder\\","doc":"D:\\Lib\\Dune.epub"}`,
+			want: `{"tool":"<path>\\tesseract.exe","dir":"<path>","doc":"<path>\\<document>.epub"}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Redact(tc.in)
+			if got != tc.want {
+				t.Errorf("Redact(%q)\n got:  %q\n want: %q", tc.in, got, tc.want)
+			}
+			if twice := Redact(got); twice != got {
+				t.Errorf("Redact not idempotent:\n once:  %q\n twice: %q", got, twice)
+			}
+			if strings.HasPrefix(tc.in, "{") && !json.Valid([]byte(got)) {
+				t.Errorf("redacted JSON is invalid: %q", got)
+			}
+		})
+	}
+}
+
+func TestRedactRunLogWriteTimeTitleAndPaths(t *testing.T) {
+	forgetHidden(t)
+	setHome(t)
+	setAppDir(t, `C:\SzaStage\jobs\20261221-232433-ddc88b\work\bin`)
+
+	var sink bytes.Buffer
+	logging.SetRunLogFilter(Redact)
+	t.Cleanup(func() { logging.SetRunLogFilter(nil) })
+	logging.StartRunLog(&sink)
+	t.Cleanup(logging.StopRunLog)
+
+	logging.Printf("  Title: %s\n", "Le Fantôme de l'Opéra")
+	logging.Printf("TOC created: %s\n", `C:\SzaStage\jobs\20261221-232433-ddc88b\work\out\conv_custom\sample\index.html`)
+
+	got := sink.String()
+	for _, leak := range []string{"Fantôme", "Opéra", "SzaStage", "conv_custom", "sample"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("write-time run log leaked %q:\n%s", leak, got)
+		}
+	}
+	if !strings.Contains(got, "  Title: <document title>\n") {
+		t.Errorf("write-time run log missing redacted Title line:\n%s", got)
+	}
+	if !strings.Contains(got, "TOC created: <path>\\index.html\n") {
+		t.Errorf("write-time run log missing redacted TOC path:\n%s", got)
+	}
+}
+
+func TestRedactEnvironmentAndReportText(t *testing.T) {
+	forgetHidden(t)
+	home := setHome(t)
+	const stageBin = `C:\SzaStage\jobs\20261221-232433-ddc88b\work\bin`
+	setAppDir(t, stageBin)
+
+	fields := []envField{
+		{"version", "app_version", "26.1221.2323"},
+		{"ocr", "ocr", `C:\Program Files\Tesseract-OCR\tesseract.exe`},
+		{"ocr data dir", "ocr_data_dir", filepath.Join(home, "AppData", "Local", "doc-html-translate", "tessdata") + "; " + stageBin + `\tessdata`},
+	}
+	env := renderEnvironment(fields)
+	rep := renderReport(fields)
+
+	for _, body := range []struct{ name, text string }{{"environment.txt", env}, {"report.txt", rep}} {
+		for _, leak := range []string{"Program Files", "SzaStage", "20261221-232433-ddc88b", `C:\`} {
+			if strings.Contains(body.text, leak) {
+				t.Errorf("%s leaked %q:\n%s", body.name, leak, body.text)
+			}
+		}
+	}
+	if !strings.Contains(env, "ocr=<path>\\tesseract.exe\n") {
+		t.Errorf("environment.txt unexpected ocr line:\n%s", env)
+	}
+	if !strings.Contains(env, "ocr_data_dir=%LOCALAPPDATA%\\doc-html-translate\\tessdata; <appdir>\\tessdata\n") {
+		t.Errorf("environment.txt unexpected ocr_data_dir line:\n%s", env)
+	}
+	if !strings.Contains(rep, "ocr: <path>\\tesseract.exe\n") {
+		t.Errorf("report.txt unexpected ocr line:\n%s", rep)
+	}
+	if !strings.Contains(rep, "ocr data dir: %LOCALAPPDATA%\\doc-html-translate\\tessdata; <appdir>\\tessdata\n") {
+		t.Errorf("report.txt unexpected ocr data dir line:\n%s", rep)
+	}
+}
+
+func TestRedactPreservesFileDOSecretFileStatusLine(t *testing.T) {
+	forgetHidden(t)
+	setHome(t)
+	HideDocument(`C:\Books\raven-secret-test.fd-sec`)
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{
+			name: "timestamped opening status line",
+			in:   "[23:39:49]   Opening FileDO secret file raven-secret-test.fd-sec with FileDO..",
+			want: "[23:39:49]   Opening FileDO secret file <document>.fd-sec with FileDO..",
+		},
+		{
+			name: "opening status line plus trailing free-text secret",
+			in:   "[23:39:49]   Opening FileDO secret file raven-secret-test.fd-sec with FileDO.. secret mytok123",
+			want: "[23:39:49]   Opening FileDO secret file <document>.fd-sec with FileDO.. secret [REDACTED]",
+		},
+		{
+			name: "standalone secret file stays redacted",
+			in:   "secret file",
+			want: "secret [REDACTED]",
+		},
+		{
+			name: "genuine secret token stays redacted",
+			in:   "secret my-token-123",
+			want: "secret [REDACTED]",
+		},
+		{
+			name: "quoted file after prefix stays redacted",
+			in:   `Opening FileDO secret "file"`,
+			want: `Opening FileDO secret [REDACTED]`,
+		},
+		{
+			name: "file with suffix after prefix stays redacted",
+			in:   "Opening FileDO secret file123",
+			want: "Opening FileDO secret [REDACTED]",
+		},
+		{
+			name: "newline between secret and file stays redacted",
+			in:   "Opening FileDO secret\nfile",
+			want: "Opening FileDO secret\n[REDACTED]",
+		},
+		{
+			name: "password file after prefix stays redacted",
+			in:   "Opening FileDO password file",
+			want: "Opening FileDO password [REDACTED]",
+		},
+		{
+			name: "pass file after prefix stays redacted",
+			in:   "Opening FileDO pass file",
+			want: "Opening FileDO pass [REDACTED]",
+		},
+		{
+			name: "key-value and json secret file values stay redacted",
+			in:   `{"secret":"file"} secret=file ?secret=file`,
+			want: `{"secret":"[REDACTED]"} secret=[REDACTED] ?secret=[REDACTED]`,
+		},
+		{
+			name: "opening status line with embedded secret token",
+			in:   "Opening FileDO secret file secret mytok456 with FileDO..",
+			want: "Opening FileDO secret file secret [REDACTED] with FileDO..",
+		},
+		{
+			name: "opening status line with colon after file stays redacted",
+			in:   "Opening FileDO secret file: mypass",
+			want: "Opening FileDO secret [REDACTED] mypass",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Redact(tc.in)
+			if got != tc.want {
+				t.Errorf("Redact(%q)\n got:  %q\n want: %q", tc.in, got, tc.want)
+			}
+			if twice := Redact(got); twice != got {
+				t.Errorf("Redact not idempotent:\n once:  %q\n twice: %q", got, twice)
+			}
+		})
 	}
 }

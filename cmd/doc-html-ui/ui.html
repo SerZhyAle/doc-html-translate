@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en" data-uk-profile="compact">
+<html lang="en" translate="no" data-uk-profile="compact">
 <head>
 <meta charset="UTF-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="dht-token" content="__DHT_TOKEN__">
 <link rel="icon" href="/favicon.ico">
@@ -265,6 +266,7 @@ h2 { font-size: var(--fs-title); font-weight: 600; letter-spacing: .01em; }
    rule 2); nothing else lives in that corner. */
 .head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap) calc(10px * var(--s)); margin-bottom: var(--gap); }
 h1 { font-size: var(--fs-title); font-weight: 600; letter-spacing: .02em; }
+.head-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 calc(10px * var(--s)); }
 .ver { font-size: var(--fs-note); color: var(--text-muted); }
 .byline { font-size: var(--fs-note); color: var(--text-muted); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 calc(6px * var(--s)); }
 .byline a { color: var(--link); text-decoration: none; }
@@ -306,12 +308,36 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
     font-size: var(--fs);
     border-radius: var(--uk-m-radius);
 }
-.uk-select { min-width: 0; cursor: pointer; }
+/* Override Sza.UiKit.Web 0.1.0 .uk-select caret (whose 45deg/135deg halves were swapped into an
+   upward peak): place the 45deg left half on the left and the 135deg right half on the right,
+   forming a downward triangle centered in the control-height end slot in both LTR and RTL. */
+.uk-select {
+    min-width: 0;
+    cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 49%, currentColor 50%),
+                      linear-gradient(135deg, currentColor 50%, transparent 51%);
+    background-size: var(--uk-m-sp2) var(--uk-m-sp2), var(--uk-m-sp2) var(--uk-m-sp2);
+    background-repeat: no-repeat;
+    background-position: right calc(var(--uk-m-control-height) / 2) center,
+                         right calc(var(--uk-m-control-height) / 2 - var(--uk-m-sp2)) center;
+}
+:root[dir="rtl"] .uk-select {
+    background-position: left calc(var(--uk-m-control-height) / 2 - var(--uk-m-sp2)) center,
+                         left calc(var(--uk-m-control-height) / 2) center;
+}
 .uk-input:focus, .uk-select:focus, .uk-number:focus, .uk-password:focus { border-color: var(--accent); }
+.uk-password::placeholder { letter-spacing: normal; color: var(--text-muted); }
+.uk-password[type="text"] { letter-spacing: normal; }
+.uk-input[aria-invalid="true"], .uk-number[aria-invalid="true"] { border-color: var(--danger); }
+.field-error { color: var(--danger); font-size: var(--fs-note); }
 /* WINDOWS-UI section 2.5: a technical value (path, model name, key) keeps its own left-to-right
    direction in an RTL window; while the field is empty it shows a translated placeholder, which
    follows the window instead. */
 :root[dir="rtl"] input[dir="ltr"]:placeholder-shown { direction: rtl; }
+/* Override Sza.UiKit.Web .uk-path-row direction: ltr in RTL so the input aligns with sibling
+   editors and the Browse button inherits RTL for its glyph and trailing punctuation while the
+   path input itself keeps dir="ltr" for entered filesystem paths. */
+:root[dir="rtl"] .uk-path-row { direction: rtl; }
 
 /* Sza.UiKit.Web buttons (UI-20..UI-21, BUTTONS 2.5): overrides WPF Thickness padding from
    tokens.css (--uk-m-button-padding) with CSS horizontal padding (--uk-m-button-pad-x). */
@@ -376,12 +402,12 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
 .drop:hover { border-color: var(--accent); background: var(--surface-raised); }
 .drop > span { display: block; }
 .drop.dragover { border-color: var(--accent); background: var(--surface-selected); }
-.drop.has-file { border-style: solid; border-color: var(--accent); text-align: start; }
+.drop.has-file { border-style: solid; border-color: var(--accent); }
 .drop .ico { color: var(--accent); display: block; margin-bottom: calc(2px * var(--s)); }
 .drop .ico .glyph { margin: 0 auto; width: calc(22px * var(--s) * var(--gm)); height: calc(22px * var(--s) * var(--gm)); }
 .drop .ph, .drop .fname, .drop .sub { display: block; }
 .drop .ph { font-size: var(--fs); color: var(--text-muted); }
-.drop .fname { font-size: var(--fs); color: var(--text-primary); font-weight: 600; word-break: break-all; }
+.drop .fname { font-size: var(--fs); color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .drop .sub { font-size: var(--fs-note); color: var(--text-muted); margin-top: calc(2px * var(--s)); }
 .run-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-top: var(--gap); }
 .run-row .opt { align-self: center; margin-inline-start: calc((var(--tgt) - var(--box)) / 2); }
@@ -418,13 +444,24 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
     align-items: center;
 }
 #page-convert .uk-row.field { grid-template-columns: minmax(calc(88px * var(--s)), auto) minmax(0, 1fr); }
-.uk-row-caption { font-size: var(--fs-note); color: var(--text-muted); min-width: 0; align-self: center; }
+/* Shared caption/editor column across sibling rows on settings pages:
+   subgrid aligns every editor to one column in LTR, RTL, and every locale/scale. */
+.field-grid {
+    display: grid;
+    grid-template-columns: minmax(calc(112px * var(--s)), auto) minmax(0, 1fr);
+    column-gap: var(--uk-m-sp5);
+}
+.field-grid > .uk-row.field {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+.uk-row-caption { font-size: var(--fs); color: var(--text-primary); min-width: 0; align-self: center; }
 .uk-row-editor { display: flex; align-items: center; gap: var(--uk-m-sp3); flex-wrap: wrap; min-width: 0; }
 .uk-row-editor > .uk-input, .uk-row-editor > .uk-select, .uk-row-editor > .uk-password { flex: 1 1 calc(11em); min-width: 0; }
-.page:not(#page-convert) .uk-row-editor > .uk-select { flex: 0 1 var(--uk-m-editor-max-width); max-width: 100%; }
+.page:not(#page-convert) .uk-row-editor > .uk-select { flex: 0 1 auto; min-width: min(var(--uk-m-editor-max-width), 100%); max-width: 100%; }
 .page:not(#page-convert) .uk-row-editor > .uk-input { flex: 0 1 28em; max-width: 100%; }
 @container pane (max-width: 38em) {
-    .uk-row.field, #page-convert .uk-row.field { grid-template-columns: minmax(0, 1fr); }
+    .field-grid, .field-grid > .uk-row.field, .uk-row.field, #page-convert .uk-row.field { grid-template-columns: minmax(0, 1fr); }
 }
 /* WINDOWS-UI 0.16 section 19.3 Q/R: compact numeric editor with tabular figures and unit outside. */
 .uk-number { width: calc(96px * var(--s)); min-width: var(--uk-m-number-width); min-height: var(--tgt); font-size: var(--fs); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
@@ -466,7 +503,7 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
     -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M9%2016.17L4.83%2012l-1.42%201.41L9%2019%2021%207l-1.41-1.41z%27%2F%3E%3C%2Fsvg%3E") center / 82% no-repeat;
     mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M9%2016.17L4.83%2012l-1.42%201.41L9%2019%2021%207l-1.41-1.41z%27%2F%3E%3C%2Fsvg%3E") center / 82% no-repeat;
 }
-.opt-box:disabled { cursor: not-allowed; }
+.opt-box:disabled { background: none; border: 0; cursor: not-allowed; }
 .opt-box:disabled::before { border-color: var(--text-disabled); border-style: dashed; background: transparent; }
 .opt-box:disabled:checked::before { background: var(--text-disabled); border-style: solid; }
 .opt-cell { min-width: 0; }
@@ -480,12 +517,17 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
 .opt-expl.fail { color: var(--danger-ink); }
 .opt-extra { margin-top: calc(4px * var(--s)); }
 .shell-ops { margin-inline-start: var(--uk-m-row-indent); margin-top: var(--gap); display: flex; flex-direction: column; gap: var(--gap); }
+.shell-subops { margin-inline-start: var(--uk-m-row-indent); display: flex; flex-direction: column; gap: var(--gap); }
 .img-ocr-box { border: 1px solid var(--border); border-radius: var(--uk-m-radius); padding: var(--gap) var(--uk-m-gutter); background: var(--surface-raised); }
 .img-ocr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap); }
 .img-ocr-head .stitle { margin: 0; }
 .img-ocr-list { display: flex; flex-wrap: wrap; gap: 0 var(--gap-group); margin-top: var(--gap); }
 .img-ocr-item { display: flex; align-items: center; gap: var(--gap); min-height: var(--tgt); font-size: var(--fs); cursor: pointer; }
 .img-ocr-item input { accent-color: var(--accent); width: var(--box); height: var(--box); cursor: pointer; flex: none; }
+.ocr-pack-list { display: flex; flex-direction: column; gap: calc(var(--gap) / 2); }
+.ocr-pack-item { display: flex; align-items: center; gap: var(--gap); min-height: var(--tgt); font-size: var(--fs); flex-wrap: wrap; }
+.ocr-pack-size { opacity: .8; }
+.ocr-pack-badge { opacity: .8; }
 /* Option-local help: the app.help button follows the name by one gap; a short non-modal summary
    shows on hover or focus and stays open while the pointer is inside it; a click or Enter opens the
    full explanation, which closes with its Close button, Escape or a click outside. Both come from
@@ -560,8 +602,8 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
     flex: 1 1 auto;
     min-height: 0; /* without this the log grows instead of scrolling */
     overflow: auto;
-    white-space: pre;
-    word-break: normal;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     /* The console is dir="ltr" (WINDOWS-UI section 2.5); each line still takes its own base
        direction, so a line quoting an Arabic file name reads in order. */
     unicode-bidi: plaintext;
@@ -597,7 +639,7 @@ code { font-family: 'Cascadia Code', 'Consolas', monospace; font-size: var(--fs-
     line-height: 1.4;
     color: var(--console-command);
     white-space: pre-wrap;
-    word-break: break-all;
+    overflow-wrap: anywhere;
     max-height: calc(92px * var(--s));
     overflow-y: auto;
 }
@@ -610,8 +652,12 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .uk-notice-text { font-size: var(--fs-note); line-height: 1.45; }
 .assoc-prompt { align-items: flex-start; }
 .assoc-prompt .btn-row { margin-top: var(--gap); }
-#readiness.uk-notice { align-items: flex-start; }
+#readiness.uk-notice { align-items: flex-start; margin-top: var(--gap); }
 #readiness .uk-notice-text { display: grid; gap: var(--uk-m-sp2); }
+#ocrTesseractNotice.uk-notice { align-items: flex-start; margin-top: var(--gap); }
+.prev-unencrypted { align-items: flex-start; margin: var(--gap) 0 0; }
+.ocr-tess-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--uk-m-sp2) var(--gap); flex: 1 1 auto; min-width: 0; }
+.ocr-tess-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--uk-m-sp2); }
 
 /* "previous result" card: appears under the drop zone when the current input already has a
    converted output, with its commands in a button row and the output path under them. */
@@ -620,6 +666,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 /* The output path, shown so a result is never lost, and clickable to reveal its folder. The path is
    the long part, so it - and only it - is allowed to ellipsize. */
 .prev-dir { display: flex; align-items: center; gap: var(--gap); margin-top: var(--gap); min-width: 0; font-size: var(--fs-note); color: var(--text-muted); }
+.prev-dir > span { flex: 0 0 auto; white-space: nowrap; }
 .path-btn {
     display: block; background: none; border: none; padding: 0 calc(4px * var(--s)); min-width: 0; flex: 1 1 auto;
     min-height: var(--tgt); cursor: pointer; text-align: start;
@@ -637,6 +684,10 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .queue-head .stitle { margin: 0; }
 .queue-head .count { font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .queue-head > .btn-row { margin-inline-start: auto; }
+/* The log's two tools sit on one row; the head wraps the whole row under its title only when the
+   column is too narrow for both (ticket D2HTML-0374). */
+.log-head { flex-wrap: wrap; }
+.log-head > .btn-row { flex-wrap: nowrap; }
 #queueList, #recentList {
     list-style: none; margin: calc(6px * var(--s)) 0 calc(2px * var(--s)); padding: calc(2px * var(--s)) 0;
     border: 1px solid var(--border); border-radius: var(--uk-m-radius); background: var(--surface-raised);
@@ -655,12 +706,14 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .qsel.selected:hover { background: var(--selection-fill); color: var(--selection-ink); }
 .qstate { flex: none; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qitem.is-running .qstate { color: var(--info-ink); }
-.qitem.is-done .qstate { color: var(--success-ink); }
-.qitem.is-done.is-warn .qstate { color: var(--warning-ink); }
-.qitem.is-failed .qstate, .qitem.is-blocked .qstate { color: var(--danger-ink); }
+.qitem.is-done .qstate, .qitem.is-precheck-ready .qstate { color: var(--success-ink); }
+.qitem.is-done.is-warn .qstate, .qitem.is-precheck-warn .qstate { color: var(--warning-ink); }
+.qitem.is-failed .qstate, .qitem.is-blocked .qstate, .qitem.is-precheck-action .qstate { color: var(--danger-ink); }
 .qnote { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: calc(4px * var(--s)) var(--gap); font-size: var(--fs-note); color: var(--text-muted); padding-inline-start: calc(4px * var(--s)); }
-.qitem.is-done.is-warn .qnote { color: var(--warning-ink); }
-.qitem.is-failed .qnote, .qitem.is-blocked .qnote { color: var(--danger-ink); }
+.qnote-line { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: calc(4px * var(--s)) var(--gap); }
+.qitem.is-done.is-warn .qnote, .qitem.is-precheck-warn .qnote { color: var(--warning-ink); }
+.qitem.is-failed .qnote, .qitem.is-blocked .qnote, .qitem.is-precheck-action .qnote { color: var(--danger-ink); }
+.queue-notice { margin-top: var(--gap); }
 .queue-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap) var(--gap-group); margin: calc(2px * var(--s)) 0; }
 .queue-foot select { width: calc(64px * var(--s)); }
 .queue-foot .hint { margin: 0; flex: 1 1 calc(14em); }
@@ -688,6 +741,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .res-table .res-state { font-variant-numeric: tabular-nums; }
 .res-table .res-state.ok { color: var(--success-ink); }
 .res-table .res-state.miss { color: var(--warning-ink); }
+.res-table .res-state.muted { color: var(--text-muted); }
 .res-table a, .rel-table a { color: var(--link); text-decoration: none; }
 .res-table a:hover, .rel-table a:hover { text-decoration: underline; }
 @container pane (max-width: 40em) {
@@ -700,6 +754,8 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .uk-dialog { box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35); font-size: var(--fs); }
 .uk-dialog-caption { border-bottom: var(--uk-m-border) solid var(--uk-hairline); gap: var(--uk-m-sp2); }
 .uk-dialog-body p { font-size: var(--fs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-primary); }
+#dlgMsg.uk-notice { align-items: flex-start; margin: 0 0 var(--gap); color: var(--danger-ink); }
+#dlgMsg.uk-notice .uk-notice-text { font-size: var(--fs); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: inherit; }
 #dlgReportStatus:empty { display: none; }
 .dlg-secret { display: flex; flex-direction: column; gap: calc(6px * var(--s)); margin-top: calc(12px * var(--s)); }
 .dlg-secret label { font-size: var(--fs-note); font-weight: 600; }
@@ -711,9 +767,13 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 .dlg-input .hint { margin: 0; }
 .dlg-error { margin: 0; font-size: var(--fs-note); color: var(--danger); }
 .preset-bar { margin-top: 0; margin-bottom: var(--gap); }
+.preset-row > .uk-row-caption { align-self: start; min-height: var(--tgt); display: flex; align-items: center; }
+@container pane (max-width: 38em) {
+    .preset-row > .uk-row-caption { min-height: 0; }
+}
 .preset-editor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
-.preset-editor select { flex: 1 1 calc(180px * var(--s)); min-width: 0; }
-.preset-actions { display: flex; flex-wrap: wrap; gap: calc(6px * var(--s)); margin-top: 0; }
+.uk-row-editor.preset-editor > .uk-select { flex: 1 1 auto; min-width: min(max(var(--uk-m-editor-max-width), 24em), 100%); max-width: 100%; }
+.preset-actions { display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 0; }
 .preset-summary { margin-top: calc(6px * var(--s)); }
 /* BUTTONS 2.5 section 4 rule 4: product-owned answers read Cancel, then any Apply, then the final
    affirmative action; a destructive confirmation reads Cancel, then the destructive action. */
@@ -733,6 +793,8 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
    The breakpoint is 60em of the window's own text size (about 720-780 CSS px, wider as the
    interface grows). */
 @container win (max-width: 60em) {
+    .head { row-gap: calc(4px * var(--s)); }
+    .head .head-meta { order: 1; flex: 1 0 100%; }
     .rail-toggle { display: inline-flex; }
     .uk-shell.shell { grid-template-columns: 1fr; }
     .uk-shell > .uk-page { grid-column: 1; }
@@ -764,13 +826,15 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 <div class="head" data-help="main.header">
     <button type="button" class="uk-btn rail-toggle" id="btnPages" aria-controls="rail" aria-expanded="false" data-i18n-title="pagesLabel" title="Pages"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg><span data-i18n="pagesLabel">Pages</span></button>
     <h1>DOC-HTML-UI</h1>
-    <span class="ver" id="ver">loading..</span>
-    <span class="byline">
-        <a class="uk-link" href="https://sza.od.ua" target="_blank" rel="noopener">SZA.od.ua</a>
-        <span class="dot" aria-hidden="true">&#183;</span>
-        <a class="uk-link" href="https://serzhyale.github.io/doc-html-translate/" target="_blank" rel="noopener" data-i18n="aboutSite">Product site</a>
-        <span class="dot" aria-hidden="true">&#183;</span>
-        <a class="uk-link" href="mailto:sza@ukr.net" data-i18n="aboutFeedback">Feedback</a>
+    <span class="head-meta">
+        <span class="ver" id="ver">loading..</span>
+        <span class="byline">
+            <a class="uk-link" href="https://sza.od.ua" target="_blank" rel="noopener">SZA.od.ua</a>
+            <span class="dot" aria-hidden="true">&#183;</span>
+            <a class="uk-link" href="https://serzhyale.github.io/doc-html-translate/" target="_blank" rel="noopener" data-i18n="aboutSite">Product site</a>
+            <span class="dot" aria-hidden="true">&#183;</span>
+            <a class="uk-link" href="mailto:sza@ukr.net" data-i18n="aboutFeedback">Feedback</a>
+        </span>
     </span>
     <button type="button" class="uk-btn uk-btn-flat uk-btn-icon help-btn secondary head-help" id="btnHelp" data-help="main.help" data-help-open="main" data-i18n-title="titleHelp" data-i18n-aria="titleHelp" title="Help (F1)" aria-label="Help (F1)"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11,18h2v-2h-2v2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12,6c-2.21,0 -4,1.79 -4,4h2c0,-1.1 0.9,-2 2,-2s2,0.9 2,2c0,2 -3,1.75 -3,5h2c0,-2.25 3,-2.5 3,-5 0,-2.21 -1.79,-4 -4,-4z"/></svg></button>
 </div>
@@ -847,7 +911,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
     </span>
     <span id="dropFilled" style="display:none">
         <span class="fname" id="dropName"></span>
-        <span class="sub" data-i18n="dropChooseAnother">click to choose another file</span>
+        <span class="sub" id="dropSub" data-i18n="dropChooseAnother">click to choose another file</span>
     </span>
     <kbd class="kbd-hint" dir="ltr">Ctrl+Shift+F</kbd>
 </button>
@@ -870,7 +934,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 </div>
 <div class="hint" id="dropStatus" data-help="main.status" role="status" data-i18n="dropSupported">Supported: EPUB, MOBI, AZW3, FB2, PDF, TXT, Markdown, HTML, RTF, comics (CBZ/CBR/CB7/CBT), and images (PNG/JPG/WebP/..). MOBI/AZW3 need Calibre; CBR/CB7 need 7-Zip; image and comic text overlay needs Tesseract.</div>
 <div class="card" id="prevResultHint" data-help="main.previous" style="display:none">
-    <div class="hint" data-i18n="prevResultFound">A previous result already exists for this file.</div>
+    <div class="hint" id="prevResultText" data-i18n="prevResultFound">A previous result already exists for this file.</div>
     <div class="btn-row">
         <button type="button" class="uk-btn" id="btnOpenPrev"><svg class="glyph mirror" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z"/></svg><span data-i18n="btnOpenPrev">Open result</span></button>
         <button type="button" class="uk-btn" id="btnDeletePrev"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2L18,7H6v12ZM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4Z"/></svg><span data-i18n="btnDeletePrev">Delete previous result</span></button>
@@ -881,6 +945,40 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <span data-i18n="prevResultIn">Saved in:</span>
         <button type="button" class="path-btn" id="btnOpenPrevFolder"
                 data-i18n-title="ttOpenFolder" data-i18n-aria="ttOpenFolder" title="Open the containing folder" aria-label="Open the containing folder"><code id="prevResultDir" dir="ltr"></code></button>
+    </div>
+    <div class="uk-notice uk-notice-warning prev-unencrypted" id="prevUnencryptedNotice" role="status" style="display:none">
+        <span class="gi gi-status-warning" aria-hidden="true"></span>
+        <span class="uk-notice-text" data-i18n="prevResultUnencrypted">Converted HTML files in this folder are not encrypted on disk. Use "Delete previous result" once you are done reading.</span>
+    </div>
+</div>
+
+<!-- The batch queue: several documents converted in one go. Shown once two or more files
+     are queued; one file keeps the single-document flow above untouched. Placed above Recent
+     so an active batch stays visible above the fold. Rows carry the file (a button - clicking
+     it previews that file's command and settings), its readiness or outcome, and, when there
+     is one, a result action. Settings stay shared: they are read once per item when its run is
+     prepared, so a change never silently alters an item already running (ticket 56). -->
+<div id="queueSection" data-help="main.queue" style="display:none">
+    <div class="queue-head">
+        <span class="stitle" data-i18n="secQueue">Queue</span>
+        <span class="count" id="queueProgress" role="status" aria-live="polite"></span>
+        <div class="btn-row"><button type="button" class="uk-btn" id="btnQueueClear" data-i18n-title="ttQueueClear" title="Clear the whole queue; the files themselves stay on disk"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15,16h4v2h-4zM15,8h7v2h-7zM15,12h6v2h-6zM3,18c0,1.1 0.9,2 2,2h6c1.1,0 2,-0.9 2,-2V8H3v10zM14,5h-3l-1,-1H6L5,5H2v2h12V5z"/></svg><span data-i18n="queueClear">Clear all</span></button></div>
+    </div>
+    <ol id="queueList" data-i18n-aria="ariaQueueList" aria-label="Files queued for conversion"></ol>
+    <div class="uk-notice uk-notice-info queue-notice" id="queueNotice" role="status" aria-live="polite" style="display:none"></div>
+    <div class="queue-foot">
+        <div class="btn-row">
+            <button type="button" class="uk-btn" id="btnRetryFailed" data-i18n-title="ttRetryFailed" title="Convert again failed, blocked, or cancelled files" disabled><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg><span data-i18n="btnRetryFailed">Retry failed</span></button>
+            <button type="button" class="uk-btn" id="btnCancelQueue" style="display:none"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17 12,13.41 8.41,17 7,15.59 10.59,12 7,8.41 8.41,7 12,10.59 15.59,7 17,8.41 13.41,12 17,15.59z"/></svg><span data-i18n="btnCancelQueue">Cancel queue</span></button>
+        </div>
+        <label for="queueConcurrency" data-i18n="queueParallel">Parallel:</label>
+        <select class="uk-select" id="queueConcurrency" data-i18n-aria="queueParallel" aria-label="Parallel conversions">
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+        </select>
+        <span class="hint" data-i18n="queueParallelHint">One at a time keeps OCR and translation helpers from competing.</span>
     </div>
 </div>
 
@@ -894,35 +992,6 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <div class="btn-row"><button type="button" class="uk-btn" id="btnRecentClear" data-i18n-title="ttRecentClear" title="Forget every recent document"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15,16h4v2h-4zM15,8h7v2h-7zM15,12h6v2h-6zM3,18c0,1.1 0.9,2 2,2h6c1.1,0 2,-0.9 2,-2V8H3v10zM14,5h-3l-1,-1H6L5,5H2v2h12V5z"/></svg><span data-i18n="recentClear">Clear all</span></button></div>
     </div>
     <ul id="recentList" data-i18n-aria="ariaRecentList" aria-label="Recently chosen documents"></ul>
-</div>
-
-<!-- The batch queue: several documents converted in one go. Shown once two or more files
-     are queued; one file keeps the single-document flow above untouched. Rows carry the
-     file (a button - clicking it previews that file's command and settings), its outcome,
-     and, when there is one, a result action. Settings stay shared: they are read once per
-     item when its run is prepared, so a change never silently alters an item already
-     running (ticket 56). -->
-<div id="queueSection" data-help="main.queue" style="display:none">
-    <div class="queue-head">
-        <span class="stitle" data-i18n="secQueue">Queue</span>
-        <span class="count" id="queueProgress" role="status" aria-live="polite"></span>
-        <div class="btn-row"><button type="button" class="uk-btn" id="btnQueueClear" data-i18n-title="ttQueueClear" title="Clear the whole queue; the files themselves stay on disk"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15,16h4v2h-4zM15,8h7v2h-7zM15,12h6v2h-6zM3,18c0,1.1 0.9,2 2,2h6c1.1,0 2,-0.9 2,-2V8H3v10zM14,5h-3l-1,-1H6L5,5H2v2h12V5z"/></svg><span data-i18n="queueClear">Clear all</span></button></div>
-    </div>
-    <ol id="queueList" data-i18n-aria="ariaQueueList" aria-label="Files queued for conversion"></ol>
-    <div class="queue-foot">
-        <div class="btn-row">
-            <button type="button" class="uk-btn" id="btnRetryFailed" data-i18n-title="ttRetryFailed" title="Convert again only the files that did not" disabled><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg><span data-i18n="btnRetryFailed">Retry failed</span></button>
-            <button type="button" class="uk-btn" id="btnCancelQueue" style="display:none"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17 12,13.41 8.41,17 7,15.59 10.59,12 7,8.41 8.41,7 12,10.59 15.59,7 17,8.41 13.41,12 17,15.59z"/></svg><span data-i18n="btnCancelQueue">Cancel queue</span></button>
-        </div>
-        <label for="queueConcurrency" data-i18n="queueParallel">Parallel:</label>
-        <select class="uk-select" id="queueConcurrency" data-i18n-aria="queueParallel" aria-label="Parallel conversions">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-        </select>
-        <span class="hint" data-i18n="queueParallelHint">One at a time keeps OCR and translation helpers from competing.</span>
-    </div>
 </div>
 
 <!-- output folder -->
@@ -956,23 +1025,14 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 <div class="hint" data-i18n="hintEngine">Chrome (free): convert only, then translate in the browser - no API key. Google/Ollama translate during conversion.</div>
 <div class="guide-row" data-help="main.translation"><a class="guide-link uk-link" data-guide="quick-start" target="_blank" rel="noopener"></a></div>
 
-<div class="uk-row field langs" id="langsRow" data-help="main.languages" style="margin-top:8px">
-    <label class="uk-row-caption" for="srcLang" data-i18n="lblLanguages">Languages:</label>
-    <div class="uk-row-editor">
-        <select class="uk-select" id="srcLang" data-i18n-aria="ariaSrcLang" aria-label="Source language"></select>
-        <button type="button" class="uk-btn uk-btn-icon swap" id="btnSwap" data-i18n-title="titleSwap" data-i18n-aria="titleSwap" title="Swap source and target" aria-label="Swap source and target"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"/></svg></button>
-        <select class="uk-select" id="dstLang" data-i18n-aria="ariaDstLang" aria-label="Target language"></select>
-    </div>
-<div class="uk-row-desc hint" data-i18n="hintLangs">Source - the language the document is written in; target - the language Google or Ollama translate into. "Chrome (free)" and "Don't translate" use only the source: it picks the OCR language while that is "Automatic".</div>
-</div>
-
-<!-- Google API key (only when Google is selected). WINDOWS-UI section 4 (Text/password): masked
-     by default, revealed only by the ordinary checkbox beside it. -->
+<!-- Google API key (only when Google is selected). Placed directly beneath the engine toggle so
+     the key field and Save button stay visible on selection. WINDOWS-UI section 4 (Text/password):
+     masked by default, revealed only by the ordinary checkbox beside it. -->
 <div id="googleKeySection" data-help="main.google-key" style="display:none">
     <div class="uk-row field" style="margin-top:8px">
         <label class="uk-row-caption" for="googleKey" data-i18n="lblGoogleKey">Google key:</label>
         <div class="uk-row-editor">
-            <input class="uk-password" type="password" id="googleKey" dir="ltr" data-i18n-ph="phGoogleKey" placeholder="Paste your Google Cloud Translation API key..">
+            <input class="uk-password" type="password" id="googleKey" dir="ltr" data-i18n-ph="phGoogleKey" placeholder="Paste your Google API key..">
             <button type="button" class="uk-btn" onclick="saveGoogleKey()"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M17,3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V7l-4,-4zM12,19c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3zM15,9H5V5h10v4z"/></svg><span data-i18n="btnSave">Save</span></button>
         </div>
     </div>
@@ -981,6 +1041,16 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkRevealKey"><span data-i18n="btnShow">Show</span></label></div></div>
     </div>
     <div class="hint" id="googleKeyStatus" data-i18n="googleKeySearching">Rummaging for a saved key..</div>
+</div>
+
+<div class="uk-row field langs" id="langsRow" data-help="main.languages" style="margin-top:8px">
+    <label class="uk-row-caption" for="srcLang" data-i18n="lblLanguages">Languages:</label>
+    <div class="uk-row-editor">
+        <select class="uk-select" id="srcLang" data-i18n-aria="ariaSrcLang" aria-label="Source language"></select>
+        <button type="button" class="uk-btn uk-btn-icon swap" id="btnSwap" data-i18n-title="titleSwap" data-i18n-aria="titleSwap" title="Swap source and target" aria-label="Swap source and target"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"/></svg></button>
+        <select class="uk-select" id="dstLang" data-i18n-aria="ariaDstLang" aria-label="Target language"></select>
+    </div>
+<div class="uk-row-desc hint" data-i18n="hintLangs">Source - the language the document is written in; target - the language Google or Ollama translate into. "Chrome (free)" and "Don't translate" use only the source: it picks the OCR language while that is "Automatic".</div>
 </div>
 
 <!-- BOOLEAN-OPTION 2.3: the four conversion options. Each is a leading checkbox, a caption that toggles it,
@@ -1012,10 +1082,15 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 </div><!-- /convert-main -->
 
 <div class="convert-log">
-    <div class="stitle" style="margin-top:0" data-i18n="secCmdLine">Command line</div>
+    <!-- The command's Copy sits in the title row (ticket D2HTML-0374), so the preview keeps the full width. -->
+    <div class="queue-head cmd-head" style="margin-top:0">
+        <span class="stitle" data-i18n="secCmdLine">Command line</span>
+        <div class="btn-row">
+            <button type="button" class="uk-btn cmdcopy" id="btnCopyCmd" data-i18n-title="titleCopyCmd" title="Copy command line to clipboard"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16,1L4,1C2.9,1 2,1.9 2,3L2,17L4,17L4,3L16,3L16,1ZM19,5L8,5C6.9,5 6,5.9 6,7L6,21C6,22.1 6.9,23 8,23L19,23C20.1,23 21,22.1 21,21L21,7C21,5.9 20.1,5 19,5ZM19,21L8,21L8,7L19,7L19,21Z"/></svg><span data-i18n="btnCopy">Copy</span></button>
+        </div>
+    </div>
     <div class="cmdbar" data-help="main.command">
         <div class="cmdline console" id="cmdLine" dir="ltr"><span class="ph" data-i18n="cmdPlaceholder">Pick a file and settings to see the command..</span></div>
-        <button type="button" class="uk-btn cmdcopy" id="btnCopyCmd" data-i18n-title="titleCopyCmd" title="Copy command line to clipboard"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16,1L4,1C2.9,1 2,1.9 2,3L2,17L4,17L4,3L16,3L16,1ZM19,5L8,5C6.9,5 6,5.9 6,7L6,21C6,22.1 6.9,23 8,23L19,23C20.1,23 21,22.1 21,21L21,7C21,5.9 20.1,5 19,5ZM19,21L8,21L8,7L19,7L19,21Z"/></svg><span data-i18n="btnCopy">Copy</span></button>
     </div>
     <!-- The log's tools (ticket 63): copy the selected lines - or the whole log when nothing
          is selected - and jump back to the latest line after scrolling up. -->
@@ -1048,6 +1123,16 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 <!-- ═══ page: Image OCR ═══ -->
 <section class="page" id="page-ocr" role="tabpanel" aria-labelledby="tab-ocr" data-help="settings.ocr" hidden>
 <div class="uk-page-header page-head"><div class="page-title"><h2 class="uk-title" data-i18n="pageOcr">Image OCR</h2><p class="hint purpose uk-purpose" data-i18n="purposeOcr">Recognize text in pictures so that translation reaches it too.</p></div><a class="guide-link uk-link" data-guide="flags" target="_blank" rel="noopener"></a></div>
+<div class="uk-notice uk-notice-info" id="ocrTesseractNotice" role="status">
+    <span class="gi gi-app-info" id="ocrTesseractGlyph" aria-hidden="true"></span>
+    <div class="uk-notice-text ocr-tess-body">
+        <span id="ocrTesseractText" data-i18n="ocrTesseractChecking">Checking Tesseract availability..</span>
+        <span class="ocr-tess-actions">
+            <a class="uk-link" id="ocrTesseractLink" href="https://github.com/UB-Mannheim/tesseract/wiki" target="_blank" rel="noopener" data-i18n="ocrTesseractDownload" hidden>Download Tesseract</a>
+            <button type="button" class="uk-btn uk-btn-flat secondary" id="btnOcrRecheck"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg><span data-i18n="ocrTesseractRecheck">Re-check</span></button>
+        </span>
+    </div>
+</div>
 <div class="uk-check opt">
     <input type="checkbox" class="uk-checkbox opt-box" id="chkOCR" aria-describedby="chkOCRD">
     <div class="opt-cell">
@@ -1055,12 +1140,13 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
             <label class="opt-name" for="chkOCR"><span data-i18n="chkOCRLabel">Overlay translatable text on images</span></label>
             <span class="opt-help-wrap" data-opt-help="helpOptOcr" data-opt-name="chkOCRLabel"><button type="button" class="uk-btn uk-btn-flat uk-btn-icon opt-help" aria-expanded="false"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11,18h2v-2h-2v2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12,6c-2.21,0 -4,1.79 -4,4h2c0,-1.1 0.9,-2 2,-2s2,0.9 2,2c0,2 -3,1.75 -3,5h2c0,-2.25 3,-2.5 3,-5 0,-2.21 -1.79,-4 -4,-4z"/></svg></button><div class="opt-pop" role="note" hidden></div></span>
         </div>
-        <p class="uk-check-desc opt-expl" id="chkOCRD" data-i18n="hintOCR">Recognizes text baked into images (EPUB/PDF pages, or a standalone image you open directly) and lays it over them as real text, so translation covers pictures too. A standalone image is OCR'd automatically. Needs Tesseract installed.</p>
+        <p class="uk-check-desc opt-expl" id="chkOCRD" data-i18n="hintOCR">Recognizes text baked into images (EPUB/PDF pages, comic archives, or standalone images) and lays it over them as real text, so translation covers pictures too. Comic archives (CBZ/CBR/CB7/CBT) and standalone images are OCR'd automatically. Needs Tesseract installed.</p>
     </div>
 </div>
 <div class="uk-row field" style="margin-top:12px"><label class="uk-row-caption" for="ocrLang" data-i18n="lblOcrLang">OCR language:</label><div class="uk-row-editor"><select class="uk-select" id="ocrLang"></select></div></div>
 <div class="uk-row field"><label class="uk-row-caption" for="ocrDownloadSel" data-i18n="lblAddLang">Add language:</label><div class="uk-row-editor"><select class="uk-select" id="ocrDownloadSel"></select>
     <span class="state-stack" id="ocrDlStack"><button class="uk-btn" id="btnOcrDownload" type="button"><svg class="glyph ico-dl" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(0.917 0.917) translate(-12 -12)"><path fill="currentColor" d="M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96zM17,13l-5,5 -5,-5h3V9h4v4h3z"/></g></svg><svg class="glyph ico-cancel" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17 12,13.41 8.41,17 7,15.59 10.59,12 7,8.41 8.41,7 12,10.59 15.59,7 17,8.41 13.41,12 17,15.59z"/></svg><span data-i18n="btnDownload">Download</span></button></span></div></div>
+<div class="uk-row field"><span class="uk-row-caption" id="lblOcrInstalled" data-i18n="lblOcrInstalled">Installed packs:</span><div class="uk-row-editor"><div class="ocr-pack-list" id="ocrPackList" role="group" aria-labelledby="lblOcrInstalled"></div></div></div>
 <div class="hint" id="ocrStatus" role="status" data-i18n="ocrStatusDefault">English is built-in; download other languages as needed.</div>
 </section>
 
@@ -1075,27 +1161,29 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 </div>
 <div class="shell-ops uk-row-dependent" id="shellOpsGroup">
 <div class="uk-check opt">
-    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellConvertDocs" onchange="applyShellOptions()" aria-describedby="chkShellConvertDocsD">
+    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellConvertDocs" onchange="applyShellOptions(this)" aria-describedby="chkShellConvertDocsD">
     <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellConvertDocs"><span data-i18n="chkShellConvertDocs">Right-click "Convert to HTML" for documents and comics</span></label></div>
     <p class="uk-check-desc opt-expl" id="chkShellConvertDocsD" data-i18n="hintShellConvertDocs">Adds "Convert to HTML" to the context menu of supported books, documents and comics.</p></div>
 </div>
+<div class="shell-subops uk-row-dependent" id="shellDocsSubGroup">
 <div class="uk-check opt">
-    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellAskParams" onchange="applyShellOptions()" aria-describedby="chkShellAskParamsD">
+    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellAskParams" onchange="applyShellOptions(this)" aria-describedby="chkShellAskParamsD">
     <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellAskParams"><span data-i18n="chkShellAskParams">Choose parameters in the app window before converting documents</span></label></div>
     <p class="uk-check-desc opt-expl" id="chkShellAskParamsD" data-i18n="hintShellAskParams">Opens the app window with the file selected so you can pick the output folder, translation or OCR options; untick to convert immediately.</p></div>
 </div>
+</div>
 <div class="uk-check opt">
-    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellConvertImages" onchange="applyShellOptions()" aria-describedby="chkShellConvertImagesD">
+    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellConvertImages" onchange="applyShellOptions(this)" aria-describedby="chkShellConvertImagesD">
     <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellConvertImages"><span data-i18n="chkShellConvertImages">Right-click "Convert to HTML" for images</span></label></div>
     <p class="uk-check-desc opt-expl" id="chkShellConvertImagesD" data-i18n="hintShellConvertImages">Adds "Convert to HTML" for PNG, JPEG, WebP, GIF, BMP, TIFF and JPEG XL files and opens the app window so you can choose recognition languages and the output folder.</p></div>
 </div>
 <div class="uk-check opt">
-    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellOpenWithDocs" onchange="applyShellOptions()" aria-describedby="chkShellOpenWithDocsD">
+    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellOpenWithDocs" onchange="applyShellOptions(this)" aria-describedby="chkShellOpenWithDocsD">
     <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellOpenWithDocs"><span data-i18n="chkShellOpenWithDocs">Include in "Open with" for documents and comics</span></label></div>
     <p class="uk-check-desc opt-expl" id="chkShellOpenWithDocsD" data-i18n="hintShellOpenWithDocs">Lists this app under Windows "Open with" for supported documents and comics without taking over default apps.</p></div>
 </div>
 <div class="uk-check opt">
-    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellOpenWithImages" onchange="applyShellOptions()" aria-describedby="chkShellOpenWithImagesD">
+    <input type="checkbox" class="uk-checkbox opt-box" id="chkShellOpenWithImages" onchange="applyShellOptions(this)" aria-describedby="chkShellOpenWithImagesD">
     <div class="opt-cell"><div class="opt-headrow"><label class="opt-name" for="chkShellOpenWithImages"><span data-i18n="chkShellOpenWithImages">Include in "Open with" for images</span></label></div>
     <p class="uk-check-desc opt-expl" id="chkShellOpenWithImagesD" data-i18n="hintShellOpenWithImages">Lists this app under Windows "Open with" for supported images without changing your image viewer.</p></div>
 </div>
@@ -1118,13 +1206,14 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 <section class="page" id="page-interface" role="tabpanel" aria-labelledby="tab-interface" data-help="settings.interface" hidden>
 <div class="uk-page-header page-head"><div class="page-title"><h2 class="uk-title" data-i18n="pageInterface">Interface</h2><p class="hint purpose uk-purpose" data-i18n="purposeInterface">How large the controls and the text are, and how they are operated.</p></div></div>
 <!-- Theme and interface language live here, each with its own caption and nowhere else. -->
-<div class="uk-row field"><label for="themeSwitch" class="uk-row-caption" data-i18n="titleTheme">Theme</label>
+<div class="field-grid">
+<div class="uk-row field"><label for="themeSwitch" class="uk-row-caption" data-i18n="titleTheme">Theme:</label>
     <div class="uk-row-editor"><select class="uk-select" id="themeSwitch" data-i18n-aria="titleTheme">
         <option value="system" data-i18n="themeSystem">System theme</option>
         <option value="light" data-i18n="themeLight">Light</option>
         <option value="dark" data-i18n="themeDark">Dark</option>
     </select></div></div>
-<div class="uk-row field"><label for="langSwitch" class="uk-row-caption" data-i18n="titleUiLang">Interface language</label>
+<div class="uk-row field"><label for="langSwitch" class="uk-row-caption" data-i18n="titleUiLang">Interface language:</label>
     <div class="uk-row-editor"><select class="uk-select" id="langSwitch" data-i18n-aria="titleUiLang"></select></div></div>
 <div class="uk-row field"><label class="uk-row-caption" for="uiSize" data-i18n="lblUiSize">Interface size:</label>
     <div class="uk-row-editor"><select class="uk-select" id="uiSize"><option value="compact" data-i18n="uiSizeCompact">Compact</option><option value="ordinary" data-i18n="uiSizeOrdinary" selected>Ordinary</option><option value="large" data-i18n="uiSizeLarge">Large</option><option value="xlarge" data-i18n="uiSizeXlarge">Extra large</option><option value="huge" data-i18n="uiSizeHuge">Huge</option></select></div>
@@ -1135,15 +1224,18 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 <div class="uk-row field"><label class="uk-row-caption" for="inputProfile" data-i18n="lblInputProfile">Controls:</label>
     <div class="uk-row-editor"><select class="uk-select" id="inputProfile"><option value="auto" data-i18n="inputAuto" selected>Automatic</option><option value="pointer" data-i18n="inputPointer">Mouse and keyboard</option><option value="touch" data-i18n="inputTouch">Touch</option></select></div>
 <div class="uk-row-desc hint" id="inputProfileHint" data-i18n="hintInputProfile">Touch makes every target larger. Automatic picks once when the window opens; it never changes while you work. Choose here on a device that has both.</div></div>
+</div>
 </section>
 
 <!-- ═══ page: Advanced ═══ -->
 <section class="page" id="page-advanced" role="tabpanel" aria-labelledby="tab-advanced" data-help="settings.advanced" hidden>
 <div class="uk-page-header page-head"><div class="page-title"><h2 class="uk-title" data-i18n="pageAdvanced">Advanced</h2><p class="hint purpose uk-purpose" data-i18n="purposeAdvanced">Rarely needed conversion limits.</p></div><a class="guide-link uk-link" data-guide="flags" target="_blank" rel="noopener"></a></div>
+<div class="field-grid">
 <div class="uk-row field num"><label class="uk-row-caption" for="splitSize" data-i18n="lblSplitSize">Split size:</label><div class="uk-row-editor"><input type="number" class="uk-number" id="splitSize" value="0" min="0"><span class="uk-unit unit" data-i18n="unitChars">chars</span></div>
 <div class="uk-row-desc hint" data-i18n-html="hintSplit">Characters per chunk; <code>0</code> disables splitting. When in doubt, <code>0</code>.</div></div>
 <div class="uk-row field num"><label class="uk-row-caption" for="tocDepth" data-i18n="lblTocDepth">TOC depth:</label><div class="uk-row-editor"><input type="number" class="uk-number" id="tocDepth" value="0" min="0"></div></div>
-<div class="uk-row field num"><label class="uk-row-caption" for="maxCost" data-i18n="lblMaxCost">Max cost:</label><div class="uk-row-editor"><input type="number" class="uk-number" id="maxCost" value="0" min="0" step="0.5"><span class="uk-unit unit" data-i18n="unitUsd">$</span></div>
+<div class="uk-row field num"><label class="uk-row-caption" for="maxCost" data-i18n="lblMaxCost">Max cost:</label><div class="uk-row-editor"><input type="number" class="uk-number" id="maxCost" value="0" min="0" step="any" aria-describedby="maxCostErr"><span class="uk-unit unit" data-i18n="unitUsd">$</span></div>
+<div class="uk-row-desc field-error" id="maxCostErr" role="alert" hidden></div>
 <div class="uk-row-desc hint" data-i18n-html="hintTocCost">TOC depth: <code>0</code> = unlimited nesting, <code>1</code> = chapters only. Max cost (paid engines only): <code>0</code> = no limit; e.g. <code>2</code> skips Google if the estimate tops $2 (book still converts, untranslated).</div></div>
 <div class="uk-row field"><label class="uk-row-caption" for="openWith" data-i18n="lblOpenWith">Open results in:</label>
     <div class="uk-row-editor"><select class="uk-select" id="openWith"><option value="browser" data-i18n="openWithBrowser" selected>System browser</option></select></div>
@@ -1156,6 +1248,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <button type="button" class="uk-btn" id="btnBrowseViewer" onclick="browseViewer()"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2zM7.1 12.4a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 1 0 0-2.2zm4.9 0a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 1 0 0-2.2zm4.9 0a1.1 1.1 0 1 0 0 2.2a1.1 1.1 0 1 0 0-2.2z"/></svg><span data-i18n="btnBrowse">Browse..</span></button>
     </div>
     <div class="uk-row-desc hint" data-i18n="hintViewerPath">Optional full path to FastMediaSorter_LITE.exe (needed for the Microsoft Store edition or a portable copy).</div>
+</div>
 </div>
 </section>
 
@@ -1227,7 +1320,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
             <a class="uk-link" href="https://www.7-zip.org" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
             <span class="res-name">FileDO</span><span class="res-what" data-i18n="resFiledo">Opens encrypted secret files</span><span class="res-state" id="resSt-filedo"></span>
             <a class="uk-link" href="https://serzhyale.github.io/FileDO/" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
-            <span class="res-name">Ollama</span><span class="res-what" data-i18n="resOllama">Translates on this computer</span><span class="res-state" id="resSt-ollama"></span>
+            <span class="res-name">Ollama</span><span class="res-what" data-i18n="resOllama">Translates on this computer</span><span class="res-state muted" id="resSt-ollama" data-i18n="resCheckedOnUse">Checked on use</span>
             <a class="uk-link" href="https://ollama.com" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
         </div>
     </div>
@@ -1327,10 +1420,15 @@ function renderStatus(elId) {
     if (!s) return;
     const node = document.getElementById(elId);
     if (!node) return;
-    node.textContent = t(s.key, s.params);
-    // A status line that is an option's explanation (.opt-expl) keeps that role through re-renders;
-    // only the state class (ok / warn / fail) turns over.
-    const base = node.classList.contains('opt-expl') ? 'opt-expl' : 'hint';
+    const params = (s.params && s.params.ocrLangCode && typeof ocrLangLabel === 'function')
+        ? Object.assign({}, s.params, {lang: ocrLangLabel(s.params.ocrLangCode)})
+        : s.params;
+    node.textContent = t(s.key, params);
+    // Preserve layout roles through re-renders (.opt-expl for option descriptions, .uk-row-desc
+    // for full-width setting-row notes); only the state class (ok / warn / fail) turns over.
+    const base = node.classList.contains('opt-expl')
+        ? 'opt-expl'
+        : (node.classList.contains('uk-row-desc') ? 'uk-row-desc hint' : 'hint');
     node.className = base + (s.cls ? ' ' + s.cls : '');
 }
 
@@ -1402,6 +1500,7 @@ function applyLang(lang) {
     applyGuideLinks();
     for (const id in liveStatus) renderStatus(id);
     if (typeof lastReadiness !== 'undefined' && lastReadiness) renderReadiness(lastReadiness);
+    if (typeof validateMaxCost === 'function') validateMaxCost();
     renderProgressCount();
     renderAbout();
     renderResources();
@@ -1411,10 +1510,13 @@ function applyLang(lang) {
     // (ticket 63), like every other string; the current picks survive the re-fill.
     fillLangs(el('srcLang'), el('srcLang').value);
     fillLangs(el('dstLang'), el('dstLang').value);
+    if (typeof renderOcrLangControls === 'function') renderOcrLangControls({keepStatus: true});
     // The queue and the recent list word their rows from data, so a switch re-renders them.
     updateQueueProgress();
     if (queue.length) renderQueue();
     renderRecent();
+    if (typeof renderQueueNotice === 'function') renderQueueNotice();
+    if (typeof updateDropDisplay === 'function') updateDropDisplay();
     if (typeof renderPresets === 'function') renderPresets();
     syncImageOcrVisibility();
     document.documentElement.dir = RTL_LANGS.includes(lang) ? 'rtl' : 'ltr';
@@ -1513,6 +1615,7 @@ const BTN_GLYPHS = {
     'action.convert': '<path fill="currentColor" d="M22 18v-2H8V4h2L7 1 4 4h2v2H2v2h4v8c0 1.1.9 2 2 2h8v2h-2l3 3 3-3h-2v-2h4zM10 8h6v6h2V8c0-1.1-.9-2-2-2h-6v2z"/>',
     'action.translate': '<path fill="currentColor" d="M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53L17,6L17,4h-7L10,2L8,2v2L1,4v1.99h11.17C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.33L19.12,17h-3.24z"/>',
     'action.email': '<path fill="currentColor" d="M20,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5V6l8,5 8,-5v2z"/>',
+    'action.save': '<path fill="currentColor" d="M17,3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V7l-4,-4zM12,19c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3zM15,9H5V5h10v4z"/>',
     'action.retry': '<path fill="currentColor" d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>',
     'app.update': '<path fill="currentColor" d="M21,10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-0.1c-2.73,2.71-2.73,7.08,0,9.79s7.15,2.71,9.88,0 C18.32,15.65,19,14.08,19,12.1h2c0,1.98-0.88,4.55-2.64,6.29c-3.51,3.48-9.21,3.48-12.72,0c-3.5-3.47-3.53-9.11-0.02-12.58 s9.14-3.47,12.65,0L21,3V10.12z M12.5,8v4.25l3.5,2.08l-0.72,1.21L11,13V8H12.5z"/>',
     'nav.open-external': '<path fill="currentColor" d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z"/>',
@@ -1548,7 +1651,26 @@ function openDialog(opts) {
             const dlg = el('dlg'), actions = el('dlgActions');
             const invoker = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
             el('dlgTitle').textContent = opts.title || '';
-            el('dlgMsg').textContent = opts.message || '';
+            const msgEl = el('dlgMsg');
+            if (opts.retry) {
+                msgEl.className = 'uk-notice uk-notice-error';
+                if (typeof msgEl.setAttribute === 'function') msgEl.setAttribute('role', 'alert');
+                if (typeof msgEl.replaceChildren === 'function') {
+                    const gi = document.createElement('span');
+                    gi.className = 'gi gi-status-error';
+                    if (typeof gi.setAttribute === 'function') gi.setAttribute('aria-hidden', 'true');
+                    const txt = document.createElement('span');
+                    txt.className = 'uk-notice-text';
+                    txt.textContent = opts.message || '';
+                    msgEl.replaceChildren(gi, txt);
+                } else {
+                    msgEl.textContent = opts.message || '';
+                }
+            } else {
+                msgEl.className = '';
+                if (typeof msgEl.removeAttribute === 'function') msgEl.removeAttribute('role');
+                msgEl.textContent = opts.message || '';
+            }
             actions.innerHTML = '';
             let focus = null, primary = null, secretBox = null, secretInput = null, inputBox = null, textInput = null, inputErr = null;
             for (const b of opts.buttons) {
@@ -1632,6 +1754,12 @@ function openDialog(opts) {
                 secretInput.spellcheck = false;
                 secretInput.setAttribute('dir', 'ltr');
                 secretInput.setAttribute('aria-describedby', 'dlgSecretNote');
+                if (opts.retry) {
+                    secretInput.setAttribute('aria-invalid', 'true');
+                    secretInput.addEventListener('input', () => {
+                        if (typeof secretInput.removeAttribute === 'function') secretInput.removeAttribute('aria-invalid');
+                    }, {once: true});
+                }
                 const note = document.createElement('p');
                 note.className = 'hint';
                 note.id = 'dlgSecretNote';
@@ -1819,25 +1947,43 @@ document.getElementById('srcLang').addEventListener('change', syncOcrLangToSourc
 // While /api/alive is open the server keeps itself alive from the stream count and refreshes
 // lastPing on its own; /api/ping stays as the fallback whenever the stream is down.
 let aliveOpen = false;
-setInterval(() => { if (!aliveOpen) api('/api/ping', {method:'POST'}).catch(()=>{}); }, 3000);
+let quitting = false;
+let aliveController = null;
+let eventsController = null;
+const pingTimer = setInterval(() => { if (!aliveOpen && !quitting) api('/api/ping', {method:'POST'}).catch(()=>{}); }, 3000);
+function handleServerQuit() {
+    if (quitting) return;
+    quitting = true;
+    clearInterval(pingTimer);
+    if (aliveController) aliveController.abort();
+    if (eventsController) eventsController.abort();
+    window.close();
+}
 async function keepAlive() {
+    if (quitting) return;
     try {
-        const r = await api('/api/alive');
+        aliveController = typeof AbortController === 'function' ? new AbortController() : null;
+        const r = await api('/api/alive', aliveController ? {signal: aliveController.signal} : undefined);
         if (r.ok && r.body) {
             aliveOpen = true;
             const reader = r.body.getReader();
-            while (!(await reader.read()).done) { /* keepalive newlines */ }
+            while (!quitting && !(await reader.read()).done) { /* keepalive newlines */ }
         }
     } catch (e) { /* reopened below */ }
-    finally { aliveOpen = false; }
-    setTimeout(keepAlive, 2000);
+    finally {
+        aliveOpen = false;
+        aliveController = null;
+    }
+    if (!quitting) setTimeout(keepAlive, 2000);
 }
 keepAlive();
 
-// Server-to-page channel for `open` commands forwarded by later launcher starts (ticket E0144).
+// Server-to-page channel for `open` and `quit` commands forwarded by later launcher starts (ticket E0144, D2HTML-0357).
 async function listenEvents() {
+    if (quitting) return;
     try {
-        const r = await api('/api/events');
+        eventsController = typeof AbortController === 'function' ? new AbortController() : null;
+        const r = await api('/api/events', eventsController ? {signal: eventsController.signal} : undefined);
         if (!r.ok || !r.body) throw new Error('events ' + r.status);
         const reader = r.body.getReader();
         const dec = new TextDecoder();
@@ -1854,6 +2000,10 @@ async function listenEvents() {
                 if (!line) continue;
                 let msg;
                 try { msg = JSON.parse(line); } catch (_) { continue; }
+                if (msg && msg.type === 'quit') {
+                    handleServerQuit();
+                    return;
+                }
                 if (msg && msg.type === 'open' && Array.isArray(msg.paths)) {
                     const queued = receiveOpenPaths(msg.paths);
                     if (msg.id) {
@@ -1863,23 +2013,52 @@ async function listenEvents() {
             }
         }
     } catch (e) { /* reopened below */ }
-    setTimeout(listenEvents, 2000);
+    finally { eventsController = null; }
+    if (!quitting) setTimeout(listenEvents, 2000);
 }
 listenEvents();
 
 // ── input file display ──────────────────────────────────
 function setInputPath(p) {
     document.getElementById('inputFile').value = p;
-    const base = p.split(/[\\/]/).pop() || p;
-    document.getElementById('dropName').textContent = base;
-    document.getElementById('dropName').title = p;
-    document.getElementById('dropEmpty').style.display = 'none';
-    document.getElementById('dropFilled').style.display = '';
-    document.getElementById('dropZone').classList.add('has-file');
+    updateDropDisplay();
     syncImageOcrVisibility();
     updateCmdPreview();
+    freshResult = false;
+    clearConversionProgress();
     scheduleOutputStatus();
     renderQueue();
+    renderRecent();
+}
+function clearConversionProgress() {
+    if (typeof runInFlight !== 'undefined' && runInFlight) return;
+    if (typeof runAbort !== 'undefined' && runAbort) return;
+    const box = document.getElementById('conversionProgress');
+    if (box) box.style.display = 'none';
+    setStatus('progressStage', '');
+    if (typeof progressCountData !== 'undefined') progressCountData = null;
+    if (typeof renderProgressCount === 'function') renderProgressCount();
+}
+function updateDropDisplay() {
+    const inputEl = document.getElementById('inputFile');
+    const p = (inputEl && inputEl.value) || (Array.isArray(queue) && queue.length ? queue[0].input : '');
+    if (!p) return;
+    const base = p.split(/[\\/]/).pop() || p;
+    const dropName = document.getElementById('dropName');
+    const dropSub = document.getElementById('dropSub');
+    const dropEmpty = document.getElementById('dropEmpty');
+    const dropFilled = document.getElementById('dropFilled');
+    const dropZone = document.getElementById('dropZone');
+    if (Array.isArray(queue) && queue.length >= 2) {
+        if (dropName) { dropName.textContent = t('dropQueueCount', {n: queue.length, name: base}); dropName.title = p; }
+        if (dropSub) dropSub.textContent = t('dropAddMore');
+    } else {
+        if (dropName) { dropName.textContent = base; dropName.title = p; }
+        if (dropSub) dropSub.textContent = t('dropChooseAnother');
+    }
+    if (dropEmpty) dropEmpty.style.display = 'none';
+    if (dropFilled) dropFilled.style.display = '';
+    if (dropZone && dropZone.classList) dropZone.classList.add('has-file');
 }
 
 // ── drag & drop into the window ─────────────────────────
@@ -1956,6 +2135,19 @@ let authorAddress = '';
 // logs: undefined until /api/env answers, null when the store could not be measured - an
 // unknown count, which is never shown as zero (WINDOWS-UI section 7) - else {count, bytes}.
 const aboutFacts = { packaged: false, cli: false, logs: undefined };
+let aboutLogsReqId = 0;
+
+async function refreshAboutLogs() {
+    const reqId = ++aboutLogsReqId;
+    try {
+        const r = await api('/api/env');
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        if (reqId !== aboutLogsReqId) return;
+        aboutFacts.logs = d.logs || null;
+        renderAbout();
+    } catch (_) { /* keep existing count on transient failure */ }
+}
 
 function formatBytes(n) {
     if (!n) return '0 KB';
@@ -2029,6 +2221,7 @@ api('/api/initial').then(r=>r.json()).then(d=>{
     if (files.length) receiveOpenPaths(files);
 }).catch(()=>{});
 
+const startupEnvReqId = ++aboutLogsReqId;
 api('/api/env').then(r=>r.json()).then(d=>{
     integrationHidden = !!d.packaged;
     // The packaged build registers nothing in Windows itself, so the whole page and its rail row go
@@ -2037,7 +2230,7 @@ api('/api/env').then(r=>r.json()).then(d=>{
     if (!d.cli) document.getElementById('cliWarn').style.display = '';
     aboutFacts.packaged = !!d.packaged;
     aboutFacts.cli = !!d.cli;
-    aboutFacts.logs = d.logs || null;
+    if (startupEnvReqId === aboutLogsReqId) aboutFacts.logs = d.logs || null;
     // The address is served, never written into the page a second time.
     authorAddress = d.author || '';
     const mail = document.getElementById('aboutMail');
@@ -2047,12 +2240,12 @@ api('/api/env').then(r=>r.json()).then(d=>{
     envReady = true;
     if (!integrationHidden) loadAssocStatus();
     maybeShowAssocPrompt();
-}).catch(()=>{ aboutFacts.logs = null; renderAbout(); envReady = true; maybeShowAssocPrompt(); });
+}).catch(()=>{ if (startupEnvReqId === aboutLogsReqId) aboutFacts.logs = null; renderAbout(); envReady = true; maybeShowAssocPrompt(); });
 
 // ── browse buttons ──────────────────────────────────────
 async function browseFile() {
     try {
-        const r = await api('/api/browse-file?title=' + encodeURIComponent(t('dlgPickFile')), {method:'POST'});
+        const r = await api('/api/browse-file?title=' + encodeURIComponent(t('dlgPickFile')) + '&lang=' + encodeURIComponent(currentLang), {method:'POST'});
         if (!r.ok) { setStatus('dropStatus', 'browseFail', null, 'fail'); return; }
         const d = await r.json();
         const paths = (d.paths && d.paths.length) ? d.paths : (d.path ? [d.path] : []);
@@ -2070,7 +2263,7 @@ async function browseFolder() {
 }
 async function browseViewer() {
     try {
-        const r = await api('/api/browse-viewer?title=' + encodeURIComponent(t('dlgSelectViewer')), {method:'POST'});
+        const r = await api('/api/browse-viewer?title=' + encodeURIComponent(t('dlgSelectViewer')) + '&lang=' + encodeURIComponent(currentLang), {method:'POST'});
         if (!r.ok) { setStatus('dropStatus', 'browseFail', null, 'fail'); return; }
         const d = await r.json();
         if (d.path) {
@@ -2141,16 +2334,21 @@ el('viewerPath').addEventListener('change', refreshViewerStatus);
 
 // ── translation engine ──────────────────────────────────
 const googleKeySection = document.getElementById('googleKeySection');
-document.querySelectorAll('input[name="engine"]').forEach(r => r.addEventListener('change', syncEngineUI));
+document.querySelectorAll('input[name="engine"]').forEach(r => r.addEventListener('change', () => syncEngineUI({reveal: true})));
 
 function currentEngine() {
     const r = document.querySelector('input[name="engine"]:checked');
     return r ? r.value : 'chrome';
 }
-function syncEngineUI() {
+function syncEngineUI(opts) {
     const e = currentEngine();
     googleKeySection.style.display = (e === 'google') ? '' : 'none';
-    if (e === 'google') refreshGoogleKeyStatus();
+    if (e === 'google') {
+        refreshGoogleKeyStatus();
+        if (opts && opts.reveal && typeof googleKeySection.scrollIntoView === 'function') {
+            googleKeySection.scrollIntoView({block: 'nearest'});
+        }
+    }
 }
 
 // ── Google API key ──────────────────────────────────────
@@ -2189,17 +2387,24 @@ async function saveGoogleKey() {
         const d = await r.json();
         if (d.exists) setStatus('googleKeyStatus', 'googleKeySaved', null, 'ok');
         else setStatus('googleKeyStatus', 'googleKeySavedUnverified', null, 'warn');
-        scheduleReadiness();
+        scheduleReadiness(true);
     } catch(e) {
         serviceGone(e);
     }
 }
+function clearGoogleKeyEmptyError() {
+    if (liveStatus['googleKeyStatus'] && liveStatus['googleKeyStatus'].key === 'googleKeyEnterFirst') {
+        setStatus('googleKeyStatus', '');
+    }
+}
+if (el('googleKey')) el('googleKey').addEventListener('input', clearGoogleKeyEmptyError);
 
 // ── Windows integration (opt-in, nothing on its own) ────
 // Two independent choices, both off until the user makes them: the right-click "Convert to
 // HTML" entry + "Open with" (the shell-entries toggle), and the default handler. The app never
 // writes either on its own (APP-BEHAVIOUR rules 4 and 11); the first-run banner only asks.
 let assocPrompted = false;   // persisted in settings: has the one-time prompt been answered?
+let shellAskParamsPref = true; // remembered choice while Explorer integration or doc conversion is off
 let envReady = false, statusReady = false, integrationHidden = false;
 
 async function loadAssocStatus() {
@@ -2265,7 +2470,9 @@ function syncShellControlDisabled() {
     for (const id of ['chkShellConvertDocs', 'chkShellConvertImages', 'chkShellOpenWithDocs', 'chkShellOpenWithImages']) {
         el(id).disabled = !on;
     }
-    el('chkShellAskParams').disabled = !on || !el('chkShellConvertDocs').checked;
+    const docsOn = on && el('chkShellConvertDocs').checked;
+    el('chkShellAskParams').disabled = !docsOn;
+    if (!docsOn) el('chkShellAskParams').checked = false;
 }
 
 function applyShellState(d) {
@@ -2276,13 +2483,18 @@ function applyShellState(d) {
     if (sc) {
         el('chkShellConvertDocs').checked = !!sc.convertDocuments;
         el('chkShellConvertImages').checked = !!sc.convertImages;
-        el('chkShellAskParams').checked = sc.convertInWindow !== false;
+        if (enabled && sc.convertDocuments) {
+            shellAskParamsPref = sc.convertInWindow !== false;
+            el('chkShellAskParams').checked = shellAskParamsPref;
+        } else {
+            el('chkShellAskParams').checked = false;
+        }
         el('chkShellOpenWithDocs').checked = !!sc.openWithDocuments;
         el('chkShellOpenWithImages').checked = !!sc.openWithImages;
     } else {
         el('chkShellConvertDocs').checked = enabled;
         el('chkShellConvertImages').checked = enabled;
-        el('chkShellAskParams').checked = true;
+        el('chkShellAskParams').checked = enabled ? shellAskParamsPref : false;
         el('chkShellOpenWithDocs').checked = enabled;
         el('chkShellOpenWithImages').checked = enabled;
     }
@@ -2300,7 +2512,7 @@ function collectShellPayload() {
         enabled: el('chkShellEntries').checked,
         convertDocuments: el('chkShellConvertDocs').checked,
         convertImages: el('chkShellConvertImages').checked,
-        convertInWindow: el('chkShellAskParams').checked,
+        convertInWindow: el('chkShellAskParams').disabled ? shellAskParamsPref : el('chkShellAskParams').checked,
         openWithDocuments: el('chkShellOpenWithDocs').checked,
         openWithImages: el('chkShellOpenWithImages').checked,
     };
@@ -2313,7 +2525,10 @@ async function sendShellConfig(snap) {
         if (d.ok) setStatus('shellStatus', d.shell ? 'shellAdded' : 'shellRemoved', null, 'ok');
         else setStatus('shellStatus', 'shellFail', {error: d.error || ''}, 'fail');
     } catch(e) {
-        for (const [id, v] of Object.entries(snap)) el(id).checked = v;
+        if (typeof snap.shellAskParamsPref === 'boolean') shellAskParamsPref = snap.shellAskParamsPref;
+        for (const id of ['chkShellEntries', 'chkShellConvertDocs', 'chkShellConvertImages', 'chkShellAskParams', 'chkShellOpenWithDocs', 'chkShellOpenWithImages']) {
+            if (id in snap) el(id).checked = snap[id];
+        }
         syncShellControlDisabled();
         serviceGone(e);
     }
@@ -2327,6 +2542,7 @@ function snapshotShellChecks() {
         chkShellAskParams: el('chkShellAskParams').checked,
         chkShellOpenWithDocs: el('chkShellOpenWithDocs').checked,
         chkShellOpenWithImages: el('chkShellOpenWithImages').checked,
+        shellAskParamsPref: shellAskParamsPref,
     };
 }
 
@@ -2334,25 +2550,37 @@ async function toggleShellEntries() {
     const snap = snapshotShellChecks();
     snap.chkShellEntries = !snap.chkShellEntries;
     const on = el('chkShellEntries').checked;
-    if (on && !el('chkShellConvertDocs').checked && !el('chkShellConvertImages').checked &&
-        !el('chkShellOpenWithDocs').checked && !el('chkShellOpenWithImages').checked) {
-        el('chkShellConvertDocs').checked = true;
-        el('chkShellConvertImages').checked = true;
-        el('chkShellAskParams').checked = true;
-        el('chkShellOpenWithDocs').checked = true;
-        el('chkShellOpenWithImages').checked = true;
+    if (on) {
+        if (!el('chkShellConvertDocs').checked && !el('chkShellConvertImages').checked &&
+            !el('chkShellOpenWithDocs').checked && !el('chkShellOpenWithImages').checked) {
+            el('chkShellConvertDocs').checked = true;
+            el('chkShellConvertImages').checked = true;
+            el('chkShellOpenWithDocs').checked = true;
+            el('chkShellOpenWithImages').checked = true;
+        }
+        if (el('chkShellConvertDocs').checked) {
+            el('chkShellAskParams').checked = shellAskParamsPref;
+        }
     }
     syncShellControlDisabled();
     await sendShellConfig(snap);
 }
 
-async function applyShellOptions() {
+async function applyShellOptions(src) {
     const snap = snapshotShellChecks();
+    if (src && src.id && src.id in snap) snap[src.id] = !snap[src.id];
+    const askChanged = !!(src && src.id === 'chkShellAskParams');
+    if (askChanged) {
+        shellAskParamsPref = src.checked;
+    } else if (src && src.id === 'chkShellConvertDocs' && src.checked && el('chkShellEntries').checked) {
+        el('chkShellAskParams').checked = shellAskParamsPref;
+    }
     const any = el('chkShellConvertDocs').checked || el('chkShellConvertImages').checked ||
         el('chkShellOpenWithDocs').checked || el('chkShellOpenWithImages').checked;
     if (!any) el('chkShellEntries').checked = false;
     syncShellControlDisabled();
     await sendShellConfig(snap);
+    if (askChanged) saveSettings();
 }
 
 async function openDefaultApps() {
@@ -2417,6 +2645,7 @@ function collectSettings() {
         ...ocrLangSetting(),
         queueParallel:  el('queueConcurrency').value,
         assocPrompted:  assocPrompted,
+        shellAskParams: shellAskParamsPref,
         autoUpdates:    el('chkAutoUpdates').checked,
         // Session context (ticket 63): the recent documents and the last window geometry
         // ride the same blob, so they get the same atomic write and corruption set-aside.
@@ -2460,6 +2689,7 @@ function applySettings(s) {
     for (const k of ['srcLang','dstLang','splitSize','tocDepth','maxCost','ollamaModel','ollamaParallel','ollamaCtx']) {
         if (s[k] != null) el(k).value = s[k];
     }
+    if (typeof validateMaxCost === 'function') validateMaxCost();
     if (s.singlePage != null) el('chkSingle').checked = !!s.singlePage;
     if (s.noOpen  != null) el('chkNoOpen').checked  = !!s.noOpen;
     if (typeof s.viewerPath === 'string') el('viewerPath').value = s.viewerPath;
@@ -2477,6 +2707,9 @@ function applySettings(s) {
         el('queueConcurrency').value = String(s.queueParallel);
     }
     if (s.assocPrompted != null) assocPrompted = !!s.assocPrompted;
+    if (typeof s.shellAskParams === 'boolean' && !(el('chkShellEntries').checked && el('chkShellConvertDocs').checked)) {
+        shellAskParamsPref = s.shellAskParams;
+    }
     if (s.autoUpdates === true) el('chkAutoUpdates').checked = true;
     // Recent documents (ticket 63): keep plain strings only, capped at the list's size -
     // the saved blob is the page's business, but it is still outside data the page trusts.
@@ -2557,25 +2790,54 @@ document.addEventListener('change', saveSettings);
 
 // ── OCR languages ───────────────────────────────────────
 let ocrCatalog = [];
+function ocrLangLabel(code, nativeName) {
+    const row = ocrCatalog.find(l => l.code === code);
+    const native = nativeName != null ? String(nativeName) : (row ? row.name : String(code || ''));
+    const key = 'ocrLangName_' + code;
+    const local = t(key);
+    if (!local || local === key || local === native) return native;
+    return local + ' (' + native + ')';
+}
+function formatOcrPackSize(bytes) {
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return '';
+    return t('ocrPackSizeMb', {n: Math.max(0.1, n / (1024 * 1024)).toFixed(1)});
+}
+function ocrLangDownloadLabel(row) {
+    const label = ocrLangLabel(row.code, row.name);
+    const sz = formatOcrPackSize(row.size);
+    return sz ? (label + ' - ' + sz) : label;
+}
+function renderOcrLangControls(opts) {
+    if (!ocrCatalog.length) return;
+    const keepStatus = !!(opts && opts.keepStatus);
+    const sel = el('ocrLang'), dl = el('ocrDownloadSel');
+    if (!sel || !dl) return;
+    if (sel.dataset.want == null) sel.dataset.want = sel.value;
+    const dlWant = dl.value;
+    sel.innerHTML = ''; dl.innerHTML = '';
+    // The automatic entry sends no -ocr-lang, so the CLI derives the language from -src and
+    // its script check can still correct it; only a language picked below is sent.
+    const auto = document.createElement('option');
+    auto.value = ''; auto.dataset.i18n = 'ocrLangAuto'; auto.textContent = t('ocrLangAuto');
+    sel.appendChild(auto);
+    for (const l of ocrCatalog) {
+        const o = document.createElement('option');
+        o.value = l.code;
+        o.textContent = l.installed ? ocrLangLabel(l.code, l.name) : ocrLangDownloadLabel(l);
+        (l.installed ? sel : dl).appendChild(o);
+    }
+    if (dlWant && [...dl.options].some(o => o.value === dlWant)) dl.value = dlWant;
+    applyOcrWant();
+    renderImageOcrBox();
+    renderOcrPackList();
+    if (!keepStatus) syncOcrLangToSource();
+}
 async function loadOcrLangs() {
     try {
         const langs = await (await api('/api/ocr-langs')).json();
         ocrCatalog = langs;
-        const sel = el('ocrLang'), dl = el('ocrDownloadSel');
-        if (sel.dataset.want == null) sel.dataset.want = sel.value;
-        sel.innerHTML = ''; dl.innerHTML = '';
-        // The automatic entry sends no -ocr-lang, so the CLI derives the language from -src and
-        // its script check can still correct it; only a language picked below is sent.
-        const auto = document.createElement('option');
-        auto.value = ''; auto.dataset.i18n = 'ocrLangAuto'; auto.textContent = t('ocrLangAuto');
-        sel.appendChild(auto);
-        for (const l of langs) {
-            const o = document.createElement('option');
-            o.value = l.code; o.textContent = l.name;
-            (l.installed ? sel : dl).appendChild(o);
-        }
-        applyOcrWant();
-        syncOcrLangToSource();
+        renderOcrLangControls();
         updateCmdPreview();
     } catch (e) { /* leave selects as-is */ }
 }
@@ -2616,7 +2878,7 @@ function ensureMultiOcrOption(code) {
     [...sel.querySelectorAll('option[data-multi="1"]')].forEach(o => o.remove());
     if (!code || !code.includes('+') || !ocrCatalog.length) return false;
     const parts = code.split('+').filter(Boolean);
-    const installed = new Map(ocrCatalog.filter(l => l.installed).map(l => [l.code, l.name]));
+    const installed = new Map(ocrCatalog.filter(l => l.installed).map(l => [l.code, ocrLangLabel(l.code, l.name)]));
     if (!parts.length || parts.some(p => !installed.has(p))) return false;
     const o = document.createElement('option');
     o.value = parts.join('+');
@@ -2627,10 +2889,12 @@ function ensureMultiOcrOption(code) {
 }
 function syncImageOcrVisibility() {
     const box = el('imageOcrBox');
-    if (!box) return;
-    const show = hasImageOrComicInput();
-    box.style.display = show ? '' : 'none';
-    if (show) renderImageOcrBox();
+    if (box) {
+        const show = hasImageOrComicInput();
+        box.style.display = show ? '' : 'none';
+        if (show) renderImageOcrBox();
+    }
+    if (typeof renderPresetSummary === 'function') renderPresetSummary();
 }
 function renderImageOcrHint() {
     const cur = currentOcrLangValue();
@@ -2638,7 +2902,7 @@ function renderImageOcrHint() {
         setStatus('imgOcrHint', 'hintImgOcrAuto');
         return;
     }
-    const byCode = new Map(ocrCatalog.map(l => [l.code, l.name]));
+    const byCode = new Map(ocrCatalog.map(l => [l.code, ocrLangLabel(l.code, l.name)]));
     const names = cur.split('+').filter(Boolean).map(c => byCode.get(c) || c).join(' + ');
     setStatus('imgOcrHint', 'hintImgOcrSelected', {langs: names});
 }
@@ -2668,11 +2932,87 @@ function renderImageOcrBox() {
             updateCmdPreview();
         });
         const span = document.createElement('span');
-        span.textContent = l.name;
+        span.textContent = ocrLangLabel(l.code, l.name);
         lab.append(cb, span);
         list.appendChild(lab);
     }
     renderImageOcrHint();
+}
+
+// The installed-packs list is the page's answer to "what is on this computer": one row per installed
+// pack, each with its readable name and size and either the built-in note or a Remove button. It
+// renders only from the catalog, so it can never disagree with the dropdowns above it.
+function renderOcrPackList() {
+    const list = el('ocrPackList');
+    if (!list) return;
+    list.replaceChildren();
+    for (const l of ocrCatalog.filter(x => x.installed)) {
+        const row = document.createElement('div');
+        row.className = 'ocr-pack-item';
+        const name = document.createElement('span');
+        name.textContent = ocrLangLabel(l.code, l.name);
+        row.appendChild(name);
+        const sz = formatOcrPackSize(l.size);
+        if (sz) {
+            const size = document.createElement('span');
+            size.className = 'ocr-pack-size';
+            size.textContent = sz;
+            row.appendChild(size);
+        }
+        if (l.bundled) {
+            const badge = document.createElement('span');
+            badge.className = 'ocr-pack-badge';
+            badge.dataset.i18n = 'ocrPackBuiltin';
+            badge.textContent = t('ocrPackBuiltin');
+            row.appendChild(badge);
+        } else if (l.removable) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'uk-btn uk-btn-flat secondary';
+            btn.dataset.i18n = 'btnOcrRemove';
+            btn.textContent = t('btnOcrRemove');
+            btn.addEventListener('click', () => removeOcrPack(l.code));
+            row.appendChild(btn);
+        }
+        list.appendChild(row);
+    }
+}
+
+// Removing a downloaded pack asks first - Cancel is the recommended answer, like every delete-style
+// confirmation, and the text says the data can be downloaded again. The selection is reset before
+// the reload: a removed pick falls back to Automatic, a multi-language pick drops the removed part,
+// and the reload re-renders every control that showed the pack (ocrLang, ocrDownloadSel, the
+// Convert checkbox list) from the fresh catalog.
+async function removeOcrPack(code) {
+    const row = ocrCatalog.find(l => l.code === code);
+    const name = ocrLangLabel(code, row ? row.name : code);
+    if (!await confirmDialog(t('confirmOcrRemove', {lang: name, ocrLangCode: code}), 'btnOcrRemove', 'danger', true)) return;
+    let resp = null;
+    try {
+        const r = await api('/api/ocr-remove', {method: 'POST', body: JSON.stringify({lang: code, uiLang: currentLang})});
+        resp = await r.json();
+    } catch (e) { console.error(e); }
+    if (!resp) {
+        setStatus('ocrStatus', 'ocrRemoveFail', {lang: name, ocrLangCode: code}, 'fail');
+        return;
+    }
+    if (!resp.ok) {
+        // The reload re-derives the hint from -src, which would overwrite the line below; the
+        // refused cases all leave the selection alone, so the reason stays until the next action.
+        if (resp.cause === 'bundled') setStatus('ocrStatus', 'ocrRemoveBundled', {lang: name, ocrLangCode: code}, 'fail');
+        else if (resp.cause === 'missing') setStatus('ocrStatus', 'ocrRemoveMissing', {lang: name, ocrLangCode: code}, 'fail');
+        else setStatus('ocrStatus', 'ocrRemoveFail', {lang: name, ocrLangCode: code}, 'fail');
+        return;
+    }
+    const sel = el('ocrLang'), cur = currentOcrLangValue();
+    if (cur && cur.split('+').includes(code)) {
+        const rest = cur.split('+').filter(p => p && p !== code);
+        sel.dataset.want = rest.length === 1 ? rest[0] : (rest.length > 1 ? rest.join('+') : '');
+    }
+    await loadOcrLangs();
+    setStatus('ocrStatus', 'ocrRemovedMsg', {lang: name, ocrLangCode: code}, 'ok');
+    saveSettings();
+    scheduleReadiness(true);
 }
 
 // The automatic choice follows -src in the CLI itself, so nothing is copied into the select; this
@@ -2686,7 +3026,7 @@ function syncOcrLangToSource() {
         setStatus('ocrStatus', 'ocrStatusDefault');
     } else {
         el('ocrDownloadSel').value = row.code;
-        setStatus('ocrStatus', 'ocrLangMissing', {lang: row.name});
+        setStatus('ocrStatus', 'ocrLangMissing', {lang: ocrLangLabel(row.code, row.name), ocrLangCode: row.code});
     }
 }
 el('ocrLang').addEventListener('change', () => {
@@ -2703,7 +3043,8 @@ el('btnOcrDownload').addEventListener('click', async () => {
     const sel = el('ocrDownloadSel'), btn = el('btnOcrDownload');
     const lang = sel.value;
     if (!lang) return;
-    const name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : lang;
+    const row = ocrCatalog.find(l => l.code === lang);
+    const name = ocrLangLabel(lang, row ? row.name : lang);
     ocrAbort = new AbortController();
     btn.classList.add('busy');
     const cap = btn.querySelector('span[data-i18n]');
@@ -2711,7 +3052,7 @@ el('btnOcrDownload').addEventListener('click', async () => {
     cap.textContent = t('btnCancel');
     sel.disabled = true;
     // The glyph and the caption change together; the button keeps the width of its wider state (reserveStacks).
-    setStatus('ocrStatus', 'ocrDownloading', {lang: name});
+    setStatus('ocrStatus', 'ocrDownloading', {lang: name, ocrLangCode: lang});
     let result = null;
     try {
         const r = await api('/api/ocr-download', {
@@ -2730,7 +3071,7 @@ el('btnOcrDownload').addEventListener('click', async () => {
                 if (!line) continue;
                 const m = JSON.parse(line);
                 if ('ok' in m) result = m;
-                else if (m.total) setStatus('ocrStatus', 'ocrDownloadingPct', {lang: name, pct: Math.floor(m.done * 100 / m.total)});
+                else if (m.total) setStatus('ocrStatus', 'ocrDownloadingPct', {lang: name, ocrLangCode: lang, pct: Math.floor(m.done * 100 / m.total)});
             }
         }
     } catch (e) {
@@ -2743,22 +3084,24 @@ el('btnOcrDownload').addEventListener('click', async () => {
     cap.textContent = t('btnDownload');
     sel.disabled = false;
     if (result && result.ok) {
-        // Downloading the -src language's data while on the automatic entry is what that entry
-        // asked for, so it stays automatic; any other download becomes the pick.
-        const pick = el('ocrLang'), src = ocrCatalog.find(l => l.iso && l.iso === el('srcLang').value);
-        if (!(pick.value === '' && src && src.code === lang)) pick.dataset.want = lang;
+        // The automatic entry stays automatic whatever was downloaded - the -src language's data or
+        // an extra pack: the CLI keeps deriving the language from -src and running its script check,
+        // and a download never becomes the pick on its own (D2HTML-0362). An explicit pick keeps
+        // following the download, as it always did.
+        const pick = el('ocrLang');
+        if (pick.value !== '') pick.dataset.want = lang;
         await loadOcrLangs();
         // The reload re-derives the hint from -src (syncOcrLangToSource), which would overwrite the success
         // line, so the line is written after it: it stays until the next user action and is announced.
-        setStatus('ocrStatus', 'ocrInstalledMsg', {lang: name}, 'ok');
+        setStatus('ocrStatus', 'ocrInstalledMsg', {lang: name, ocrLangCode: lang}, 'ok');
         saveSettings();
-        scheduleReadiness();
+        scheduleReadiness(true);
         return;
     }
     const cause = result ? result.cause : '';
     if (cause === 'cancelled') setStatus('ocrStatus', 'ocrDownloadCancelled');
-    else if (cause === 'mismatch') setStatus('ocrStatus', 'ocrDownloadMismatch', {lang: name}, 'fail');
-    else if (cause === 'network') setStatus('ocrStatus', 'ocrDownloadFail', {lang: name}, 'fail');
+    else if (cause === 'mismatch') setStatus('ocrStatus', 'ocrDownloadMismatch', {lang: name, ocrLangCode: lang}, 'fail');
+    else if (cause === 'network') setStatus('ocrStatus', 'ocrDownloadFail', {lang: name, ocrLangCode: lang}, 'fail');
     else setStatus('ocrStatus', 'ocrDownloadFailGeneric', null, 'fail');
 });
 loadOcrLangs();
@@ -2813,7 +3156,7 @@ function collectRunConfig() {
         splitSize:      document.getElementById('splitSize').value,
         tocDepth:       document.getElementById('tocDepth').value,
         singlePage:     document.getElementById('chkSingle').checked,
-        maxCost:        document.getElementById('maxCost').value,
+        maxCost:        maxCostValueForRequest(),
         srcLang:        document.getElementById('srcLang').value,
         dstLang:        document.getElementById('dstLang').value,
         force:          document.getElementById('chkForce').checked,
@@ -3097,6 +3440,16 @@ async function deleteActivePreset() {
     saveSettings();
 }
 
+function positiveNumericOption(id) {
+    const node = el(id);
+    if (!node) return '';
+    const raw = String(node.value || '').trim();
+    if (!raw) return '';
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num <= 0) return '';
+    return String(num);
+}
+
 function presetSummaryText() {
     const eng = currentEngine();
     const engLabel = {
@@ -3114,7 +3467,8 @@ function presetSummaryText() {
     } else {
         parts.push(engLabel);
     }
-    if (el('chkOCR').checked) {
+    const forcedOcr = typeof hasImageOrComicInput === 'function' && hasImageOrComicInput();
+    if (el('chkOCR').checked || forcedOcr) {
         const ocrVal = (ocrLangSetting().ocrLangChoice || '').trim();
         parts.push(t('presetSumOcrOn', {lang: ocrVal || t('presetSumOcrAuto')}));
     } else {
@@ -3123,8 +3477,13 @@ function presetSummaryText() {
     parts.push(el('chkSingle').checked ? t('presetSumSingle') : t('presetSumMulti'));
     parts.push(el('chkNoOpen').checked ? t('presetSumNoOpen') : t('presetSumOpen'));
     if (el('chkForce').checked) parts.push(t('presetSumForce'));
-    const out = (el('outputFolder').value || '').trim();
-    parts.push(out ? t('presetSumOutputDir', {dir: out}) : t('presetSumOutputNext'));
+    if (el('chkVerbose') && el('chkVerbose').checked) parts.push(t('chkVerbose'));
+    const splitVal = positiveNumericOption('splitSize');
+    if (splitVal) parts.push(t('presetSumSplit', {n: splitVal}));
+    const tocVal = positiveNumericOption('tocDepth');
+    if (tocVal) parts.push(t('presetSumTocDepth', {n: tocVal}));
+    const costVal = positiveNumericOption('maxCost');
+    if (costVal) parts.push(t('presetSumMaxCost', {n: costVal}));
     return parts.join(' - ');
 }
 
@@ -3185,25 +3544,61 @@ function wirePresetControls() {
     document.addEventListener('change', ev => {
         const target = ev.target;
         if (!target) return;
-        if (target.id === 'outputFolder') { renderPresetSummary(); return; }
         if (target.name === 'engine' || PRESET_OPTION_IDS.has(target.id)) syncActivePreset();
     });
     document.addEventListener('input', ev => {
         const target = ev.target;
         if (!target) return;
-        if (target.id === 'outputFolder') { renderPresetSummary(); return; }
         if (PRESET_OPTION_IDS.has(target.id)) syncActivePreset();
     });
 }
 wirePresetControls();
 // ── end named conversion presets ────────────────────────
 
+function isMaxCostInvalid(input) {
+    input = input || el('maxCost');
+    if (!input) return false;
+    if (input.validity && input.validity.badInput) return true;
+    const raw = String(input.value == null ? '' : input.value).trim();
+    if (raw === '') return false;
+    const n = Number(raw);
+    return !Number.isFinite(n) || n < 0;
+}
+function maxCostValueForRequest() {
+    const input = el('maxCost');
+    if (!input) return '';
+    if (input.validity && input.validity.badInput) return 'invalid';
+    return input.value;
+}
+function validateMaxCost() {
+    const input = el('maxCost');
+    const errEl = el('maxCostErr');
+    if (!input) return true;
+    const invalid = isMaxCostInvalid(input);
+    if (invalid) {
+        input.setAttribute('aria-invalid', 'true');
+        if (errEl) {
+            errEl.textContent = t('maxCostErr');
+            errEl.hidden = false;
+        }
+    } else {
+        input.removeAttribute('aria-invalid');
+        if (errEl) {
+            errEl.textContent = '';
+            errEl.hidden = true;
+        }
+    }
+    return !invalid;
+}
+
 // ── live command-line preview ───────────────────────────
 // Ask the server to assemble the exact command the current settings would run
 // (same assembleArgs the run uses), so the box always matches reality.
 let cmdTimer = null;
 function updateCmdPreview() {
+    if (typeof validateMaxCost === 'function') validateMaxCost();
     if (typeof renderPresetSummary === 'function') renderPresetSummary();
+    scheduleReadiness();
     clearTimeout(cmdTimer);
     cmdTimer = setTimeout(async () => {
         try {
@@ -3214,19 +3609,103 @@ function updateCmdPreview() {
             });
             const d = await r.json();
             el('cmdLine').textContent = d.cmd || '';
-            scheduleReadiness();
         } catch (e) { /* leave the last preview in place */ }
     }, 150);
 }
 let readinessTimer = null, readinessGeneration = 0;
+let queueReadinessTimer = null, queueReadinessGeneration = 0;
 var lastReadiness = null;
-function scheduleReadiness() {
+function readinessConfigKey(cfg) {
+    return JSON.stringify([!!cfg.noTranslate, !!cfg.google, !!cfg.ollama, cfg.ollamaModel || '', cfg.maxCost || '', cfg.srcLang || '', !!cfg.ocr, cfg.ocrLang || '']);
+}
+function invalidateQueueReadiness() {
+    clearTimeout(queueReadinessTimer);
+    queueReadinessTimer = null;
+    queueReadinessGeneration++;
+}
+function scheduleReadiness(force) {
     clearTimeout(readinessTimer);
     const generation = ++readinessGeneration;
     readinessTimer = setTimeout(async () => {
-        const result = await fetchReadiness();
+        const cfg = collectRunConfig();
+        if (!force && Array.isArray(queue) && queue.length >= 2 && !queueBusy) {
+            const key = (cfg.input || '').trim().toLowerCase();
+            const cfgKey = readinessConfigKey(cfg);
+            const hit = key ? queue.find(it => it.state === 'pending' && it.input.toLowerCase() === key && it.readiness && it.readinessKey === cfgKey) : null;
+            if (hit) {
+                if (generation === readinessGeneration) renderReadiness(hit.readiness);
+                return;
+            }
+        }
+        const result = await fetchReadiness(cfg);
         if (generation === readinessGeneration) renderReadiness(result);
     }, 250);
+    if (typeof scheduleQueueReadiness === 'function') scheduleQueueReadiness(!!force);
+}
+function scheduleQueueReadiness(force) {
+    clearTimeout(queueReadinessTimer);
+    queueReadinessTimer = null;
+    const generation = ++queueReadinessGeneration;
+    if (queueBusy || !Array.isArray(queue) || queue.length < 2) return;
+    if (force) {
+        for (const it of queue) {
+            if (it.state === 'pending' && it.readiness) {
+                it.readiness = null;
+                it.readinessKey = '';
+                if (typeof patchQueueRow === 'function') patchQueueRow(it);
+            }
+        }
+    }
+    queueReadinessTimer = setTimeout(() => {
+        refreshQueueReadiness(generation, !!force);
+    }, 250);
+}
+async function refreshQueueReadiness(generation, force) {
+    if (generation !== queueReadinessGeneration || queueBusy || !Array.isArray(queue) || queue.length < 2) return;
+    const baseCfg = collectRunConfig();
+    const cfgKey = readinessConfigKey(baseCfg);
+    const inputEl = el('inputFile');
+    const sel = inputEl ? (inputEl.value || '').trim().toLowerCase() : '';
+    const targets = [];
+    for (const it of queue) {
+        if (it.state !== 'pending') continue;
+        if (!force && it.readiness && it.readinessKey === cfgKey) continue;
+        if (it.readiness) {
+            it.readiness = null;
+            it.readinessKey = '';
+            if (typeof patchQueueRow === 'function') patchQueueRow(it);
+        }
+        targets.push(it);
+    }
+    if (!targets.length) return;
+    if (sel) {
+        const idx = targets.findIndex(it => it.input.toLowerCase() === sel);
+        if (idx > 0) targets.unshift(targets.splice(idx, 1)[0]);
+    }
+    let cursor = 0;
+    const workerCount = Math.min(4, targets.length);
+    const workers = [];
+    const runOne = async () => {
+        while (cursor < targets.length) {
+            if (generation !== queueReadinessGeneration || queueBusy) return;
+            const it = targets[cursor++];
+            if (!queue.includes(it) || it.state !== 'pending') continue;
+            const res = await fetchReadiness(makeItemConfig(it, baseCfg));
+            if (generation !== queueReadinessGeneration || queueBusy || !queue.includes(it) || it.state !== 'pending') continue;
+            if (readinessConfigKey(collectRunConfig()) !== cfgKey) continue;
+            if (!res) continue;
+            it.readiness = res;
+            it.readinessKey = cfgKey;
+            if (typeof patchQueueRow === 'function') patchQueueRow(it);
+            const curEl = el('inputFile');
+            const curSel = curEl ? (curEl.value || '').trim().toLowerCase() : '';
+            if (curSel && it.input.toLowerCase() === curSel && typeof renderReadiness === 'function') {
+                renderReadiness(res);
+            }
+        }
+    };
+    for (let i = 0; i < workerCount; i++) workers.push(runOne());
+    await Promise.all(workers);
 }
 async function fetchReadiness(cfg) {
     cfg = cfg || collectRunConfig();
@@ -3238,8 +3717,10 @@ async function fetchReadiness(cfg) {
 }
 // The readiness issue codes and the keys that word them, shared by the readiness box and
 // the queue's blocked rows: the same problem says the same words in both places.
-const READINESS_ISSUE_KEYS = {input:'readinessInput', calibre:'readinessCalibre', sevenzip:'readinessSevenzip',
+const READINESS_ISSUE_KEYS = {input:'readinessInput', unsupportedFormat:'readinessUnsupportedFormat',
+    calibre:'readinessCalibre', sevenzip:'readinessSevenzip',
     tesseract:'readinessTesseract', ocrData:'readinessOcrData', googleKey:'readinessGoogleKey',
+    maxCost:'readinessMaxCost',
     ollamaService:'readinessOllamaService', ollamaModel:'readinessOllamaModel',
     filedo:'readinessFiledo', fdsecScreen:'readinessFdsecScreen'};
 function readinessIssueText(issue) {
@@ -3251,12 +3732,14 @@ function readinessIssueAction(issue) {
         ocrData: ['readinessDownload', () => { showPage('ocr'); const code = (issue.detail || '').split(',')[0].trim(); if (code && el('ocrDownloadSel').querySelector(`option[value="${code}"]`)) el('ocrDownloadSel').value = code; el('ocrDownloadSel').focus(); }],
         tesseract: ['queueOpenOcr', () => { showPage('ocr'); }],
         googleKey: ['readinessSaveKey', () => { showPage('convert'); el('googleKeySection').scrollIntoView(); el('googleKey').focus(); }],
+        maxCost: ['readinessFixMaxCost', () => { showPage('advanced'); const m = el('maxCost'); if (m) { m.scrollIntoView(); m.focus(); if (m.select) m.select(); } }],
         ollamaModel: ['readinessChooseModel', () => { showPage('ollama'); el('ollamaModel').focus(); }],
         ollamaService: ['queueOpenOllama', () => { showPage('ollama'); }],
     }[issue.code] || null;
 }
 function classifyQueueFailure(lines) {
     const joined = (lines || []).join('\n').toLowerCase();
+    if (/unsupported format|refusing to convert it (as plain text|into garbage)/.test(joined)) return { code: 'unsupportedFormat', textKey: 'queueFailUnsupported', action: 'log' };
     if (/calibre|ebook-convert/.test(joined)) return { code: 'calibre', textKey: 'readinessCalibre', guide: 'calibre' };
     if (/7-zip|7z\.exe|7za|p7zip/.test(joined)) return { code: 'sevenzip', textKey: 'readinessSevenzip', guide: 'sevenzip' };
     if (/filedo/.test(joined) && !/password|decrypt/.test(joined)) return { code: 'filedo', textKey: 'readinessFiledo', guide: 'filedo' };
@@ -3283,6 +3766,13 @@ function renderReadiness(result) {
     const heading = document.createElement('strong');
     heading.textContent = t({ready:'readinessReady', action:'readinessAction', optional:'readinessOptional'}[result.state]);
     body.appendChild(heading);
+    const curInput = el('inputFile') ? el('inputFile').value : '';
+    if (result.state === 'ready' && isImageOrComicPath(curInput)) {
+        const ocrReady = document.createElement('div');
+        ocrReady.dataset.ocrReady = '1';
+        ocrReady.textContent = t('readinessComicOcrAuto');
+        body.appendChild(ocrReady);
+    }
     for (const issue of result.issues || []) {
         const row = document.createElement('div');
         row.textContent = readinessIssueText(issue);
@@ -3303,13 +3793,15 @@ function renderReadiness(result) {
     }
     if (result.googleLimit !== undefined && result.googleLimit !== '') {
         const cost = document.createElement('div');
-        cost.textContent = t('readinessCost', {limit:result.googleLimit});
+        const costKey = result.googleLimit === '0' ? 'readinessCost' : 'readinessCostLimit';
+        cost.textContent = t(costKey, {limit:result.googleLimit});
         body.appendChild(cost);
     }
     box.append(gi, body);
 }
 document.addEventListener('change', updateCmdPreview);
 document.addEventListener('input', updateCmdPreview);
+if (el('maxCost')) el('maxCost').addEventListener('blur', validateMaxCost);
 
 // ── previous-result detection ───────────────────────────
 // Asks the server whether this input already has a converted output, and whether it
@@ -3317,11 +3809,22 @@ document.addEventListener('input', updateCmdPreview);
 // with, say, "Single page" newly checked doesn't just silently reopen the old
 // multi-page result (the CLI reuses existing output unless -force is passed).
 let outputStatus = {exists: false, paramsChanged: false};
+let freshResult = false;
+function isSecretFilePath(p) {
+    return /\.fd-sec$/i.test(String(p || '').trim());
+}
 function renderPrevResultHint() {
     el('prevResultHint').style.display = outputStatus.exists ? '' : 'none';
+    const msg = el('prevResultText');
+    if (msg) msg.style.display = freshResult ? 'none' : '';
     const dir = outputStatus.outputDir || '';
     el('prevResultDir').textContent = dir;
     el('prevDirRow').style.display = dir ? '' : 'none';
+    const unenc = el('prevUnencryptedNotice');
+    if (unenc) {
+        const curInput = el('inputFile') ? el('inputFile').value : '';
+        unenc.style.display = (outputStatus.exists && isSecretFilePath(curInput)) ? '' : 'none';
+    }
 }
 let statusTimer = null;
 async function checkOutputStatus() {
@@ -3342,7 +3845,20 @@ async function checkOutputStatus() {
     }
     renderPrevResultHint();
 }
-function scheduleOutputStatus() {
+const OUTPUT_STATUS_IDS = new Set([
+    'inputFile', 'outputFolder', 'presetSelect', 'srcLang', 'dstLang',
+    'ollamaModel', 'chkOCR', 'ocrLang', 'chkSingle', 'splitSize', 'tocDepth',
+]);
+function affectsOutputStatus(ev) {
+    if (!ev || !ev.target) return true;
+    const target = ev.target;
+    if (target.name === 'engine' || OUTPUT_STATUS_IDS.has(target.id)) return true;
+    if (typeof target.closest === 'function' && target.closest('#imageOcrBox')) return true;
+    return false;
+}
+function scheduleOutputStatus(ev) {
+    if (!affectsOutputStatus(ev)) return;
+    freshResult = false;
     clearTimeout(statusTimer);
     statusTimer = setTimeout(checkOutputStatus, 150);
 }
@@ -3379,14 +3895,14 @@ el('btnOpenPrev').addEventListener('click', () => openPrevResult(false));
 el('btnOpenPrevFolder').addEventListener('click', () => openPrevResult(true));
 
 el('btnDeletePrev').addEventListener('click', async () => {
-    if (!await confirmDialog(t('confirmDeletePrev'), 'btnDelete', 'danger', true)) return;
+    if (!await confirmDialog(t(outputStatus.recycle ? 'confirmRecyclePrev' : 'confirmDeletePrev'), 'btnDelete', 'danger', true)) return;
     try {
         const r = await (await api('/api/delete-output', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({input: el('inputFile').value.trim(), output: el('outputFolder').value.trim()}),
         })).json();
-        if (r.ok) await checkOutputStatus();
+        if (r.ok) { freshResult = false; await checkOutputStatus(); }
         else informDialog(t('dlgFailTitle'), t(r.cause === 'locked' ? 'deletePrevLocked' : 'deletePrevFail'));
     } catch (e) {
         serviceGone(e);
@@ -3469,15 +3985,16 @@ async function sendLogs() {
     try {
         const r = await (await api('/api/report', {method:'POST'})).json();
         if (!r.ok) { setStatus('sendLogsMsg', 'sendLogsFailed', null, 'fail'); return; }
+        if (typeof refreshAboutLogs === 'function') refreshAboutLogs();
         const entries = r.entries.map(({name, status}) => status ? name + ' - ' + t('reportEntry_' + status) : name);
         const lines = [t('reportFileFacts', {1:r.name, 2:r.bytes}), '', ...entries, '', t('reportPrivacy')];
         if (!r.canMail) lines.push(t('reportTooLarge'));
         const buttons = [
             {id:'cancel', key:'btnCancel', glyph:'action.cancel', focus:true},
             {id:'inspect', key:'btnOpenArchive', glyph:'nav.open-external', action:() => inspectReport(r.path)},
-            {id:'save', key:'btnSave'},
+            {id:'save', key:'btnSave', glyph:'action.save'},
         ];
-        if (r.canMail) buttons.push({id:'mail', key:'reportOpenMail', glyph:'action.email', kind:'primary'});
+        if (r.canMail) buttons.push({id:'mail', key:'reportOpenMail', glyph:'action.email'});
         el('dlgReportStatus').textContent = '';
         const pending = openDialog({title:t('reportReviewTitle'), message:lines.join('\n'),
             surface:'dlg-report-review', buttons, cancel:'cancel'});
@@ -3517,6 +4034,7 @@ el('btnOpenArchive').addEventListener('click', () => inspectReport(reportPath));
 el('btnClearLogs').addEventListener('click', async () => {
     try {
         const env = await (await api('/api/env')).json();
+        aboutLogsReqId++;
         aboutFacts.logs = env.logs || null;
         renderAbout();
         if (!aboutFacts.logs) { setStatus('sendLogsMsg', 'logsUnknownClear', null, 'fail'); return; }
@@ -3526,6 +4044,7 @@ el('btnClearLogs').addEventListener('click', async () => {
         const r = await (await api('/api/logs-clear', {method:'POST'})).json();
         if (!r.ok) { setStatus('sendLogsMsg', 'clearLogsFail', null, 'fail'); return; }
         lastReport = null;
+        aboutLogsReqId++;
         aboutFacts.logs = {count: 0, bytes: 0};
         renderAbout();
         setStatus('sendLogsMsg', r.cleared ? 'logsCleared' : 'logsNothing');
@@ -3728,6 +4247,8 @@ async function convertSingle() {
     const log = document.getElementById('logArea');
     log.textContent = '';
     runTarget = {input: cfg.input, output: cfg.output};
+    freshResult = false;
+    rememberRecent([cfg.input]);
     el('conversionProgress').style.display = '';
     progressCountData = null;
     renderProgressCount();
@@ -3752,10 +4273,18 @@ async function convertSingle() {
         if (hadCancelFocus && !btn.disabled) btn.focus();
         // The run just created (or replaced) the result, so re-read its status: this is
         // what puts "Open result" and the output path on screen the moment it is ready,
-        // rather than leaving the reader to hunt for where it landed.
+        // rather than leaving the reader to hunt for where it landed. For a fresh run, hide
+        // the "already exists" notice so it does not contradict "Conversion complete." right
+        // above it (D2HTML-0329).
+        freshResult = !!(res && !res.refused && !res.reused && res.end && (res.end.state === 'done' || (res.end.state === 'failed' && res.end.code === 4)));
         await checkOutputStatus();
+        if (!outputStatus.exists && freshResult) {
+            freshResult = false;
+            renderPrevResultHint();
+        }
         if (!res || !res.refused) {
             reportRunEnd(res ? res.end : null, append, {warning: res ? res.warning : false, reused: res ? res.reused : false, usable: outputStatus.exists});
+            if (typeof refreshAboutLogs === 'function') refreshAboutLogs();
         }
         if (queue.length) renderQueue();
         if (singleSucceeded(res, outputStatus.exists)) await closeAfterSuccess();
@@ -3816,7 +4345,7 @@ async function askSecretForTheRun(cfg, q, run) {
     const post = (body) => api('/api/secret', {method: 'POST', body: JSON.stringify({input: cfg.input, output: cfg.output, ...body})}).catch(() => {});
     if (queueBusy && queueSecret !== null && !q.retry) { await post({value: queueSecret}); return; }
     const res = await openDialog({
-        title: q.title, message: q.message, tag: run, run, secret: true, surface: 'dlg-secret',
+        title: q.title, message: q.message, tag: run, run, secret: true, retry: !!q.retry, surface: 'dlg-secret',
         buttons: [{id: 'cancel', key: 'btnCancel', glyph: 'action.cancel'},
             {id: 'open', key: 'btnOpenSecret', kind: 'ok', ans: 'ans-ok', glyph: 'action.confirm'}],
         cancel: 'cancel',
@@ -3919,11 +4448,10 @@ const QUEUE_RETRY_STATES = ['failed', 'blocked', 'cancelled'];
 
 // addPickedPaths routes a file choice into the input model. With no queue yet, a lone
 // file stays the one-document flow; anything else joins the queue - and a lone pick joins
-// an existing queue, so adding to a batch stays one gesture. Every pick is remembered in
-// the recent list (ticket 63), the queue's items included: the queue is the batch, the
-// recent list is the memory.
+// an existing queue, so adding to a batch stays one gesture. Recent documents are recorded
+// when conversion starts rather than on pick so a brand-new launch does not duplicate the
+// chosen file under the file box before Convert is clicked (D2HTML-0329).
 function addPickedPaths(paths) {
-    rememberRecent(paths);
     if (paths.length === 1 && !queue.length) {
         setInputPath(paths[0]);
         setStatus('dropStatus', '');
@@ -3950,7 +4478,6 @@ function receiveOpenPaths(paths) {
                 if (!seen.has(k)) { seen.add(k); novel.push(p); }
             }
             if (!novel.length) { if (!restoring) showPage('convert'); return 0; }
-            rememberRecent(novel);
             const added = addFilesToQueue([cur, ...novel]);
             if (added.length) { setInputPath(added[0].input); setStatus('dropStatus', ''); }
             if (!restoring) showPage('convert');
@@ -3968,7 +4495,6 @@ function receiveOpenPaths(paths) {
         return true;
     });
     if (!novel.length) { if (!restoring) showPage('convert'); return 0; }
-    rememberRecent(novel);
     const added = addFilesToQueue(novel);
     if (!restoring) showPage('convert');
     return added.length;
@@ -3981,19 +4507,53 @@ function addFilesToQueue(paths) {
     for (const p of paths) {
         const key = p.toLowerCase();
         if (queue.some(it => it.input.toLowerCase() === key)) continue;
-        const it = {id: ++queueSeq, input: p, name: p.split(/[\\/]/).pop() || p, state: 'pending', cfg: null, issue: null, needsRebuild: false};
+        const it = {id: ++queueSeq, input: p, name: p.split(/[\\/]/).pop() || p, state: 'pending', cfg: null, issue: null, needsRebuild: false, readiness: null, readinessKey: ''};
         queue.push(it);
         added.push(it);
     }
-    if (added.length) renderQueue();
+    if (added.length) {
+        if (typeof clearQueueNotice === 'function') clearQueueNotice();
+        renderQueue();
+        if (queue.length >= 2 && !queueBusy && typeof scheduleQueueReadiness === 'function') scheduleQueueReadiness();
+    }
     return added;
 }
 
 el('btnQueueClear').addEventListener('click', () => {
     if (queueBusy) return;
+    if (typeof invalidateQueueReadiness === 'function') invalidateQueueReadiness();
+    if (typeof clearQueueNotice === 'function') clearQueueNotice();
     queue = [];
     renderQueue();
+    renderRecent();
 });
+
+function queueRowClass(it) {
+    let cls = 'qitem is-' + it.state;
+    if (it.state === 'done' && it.warning) cls += ' is-warn';
+    else if (it.state === 'pending' && !queueBusy && it.readiness) {
+        if (it.readiness.state === 'action') cls += ' is-precheck-action';
+        else if (it.readiness.state === 'optional') cls += ' is-precheck-warn';
+        else if (it.readiness.state === 'ready') cls += ' is-precheck-ready';
+    }
+    return cls;
+}
+
+function queueRowNeedsDescribedBy(it) {
+    if (it.state === 'blocked' && it.issue) return true;
+    return it.state === 'pending' && !queueBusy && !!it.readiness && it.readiness.state !== 'ready' && Array.isArray(it.readiness.issues) && it.readiness.issues.length > 0;
+}
+
+function queueFocusSelector(active, row) {
+    if (!active || !row) return '.qsel';
+    if (active.classList && active.classList.contains('qdel')) return '.qdel';
+    if (active.classList && active.classList.contains('qopen')) return '.qopen';
+    if (active.classList && active.classList.contains('qsel')) return '.qsel';
+    if (active.closest && active.closest('.qnote')) {
+        return active.tagName === 'A' ? '.qnote a' : '.qnote button';
+    }
+    return '.qsel';
+}
 
 // renderQueue redraws the list. It is shown from two files on; one file keeps the window
 // exactly as it was. Rebuilding takes the focus with it, so whoever was inside a row gets
@@ -4001,25 +4561,67 @@ el('btnQueueClear').addEventListener('click', () => {
 function renderQueue() {
     el('queueSection').style.display = queue.length >= 2 ? '' : 'none';
     if (queue.length >= 2) {
-        const focusRow = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.qitem') : null;
-        const focusId = focusRow ? focusRow.dataset.qid : null;
         const list = el('queueList');
+        const active = document.activeElement;
+        const focusInList = !!(active && list && (list.contains ? list.contains(active) : (active.closest && active.closest('.qitem') && active.closest('.qitem').dataset && active.closest('.qitem').dataset.qid != null)));
+        let focusState = null;
+        if (focusInList) {
+            const focusRow = active.closest ? active.closest('.qitem') : null;
+            const focusId = focusRow && focusRow.dataset ? focusRow.dataset.qid : null;
+            const rowIndex = focusId != null ? queue.findIndex(it => String(it.id) === String(focusId)) : -1;
+            if (focusId != null) focusState = {qid: focusId, rowIndex, selector: queueFocusSelector(active, focusRow)};
+        }
         list.replaceChildren();
         const sel = el('inputFile').value.trim().toLowerCase();
         for (const it of queue) list.appendChild(queueRow(it, sel));
-        if (focusId != null) {
-            const again = list.querySelector('li[data-qid="' + focusId + '"] .qsel');
-            if (again) again.focus();
+        if (focusState) {
+            const row = list.querySelector('li[data-qid="' + focusState.qid + '"]');
+            let target = row ? (row.querySelector(focusState.selector) || row.querySelector('.qsel')) : null;
+            if (!target && focusState.rowIndex >= 0 && queue.length) {
+                const fallbackItem = queue[Math.min(focusState.rowIndex, queue.length - 1)];
+                const fallbackRow = list.querySelector('li[data-qid="' + fallbackItem.id + '"]');
+                target = fallbackRow ? fallbackRow.querySelector('.qsel') : null;
+            }
+            if (target && target.focus) target.focus();
         }
+    } else {
+        if (typeof invalidateQueueReadiness === 'function') invalidateQueueReadiness();
+        if (typeof clearQueueNotice === 'function') clearQueueNotice();
     }
+    if (typeof updateDropDisplay === 'function') updateDropDisplay();
     updateQueueProgress();
     setQueueControls();
     syncImageOcrVisibility();
 }
 
+function patchQueueRow(it) {
+    const list = el('queueList');
+    if (!list || !list.querySelector) return;
+    const li = list.querySelector('li[data-qid="' + it.id + '"]');
+    if (!li) return;
+    li.className = queueRowClass(it);
+    const st = li.querySelector('.qstate');
+    if (st) st.textContent = itemStateText(it);
+    const name = li.querySelector('.qsel');
+    if (name) {
+        if (queueRowNeedsDescribedBy(it)) name.setAttribute('aria-describedby', 'qnote-' + it.id);
+        else if (name.removeAttribute) name.removeAttribute('aria-describedby');
+    }
+    const oldNote = li.querySelector('.qnote');
+    const active = document.activeElement;
+    const focusInNote = !!(oldNote && active && (oldNote.contains ? oldNote.contains(active) : active === oldNote));
+    if (oldNote && oldNote.remove) oldNote.remove();
+    const note = queueRowNote(it);
+    if (note) li.appendChild(note);
+    if (focusInNote) {
+        const target = (note && note.querySelector && note.querySelector('button, a')) || name;
+        if (target && target.focus) target.focus();
+    }
+}
+
 function queueRow(it, sel) {
     const li = document.createElement('li');
-    li.className = 'qitem is-' + it.state + (it.state === 'done' && it.warning ? ' is-warn' : '');
+    li.className = queueRowClass(it);
     li.dataset.qid = it.id;
 
     // The file name is the row's selector: it previews that file's command, readiness and
@@ -4040,7 +4642,7 @@ function queueRow(it, sel) {
     if (it.state === 'done') {
         const open = document.createElement('button');
         open.type = 'button';
-        open.className = 'uk-btn';
+        open.className = 'uk-btn qopen';
         open.innerHTML = btnFace('nav.open-external', t('btnOpenPrev'));
         open.dataset.i18n = 'btnOpenPrev';
         open.addEventListener('click', () => openQueueResult(it));
@@ -4058,17 +4660,48 @@ function queueRow(it, sel) {
         del.disabled = queueBusy;
         del.addEventListener('click', () => {
             if (queueBusy) return;
+            const inputEl = el('inputFile');
+            const cur = inputEl ? (inputEl.value || '').trim().toLowerCase() : '';
+            const wasSelected = it.input.toLowerCase() === cur;
             queue = queue.filter(x => x !== it);
-            renderQueue();
+            if (queue.length < 2) {
+                if (typeof invalidateQueueReadiness === 'function') invalidateQueueReadiness();
+                if (typeof clearQueueNotice === 'function') clearQueueNotice();
+            }
+            if (wasSelected && queue.length >= 1) setInputPath(queue[0].input);
+            else renderQueue();
         });
         li.appendChild(del);
     }
     const note = queueRowNote(it);
     if (note) {
-        if (it.state === 'blocked' && it.issue) name.setAttribute('aria-describedby', 'qnote-' + it.id);
+        if (queueRowNeedsDescribedBy(it)) name.setAttribute('aria-describedby', 'qnote-' + it.id);
         li.appendChild(note);
     }
     return li;
+}
+
+function appendReadinessIssueRow(container, issue, textId) {
+    const txt = document.createElement('span');
+    if (textId) txt.id = textId;
+    txt.textContent = readinessIssueText(issue);
+    container.appendChild(txt);
+    const action = readinessIssueAction(issue);
+    if (action) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'uk-btn uk-btn-flat secondary';
+        btn.innerHTML = btnFace('nav.go-to', t(action[0]));
+        btn.addEventListener('click', action[1]);
+        container.appendChild(btn);
+    }
+    const guide = GUIDE_BY_ISSUE[issue.code];
+    if (guide) {
+        const a = document.createElement('a');
+        a.className = 'guide-link uk-link'; a.target = '_blank'; a.rel = 'noopener';
+        guideFill(a, guide);
+        container.appendChild(a);
+    }
 }
 
 function queueRowNote(it) {
@@ -4108,6 +4741,25 @@ function queueRowNote(it) {
             a.className = 'guide-link uk-link'; a.target = '_blank'; a.rel = 'noopener';
             guideFill(a, guide);
             note.appendChild(a);
+        }
+        return note;
+    }
+    if (it.state === 'pending' && !queueBusy && it.readiness && it.readiness.state !== 'ready') {
+        const rawIssues = Array.isArray(it.readiness.issues) ? it.readiness.issues : [];
+        if (!rawIssues.length) return null;
+        const ordered = [...rawIssues].sort((a, b) => (a.level === 'action' ? 0 : 1) - (b.level === 'action' ? 0 : 1));
+        const note = document.createElement('div');
+        note.className = 'qnote';
+        note.id = 'qnote-' + it.id;
+        if (ordered.length === 1) {
+            appendReadinessIssueRow(note, ordered[0], '');
+        } else {
+            for (const issue of ordered) {
+                const line = document.createElement('div');
+                line.className = 'qnote-line';
+                appendReadinessIssueRow(line, issue, '');
+                note.appendChild(line);
+            }
         }
         return note;
     }
@@ -4173,6 +4825,11 @@ function itemStateText(it) {
     case 'blocked': return t('stateBlocked');
     case 'skipped': return t('stateSkipped');
     }
+    if (!queueBusy && it.readiness) {
+        if (it.readiness.state === 'action') return t('stateBlocked');
+        if (it.readiness.state === 'optional') return t('stateWarning');
+        if (it.readiness.state === 'ready') return t('stateReady');
+    }
     return t('statePending');
 }
 
@@ -4204,8 +4861,8 @@ function summaryCounts() {
 }
 
 // setQueueControls matches the controls to the queue's phase: while it runs the queue
-// cannot be edited, Cancel becomes "Cancel current", and Cancel queue appears. Retry
-// failed wakes up only when there is something it would touch.
+// cannot be edited, Convert swaps to "Cancel current" inside #runStack, and Cancel queue
+// appears. Retry failed wakes up only when there is something it would touch.
 function setQueueControls() {
     el('btnCancelQueue').style.display = queueBusy ? '' : 'none';
     el('btnRetryFailed').disabled = queueBusy || !queue.some(it => QUEUE_RETRY_STATES.includes(it.state));
@@ -4219,9 +4876,18 @@ function setQueueControls() {
     cap.dataset.i18n = key;
     cap.textContent = t(key);
     reserveStacks();
+    const btnRun = el('btnRun');
     if (queueBusy) {
+        const hadRunFocus = !dlgOpen && document.activeElement === btnRun;
+        btnRun.style.display = 'none';
         cancelBtn.disabled = false;
         cancelBtn.style.display = '';
+        if (hadRunFocus) cancelBtn.focus();
+    } else if (!runTarget) {
+        const hadCancelFocus = !dlgOpen && document.activeElement === cancelBtn;
+        btnRun.style.display = '';
+        cancelBtn.style.display = 'none';
+        if (hadCancelFocus && !btnRun.disabled) btnRun.focus();
     }
 }
 
@@ -4242,7 +4908,8 @@ async function prepareItem(it, baseCfg) {
         const rd = await fetchReadiness(it.cfg);
         if (rd && rd.state === 'action') {
             it.state = 'blocked';
-            it.issue = (rd.issues && rd.issues[0]) || null;
+            const issues = rd.issues || [];
+            it.issue = issues.find(x => x.level === 'action') || issues[0] || null;
             return false;
         }
     } catch (e) { /* the run itself reports what it hits */ }
@@ -4253,8 +4920,59 @@ async function prepareItem(it, baseCfg) {
     return true;
 }
 
+// logQueueBlocked records a pre-flight-failed queue item in #logArea using the same
+// header shape as executed items, so both initial queue runs and Retry failed name the
+// blocked file and its reason instead of leaving a silent gap.
+function logQueueBlocked(log, it) {
+    log('\n--- ' + (queue.indexOf(it) + 1) + '/' + queue.length + ' - ' + it.name + ' ---\n');
+    log((it.issue ? readinessIssueText(it.issue) : t('readinessAction')) + '\n', 'log-err');
+    log(itemStateText(it) + '\n', 'end failed');
+}
+
+let queueNoticeKey = '';
+function renderQueueNotice() {
+    const box = el('queueNotice');
+    if (!box) return;
+    if (box.replaceChildren) box.replaceChildren();
+    else box.textContent = '';
+    if (!queueNoticeKey || queue.length < 2) {
+        box.style.display = 'none';
+        return;
+    }
+    box.className = 'uk-notice uk-notice-info queue-notice';
+    const gi = document.createElement('span');
+    gi.className = 'gi gi-app-info';
+    if (gi.setAttribute) gi.setAttribute('aria-hidden', 'true');
+    const body = document.createElement('div');
+    body.className = 'uk-notice-text';
+    body.textContent = t(queueNoticeKey);
+    if (box.append) box.append(gi, body);
+    else { box.appendChild(gi); box.appendChild(body); }
+    box.style.display = '';
+}
+function clearQueueNotice() {
+    if (!queueNoticeKey) {
+        const box = el('queueNotice');
+        if (box) box.style.display = 'none';
+        return;
+    }
+    queueNoticeKey = '';
+    renderQueueNotice();
+}
+function showQueueFinishedNotice() {
+    const canRetry = queue.some(it => QUEUE_RETRY_STATES.includes(it.state));
+    queueNoticeKey = canRetry ? 'queueFinishedRetryNotice' : 'queueFinishedAllDoneNotice';
+    renderQueueNotice();
+}
+
 async function runQueue() {
     if (queueBusy || runAbort || runInFlight || queue.length < 2) return;
+    if (!queue.some(it => it.state === 'pending')) {
+        showQueueFinishedNotice();
+        return;
+    }
+    clearQueueNotice();
+    if (typeof invalidateQueueReadiness === 'function') invalidateQueueReadiness();
     // Freeze conversion options at queue start so switching or editing presets while the queue
     // is running never alters the active batch (D2HTML-0221).
     const queueBaseCfg = collectRunConfig();
@@ -4286,6 +5004,7 @@ async function runQueue() {
         if (queueCancelAll) break;
         if (it.state !== 'pending') continue;
         await prepareItem(it, queueBaseCfg);
+        if (it.state === 'blocked') logQueueBlocked(log, it);
         renderQueue();
     }
     const rebuild = queue.filter(it => it.state === 'pending' && it.needsRebuild);
@@ -4305,6 +5024,9 @@ async function runQueue() {
         renderQueue();
         return;
     }
+
+    const started = queue.filter(it => it.state === 'pending').map(it => it.input);
+    if (started.length) rememberRecent(started);
 
     const limit = Math.max(1, Math.min(4, parseInt(el('queueConcurrency').value, 10) || 1));
     const workers = [];
@@ -4333,7 +5055,7 @@ async function queueWorker(log, baseCfg) {
         it.count = null;
         renderQueue();
         if (!it.cfg) await prepareItem(it, baseCfg); // a file added while the queue was already running
-        if (it.state === 'blocked') { renderQueue(); continue; }
+        if (it.state === 'blocked') { logQueueBlocked(log, it); renderQueue(); continue; }
         log('\n--- ' + (queue.indexOf(it) + 1) + '/' + queue.length + ' - ' + it.name + ' ---\n');
         const res = await streamRun(it.cfg, {
             onLog: log,
@@ -4360,6 +5082,7 @@ async function queueWorker(log, baseCfg) {
         // failure style.
         log(itemStateText(it) + '\n', it.state === 'failed' ? 'end failed' : 'end');
         renderQueue();
+        if (typeof refreshAboutLogs === 'function') refreshAboutLogs();
     }
 }
 
@@ -4405,9 +5128,12 @@ el('btnRetryFailed').addEventListener('click', () => {
         it.warning = false;
         it.failInfo = null;
         it.needsRebuild = false;
+        it.readiness = null;
+        it.readinessKey = '';
         any = true;
     }
     if (!any) return;
+    clearQueueNotice();
     renderQueue();
     runQueue();
 });
@@ -4476,8 +5202,12 @@ function rememberRecent(paths) {
 function renderRecent() {
     const list = el('recentList');
     if (!list) return;
-    el('recentSection').style.display = recentDocs.length ? '' : 'none';
+    const inputEl = el('inputFile');
+    const cur = (inputEl && inputEl.value || '').trim().toLowerCase();
+    const soleSelected = !queue.length && recentDocs.length === 1 && !!cur && recentDocs[0].toLowerCase() === cur;
+    el('recentSection').style.display = (recentDocs.length && !soleSelected) ? '' : 'none';
     list.replaceChildren();
+    if (soleSelected) return;
     for (const p of recentDocs) list.appendChild(recentRow(p));
 }
 
@@ -4668,6 +5398,7 @@ function reserveStacks() {
     if (stack && !el('page-convert').hidden) {
         const kids = [...stack.children];
         const keep = kids.map(k => k.style.display);
+        stack.style.minWidth = '';
         let widest = 0;
         kids.forEach((k, i) => {
             kids.forEach((o, j) => { o.style.display = i === j ? '' : 'none'; });
@@ -4747,7 +5478,8 @@ function showPage(id, opts) {
     pageSeen.add(id);
     restorePageScroll(id);
     reserveStacks();
-    if (id === 'about') loadResources();
+    if (id === 'ocr' && resData === null) loadResources();
+    if (id === 'about') { loadResources(); refreshAboutLogs(); }
     closeDrawer(false);
     if (opts.focus) el('tab-' + id).focus();
     if (!restoring) saveSettings();
@@ -4873,6 +5605,20 @@ function closeTransient() {
 // What the program needs and whether it is found, from a local lookup - opening About contacts nothing
 // remote and uploads nothing. The links are plain anchors the reader may follow; nothing is installed here.
 let resData = null;
+function renderOcrTesseractStatus() {
+    const box = el('ocrTesseractNotice');
+    if (!box) return;
+    const glyph = el('ocrTesseractGlyph');
+    const text = el('ocrTesseractText');
+    const link = el('ocrTesseractLink');
+    const v = resData ? resData.tesseract : undefined;
+    const tone = v === true ? 'uk-notice-success' : v === false ? 'uk-notice-warning' : 'uk-notice-info';
+    const gi = v === true ? 'gi-status-ok' : v === false ? 'gi-status-warning' : 'gi-app-info';
+    box.className = 'uk-notice ' + tone;
+    if (glyph) glyph.className = 'gi ' + gi;
+    if (text) text.textContent = v === true ? t('ocrTesseractFound') : v === false ? t('ocrTesseractMissing') : t('ocrTesseractChecking');
+    if (link) link.hidden = v !== false;
+}
 function renderResources() {
     for (const k of ['tesseract', 'calibre', 'sevenzip', 'filedo']) {
         const cell = el('resSt-' + k);
@@ -4881,6 +5627,12 @@ function renderResources() {
         cell.textContent = v === true ? t('resFound') : v === false ? t('resMissing') : '';
         cell.className = 'res-state' + (v === true ? ' ok' : v === false ? ' miss' : '');
     }
+    const ollamaCell = el('resSt-ollama');
+    if (ollamaCell) {
+        ollamaCell.textContent = t('resCheckedOnUse');
+        ollamaCell.className = 'res-state muted';
+    }
+    renderOcrTesseractStatus();
 }
 async function loadResources() {
     try {
@@ -4888,6 +5640,17 @@ async function loadResources() {
     } catch (e) { resData = null; }
     renderResources();
 }
+async function recheckOcrTesseract() {
+    const btn = el('btnOcrRecheck');
+    if (btn) btn.disabled = true;
+    try {
+        await loadResources();
+        if (typeof scheduleReadiness === 'function') scheduleReadiness(true);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+if (el('btnOcrRecheck')) el('btnOcrRecheck').addEventListener('click', recheckOcrTesseract);
 
 // ── keyboard shortcuts ──────────────────────────────────
 // One document-level keydown handler owns every shortcut (ticket 63, aligned with ticket
@@ -4908,11 +5671,16 @@ const SHORTCUTS = [
     {key: 'F', code: 'KeyF', ctrl: true, shift: true, fire: () => el('dropZone').focus()},
 ];
 document.addEventListener('keydown', ev => {
+    if (ev.defaultPrevented) return;
     if (dlgOpen || document.querySelector('sza-dialog[data-open]')) {
-        if (ev.key === 'Escape' && dlgOpen) { ev.preventDefault(); dlgOpen.close(); }
-        else if (ev.key === 'Enter' && dlgOpen && !dlgOpen.isInput && dlgOpen.focusTarget) {
+        if (ev.key === 'Escape' && dlgOpen) { ev.preventDefault(); ev.stopPropagation(); dlgOpen.close(); }
+        else if (ev.key === 'Enter' && dlgOpen && !ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
             const d = el('dlg'), a = document.activeElement;
-            if (!a || a === d || !(d && d.contains(a))) {
+            const inside = !!(a && a !== d && d && d.contains(a));
+            if (inside && a.tagName === 'BUTTON' && !a.disabled && typeof a.click === 'function') {
+                ev.preventDefault();
+                a.click();
+            } else if (!inside && !dlgOpen.isInput && dlgOpen.focusTarget) {
                 ev.preventDefault();
                 if (typeof dlgOpen.focusTarget.focus === 'function') dlgOpen.focusTarget.focus();
                 if (typeof dlgOpen.focusTarget.click === 'function') dlgOpen.focusTarget.click();

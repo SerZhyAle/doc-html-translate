@@ -10,6 +10,7 @@ import (
 
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/dialog"
+	"doc-html-translate/internal/events"
 	"doc-html-translate/internal/fdsec"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/logging"
@@ -179,7 +180,23 @@ func (a App) Run() (int, error) {
 	context.AfterFunc(ctx, stop)
 	ctx, stopCancel := watchCancel(ctx)
 	defer stopCancel()
-	return pipeline.NewRunner(a.cfg).RunContext(ctx)
+	// -stop-file and -events: the CLI-EVENT-STREAM channels of a headless run (D2HTML-0292). The stop takes the
+	// same cooperative path as Ctrl+C; the pipeline then removes the partial output and returns ExitStopped.
+	ctx, endWatch := events.WatchStop(ctx, a.cfg.StopFile)
+	defer endWatch()
+	stream, err := events.Open(a.cfg.EventsFile)
+	if err != nil {
+		return pipeline.ExitIOError, fmt.Errorf("open events file: %w", err)
+	}
+	defer stream.Close()
+	if stream != nil {
+		stream.Run(logging.AppVersion, a.cfg.InputFile)
+		dialog.SetProgressHook(stream.Progress)
+		defer dialog.SetProgressHook(nil)
+	}
+	code, err := pipeline.NewRunner(a.cfg).RunContext(ctx)
+	stream.Result(code, code == pipeline.ExitStopped)
+	return code, err
 }
 
 // unattendedRun reports whether nobody is expected to click a warning: -noopen is the batch
@@ -190,6 +207,9 @@ func unattendedRun(noOpen, stdoutTerminal bool) bool {
 
 // ExitInterrupted is the exit code of a run stopped by Ctrl+C.
 const ExitInterrupted = pipeline.ExitInterrupted
+
+// ExitStopped is the exit code of a run stopped through -stop-file (CLI-EVENT-STREAM code 16).
+const ExitStopped = pipeline.ExitStopped
 
 // printOCRLangs lists which OCR languages are installed and which can be downloaded. The listing is internal/ocr's, so
 // the command `ocr langs` prints the same text.

@@ -18,6 +18,7 @@ import { readerKey } from "../src/reading-position.js";
 const VENDOR_STUB = `
 export const GlobalWorkerOptions = {};
 export const PasswordResponses = {};
+export const OPS = { save: 10, restore: 11, transform: 12, paintImageXObject: 85, paintInlineImageXObject: 86 };
 export function getDocument(src) {
   if (globalThis.__getDocument) return globalThis.__getDocument(src);
   throw new Error("pdf.js is stubbed in this test");
@@ -27,7 +28,12 @@ export function unzlibSync() { throw new Error("fflate is stubbed in this test")
 export function strToU8() { throw new Error("fflate is stubbed in this test"); }
 export function zipSync() { throw new Error("fflate is stubbed in this test"); }
 export const marked = { parse: () => "", use: () => {} };
-export default {};
+export default {
+  createWorker: async (...args) => {
+    if (globalThis.__createWorker) return globalThis.__createWorker(...args);
+    throw new Error("tesseract is stubbed in this test");
+  },
+};
 `;
 const HOOKS = `
 export async function resolve(specifier, context, next) {
@@ -933,7 +939,7 @@ test("the status bar's Cancel carries its glyph and keeps its caption", async ()
 test("every glyph-only toolbar button carries its localized title and coarse-pointer caption rule", async () => {
   const { document } = await bootViewer("", async () => new Response("", { status: 404 }));
   const buttons = [...document.querySelectorAll("#toolbar button.ico")];
-  assert.equal(buttons.length, 6);
+  assert.equal(buttons.length, 5);
   for (const btn of buttons) {
     assert.ok(btn.getAttribute("aria-label"), `${btn.id} lacks aria-label`);
     assert.equal(btn.getAttribute("title"), btn.getAttribute("aria-label"), `${btn.id} title differs from aria-label`);
@@ -942,18 +948,34 @@ test("every glyph-only toolbar button carries its localized title and coarse-poi
   assert.match(css, /@media\s*\(pointer:\s*coarse\)[\s\S]*?#toolbar button\.ico::after\s*\{\s*content:\s*attr\(title\);\s*content:\s*attr\(title\)\s*\/\s*"";\s*\}/);
 });
 
-test("btn-ocr draws view.text-layer when on and view.text-layer--off when toggled off", async () => {
+test("btn-ocr swaps Hide text / Show text caption, tooltip, reserve, and glyph without aria-pressed", async () => {
   const { GLYPHS } = await import("../src/glyphs.js");
   const { document } = await bootViewer("", async () => new Response("", { status: 404 }));
   const btn = document.getElementById("btn-ocr");
-  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  const cap = document.getElementById("btn-ocr-label");
+  assert.equal(btn.classList.contains("ico"), false);
+  assert.equal(btn.classList.contains("uk-btn-icon"), false);
+  assert.equal(btn.hasAttribute("aria-pressed"), false);
+  assert.equal(cap.textContent, "Hide text");
+  assert.equal(cap.dataset.reserve, "Show text");
+  assert.equal(btn.getAttribute("title"), "Hide text");
+  assert.equal(btn.getAttribute("aria-label"), "Hide text");
   assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
   btn.click();
-  assert.equal(btn.getAttribute("aria-pressed"), "false");
+  assert.equal(btn.hasAttribute("aria-pressed"), false);
+  assert.equal(cap.textContent, "Show text");
+  assert.equal(cap.dataset.reserve, "Hide text");
+  assert.equal(btn.getAttribute("title"), "Show text");
+  assert.equal(btn.getAttribute("aria-label"), "Show text");
   assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer--off"]);
   btn.click();
-  assert.equal(btn.getAttribute("aria-pressed"), "true");
+  assert.equal(cap.textContent, "Hide text");
+  assert.equal(cap.dataset.reserve, "Show text");
+  assert.equal(btn.getAttribute("title"), "Hide text");
+  assert.equal(btn.getAttribute("aria-label"), "Hide text");
   assert.equal(btn.querySelector("path").getAttribute("d"), GLYPHS["view.text-layer"]);
+  const css = fs.readFileSync(new URL("../src/viewer.css", import.meta.url), "utf8");
+  assert.match(css, /#toolbar \.ocr-toggle-cap\[data-reserve\]::after/);
 });
 
 test("macOS search shortcut tooltip isolates ⌘+F left-to-right (INPUT-CHORD 0.7 item Q)", () => {
@@ -1024,4 +1046,412 @@ test("viewer toolbar title is keyboard-focusable and expands without hover (INPU
   const css = fs.readFileSync(path.join(root, "src", "viewer.css"), "utf8");
   assert.match(css, /#toolbar \.title:focus-visible/);
   assert.match(css, /overflow-wrap:\s*anywhere/);
+  assert.match(css, /\.ocr-pending\s*\{[^}]*width:\s*fit-content/);
+});
+
+test("export dialog gives desktop action row room on one line and shows focus ring on pointer-opened focus", () => {
+  const css = fs.readFileSync(path.join(root, "src", "viewer.css"), "utf8");
+  const ruleMatch = css.match(/\.uk-dialog\.export-dialog,\s*\.export-dialog\s*\{([^}]*)\}/);
+  assert.ok(ruleMatch, "missing .export-dialog layout rule");
+  const widthMatch = ruleMatch[1].match(/width:\s*min\((\d+(?:\.\d+)?)em,\s*calc\(100vw\s*-\s*2em\)\)/);
+  assert.ok(widthMatch, "export dialog width must use min(<N>em, calc(100vw - 2em))");
+  assert.ok(Number(widthMatch[1]) >= 46, `expected export dialog width >= 46em, got ${widthMatch[1]}em`);
+  assert.match(css, /\.export-dialog\s+:focus\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--accent\)/);
+  assert.match(css, /\.export-dialog\s+:focus\s*\{[^}]*outline-offset:\s*2px/);
+});
+
+test("idle viewer without ?file= shows viewer title instead of Loading..", async () => {
+  const { document, content } = await openViewer("", async () => new Response("", { status: 404 }));
+  assert.equal(content.querySelector(".notice h1").textContent, "Open a document");
+  assert.ok(document.getElementById("status").classList.contains("done"));
+  assert.equal(document.getElementById("doc-title").textContent, "Reflow viewer");
+});
+
+test("standalone image resets stale page counter and reveals OCR toggle only when plates exist", async () => {
+  const fb2 = `<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body>
+<section><title><p>One</p></title><p>Page one prose.</p></section>
+<section><title><p>Two</p></title><p>Page two prose.</p></section>
+</body></FictionBook>`;
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  let ocrBlocks = [];
+  const prevCreateImageBitmap = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => ({ width: 409, height: 609, close() {} });
+  globalThis.__createWorker = async () => ({
+    setParameters: async () => {},
+    recognize: async () => ({ data: { blocks: ocrBlocks } }),
+    terminate: async () => {},
+  });
+  try {
+    const { document, window, content } = await bootViewer("", async (url) => {
+      if (url.startsWith("blob:")) return new Response(pngBytes, { status: 200, headers: { "content-type": "image/png" } });
+      return new Response("", { status: 404 });
+    });
+
+    await pickLocalFile(document, window, "book.fb2", fb2);
+    document.getElementById("page-jump").value = "6";
+
+    // Open a standalone image that yields recognized OCR plates.
+    ocrBlocks = [{
+      bbox: { x0: 20, y0: 30, x1: 220, y1: 70 },
+      paragraphs: [{
+        bbox: { x0: 20, y0: 30, x1: 220, y1: 70 },
+        lines: [{
+          bbox: { x0: 20, y0: 30, x1: 220, y1: 70 },
+          text: "Hello world",
+          confidence: 95,
+          words: [
+            { text: "Hello", confidence: 95, bbox: { x0: 20, y0: 30, x1: 110, y1: 70 } },
+            { text: "world", confidence: 95, bbox: { x0: 120, y0: 30, x1: 220, y1: 70 } },
+          ],
+        }],
+      }],
+    }];
+    const input = document.getElementById("file-input");
+    input.click = () => {};
+    document.getElementById("btn-open").dispatchEvent(new window.Event("click"));
+    Object.defineProperty(input, "files", { configurable: true, value: [{ name: "cover.png", arrayBuffer: async () => pngBytes.buffer }] });
+    await input.onchange();
+
+    assert.equal(document.getElementById("page-jump").value, "1");
+    assert.equal(document.getElementById("page-jump").max, "1");
+    assert.equal(document.getElementById("page-total").textContent, "/ 1");
+    assert.ok(content.querySelector(".ocr-plate"), "standalone image should render OCR plates");
+    assert.equal(document.getElementById("grp-ocr").hidden, false, "standalone image with plates must show #grp-ocr");
+    const overlay = content.querySelector(".ocr-overlay");
+    assert.equal(overlay.style.width, "min(100%, 409px)");
+
+    // Open a standalone image with zero recognized plates: #grp-ocr stays hidden.
+    ocrBlocks = [];
+    document.getElementById("btn-open").dispatchEvent(new window.Event("click"));
+    Object.defineProperty(input, "files", { configurable: true, value: [{ name: "blank.png", arrayBuffer: async () => pngBytes.buffer }] });
+    await input.onchange();
+
+    assert.equal(document.getElementById("page-jump").value, "1");
+    assert.equal(document.getElementById("page-total").textContent, "/ 1");
+    assert.ok(content.querySelector(".ocr-overlay.ocr-empty"));
+    assert.equal(document.getElementById("grp-ocr").hidden, true, "empty OCR image keeps #grp-ocr hidden");
+  } finally {
+    delete globalThis.__createWorker;
+    if (prevCreateImageBitmap === undefined) delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap = prevCreateImageBitmap;
+  }
+});
+
+// D2HTML-0317 (1): nested TOC disclosure chevron must stay inline beside its chapter title,
+// with nested child <ul> on its own row below.
+test("nested TOC CSS keeps disclosure chevron inline beside its link (D2HTML-0317)", () => {
+  const css = fs.readFileSync(path.join(root, "src", "viewer.css"), "utf8");
+  assert.match(css, /#toc\s+li\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/s);
+  assert.match(css, /#toc\s+li\s*>\s*a,\s*#toc\s+li\s*>\s*span\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*min-width:\s*0/s);
+  assert.match(css, /#toc\s+li\s*>\s*ul\s*\{[^}]*flex:\s*1\s+0\s+100%/s);
+  assert.match(css, /#toc\s+\.toc-toggle\s*\{[^}]*flex:\s*0\s+0\s+auto/s);
+});
+
+// D2HTML-0317 (2): opening an unsupported comic (CB7/CBR) or FileDO secret file (.fd-sec)
+// after a multi-section document with TOC and Save controls must clear all stale toolbar
+// and status state cleanly.
+test("unsupported comic and secret file reset prior toolbar and status state (D2HTML-0317)", async () => {
+  const fb2 = `<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body>
+<section><title><p>Chapter One</p></title><p>First paragraph of prose.</p></section>
+<section><title><p>Chapter Two</p></title><p>Second paragraph of prose.</p></section>
+</body></FictionBook>`;
+  const { document, window } = await bootViewer("", async () => new Response("", { status: 404 }));
+
+  // Load a multi-section document with a TOC and open the TOC drawer.
+  await pickLocalFile(document, window, "book.fb2", fb2);
+  assert.ok(!document.getElementById("btn-toc").classList.contains("hidden"));
+  assert.ok(!document.getElementById("btn-save-src").classList.contains("hidden"));
+  assert.ok(!document.getElementById("btn-save-html").classList.contains("hidden"));
+  document.getElementById("btn-toc").dispatchEvent(new window.Event("click"));
+  assert.equal(document.getElementById("btn-toc").getAttribute("aria-expanded"), "true");
+  assert.ok(!document.getElementById("toc").classList.contains("hidden"));
+
+  // Decline an unsupported .cb7 comic: page total, TOC button/drawer, save/export controls,
+  // and status text must all reset cleanly.
+  await pickLocalFile(document, window, "Nyoka-071.cb7", "7z\xbc\xaf\x27\x1c");
+  assert.match(document.getElementById("content").textContent, /desktop app/i);
+  assert.equal(document.getElementById("page-total").textContent, "/ ?");
+  assert.equal(document.getElementById("page-jump").value, "1");
+  assert.equal(document.getElementById("page-jump").hasAttribute("max"), false);
+  assert.ok(document.getElementById("btn-toc").classList.contains("hidden"));
+  assert.ok(document.getElementById("toc").classList.contains("hidden"));
+  assert.equal(document.getElementById("btn-toc").getAttribute("aria-expanded"), "false");
+  assert.equal(document.querySelectorAll("#toc-tree a").length, 0);
+  assert.ok(document.getElementById("btn-save-src").classList.contains("hidden"));
+  assert.ok(document.getElementById("btn-save-html").classList.contains("hidden"));
+  assert.ok(document.getElementById("status").classList.contains("done"));
+  assert.equal(document.getElementById("status-text").textContent, "");
+
+  // Reload book.fb2, then decline a .fd-sec secret file: same clean reset.
+  await pickLocalFile(document, window, "book.fb2", fb2);
+  assert.ok(!document.getElementById("btn-toc").classList.contains("hidden"));
+  await pickLocalFile(document, window, "vault.fd-sec", "FDSEC");
+  assert.match(document.getElementById("content").textContent, /FileDO secret/i);
+  assert.equal(document.getElementById("page-total").textContent, "/ ?");
+  assert.ok(document.getElementById("btn-toc").classList.contains("hidden"));
+  assert.ok(document.getElementById("btn-save-src").classList.contains("hidden"));
+  assert.ok(document.getElementById("btn-save-html").classList.contains("hidden"));
+  assert.equal(document.getElementById("status-text").textContent, "");
+});
+
+// D2HTML-0317 (3): high-DPI small graphic in a text PDF uses its CTM display box instead of
+// raw pixel dimensions (1200x580 placed at 18.1x8.8 pt -> 24x12 CSS px, skipped for OCR).
+test("text PDF reflow sizes embedded graphics to their PDF display size (D2HTML-0317)", async () => {
+  const { OPS } = await import("../vendor/pdf.mjs");
+  const prevOffscreen = globalThis.OffscreenCanvas;
+  const prevImageData = globalThis.ImageData;
+  globalThis.OffscreenCanvas = class {
+    constructor(w, h) { this.width = w; this.height = h; }
+    getContext() { return { translate() {}, scale() {}, drawImage() {}, putImageData() {} }; }
+    convertToBlob() { return Promise.resolve(new Blob([new Uint8Array(64)], { type: "image/png" })); }
+  };
+  globalThis.ImageData = class { constructor(d, w, h) { this.data = d; this.width = w; this.height = h; } };
+  const icon = { data: new Uint8Array(1200 * 580 * 3), width: 1200, height: 580 };
+  const pdf = {
+    numPages: 1,
+    getOutline: async () => null,
+    getMetadata: async () => ({ info: { Title: "UN Resolution" } }),
+    destroy() {},
+    getPage: async () => ({
+      getViewport: () => ({ width: 612, height: 792 }),
+      getTextContent: async () => ({
+        items: [{ str: "15-16301 (E) *1516301* Please recycle", transform: [10, 0, 0, 10, 72, 60], width: 200, height: 10, hasEOL: true }],
+      }),
+      getOperatorList: async () => ({
+        fnArray: [OPS.save, OPS.transform, OPS.paintImageXObject, OPS.restore],
+        argsArray: [[], [18.1, 0, 0, 8.8, 472.7, 63.1], ["img_p0_1", 1200, 580], []],
+      }),
+      objs: { get: (name, cb) => cb(name === "img_p0_1" ? icon : null) },
+      commonObjs: { get: (_name, cb) => cb(null) },
+      cleanup() {},
+    }),
+  };
+  globalThis.__getDocument = () => ({ promise: Promise.resolve(pdf), destroy() {} });
+  try {
+    const { document, window } = await bootViewer("", async () => new Response("", { status: 404 }));
+    await pickLocalFile(document, window, "un-res.pdf", "%PDF-1.4\n");
+    await new Promise((r) => setTimeout(r, 20));
+    const img = document.querySelector("#content img");
+    assert.ok(img, "embedded PDF graphic should be rendered");
+    assert.equal(img.width, 24);
+    assert.equal(img.height, 12);
+    assert.equal(img.hasAttribute("data-dht-no-ocr"), true);
+  } finally {
+    delete globalThis.__getDocument;
+    if (prevOffscreen === undefined) delete globalThis.OffscreenCanvas;
+    else globalThis.OffscreenCanvas = prevOffscreen;
+    if (prevImageData === undefined) delete globalThis.ImageData;
+    else globalThis.ImageData = prevImageData;
+  }
+});
+
+// D2HTML-0320 (2): empty viewer hides document-only toolbar controls, shows applicable ones once
+// a document loads (including URL-backed PDFs and password-protected PDF unlock), and re-hides
+// them cleanly when a notice replaces the document.
+test("empty viewer hides document-only toolbar controls and restores them per document (D2HTML-0320)", async () => {
+  const { document, content } = await openViewer("", async () => new Response("", { status: 404 }));
+  assert.equal(content.querySelector(".notice h1").textContent, "Open a document");
+  assert.equal(document.getElementById("doc-title").textContent, "Reflow viewer");
+  assert.ok(document.getElementById("status").classList.contains("done"));
+  assert.equal(document.getElementById("status-text").textContent, "");
+  assert.ok(document.getElementById("btn-original").classList.contains("hidden"));
+  assert.ok(document.getElementById("btn-toc").classList.contains("hidden"));
+  for (const id of ["grp-toc", "grp-doc-tools", "grp-page", "grp-ocr"]) {
+    assert.equal(document.getElementById(id).hidden, true, `${id} should be hidden on empty viewer`);
+  }
+  assert.ok(document.getElementById("btn-save-src").classList.contains("hidden"));
+  assert.ok(document.getElementById("btn-save-html").classList.contains("hidden"));
+  assert.ok(!document.getElementById("btn-open").classList.contains("hidden"));
+
+  // Loading a local text document from the empty viewer reveals doc tools & page jump, while
+  // Original PDF remains hidden.
+  await pickLocalFile(document, globalThis.window, "note.txt", "Hello reader.\n\nSecond paragraph.");
+  assert.equal(document.getElementById("grp-doc-tools").hidden, false);
+  assert.equal(document.getElementById("grp-page").hidden, false);
+  assert.ok(document.getElementById("btn-original").classList.contains("hidden"));
+
+  // Declining an unsupported file re-hides document-only controls and resets the toolbar title.
+  await pickLocalFile(document, globalThis.window, "vault.fd-sec", "FDSEC");
+  assert.equal(document.getElementById("doc-title").textContent, "Reflow viewer");
+  assert.equal(document.getElementById("grp-toc").hidden, true);
+  assert.equal(document.getElementById("grp-doc-tools").hidden, true);
+  assert.equal(document.getElementById("grp-page").hidden, true);
+  assert.ok(document.getElementById("btn-original").classList.contains("hidden"));
+
+  // Loading a URL-backed PDF reveals Original PDF, doc tools, and page jump.
+  const makePdf = () => ({
+    numPages: 1,
+    getPage: async () => ({
+      getTextContent: async () => ({ items: [{ str: "Sample PDF text." }] }),
+      getViewport: () => ({ width: 600, height: 800 }),
+      cleanup() {},
+    }),
+    getMetadata: async () => ({ info: { Title: "URL PDF" } }),
+    getOutline: async () => [],
+    destroy() {},
+  });
+  globalThis.__getDocument = () => ({ promise: Promise.resolve(makePdf()), destroy() {} });
+  try {
+    const pdfBytes = new TextEncoder().encode("%PDF-1.7\n");
+    const urlPdf = await openViewer("?file=https%3A%2F%2Fbooks.test%2Fdoc.pdf", async () => new Response(pdfBytes, { status: 200 }));
+    assert.ok(!urlPdf.document.getElementById("btn-original").classList.contains("hidden"));
+    assert.equal(urlPdf.document.getElementById("grp-doc-tools").hidden, false);
+    assert.equal(urlPdf.document.getElementById("grp-page").hidden, false);
+
+    // Unlocking a password-protected URL PDF restores Original PDF, doc tools, and page jump
+    // after askPassword's notice hid them.
+    let resolvePdf;
+    const taskPromise = new Promise((r) => { resolvePdf = r; });
+    const fakeTask = { promise: taskPromise, destroy() {} };
+    globalThis.__getDocument = () => fakeTask;
+    const locked = await bootViewer("?file=https%3A%2F%2Fbooks.test%2Fsecret.pdf", async () => new Response(pdfBytes, { status: 200 }));
+    fakeTask.onPassword(() => resolvePdf(makePdf()), 1);
+    assert.ok(locked.document.getElementById("btn-original").classList.contains("hidden"), "password prompt hides Original PDF");
+    assert.equal(locked.document.getElementById("grp-doc-tools").hidden, true);
+    assert.equal(locked.document.getElementById("grp-page").hidden, true);
+    const pwInput = locked.document.querySelector('input[type="password"]');
+    pwInput.value = "pw";
+    locked.document.querySelector(".pw-row button").dispatchEvent(new locked.window.Event("click"));
+    await waitFor(() => !locked.document.getElementById("btn-save-html").classList.contains("hidden"));
+    assert.ok(!locked.document.getElementById("btn-original").classList.contains("hidden"), "unlocked URL PDF restores Original PDF");
+    assert.equal(locked.document.getElementById("grp-doc-tools").hidden, false);
+    assert.equal(locked.document.getElementById("grp-page").hidden, false);
+  } finally {
+    delete globalThis.__getDocument;
+  }
+});
+
+// D2HTML-0320 (3): sanitized <a> elements without href must not inherit clickable link color.
+test("viewer CSS scopes link color to a[href] (D2HTML-0320)", () => {
+  const css = fs.readFileSync(path.join(root, "src", "viewer.css"), "utf8");
+  assert.match(css, /#content\s+a\[href\]\s*\{\s*color:\s*var\(--link\)/);
+  assert.doesNotMatch(css, /#content\s+a\s*\{/);
+});
+
+// D2HTML-0319 (1): line-spacing and column-width selects carry visible paired labels so the
+// two "Default" dropdowns are immediately distinguishable on the viewer toolbar.
+test("viewer toolbar pairs line-spacing and column-width selects with visible labels (D2HTML-0319)", () => {
+  const { document } = parseHTML(VIEWER_HTML);
+  for (const [id, key] of [["sel-leading", "ariaLineSpacing"], ["sel-width", "ariaColumnWidth"]]) {
+    const sel = document.getElementById(id);
+    assert.ok(sel, `missing #${id}`);
+    const field = sel.closest(".toolbar-field");
+    assert.ok(field, `#${id} must sit inside .toolbar-field so label and select wrap together`);
+    const label = field.querySelector(`label[for="${id}"]`);
+    assert.ok(label, `missing <label for="${id}">`);
+    assert.equal(label.getAttribute("data-i18n"), key);
+    assert.ok(label.textContent.trim().length > 0, `label for #${id} must have visible text`);
+  }
+});
+
+// D2HTML-0319 (2): unsupported comic notice turns the desktop app URL into a clickable external link.
+test("unsupported comic notice renders desktop app URL as a clickable external link (D2HTML-0319)", async () => {
+  const { document, window } = await bootViewer("", async () => new Response("", { status: 404 }));
+  await pickLocalFile(document, window, "issue-01.cb7", "7z\xbc\xaf\x27\x1c");
+  const link = document.querySelector(".notice a.notice-link");
+  assert.ok(link, "unsupported comic notice must contain a clickable a.notice-link");
+  assert.equal(link.getAttribute("href"), "https://serzhyale.github.io/doc-html-translate/");
+  assert.equal(link.getAttribute("target"), "_blank");
+  assert.equal(link.getAttribute("rel"), "noopener");
+  assert.ok(link.querySelector("svg.glyph"), "external link carries nav.open-external glyph");
+  assert.match(document.querySelector(".notice").textContent, /CBR and CB7/);
+  assert.equal(document.querySelectorAll(".notice button.primary").length, 1);
+});
+
+// D2HTML-0319 (3): scanned-PDF notice offers a direct Settings button targeting the OCR page when
+// image OCR is off, and omits it when image OCR is already on.
+test("scanned PDF notice offers a Settings shortcut to the OCR page when OCR is off (D2HTML-0319)", async () => {
+  let openedOptions = 0;
+  const prevOpen = globalThis.chrome.runtime.openOptionsPage;
+  globalThis.chrome.runtime.openOptionsPage = async () => { openedOptions += 1; };
+  globalThis.__getDocument = () => ({
+    promise: Promise.resolve(makePdfStub(1, { text: "" })),
+    destroy() {},
+  });
+  try {
+    storedData.options = { ocrImages: false };
+    delete storedData.uiState;
+    const { document, window, content } = await bootViewer(
+      "?file=https://books.test/scan.pdf",
+      async () => new Response(new TextEncoder().encode("%PDF-1.7\n").buffer, { status: 200 }),
+    );
+    assert.ok(await waitFor(() => content.querySelector(".notice")), "no-text banner renders");
+    const buttons = [...content.querySelectorAll(".notice .notice-actions button")];
+    assert.equal(buttons.length, 2, "Settings and Open original PDF share one notice-actions row");
+    assert.equal(buttons[0].textContent.trim(), "Settings");
+    assert.ok(buttons[0].querySelector("svg.glyph"), "Settings button carries app.settings glyph");
+    assert.ok(buttons[0].classList.contains("primary"), "Settings is the single primary action");
+    assert.equal(content.querySelectorAll(".notice button.primary").length, 1);
+
+    buttons[0].dispatchEvent(new window.Event("click"));
+    assert.ok(await waitFor(() => openedOptions === 1), "clicking Settings calls chrome.runtime.openOptionsPage");
+    assert.equal(storedData.uiState?.page, "ocr", "Settings shortcut targets the OCR options page");
+
+    // When image OCR is already enabled, scanned pages are queued for OCR and the banner is suppressed.
+    storedData.options = { ocrImages: true };
+    const second = await bootViewer(
+      "?file=https://books.test/empty-no-img.pdf",
+      async () => new Response(new TextEncoder().encode("%PDF-1.7\n").buffer, { status: 200 }),
+    );
+    assert.ok(await waitFor(() => second.content.querySelector("section")), "scanned page renders with OCR on");
+    assert.equal(second.content.querySelector(".notice"), null, "no-text banner is suppressed when ocrImages is already on");
+  } finally {
+    delete globalThis.__getDocument;
+    delete storedData.options;
+    delete storedData.uiState;
+    if (prevOpen === undefined) delete globalThis.chrome.runtime.openOptionsPage;
+    else globalThis.chrome.runtime.openOptionsPage = prevOpen;
+  }
+});
+
+// D2HTML-0321: blocked remote-content banner uses singular phrasing when 1 item is blocked
+// and plural phrasing when multiple items are blocked.
+test("blocked remote-content banner uses singular phrasing for 1 item and plural for multiple (D2HTML-0321)", async () => {
+  storedData.options = { allowRemoteContent: false };
+  const PrevDOMParser = globalThis.DOMParser;
+  // linkedom's DOMParser does not synthesize <html><body> for fragments like a browser does;
+  // wrap bare HTML fragments so sanitizeToFragment sees parsed.body during this test.
+  class BrowserLikeDOMParser extends DOMParser {
+    parseFromString(str, type) {
+      if (type === "text/html" && !/<body[\s>]/i.test(str)) {
+        return super.parseFromString(`<!doctype html><html><body>${str}</body></html>`, type);
+      }
+      return super.parseFromString(str, type);
+    }
+  }
+  try {
+    const one = await bootViewer("", async () => new Response("", { status: 404 }));
+    globalThis.DOMParser = BrowserLikeDOMParser;
+    await pickLocalFile(
+      one.document,
+      one.window,
+      "one-remote.html",
+      "<html><body><p>Text</p><img src=\"https://cdn.example.test/one.png\"></body></html>",
+    );
+    const oneBar = one.document.querySelector(".remote-notice");
+    assert.ok(oneBar, "remote notice renders for 1 blocked image");
+    const oneText = oneBar.querySelector(".notice-text").textContent;
+    assert.match(oneText, /load 1 item from the internet\. It is blocked/);
+    assert.doesNotMatch(oneText, /item\(s\)/);
+    assert.equal(oneBar.querySelectorAll("button")[0].textContent.trim(), "Load it");
+
+    const two = await bootViewer("", async () => new Response("", { status: 404 }));
+    globalThis.DOMParser = BrowserLikeDOMParser;
+    await pickLocalFile(
+      two.document,
+      two.window,
+      "two-remote.html",
+      "<html><body><p>Text</p><img src=\"https://cdn.example.test/a.png\"><img src=\"https://cdn.example.test/b.png\"></body></html>",
+    );
+    const twoBar = two.document.querySelector(".remote-notice");
+    assert.ok(twoBar, "remote notice renders for 2 blocked images");
+    const twoText = twoBar.querySelector(".notice-text").textContent;
+    assert.match(twoText, /load 2 items from the internet\. They are blocked/);
+    assert.equal(twoBar.querySelectorAll("button")[0].textContent.trim(), "Load them");
+  } finally {
+    globalThis.DOMParser = PrevDOMParser;
+    delete storedData.options;
+  }
 });

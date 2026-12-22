@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -521,4 +522,169 @@ func TestInstanceIPCHeartbeatRaces(t *testing.T) {
 			t.Fatal("watchHeartbeat did not invoke onShutdown callback")
 		}
 	})
+}
+
+func TestInstanceQuitNotifiesEventsAndClosesWindows(t *testing.T) {
+	t.Run("broadcasts quit, closes /api/events stream, waits for windowOpen drop, and calls closeWindows", func(t *testing.T) {
+		var winOpen atomic.Bool
+		winOpen.Store(true)
+		var closingFlag atomic.Bool
+		var closeCalled atomic.Int32
+		var closeTimeout time.Duration
+		var quitHook atomic.Bool
+
+		st := &instanceState{
+			version:    "26.1222.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: winOpen.Load,
+			activeRuns: func() int { return 0 },
+			cancelRuns: func() int { return 0 },
+			isClosing:  closingFlag.Load,
+			setClosing: func() { closingFlag.Store(true) },
+			closeWindows: func(timeout time.Duration) int {
+				closeTimeout = timeout
+				closeCalled.Add(1)
+				return 0
+			},
+			onQuit: func() { quitHook.Store(true) },
+		}
+
+		srv := httptest.NewServer(http.HandlerFunc(st.handleEvents))
+		defer srv.Close()
+
+		evResp, err := http.Get(srv.URL + "/api/events")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer evResp.Body.Close()
+
+		deadline := time.Now().Add(time.Second)
+		for time.Now().Before(deadline) {
+			st.mu.Lock()
+			n := len(st.subs)
+			st.mu.Unlock()
+			if n > 0 {
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+
+		gotQuit := make(chan string, 1)
+		streamEnded := make(chan struct{})
+		go func() {
+			defer close(streamEnded)
+			sc := bufio.NewScanner(evResp.Body)
+			for sc.Scan() {
+				line := strings.TrimSpace(sc.Text())
+				if line == "" {
+					continue
+				}
+				gotQuit <- line
+				winOpen.Store(false)
+			}
+		}()
+
+		start := time.Now()
+		_, code, reason, _, hook := st.Quit(context.Background(), false)
+		elapsed := time.Since(start)
+		if code != commands.ExitDone || reason != "" || hook == nil {
+			t.Fatalf("Quit = (code=%d, reason=%q, hookNil=%v), want 0 and non-nil hook", code, reason, hook == nil)
+		}
+		select {
+		case line := <-gotQuit:
+			if line != `{"type":"quit"}` {
+				t.Fatalf("events quit payload = %q, want {\"type\":\"quit\"}", line)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("timed out waiting for quit event on /api/events")
+		}
+		select {
+		case <-streamEnded:
+		case <-time.After(time.Second):
+			t.Fatal("/api/events stream did not close after sending quit")
+		}
+		if closeCalled.Load() != 1 || closeTimeout != quitCloseGrace {
+			t.Fatalf("closeWindows called=%d timeout=%v, want 1 and %v", closeCalled.Load(), closeTimeout, quitCloseGrace)
+		}
+		if elapsed >= quitEventGrace {
+			t.Fatalf("Quit took %v, expected early return once windowOpen dropped", elapsed)
+		}
+		hook()
+		if !quitHook.Load() {
+			t.Fatal("returned onQuit hook did not run")
+		}
+	})
+
+	t.Run("no subscribers skips quitEventGrace and calls closeWindows clamped to ctx deadline", func(t *testing.T) {
+		var closeCalled atomic.Int32
+		var gotTimeout time.Duration
+		st := &instanceState{
+			version:    "26.1222.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: func() bool { return true },
+			activeRuns: func() int { return 0 },
+			cancelRuns: func() int { return 0 },
+			isClosing:  func() bool { return false },
+			setClosing: func() {},
+			closeWindows: func(timeout time.Duration) int {
+				gotTimeout = timeout
+				closeCalled.Add(1)
+				return 0
+			},
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		_, code, _, _, _ := st.Quit(ctx, false)
+		elapsed := time.Since(start)
+		if code != commands.ExitDone {
+			t.Fatalf("Quit code = %d, want 0", code)
+		}
+		if closeCalled.Load() != 1 {
+			t.Fatalf("closeWindows called = %d, want 1", closeCalled.Load())
+		}
+		if gotTimeout <= 0 || gotTimeout > 150*time.Millisecond {
+			t.Fatalf("closeWindows timeout = %v, expected clamped to ctx deadline (~120ms)", gotTimeout)
+		}
+		if elapsed >= quitEventGrace {
+			t.Fatalf("Quit took %v, should skip quitEventGrace when no subscribers exist", elapsed)
+		}
+	})
+
+	t.Run("expired ctx still calls closeWindows with zero timeout", func(t *testing.T) {
+		var gotTimeout time.Duration = -1
+		st := &instanceState{
+			version:    "26.1222.0001",
+			subs:       map[chan openEventMsg]struct{}{},
+			acks:       map[string]chan int{},
+			windowOpen: func() bool { return true },
+			activeRuns: func() int { return 0 },
+			cancelRuns: func() int { return 0 },
+			isClosing:  func() bool { return false },
+			setClosing: func() {},
+			closeWindows: func(timeout time.Duration) int {
+				gotTimeout = timeout
+				return 0
+			},
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, code, _, _, _ := st.Quit(ctx, false)
+		if code != commands.ExitDone || gotTimeout != 0 {
+			t.Fatalf("Quit code=%d gotTimeout=%v, want 0 and 0", code, gotTimeout)
+		}
+	})
+}
+
+func TestUIQuitEventStopsHeartbeatAndClosesWindow(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Fatal("node is needed for the GUI quit event test")
+	}
+	cmd := exec.Command("node", "--test", "ui_quit_test.mjs")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("GUI quit event test: %v\n%s", err, output)
+	}
 }

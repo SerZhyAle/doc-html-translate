@@ -127,7 +127,7 @@ body {
 #toolbar .title {
   align-self: center;
   font-weight: 600;
-  max-width: 38vw;
+  max-width: min(11em, 38vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -150,6 +150,8 @@ body {
    document with OCR plates (#grp-ocr) must say it again. */
 #toolbar .group[hidden] { display: none; }
 #toolbar .group > span { align-self: center; }
+#toolbar .toolbar-field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--gap); max-width: 100%; }
+#toolbar .toolbar-label { color: var(--bar-fg); font-size: var(--fs); white-space: nowrap; }
 #toolbar [data-glyph] { display: inline-flex; }
 
 /* One command button: a rectangle with the baseline corner, a transparent (secondary) face with the theme's
@@ -171,6 +173,16 @@ body {
 @media (pointer: coarse) {
   #toolbar button.ico { padding: calc(4px * var(--s)) var(--pad); width: auto; }
   #toolbar button.ico::after { content: attr(title); content: attr(title) / ""; }
+}
+/* Stateful caption width reserve (BUTTONS 3 rule 3): Hide text / Show text share one width. */
+#toolbar .ocr-toggle-cap { display: inline-grid; }
+#toolbar .ocr-toggle-cap[data-reserve]::after {
+  content: attr(data-reserve);
+  content: attr(data-reserve) / "";
+  grid-area: 1 / 1;
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
 }
 /* Native editors keep their platform arrow and popup but take the target height; they are not buttons
    (BUTTONS section 6). */
@@ -198,7 +210,7 @@ body {
 /* Selected (a toggle that is on, a disclosure that is open): a distinct face, the accent border and an inset
    bar along the block end in the ink colour - a state a reader who cannot tell the hues apart still sees
    (BUTTONS 3 rule 5). The bar is an inset shadow, so no state moves a neighbour. */
-#toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"] {
+#toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"]:not(#btn-bar-collapse) {
   background: var(--border); border-color: var(--accent);
   box-shadow: inset 0 calc(-3px * var(--s)) 0 currentColor;
 }
@@ -212,7 +224,7 @@ body {
   gap: var(--gap);
   box-sizing: border-box;
   min-height: var(--tgt);
-  padding: 0 var(--gap);
+  padding: 0 calc(4px * var(--s));
   border-radius: var(--radius);
   font-size: var(--fs-note);
   color: var(--muted);
@@ -259,7 +271,8 @@ html.bar-collapsed #btn-bar-expand { display: inline-flex; }
 .notice :focus-visible,
 .remote-notice :focus-visible,
 .resume-notice :focus-visible,
-.export-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.export-dialog :focus-visible,
+.export-dialog :focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- Layout: optional TOC sidebar + content ---- */
 #layout { display: flex; align-items: flex-start; }
@@ -283,16 +296,19 @@ html.bar-collapsed #btn-bar-expand { display: inline-flex; }
 #toc h2 { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 0.6em; }
 #toc ul { list-style: none; margin: 0; padding-inline-start: 0.9em; }
 #toc > ul { padding-inline-start: 0; }
-#toc li { margin: 0.1em 0; }
+#toc li { margin: 0.1em 0; display: flex; flex-wrap: wrap; align-items: center; }
 /* Rows sit 0.1em apart, so the entry link itself carries the target height (2.5.8): at the
    toc's 14px type, the old 0.15em padding landed a ~21px row - under the 24px floor. */
+#toc li > a, #toc li > span { flex: 1 1 0; min-width: 0; }
+#toc li > span { padding: 0.3em 0.3em; }
+#toc li > ul { flex: 1 0 100%; }
 #toc a { color: var(--link); text-decoration: none; display: block; padding: 0.3em 0.3em; border-radius: 4px; }
 #toc a:hover { background: rgba(127, 127, 127, 0.12); }
 #toc a[aria-current="location"] { background: rgba(127, 127, 127, 0.16); font-weight: 600; }
 /* The TOC chevron is a real button (a disclosure): the target is the token, the drawing keeps the glyph tier. */
 #toc .toc-toggle {
   cursor: pointer; user-select: none; color: var(--muted);
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
   width: var(--tgt); height: var(--tgt); min-width: var(--tgt); min-height: var(--tgt);
   padding: 0; margin: 0; border: 0; background: none; font: inherit; vertical-align: middle;
 }
@@ -348,7 +364,7 @@ html.bar-collapsed #btn-bar-expand { display: inline-flex; }
 /* Forced colours and more contrast: the reader's own palette is replaced by the system's, so what a colour
    carried must survive in system colours - the selected face and the progress fill. */
 @media (forced-colors: active) {
-  #toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  #toolbar button[aria-pressed="true"], #toolbar button[aria-expanded="true"]:not(#btn-bar-collapse) { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
   #progress-bar { forced-color-adjust: none; background: Highlight; }
   /* The accent face is replaced by the system's, so the one primary answer names its system pair itself. */
   .notice button.primary, .remote-notice button.primary, .resume-notice button.primary, .export-dialog button.primary, #bookmarks-panel button.primary {
@@ -424,7 +440,7 @@ html.bar-collapsed #btn-bar-expand { display: inline-flex; }
 #content li p { text-indent: 0; margin: 0.3em 0; }
 #content table { border-collapse: collapse; margin: 1em auto; max-width: 100%; }
 #content th, #content td { border: 1px solid var(--border); padding: 0.3em 0.6em; text-align: left; }
-#content a { color: var(--link); }
+#content a[href] { color: var(--link); }
 #content hr:not(.page-sep) { border: 0; border-top: 1px solid var(--border); margin: 1.5em auto; width: 40%; }
 #content pre { white-space: pre-wrap; overflow-x: auto; background: rgba(127, 127, 127, 0.08); padding: 0.8em; border-radius: 6px; }
 
@@ -505,6 +521,8 @@ html.bar-collapsed #btn-bar-expand { display: inline-flex; }
   color: var(--fg);
 }
 .notice h1 { font-size: 1.2em; margin: 0 0 0.5em; }
+.notice .notice-link { color: var(--link); overflow-wrap: anywhere; }
+.notice .notice-link .glyph { vertical-align: -0.18em; margin-inline-start: calc(4px * var(--s)); }
 .notice input[type="password"] {
   box-sizing: border-box; flex: 1 1 12em; min-width: 0; min-height: var(--tgt); padding: 0 var(--gap);
   font: inherit; font-size: var(--fs); color: var(--fg); background: var(--bg);
@@ -545,7 +563,7 @@ img[data-dht-remote] {
      carries the interface direction, and a translateX does not mirror with it. */
   display: block;
   position: fixed; z-index: 30; inset-block-start: var(--bar-h, 3.5em); inset-inline: 0; margin-inline: auto;
-  width: min(36em, calc(100vw - 2em));
+  width: min(48em, calc(100vw - 2em));
   max-height: 75vh; overflow: auto;
   padding: 1em 1.2em;
   background: var(--bar-bg); color: var(--bar-fg);
@@ -566,7 +584,7 @@ img[data-dht-remote] {
 /* Lazy image OCR: the pending wrapper carries the per-image badge over the image
    while recognition runs; the finished .ocr-overlay (from ocr-overlay.css) sits in
    the reading column like a normal figure. */
-.ocr-pending { position: relative; display: block; margin: 1em auto; max-width: 100%; }
+.ocr-pending { position: relative; display: block; width: fit-content; margin: 1em auto; max-width: 100%; }
 .ocr-pending img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
 #content .ocr-overlay { margin: 1em auto; max-width: 100%; }
 

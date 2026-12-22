@@ -153,3 +153,105 @@ func TestSearchIndexFlagsOnlyWholeImagePagesWithoutText(t *testing.T) {
 		t.Errorf("desktop .ocr-box text must be marked as plate, got %#v", data.Pages[3].Plate)
 	}
 }
+
+func TestSearchHidesSingleChoiceScope(t *testing.T) {
+	if !strings.Contains(searchCSS, `.dht-search-panel[hidden],.dht-search-panel [hidden]{display:none}`) {
+		t.Error("searchCSS must enforce display:none on [hidden] descendants inside .dht-search-panel")
+	}
+	script := searchScript("book-key", "index.html", "")
+	for _, want := range []string{
+		`var scopeLabel=panel.querySelector('label[for="dht-search-scope"]');`,
+		`if(!indexHref||!self){if(pageOpt)pageOpt.remove();scope.value='book';}`,
+		`if(scope.options.length<=1){scope.hidden=true;if(scopeLabel)scopeLabel.hidden=true;}`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("searchScript missing single-choice scope hide logic %q", want)
+		}
+	}
+}
+
+func TestSearchIndexSkipsTextBookCoverPage(t *testing.T) {
+	readIndex := func(t *testing.T, dir string) []struct {
+		Href      string `json:"href"`
+		ImageOnly bool   `json:"imageOnly"`
+	} {
+		t.Helper()
+		js := readFile(t, filepath.Join(dir, "dht-search-index.js"))
+		const prefix = "window.dhtSearchIndex="
+		var data struct {
+			Pages []struct {
+				Href      string `json:"href"`
+				ImageOnly bool   `json:"imageOnly"`
+			} `json:"pages"`
+		}
+		if err := json.Unmarshal([]byte(strings.TrimSuffix(strings.TrimPrefix(js, prefix), ";\n")), &data); err != nil {
+			t.Fatal(err)
+		}
+		return data.Pages
+	}
+
+	// Case 1: standard text EPUB with an illustrated cover as spine entry 0 -> NOT flagged imageOnly.
+	t.Run("text-book-cover", func(t *testing.T) {
+		dir := t.TempDir()
+		book := writeTextBook(t, dir, 3)
+		if err := os.WriteFile(filepath.Join(dir, "ch_001.html"), []byte(`<!DOCTYPE html><html><body><div class="cover"><img src="cover.jpg" alt=""></div></body></html>`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := WriteSearchIndex(book, dir); err != nil {
+			t.Fatal(err)
+		}
+		pages := readIndex(t, dir)
+		if pages[0].ImageOnly {
+			t.Error("illustrated cover page of a text book must not be flagged imageOnly")
+		}
+		if pages[1].ImageOnly || pages[2].ImageOnly {
+			t.Error("text chapters must not be flagged imageOnly")
+		}
+	})
+
+	// Case 2: mixed PDF whose first page is an explicit scanned page (.pdf-page-scan) -> STILL flagged imageOnly.
+	t.Run("mixed-pdf-scan-first-page", func(t *testing.T) {
+		dir := t.TempDir()
+		book := writeTextBook(t, dir, 2)
+		if err := os.WriteFile(filepath.Join(dir, "ch_001.html"), []byte(`<!DOCTYPE html><html><body><div class="pdf-images pdf-page-scan"><img src="p1.png"></div></body></html>`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := WriteSearchIndex(book, dir); err != nil {
+			t.Fatal(err)
+		}
+		pages := readIndex(t, dir)
+		if !pages[0].ImageOnly {
+			t.Error("scanned PDF first page must still be flagged imageOnly")
+		}
+	})
+
+	// Case 3: all-image book without any text -> first page STILL flagged imageOnly.
+	t.Run("all-image-book", func(t *testing.T) {
+		dir := t.TempDir()
+		book := writeTextBook(t, dir, 2)
+		for _, name := range []string{"ch_001.html", "ch_002.html"} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(`<!DOCTYPE html><html><body><img src="p.png"></body></html>`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := WriteSearchIndex(book, dir); err != nil {
+			t.Fatal(err)
+		}
+		pages := readIndex(t, dir)
+		if !pages[0].ImageOnly || !pages[1].ImageOnly {
+			t.Errorf("all-image book must flag every page imageOnly, got %+v", pages)
+		}
+	})
+}
+
+func TestSearchRuntimeProtectsFlexPlateWithInlineWrapper(t *testing.T) {
+	script := searchScript("book-key", "index.html", "")
+	for _, want := range []string{
+		`function ensureInlinePlateText(node){var p=node.parentElement;if(!p||!p.matches('.ocr-box,.ocr-plate'))return;var w=document.createElement('span');w.className='ocr-text';p.insertBefore(w,node);w.appendChild(node)}`,
+		`ensureInlinePlateText(node);`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("searchScript missing flex-plate inline wrapper %q", want)
+		}
+	}
+}

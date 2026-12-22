@@ -373,9 +373,6 @@ func (c *OllamaClient) generate(ctx context.Context, prompt string) (string, err
 
 	t0 := time.Now()
 	status, respBody, err := c.call(ctx, body)
-	if isFirst {
-		logging.Printf("  Model ready in %s\n", formatLoadTime(time.Since(t0)))
-	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
@@ -391,6 +388,9 @@ func (c *OllamaClient) generate(ctx context.Context, prompt string) (string, err
 	}
 	if result.Error != "" {
 		return "", fmt.Errorf("ollama: model error: %s", result.Error)
+	}
+	if isFirst {
+		logging.Printf("  Model ready in %s\n", formatLoadTime(time.Since(t0)))
 	}
 	c.ready.Store(true)
 	return result.Response, nil

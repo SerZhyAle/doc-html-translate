@@ -21,6 +21,9 @@ export const DEFAULT_OPTIONS = {
   // must not tell anyone it was opened. The desktop app has no equivalent - its output is a
   // local file the browser opens under its own rules (docs/PARITY.md).
   allowRemoteContent: false,
+  // The detailed log for problem reports (log.js). Off by default: nothing is recorded until the
+  // reader switches it on, and switching it off deletes what was recorded.
+  detailedLog: false,
   // How this extension's own pages are drawn (ui-settings.js lists the values). The reading
   // theme above is the document's; these are the chrome's, and the desktop launcher keeps the
   // same four under the same meanings.

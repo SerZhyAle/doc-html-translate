@@ -148,7 +148,8 @@
       "declaredIn": "extension/manifest.json, permissions",
       "consumers": [
         "the settings: the viewer on or off, globally and per site; reading preferences; the interface language; whether remote images may load",
-        "the summary of the most recent document that Copy diagnostics reads"
+        "the summary of the most recent document that Copy diagnostics reads",
+        "the detailed log for problem reports, kept only while the reader has switched it on"
       ],
       "evidence": [
         { "file": "extension/src/background.js", "contains": "chrome.storage.local.get(\"options\")" },
@@ -163,12 +164,12 @@
         { "file": "extension/_locales/uk/messages.json", "contains": "\"Скопіювати діагностику\"" }
       ],
       "public": {
-        "en": "**storage** - remembers your settings on this device (the viewer on or off, globally and per site, reading preferences, the interface language, whether remote images may load) and the format, page count and last error of the most recent document for *Copy diagnostics*.",
-        "ru": "**storage** - запоминает на этом устройстве ваши настройки (включён ли просмотрщик глобально и для отдельных сайтов, предпочтения чтения, язык интерфейса, можно ли загружать внешние изображения), а также формат, число страниц и последнюю ошибку последнего документа для кнопки *Скопировать диагностику*.",
-        "uk": "**storage** - запам'ятовує на цьому пристрої ваші налаштування (чи ввімкнено переглядач глобально й для окремих сайтів, уподобання читання, мову інтерфейсу, чи можна завантажувати зовнішні зображення), а також формат, кількість сторінок і останню помилку останнього документа для кнопки *Скопіювати діагностику*."
+        "en": "**storage** - remembers your settings on this device (the viewer on or off, globally and per site, reading preferences, the interface language, whether remote images may load) and the format, page count and last error of the most recent document for *Copy diagnostics*. If you switch on the detailed log (off by default), it also keeps a bounded log of what the extension did and what failed, with web addresses shortened to the site name and without document names or text; switching it off deletes it.",
+        "ru": "**storage** - запоминает на этом устройстве ваши настройки (включён ли просмотрщик глобально и для отдельных сайтов, предпочтения чтения, язык интерфейса, можно ли загружать внешние изображения), а также формат, число страниц и последнюю ошибку последнего документа для кнопки *Скопировать диагностику*. Если включить подробный журнал (по умолчанию выключен), хранится также ограниченный по объёму журнал того, что расширение делало и что не получилось: веб-адреса сокращены до имени сайта, названий и текста документов в нём нет; при выключении он удаляется.",
+        "uk": "**storage** - запам'ятовує на цьому пристрої ваші налаштування (чи ввімкнено переглядач глобально й для окремих сайтів, уподобання читання, мову інтерфейсу, чи можна завантажувати зовнішні зображення), а також формат, кількість сторінок і останню помилку останнього документа для кнопки *Скопіювати діагностику*. Якщо увімкнути докладний журнал (типово вимкнений), зберігається також обмежений за обсягом журнал того, що розширення робило і що не вдалося: вебадреси скорочені до назви сайту, назв і тексту документів у ньому немає; після вимкнення він видаляється."
       },
       "storeLabel": "storage",
-      "storeJustification": "to remember the user's on/off choice, per-site exceptions, reading preferences (font, theme), interface language and remote-image setting, and the format, page count and last error of the most recent document for the \"Copy diagnostics\" button. Nothing stored leaves the device."
+      "storeJustification": "to remember the user's on/off choice, per-site exceptions, reading preferences (font, theme), interface language and remote-image setting, and the format, page count and last error of the most recent document for the \"Copy diagnostics\" button; and, only while the user has switched on the detailed log (off by default), a bounded local log of the extension's own steps and errors. Nothing stored leaves the device unless the user saves or shares the diagnostics file."
     },
     {
       "id": "app-msix-runfulltrust",

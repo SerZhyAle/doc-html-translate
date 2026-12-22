@@ -85,6 +85,11 @@ func TestSandboxFailedFirstRunLeavesNoOutput(t *testing.T) {
 	}{
 		// A ZIP under an unknown extension is refused by the binary sniff.
 		{"report.dat", "PK\x03\x04garbage", ExitParse},
+		// Known unsupported extensions are refused even if their bytes look like plain text.
+		{"05-unsupported.docx", "Fake plain-text docx payload.\n", ExitParse},
+		{"sheet.xlsx", "PK\x03\x04sheet", ExitParse},
+		{"tool.exe", "MZ\x90\x00exe", ExitParse},
+		{"bundle.zip", "plain zip placeholder", ExitParse},
 		// Whitespace-only Markdown passes the size check and fails in the extractor.
 		{"blank.md", "   \n\n  \n", ExitParse},
 	} {

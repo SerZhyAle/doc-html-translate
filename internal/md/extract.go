@@ -65,6 +65,10 @@ func Extract(mdPath, outputDir string) (*epub.Book, error) {
 		href := fmt.Sprintf("page_%03d.html", pageNum)
 		id := fmt.Sprintf("page_%03d", pageNum)
 
+		section, err = applyBlockDir(section)
+		if err != nil {
+			return nil, fmt.Errorf("render markdown page %d: %w", pageNum, err)
+		}
 		pageHTML := wrapPageHTML(title, pageNum, totalPages, section)
 		if err := fsutil.WriteFile(filepath.Join(outputDir, href), []byte(pageHTML), 0o644); err != nil {
 			return nil, fmt.Errorf("write page %d: %w", pageNum, err)
@@ -183,18 +187,75 @@ func wrapPageHTML(title string, pageNum, totalPages int, content string) string 
 	fmt.Fprintf(&sb, "  <title>%s — Page %d</title>\n", html.EscapeString(title), pageNum)
 	sb.WriteString("  <style>\n")
 	sb.WriteString("    body { font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; width: 95%; max-width: 1400px; margin: 2em auto; padding: 0 1em; line-height: 1.6; }\n")
-	sb.WriteString("    pre { background: #f6f8fa; padding: 1em; overflow-x: auto; border-radius: 6px; }\n")
-	sb.WriteString("    code { background: #f0f0f0; padding: 0.2em 0.4em; border-radius: 3px; font-size: 0.9em; }\n")
-	sb.WriteString("    pre code { background: none; padding: 0; }\n")
-	sb.WriteString("    blockquote { border-left: 4px solid #ddd; margin: 1em 0; padding: 0.5em 1em; color: #555; }\n")
+	sb.WriteString("    pre { background: #f6f8fa; padding: 1em; overflow-x: auto; border-radius: 6px; direction: ltr; text-align: left; }\n")
+	sb.WriteString("    code { background: #f0f0f0; padding: 0.2em 0.4em; border-radius: 3px; font-size: 0.9em; unicode-bidi: isolate; }\n")
+	sb.WriteString("    pre code { background: none; padding: 0; unicode-bidi: normal; }\n")
+	sb.WriteString("    blockquote { border-inline-start: 4px solid #ddd; margin: 1em 0; padding: 0.5em 1em; color: #555; }\n")
 	sb.WriteString("    table { border-collapse: collapse; width: 100%; }\n")
-	sb.WriteString("    th, td { border: 1px solid #ddd; padding: 0.5em; text-align: left; }\n")
+	sb.WriteString("    th, td { border: 1px solid #ddd; padding: 0.5em; text-align: start; }\n")
 	sb.WriteString("    img { max-width: 100%; }\n")
 	sb.WriteString("  </style>\n</head>\n<body>\n")
 	// Page number is shown in the injected navbar (top-right); no body header needed.
 	sb.WriteString(content)
 	sb.WriteString("\n</body>\n</html>\n")
 	return sb.String()
+}
+
+// blockDirTags are block-level elements produced by Markdown rendering that take dir="auto"
+// so right-to-left prose aligns and orders punctuation correctly without setting dir on <html>.
+var blockDirTags = map[string]bool{
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+	"p": true, "ul": true, "ol": true, "li": true,
+	"blockquote": true, "table": true, "th": true, "td": true,
+}
+
+// applyBlockDir sets dir="auto" on Markdown block elements that do not already declare a
+// direction, and dir="ltr" on <pre> blocks so code stays left-to-right even inside RTL prose.
+func applyBlockDir(rendered string) (string, error) {
+	ctx := &gohtml.Node{Type: gohtml.ElementNode, Data: "body", DataAtom: atom.Body}
+	nodes, err := gohtml.ParseFragment(strings.NewReader(rendered), ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range nodes {
+		ctx.AppendChild(n)
+	}
+	var walk func(*gohtml.Node)
+	walk = func(n *gohtml.Node) {
+		if n.Type == gohtml.ElementNode {
+			if n.Data == "pre" {
+				if !hasAttr(n, "dir") {
+					n.Attr = append(n.Attr, gohtml.Attribute{Key: "dir", Val: "ltr"})
+				}
+				return
+			}
+			if blockDirTags[n.Data] && !hasAttr(n, "dir") {
+				n.Attr = append(n.Attr, gohtml.Attribute{Key: "dir", Val: "auto"})
+			}
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	for n := ctx.FirstChild; n != nil; n = n.NextSibling {
+		walk(n)
+	}
+	var sb strings.Builder
+	for n := ctx.FirstChild; n != nil; n = n.NextSibling {
+		if err := gohtml.Render(&sb, n); err != nil {
+			return "", err
+		}
+	}
+	return sb.String(), nil
+}
+
+func hasAttr(n *gohtml.Node, key string) bool {
+	for _, a := range n.Attr {
+		if a.Namespace == "" && a.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 func fileTitle(path string) string {

@@ -18,7 +18,7 @@
     "message": "En {1} el reflujo está desactivado - los documentos se abren como siempre."
   },
   "ocrDownloadFailed": {
-    "message": "No se pudo descargar {1}"
+    "message": "No se pudo descargar {1}. Comprueba tu conexión a Internet e inténtalo de nuevo."
   },
   "ocrRetry": {
     "message": "Reintentar"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "Idioma de reconocimiento (el inglés viene incluido).",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "Actívalo para reconocer texto en las imágenes - luego elige o descarga un idioma (el inglés viene incluido).",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "Vista de reflujo",
@@ -320,7 +316,7 @@
     "message": "Abrir un documento"
   },
   "vOpenDocBody": {
-    "message": "Elige un documento local para leer (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - o una imagen (PNG, JPEG, GIF, BMP, WebP) para reconocer su texto. Un enlace a un documento también se abre aquí - de eso se encarga la extensión."
+    "message": "Elige un documento local para leer (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), un archivo de cómic (CBZ, CBT) o una imagen (PNG, JPEG, GIF, BMP, WebP, JXL) para reconocer su texto. Un enlace a un documento también se abre aquí - de eso se encarga la extensión."
   },
   "vUnsupportedUrlTitle": {
     "message": "URL no admitida"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "Copia un breve resumen técnico – sin texto del documento – para que lo pegues en un correo al autor.",
+    "message": "Copia un breve resumen técnico – sin texto del documento – para pegarlo en un mensaje, o permite revisar y descargar el archivo ZIP de diagnóstico para adjuntarlo.",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "Reconocer el texto de todas las imágenes de esta página",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "Llevar un registro detallado para informar de problemas"
+  },
+  "optDetailedLogHint": {
+    "message": "Desactivado de forma predeterminada. Mientras está activado, la extensión anota lo que hace y lo que falla: direcciones web reducidas al nombre del sitio, sin nombres ni texto de documentos. El registro permanece en este dispositivo y se añade al ZIP de diagnóstico. Al desactivarlo se borra."
+  },
+  "helpOptDetailedLog": {
+    "message": "Para informar de un problema: actívalo, repite lo que falló, pulsa «Revisar el diagnóstico» y envía el archivo. Después desactívalo."
+  },
+  "reportPrivacyLog": {
+    "message": "Este archivo contiene la configuración, un resumen de la última conversión y el registro detallado, que nombra los sitios que has usado. Revísalo antes de compartirlo."
   },
   "saveMediaMenu": {
     "message": "Guardar archivo multimedia para traducir",
@@ -599,6 +607,10 @@
     "message": "Cancelar",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
   },
+  "pageOcrResume": {
+    "message": "Reanudar",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
+  },
   "pageOcrRescan": {
     "message": "Buscar imágenes nuevas",
     "description": "Page-OCR control bar: recognize pictures that appeared after the run started."
@@ -632,7 +644,7 @@
     "description": "Shown when the whole-page run could not be started at all."
   },
   "vRemoteBlocked": {
-    "message": "Este documento quiere cargar {1} elemento(s) de internet. Están bloqueados para que su autor no sepa que lo abriste.",
+    "message": "Este documento quiere cargar {1} elementos de internet. Están bloqueados para que su autor no sepa que lo abriste.",
     "description": "Viewer notice when a document references remote images. {1} is the number of items."
   },
   "vRemoteLoad": {
@@ -845,7 +857,7 @@
     "message": "Solo los sitios de la lista"
   },
   "siteModeHint": {
-    "message": "El reajuste automático está desactivado de forma predeterminada. Actívalo arriba y elige los sitios. Al cambiar de modo se conservan ambas listas."
+    "message": "El reajuste automático está desactivado de forma predeterminada. Actívalo en la página General y elige los sitios. Al cambiar de modo se conservan ambas listas."
   },
   "popupInAllowlist": {
     "message": "En la lista de permitidos"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "Mostrar barra de herramientas"
+  },
+  "optSiteListActive": {
+    "message": "Activa"
+  },
+  "optSiteListInactive": {
+    "message": "Inactiva (guardada)"
+  },
+  "popupConvertNoteOn": {
+    "message": "Activado para enlaces de documentos compatibles. También puedes hacer clic con el botón derecho en cualquier enlace a un documento y elegir «{1}»."
+  },
+  "vRemoteBlockedOne": {
+    "message": "Este documento quiere cargar 1 elemento de internet. Está bloqueado para que su autor no sepa que lo abriste."
+  },
+  "vRemoteLoadOne": {
+    "message": "Cargarlo"
+  },
+  "optOcrLang": {
+    "message": "Idioma de reconocimiento"
+  },
+  "helpOptShort": {
+    "message": "Ayuda"
   }
 }

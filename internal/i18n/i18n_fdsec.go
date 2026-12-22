@@ -203,34 +203,6 @@ func init() {
 		"-fdsec-password-env میں بتایا گیا ماحولیاتی متغیر %s سیٹ نہیں ہے یا خالی ہے - کچھ نہیں کھولا گیا۔",
 		"-fdsec-password-env 指定的环境变量 %s 未设置或为空 - 未打开任何内容。")
 
-	Add("  Opening FileDO secret file %s with FileDO..",
-		"  Открываю секретный файл FileDO %s с помощью FileDO..",
-		"  Відкриваю секретний файл FileDO %s за допомогою FileDO..",
-		"  Öffne die geheime FileDO-Datei %s mit FileDO..",
-		"  Apro il file segreto FileDO %s con FileDO..",
-		"  Abriendo el archivo secreto de FileDO %s con FileDO..",
-		"  Ouverture du fichier secret FileDO %s avec FileDO..",
-		"  Abrindo o arquivo secreto do FileDO %s com o FileDO..",
-		"  جارٍ فتح الملف السري %s من FileDO باستخدام FileDO..",
-		"  FileDO की गोपनीय फ़ाइल %s को FileDO से खोला जा रहा है..",
-		"  FileDO-র গোপন ফাইল %s FileDO দিয়ে খোলা হচ্ছে..",
-		"  FileDO کی خفیہ فائل %s کو FileDO سے کھولا جا رہا ہے..",
-		"  正在用 FileDO 打开 FileDO 机密文件 %s..")
-
-	Add("Note: the converted pages in %s are not encrypted.",
-		"Примечание: преобразованные страницы в %s не зашифрованы.",
-		"Примітка: перетворені сторінки в %s не зашифровані.",
-		"Hinweis: Die konvertierten Seiten in %s sind nicht verschlüsselt.",
-		"Nota: le pagine convertite in %s non sono cifrate.",
-		"Nota: las páginas convertidas en %s no están cifradas.",
-		"Remarque : les pages converties dans %s ne sont pas chiffrées.",
-		"Observação: as páginas convertidas em %s não estão criptografadas.",
-		"ملاحظة: الصفحات المحوَّلة في %s غير مشفّرة.",
-		"ध्यान दें: %s में बदले गए पृष्ठ एन्क्रिप्टेड नहीं हैं।",
-		"লক্ষ্য করুন: %s-এ রূপান্তরিত পৃষ্ঠাগুলি এনক্রিপ্ট করা নয়।",
-		"نوٹ: %s میں تبدیل شدہ صفحات انکرپٹ شدہ نہیں ہیں۔",
-		"注意：%s 中转换后的页面未加密。")
-
 	Add("FileDO secret file",
 		"Секретный файл FileDO",
 		"Секретний файл FileDO",

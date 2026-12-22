@@ -26,6 +26,31 @@ function showStatus(message, error = false) {
 // is not a change worth asking about.
 const meaningful = (changed) => changed.filter((key) => key !== "ui");
 
+// Human-readable UI label for each importable setting key, using the same localized strings shown on the
+// options pages so import confirmation and status messages never expose internal camelCase key names.
+export const SETTING_LABELS = {
+  enabledByDefault: ["optReflowAuto", "Reflow documents automatically"],
+  siteMode: ["siteModeLabel", "Site mode"],
+  disabledHosts: ["optDisabledSites", "Sites where reflow is off"],
+  allowedHosts: ["optAllowedSites", "Sites where reflow is on in only listed sites mode"],
+  sourceLang: ["optSourceLang", "Source language"],
+  theme: ["optTheme", "Reading theme"],
+  ocrImages: ["ocrUseImages", "Use OCR for images"],
+  ocrLang: ["optOcrLang", "Recognition language"],
+  allowRemoteContent: ["optAllowRemote", "Load remote images in documents"],
+  detailedLog: ["optDetailedLog", "Keep a detailed log for problem reports"],
+  uiSize: ["optUiSize", "Interface size"],
+  textSize: ["optTextSize", "Text size"],
+  inputProfile: ["optInputProfile", "Controls"],
+  chromeTheme: ["optChromeTheme", "Interface theme"],
+  uiLang: ["optUiLang", "Interface language"],
+};
+
+export function settingLabel(key) {
+  const entry = SETTING_LABELS[key];
+  return entry ? msg(entry[0], entry[1]) : key;
+}
+
 async function currentSettings() {
   const stored = await chrome.storage.local.get(["options", "uiLang"]);
   return makeSettingsFile(stored.options, stored.uiLang || "", await getUiState());
@@ -86,7 +111,7 @@ export function initSettingsTransfer({ onApplied, groups, flushNav = () => {} })
         showStatus(msg("optSettingsImported", "Imported. Changed: {1}", msg("optSettingsNone", "none")));
         return;
       }
-      const list = changed.join(", ");
+      const list = changed.map(settingLabel).join(", ");
       const yes = await confirmDialog({
         message: msg("optSettingsImportConfirm", "Replace your current settings with the ones in {1}? This changes: {2}.", picked.name, list),
         confirmLabel: msg("optSettingsImport", "Import settings"),
@@ -95,7 +120,7 @@ export function initSettingsTransfer({ onApplied, groups, flushNav = () => {} })
       });
       if (!yes) return;
       await store(next);
-      showStatus(msg("optSettingsImported", "Imported. Changed: {1}", list));
+      showStatus(msg("optSettingsImported", "Imported. Changed: {1}", changed.map(settingLabel).join(", ")));
     });
   });
 

@@ -37,7 +37,7 @@ function showDownloadError(el, row, lang, retry) {
   err.className = "uk-notice uk-notice-error ocr-error";
   err.setAttribute("role", "alert");
   const text = document.createElement("span");
-  text.textContent = msg("ocrDownloadFailed", "Couldn't download {1}", lang.name);
+  text.textContent = msg("ocrDownloadFailed", "Couldn't download {1}. Check your internet connection and try again.", lang.name);
   const btn = commandButton("action.retry", msg("ocrRetry", "Retry"));
   btn.addEventListener("click", retry);
   err.append(text, btn);
@@ -69,20 +69,12 @@ async function runDownload(el, row, lang, rerender) {
 
 // renderOcrLangs fills el with the language rows. `hint` is an optional line above them (the
 // popup keeps its list compact under one heading; the options page labels the block in its
-// own markup). While OCR is off, a call-to-action points at the switch instead of showing a
-// greyed-out, dead-looking list (which reads as "unavailable").
+// own markup). The list stays visible even when automatic book OCR is off: comics, standalone
+// images, and right-click image/page OCR still use the chosen recognition language.
 export async function renderOcrLangs(el, { hint = "" } = {}) {
   const o = await getOptions();
   el.replaceChildren();
   el.classList.remove("disabled");
-
-  if (!o.ocrImages) {
-    const off = document.createElement("div");
-    off.className = "hint";
-    off.textContent = msg("ocrOffHint", "Turn on to recognize text in images - then pick or download a language (English is built-in).");
-    el.append(off);
-    return;
-  }
 
   if (hint) {
     const hintEl = document.createElement("div");

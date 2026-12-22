@@ -334,6 +334,10 @@
       "reason": "whether the first-run Windows question was answered; the answer itself lives in Windows"
     },
     {
+      "key": "shellAskParams",
+      "reason": "remembered preference for the document parameter-prompt option while Explorer integration or document conversion is off; active value lives in Windows"
+    },
+    {
       "key": "recent",
       "reason": "the recent-documents list, a convenience the user clears with a button"
     },

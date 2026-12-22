@@ -5,6 +5,8 @@ A path that contains spaces needs quotes.
 
   -dst string
     	target language (default "ru")
+  -events string
+    	append progress events as JSON lines to this file (CLI-EVENT-STREAM)
   -fdsec-password-env string
     	for a FileDO secret file (.fd-sec): the name of an environment variable that holds its password (unattended runs; the console and the app window ask instead)
   -folder string
@@ -51,6 +53,8 @@ A path that contains spaces needs quotes.
     	split pages at N chars for browser GT extension (0 = disable) (default 5000)
   -src string
     	source language (default "en")
+  -stop-file string
+    	stop the run cleanly, removing its partial output, once this file appears (exit 16)
   -toc-depth int
     	table-of-contents nesting depth shown on index.html (0 = unlimited)
   -ui-lang string

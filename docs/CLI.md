@@ -70,7 +70,7 @@ doc-html-translate.exe -h
 
 Expected: exit 0; the flag usage text exactly as before the contract (a frozen spelling)
 
-Both doc-html-translate.exe and doc-html-ui.exe answer this verb from their own copy of the manifest, before any window, setting, worker or log is touched. -h, -help and --help keep printing the flag usage of the conversion call, and the readable list of this verb begins with that same block.
+Both doc-html-translate.exe and doc-html-ui.exe answer this verb from their own copy of the manifest, before any window, setting, worker or log is touched. -h, -help and --help keep printing the flag usage of the conversion call, and the readable list of this verb begins with that same block. After that legacy block, a separator notes that verb commands use double dashes (for example --multipage --force), marks launcher-only verbs (show, open), and names which executable each defaultFor verb belongs to.
 
 ## `version`
 
@@ -335,7 +335,7 @@ start /wait doc-html-ui.exe C:\books\a.epub
 
 Expected: exit 0; the bare call (defaultFor) queues the file in the single launcher window
 
-The bare call doc-html-ui.exe <path> that the MSIX file association and shortcuts use is this verb (defaultFor). Nothing is converted: the person starts the run in the window. Served by doc-html-ui.exe only.
+The bare call doc-html-ui.exe <path> that the MSIX file association and shortcuts use is this verb (defaultFor). Nothing is converted: the person starts the run in the window. Served by doc-html-ui.exe; in the Microsoft Store package also by doc-html-translate.exe, the one command name that package gives other programs, which starts doc-html-ui.exe from the package.
 
 ## `convert`
 
@@ -373,8 +373,10 @@ Options:
 | `--noopen` | bool | no | `false` | Do not open the browser afterwards; scripts always pass it (OCR-INVOCATION B1). |
 | `--open-with` | enum: browser viewer | no | `"browser"` | Where to open the finished result: browser (default) or viewer (Fast Media Sorter & Sharing); ignored when --noopen is set (OCR-INVOCATION 1.3 Part 2). |
 | `--viewer-path` | path | no | - | Full path to FastMediaSorter_LITE.exe when --open-with viewer is used (optional; overrides registry detection). |
-| `--ui-lang` | enum: en ru uk de it es fr pt ar hi bn ur zh | no | - | Language of the console text and of the converted page's navigation; default is the Windows UI language. |
+| `--ui-lang` | enum: en ru uk de it es fr pt ar hi bn ur zh | no | - | Language of the converted page's navigation, interactive dialogs and CLI command errors on stderr (conversion progress on stdout is always English); default is the Windows UI language. |
 | `--fdsec-password-env` | string | no | - | For a .fd-sec input: the NAME of an environment variable that holds its password, never the password. Without it the verb refuses (10) instead of asking. |
+| `--events` | path | no | - | Append the progress of the run to this file, one JSON line per event (CLI-EVENT-STREAM: run, step, progress, result). |
+| `--stop-file` | path | no | - | Stop the run once this file appears (checked every 200 ms, content never read): the partial output is removed and the exit code is 16. |
 | `--v` | bool | no | `false` | Verbose output. |
 | `--result` | path | no | - | Where to write the response data as one JSON file, written whole. |
 
@@ -400,6 +402,7 @@ Exit codes:
 | 3 | the input could not be read or parsed, a missing Calibre or 7-Zip included; incomplete |
 | 4 | translation failed, stopped part-way or could not start; the book is still produced |
 | 10 | usage: unknown option, --google without a positive --max-cost, a .fd-sec input without --fdsec-password-env |
+| 16 | stopped through --stop-file; the partial output was removed |
 | 130 | stopped with Ctrl+C; incomplete, the next run rebuilds it |
 
 Examples:
@@ -428,7 +431,7 @@ Expected: 0 within the USD 2 guard; 4 when translation is unavailable
 
 Expected: 10; the message names --max-cost, nothing was converted
 
-The exit table is OCR-INVOCATION section D, copied. The bare call doc-html-translate.exe [flags] <path> is this verb (defaultFor): it keeps the browser opening unless --noopen, the cost dialog, the password prompt and the pause for Enter after an error, none of which the verb ever does (rule 4). Several documents: one run per document. Only doc-html-translate.exe serves this verb; doc-html-ui.exe says so and exits 10.
+The exit table is OCR-INVOCATION section D, copied. The bare call doc-html-translate.exe [flags] <path> is this verb (defaultFor): it keeps the browser opening unless --noopen, the cost dialog, the password prompt and the pause for Enter after an error, none of which the verb ever does (rule 4). Conversion progress output on stdout (shared with the diagnostic run log) is always English; --ui-lang controls the converted page's navigation chrome, interactive dialogs and CLI command error sentences on stderr. Verb mode emits --option hints and suggests --<name> when a single-dash flag matches a declared option. Several documents: one run per document. Only doc-html-translate.exe serves this verb; doc-html-ui.exe says so and exits 10.
 
 ## `output status`
 
@@ -599,7 +602,7 @@ Examples:
 
 Expected: action when Calibre is not found, with an issue whose code is calibre
 
-The same check answers the app's window, so the two cannot disagree. A folder, an empty file or a file that cannot be read is state action with the issue input (exit 0); only a path that does not exist exits 11. The options are read by the converter's own parser, so the defaults are the converter's. Without --json the data is printed as key: value lines. Both doc-html-translate.exe and doc-html-ui.exe answer this verb.
+The same check answers the app's window, so the two cannot disagree. A folder, an empty file or a file that cannot be read is state action with the issue input (exit 0); only a path that does not exist exits 11. The options are read by the converter's own parser, so the defaults are the converter's. Without --json the data is printed as key: value lines, with a plain-language explanation and next step indented under each issue line (empty file, folder, missing Calibre/7-Zip/FileDO/Tesseract/OCR data, and engine issues). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.
 
 ## `ocr langs`
 
@@ -648,7 +651,7 @@ doc-html-translate.exe -ocr-langs
 
 Expected: the listing exactly as before; it is not part of a job (OCR-INVOCATION section F)
 
-Without --json this prints the listing that -ocr-langs prints: the tessdata folders, then one line per language (the frozen spelling, as always, first prints the one timestamped line that begins every converter run). The data names no folder. Both doc-html-translate.exe and doc-html-ui.exe answer the verb; the frozen spelling -ocr-langs is the converter's.
+Without --json this prints the tessdata folders and one line per language with verb-mode download hints (ocr download --lang <code>); the frozen spelling -ocr-langs keeps its legacy -ocr-download <code> hints and leading timestamped line. The data names no folder. Both doc-html-translate.exe and doc-html-ui.exe answer the verb; the frozen spelling -ocr-langs is the converter's.
 
 ## `ocr download`
 

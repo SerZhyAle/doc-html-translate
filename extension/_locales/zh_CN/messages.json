@@ -18,7 +18,7 @@
     "message": "{1} 上的重排已关闭 - 文档照常打开。"
   },
   "ocrDownloadFailed": {
-    "message": "无法下载 {1}"
+    "message": "无法下载 {1}。请检查网络连接后重试。"
   },
   "ocrRetry": {
     "message": "重试"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "识别语言（英语已内置）。",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "打开后可识别图片中的文字 - 然后选择或下载一种语言（英语已内置）。",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "重排阅读视图",
@@ -320,7 +316,7 @@
     "message": "打开文档"
   },
   "vOpenDocBody": {
-    "message": "选择要阅读的本地文档（PDF、EPUB、MOBI、AZW3、FB2、RTF、TXT、Markdown、HTML）- 或选择图片（PNG、JPEG、GIF、BMP、WebP）以识别其中的文字。文档链接同样会在这里打开 - 这正是本扩展的用处。"
+    "message": "选择要阅读的本地文档（PDF、EPUB、MOBI、AZW3、FB2、RTF、TXT、Markdown、HTML）、漫画压缩包（CBZ、CBT）或图片（PNG、JPEG、GIF、BMP、WebP、JXL）以识别其中的文字。文档链接同样会在这里打开 - 这正是本扩展的用处。"
   },
   "vUnsupportedUrlTitle": {
     "message": "不支持的网址"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "复制一份简短的技术摘要——不含文档正文——供你粘贴到写给作者的邮件里。",
+    "message": "复制一份简短的技术摘要——不含文档正文——以粘贴到消息中，或查看并下载诊断 ZIP 压缩包作为附件发送。",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "识别此页面所有图片中的文字",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "记录详细日志以便报告问题"
+  },
+  "optDetailedLogHint": {
+    "message": "默认关闭。开启后，扩展会记录它做了什么以及哪里失败：网址缩短为网站名称，不记录文档名称和文字。日志保存在本设备上，并加入诊断 ZIP。关闭后日志会被删除。"
+  },
+  "helpOptDetailedLog": {
+    "message": "报告问题的方法：开启此项，重现出错的操作，点击“检查诊断报告”并发送文件，然后关闭。"
+  },
+  "reportPrivacyLog": {
+    "message": "此文件包含应用设置、最近一次转换的摘要和详细日志，日志中会列出您使用过的网站。分享前请先检查。"
   },
   "saveMediaMenu": {
     "message": "保存媒体文件以供翻译",
@@ -598,6 +606,10 @@
   "pageOcrStop": {
     "message": "取消",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "继续",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "查找新图片",
@@ -845,7 +857,7 @@
     "message": "仅列表中的网站"
   },
   "siteModeHint": {
-    "message": "自动重排默认关闭。请先在上方开启，再选择适用的网站。切换模式会保留两个列表。"
+    "message": "自动重排默认关闭。请先在“常规”页面开启，再选择适用的网站。切换模式会保留两个列表。"
   },
   "popupInAllowlist": {
     "message": "在允许列表中"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "显示工具栏"
+  },
+  "optSiteListActive": {
+    "message": "当前生效"
+  },
+  "optSiteListInactive": {
+    "message": "未生效（已保存）"
+  },
+  "popupConvertNoteOn": {
+    "message": "已为支持的文档链接开启。你也可以右键单击文档链接，然后选择“{1}”。"
+  },
+  "vRemoteBlockedOne": {
+    "message": "此文档想从互联网加载 1 个项目。它已被阻止，这样作者就无法得知你打开了它。"
+  },
+  "vRemoteLoadOne": {
+    "message": "加载"
+  },
+  "optOcrLang": {
+    "message": "识别语言"
+  },
+  "helpOptShort": {
+    "message": "帮助"
   }
 }

@@ -40,7 +40,8 @@
 param(
     [string]$Tag,
     [string]$Stamp,
-    [switch]$KeepStaging
+    [switch]$KeepStaging,
+    [string]$FileDoArchive
 )
 
 $ErrorActionPreference = "Stop"
@@ -84,6 +85,7 @@ function Assert-ReleaseTree([string]$ReleaseTag) {
 
 if ($Tag) {
     if ($Stamp) { throw "-Tag and -Stamp are exclusive: a release build takes its version from the tag" }
+    if ($FileDoArchive) { throw "-Tag and -FileDoArchive are exclusive: a release build must stage the published FileDO release" }
     $Stamp = Assert-ReleaseTree $Tag
 }
 
@@ -157,10 +159,18 @@ Copy-FileDoItem -Source (Join-Path $RepoRoot "LICENSE") -Destination $Staging -R
 Copy-FileDoItem -Source (Join-Path $RepoRoot "README.md") -Destination $Staging -Replace -Permanent
 # third-party material inside the binaries (the Material Icons glyphs of the reader chrome and GUI)
 Copy-FileDoItem -Source (Join-Path $RepoRoot "THIRD-PARTY-NOTICES.txt") -Destination $Staging -Replace -Permanent
+# The carried FileDO, x64 only; its licence and notices join the staged notices file.
+$stageArgs = @{ Dest = (Join-Path $Staging 'x64'); Notices = (Join-Path $Staging 'THIRD-PARTY-NOTICES.txt') }
+if ($FileDoArchive) { $stageArgs['Archive'] = $FileDoArchive }
+& (Join-Path $PSScriptRoot 'stage-filedo.ps1') @stageArgs
 
 # ── compile the installer ────────────────────────────────────
+$cliVersion = (Get-Content -Raw -LiteralPath (Join-Path $RepoRoot 'internal/commands/cli-commands.json') | ConvertFrom-Json).cliVersion
+if ($cliVersion -notmatch '^\d+\.\d+$') { throw 'The embedded command manifest must have a MAJOR.MINOR cliVersion.' }
+
 Write-Host "== compile installer (ISCC) ==" -ForegroundColor Cyan
 & $Iscc `
+    "/DCliVersion=$cliVersion" `
     "/DAppVersion=$Stamp" `
     "/DStaging=$Staging" `
     "/DOutput=$OutDir" `

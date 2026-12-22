@@ -18,7 +18,7 @@
     "message": "{1}-এ পুনঃপ্রবাহ বন্ধ - নথি যেমন আছে তেমনই খোলে।"
   },
   "ocrDownloadFailed": {
-    "message": "{1} ডাউনলোড করা যায়নি"
+    "message": "{1} ডাউনলোড করা যায়নি। আপনার ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
   },
   "ocrRetry": {
     "message": "আবার চেষ্টা করুন"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "শনাক্তকরণের ভাষা (ইংরেজি অন্তর্ভুক্ত)।",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "ছবির লেখা শনাক্ত করতে চালু করুন - তারপর একটি ভাষা বেছে নিন বা ডাউনলোড করুন (ইংরেজি অন্তর্ভুক্ত)।",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "পুনঃপ্রবাহ দৃশ্য",
@@ -320,7 +316,7 @@
     "message": "একটি নথি খুলুন"
   },
   "vOpenDocBody": {
-    "message": "পড়ার জন্য একটি স্থানীয় নথি বাছুন (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - অথবা লেখা শনাক্ত করতে একটি ছবি (PNG, JPEG, GIF, BMP, WebP)। নথির লিঙ্কও এখানেই খোলে - এক্সটেনশন সেটাই করে।"
+    "message": "পড়ার জন্য একটি স্থানীয় নথি বাছুন (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), কমিক আর্কাইভ (CBZ, CBT), অথবা লেখা শনাক্ত করতে একটি ছবি (PNG, JPEG, GIF, BMP, WebP, JXL)। নথির লিঙ্কও এখানেই খোলে - এক্সটেনশন সেটাই করে।"
   },
   "vUnsupportedUrlTitle": {
     "message": "অসমর্থিত URL"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "একটি সংক্ষিপ্ত কারিগরি সারসংক্ষেপ কপি করে - নথির লেখা নয় - যাতে আপনি তা লেখককে পাঠানো মেইলে বসাতে পারেন।",
+    "message": "বার্তায় বসানোর জন্য একটি সংক্ষিপ্ত কারিগরি সারসংক্ষেপ কপি করে - নথির লেখা নয় - অথবা সংযুক্ত করার জন্য ডায়াগনস্টিকস ZIP আর্কাইভ পর্যালোচনা ও ডাউনলোড করতে দেয়।",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "এই পাতার সব ছবির লেখা শনাক্ত করুন",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "সমস্যা জানানোর জন্য বিস্তারিত লগ রাখুন"
+  },
+  "optDetailedLogHint": {
+    "message": "ডিফল্টভাবে বন্ধ। চালু থাকলে এক্সটেনশন কী করে এবং কী ব্যর্থ হয় তা লিখে রাখে: ওয়েব ঠিকানা শুধু সাইটের নামে সংক্ষিপ্ত করা হয়, নথির নাম বা লেখা নয়। লগ এই ডিভাইসেই থাকে এবং ডায়াগনস্টিক ZIP-এ যোগ হয়। বন্ধ করলে লগ মুছে যায়।"
+  },
+  "helpOptDetailedLog": {
+    "message": "সমস্যা জানাতে: এটি চালু করুন, যা ব্যর্থ হয়েছিল তা আবার করুন, “রিপোর্ট পর্যালোচনা করুন” চেপে ফাইলটি পাঠান। তারপর বন্ধ করুন।"
+  },
+  "reportPrivacyLog": {
+    "message": "এই ফাইলে অ্যাপের সেটিংস, আপনার শেষ রূপান্তরের সারাংশ এবং বিস্তারিত লগ আছে, যেখানে আপনার ব্যবহার করা সাইটগুলোর নাম থাকে। শেয়ার করার আগে দেখে নিন।"
   },
   "saveMediaMenu": {
     "message": "অনুবাদের জন্য মিডিয়া ফাইল সংরক্ষণ করুন",
@@ -598,6 +606,10 @@
   "pageOcrStop": {
     "message": "বাতিল",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "চালিয়ে যান",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "নতুন ছবি খুঁজুন",
@@ -845,7 +857,7 @@
     "message": "শুধু তালিকাভুক্ত সাইট"
   },
   "siteModeHint": {
-    "message": "স্বয়ংক্রিয় রিফ্লো ডিফল্টভাবে বন্ধ থাকে। উপরে চালু করে সাইট বেছে নিন। মোড বদলালেও দুটি তালিকা থাকে।"
+    "message": "স্বয়ংক্রিয় রিফ্লো ডিফল্টভাবে বন্ধ থাকে। “সাধারণ” পাতায় এটি চালু করে সাইট বেছে নিন। মোড বদলালেও দুটি তালিকা থাকে।"
   },
   "popupInAllowlist": {
     "message": "অনুমোদিত তালিকায় আছে"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "টুলবার দেখান"
+  },
+  "optSiteListActive": {
+    "message": "সক্রিয়"
+  },
+  "optSiteListInactive": {
+    "message": "নিষ্ক্রিয় (সংরক্ষিত)"
+  },
+  "popupConvertNoteOn": {
+    "message": "সমর্থিত নথির লিঙ্কের জন্য চালু আছে। আপনি যেকোনো নথির লিঙ্কে ডান-ক্লিক করে “{1}” বেছে নিতে পারেন।"
+  },
+  "vRemoteBlockedOne": {
+    "message": "এই নথিটি ইন্টারনেট থেকে 1টি আইটেম লোড করতে চায়। এটি ব্লক করা আছে, যাতে লেখক জানতে না পারেন যে আপনি এটি খুলেছেন।"
+  },
+  "vRemoteLoadOne": {
+    "message": "লোড করুন"
+  },
+  "optOcrLang": {
+    "message": "শনাক্তকরণের ভাষা"
+  },
+  "helpOptShort": {
+    "message": "সহায়তা"
   }
 }

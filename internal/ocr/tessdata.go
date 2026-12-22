@@ -221,6 +221,26 @@ func IsInstalled(code string) bool {
 	return false
 }
 
+// IsBundled reports whether a language's data ships with the app, so it never needs a download
+// and never has a copy worth removing. Only these packs may sit in the read-only bundled folder.
+func IsBundled(code string) bool {
+	return slices.Contains(Bundled, code)
+}
+
+// CanRemove reports whether the GUI may offer removing a language's data: a catalogue pack that is
+// not bundled and whose file is in the per-user folder - the one place Remove deletes from. A pack
+// that lives only beside the exe (or is not installed at all) is never removable, so the bundled
+// data staged into the per-user folder by DataDirFor is left alone: Tesseract reads that union.
+func CanRemove(code string) bool {
+	if IsBundled(code) || CheckLang(code) != nil {
+		return false
+	}
+	if _, err := os.Stat(langFile(userDataDir(), code)); err != nil {
+		return false
+	}
+	return true
+}
+
 // iso2tess maps the ISO-639-1 codes the app's -src flag takes to the catalog's Tesseract names.
 // Only catalog languages are listed: a -src the catalog cannot read (nl, tr, ar, cs, hi..) derives
 // no pack, because the advice to download it would then be refused by CheckLang.

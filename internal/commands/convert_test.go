@@ -104,11 +104,59 @@ func TestGrammarPositionalWord(t *testing.T) {
 		{"no word", []string{"--noopen"}, `missing required <path> for "convert"`},
 		{"nothing at all", nil, `missing required <path> for "convert"`},
 		{"an empty word", []string{""}, `unexpected value "" for "<path>"`},
-		{"a legacy flag spelling", []string{"-noopen", "a.epub"}, `unknown option "-noopen" for "convert"`},
+		{"a legacy flag spelling", []string{"-noopen", "a.epub"}, `unknown option "-noopen" for "convert": did you mean "--noopen"?`},
 	} {
 		if _, err := word(c.args...); err == nil || err.Reason != ReasonBadArgument || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want a refusal containing %q", c.name, err, c.want)
 		}
+	}
+}
+
+func TestSingleDashSuggestsDoubleDash(t *testing.T) {
+	m, _ := Load()
+	cmd := m.Find("convert")
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		want      string
+		noSuggest bool
+	}{
+		{"multipage", []string{"a.epub", "-multipage"}, `unknown option "-multipage" for "convert": did you mean "--multipage"?`, false},
+		{"force", []string{"a.epub", "-force"}, `unknown option "-force" for "convert": did you mean "--force"?`, false},
+		{"split with value", []string{"a.epub", "-split=3000"}, `unknown option "-split=3000" for "convert": did you mean "--split"?`, false},
+		{"legacy alias free", []string{"a.epub", "-free"}, `unknown option "-free" for "convert": did you mean "--ollama"?`, false},
+		{"unknown flag has no suggestion", []string{"a.epub", "-nope"}, `unknown option "-nope" for "convert"`, true},
+	} {
+		_, err := Parse(cmd, tc.args)
+		if err == nil || err.Reason != ReasonBadArgument {
+			t.Fatalf("%s: got %v, want bad-argument refusal", tc.name, err)
+		}
+		if err.Error() != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, err.Error(), tc.want)
+		}
+		if tc.noSuggest && strings.Contains(err.Error(), "did you mean") {
+			t.Errorf("%s: unexpected suggestion in %q", tc.name, err.Error())
+		}
+	}
+
+	// Localized refusal keeps the suggested double-dash flag intact.
+	var c capture
+	env := c.convertEnv(&runner{})
+	env.Lang = "ru"
+	handled, code := Front([]string{"convert", "a.epub", "-multipage"}, env)
+	if !handled || code != ExitUsage {
+		t.Fatalf("handled=%v exit=%d, want true/10", handled, code)
+	}
+	if got := c.err.String(); !strings.Contains(got, `"-multipage"`) || !strings.Contains(got, `"--multipage"`) {
+		t.Errorf("ru refusal missing suggestion: %q", got)
+	}
+
+	// Valid convert invocation sets VerbMode=true on the parsed Config.
+	var c2 capture
+	r := &runner{}
+	handled, code = Front([]string{"convert", "a.epub", "--noopen"}, c2.convertEnv(r))
+	if !handled || code != ExitDone || r.ran != 1 || !r.cfg.VerbMode {
+		t.Fatalf("handled=%v exit=%d ran=%d VerbMode=%v", handled, code, r.ran, r.cfg.VerbMode)
 	}
 }
 
@@ -406,8 +454,13 @@ func TestManifestNamesTheDefaultVerbOfTheConsoleExecutable(t *testing.T) {
 	}
 	var u capture
 	Front([]string{"commands"}, u.env())
-	if !strings.Contains(u.out.String(), "the call with no verb word (a path and flags) is this command") {
-		t.Error("the readable list does not say which command the bare call is")
+	for _, want := range []string{
+		"default for doc-html-translate.exe (command-line program) when called with no verb word (a path and legacy flags)",
+		"default for doc-html-ui.exe (desktop window program) when called with no verb word (a path)",
+	} {
+		if !strings.Contains(u.out.String(), want) {
+			t.Errorf("the readable list lacks %q:\n%s", want, u.out.String())
+		}
 	}
 }
 

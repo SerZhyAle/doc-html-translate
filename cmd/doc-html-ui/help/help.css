@@ -38,8 +38,9 @@
 /* ---------- the screenshot and its pins ---------- */
 .shot { position:relative; margin:0; border:1px solid var(--border); border-radius:var(--radius);
   background:var(--bg-2); overflow:hidden; box-shadow:var(--shadow); }
-.shot .frame { position:relative; }   /* the pins' percentages are of this box: the image and nothing else */
-.shot img { display:block; width:100%; height:auto; }
+.shot .frame { position:relative; width:fit-content; max-width:100%; margin-inline:auto; }   /* the pins' percentages are of this box: the image and nothing else */
+.shot#shot-dialog .frame { margin-block:.35rem; }
+.shot img { display:block; max-width:100%; width:auto; height:auto; }
 .shot figcaption { padding:.6rem 1rem; font-size:.82rem; color:var(--muted); border-top:1px solid var(--border); }
 /* the theme pair: the page's data-theme chooses; dark is the kit default */
 .shot .on-light { display:none; }
@@ -95,6 +96,8 @@ details.el .name { font-family:var(--font-heading); font-weight:700; }
 details.el .one { display:block; color:var(--muted); font-size:.88rem; }
 details.el .full { padding-block:.2rem 1rem; color:var(--text-2); }
 details.el .full > * + * { margin-block-start:.7rem; }
+details.el .full ul, details.el .full ol { padding-inline-start:1.35rem; }
+details.el .full li + li { margin-block-start:.25rem; }
 .facts { display:grid; grid-template-columns:max-content 1fr; gap:.35rem 1rem; font-size:.9rem; }
 .facts dt { color:var(--muted); font-family:var(--font-heading); font-weight:700; font-size:.72rem;
   text-transform:uppercase; letter-spacing:.1em; padding-block-start:.2rem; }

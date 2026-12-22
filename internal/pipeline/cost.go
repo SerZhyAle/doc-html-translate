@@ -26,12 +26,12 @@ func (r Runner) approveGoogleCost(book *epub.Book, outputDir string) bool {
 	estCost := float64(chars) / 1_000_000 * googleUSDPerMillionChars
 	if r.cfg.MaxCost > 0 {
 		if estCost > r.cfg.MaxCost {
-			logging.Println(i18n.S("[3/4] Translation skipped - estimated cost $%s USD (%s characters) exceeds -max-cost $%s limit",
-				formatUSD(estCost), formatInt(chars), formatUSD(r.cfg.MaxCost)))
+			logging.Printf("[3/4] Translation skipped - estimated cost $%s USD (%s characters) exceeds %s $%s limit\n",
+				formatUSD(estCost), formatInt(chars), r.flag("max-cost"), formatUSD(r.cfg.MaxCost))
 			return false
 		}
-		logging.Println(i18n.S("[3/4] Estimated cost $%s USD (%s characters) is within -max-cost $%s - translating without asking.",
-			formatUSD(estCost), formatInt(chars), formatUSD(r.cfg.MaxCost)))
+		logging.Printf("[3/4] Estimated cost $%s USD (%s characters) is within %s $%s - translating without asking.\n",
+			formatUSD(estCost), formatInt(chars), r.flag("max-cost"), formatUSD(r.cfg.MaxCost))
 		return true
 	}
 	if chars <= confirmThreshold {

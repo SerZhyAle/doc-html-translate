@@ -74,7 +74,7 @@ func (r Runner) overlayImages(ctx context.Context, book *epub.Book, outputDir st
 	if len(stats.Failed) > 0 {
 		dialog.Progress("warning", 0, 0)
 	}
-	reportOverlay(stats, lang)
+	reportOverlay(stats, lang, r.cfg.VerbMode)
 }
 
 // reportOverlay says what happened to every image, not just how many worked. The count alone
@@ -84,7 +84,7 @@ func (r Runner) overlayImages(ctx context.Context, book *epub.Book, outputDir st
 // those two look identical. A failure is named with its file and its reason; images that
 // simply hold no text are counted, because they are ordinary and listing them would bury the
 // failures.
-func reportOverlay(stats ocr.OverlayResult, lang string) {
+func reportOverlay(stats ocr.OverlayResult, lang string, verbMode bool) {
 	// The document's own script may have corrected a language the reader never chose, and may have
 	// stopped the pass outright when nothing installed can read it. Either way it is the first thing
 	// to say - the counts below are about a language the log has not yet named.
@@ -116,8 +116,13 @@ func reportOverlay(stats ocr.OverlayResult, lang string) {
 	// defaults to English. Say which data was used and how to change it - only in the
 	// all-empty case, so a comic whose art panels legitimately hold no dialogue stays quiet.
 	if stats.Overlaid == 0 && stats.NoText > 0 {
-		logging.Printf("  OCR overlay: nothing matched the %s data. If these pages are in another "+
-			"language, pass -ocr-lang <code> (-ocr-langs lists what is installed)\n", ocr.LangLabel(lang))
+		if verbMode {
+			logging.Printf("  OCR overlay: nothing matched the %s data. If these pages are in another "+
+				"language, pass --ocr-lang <code> (ocr langs lists what is installed)\n", ocr.LangLabel(lang))
+		} else {
+			logging.Printf("  OCR overlay: nothing matched the %s data. If these pages are in another "+
+				"language, pass -ocr-lang <code> (-ocr-langs lists what is installed)\n", ocr.LangLabel(lang))
+		}
 	}
 
 	// Named on stdout beside the count they explain, as WARNING like the other best-effort

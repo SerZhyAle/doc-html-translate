@@ -5,6 +5,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 const VIEWER = "chrome-extension://test/src/viewer.html";
 const on = {};                   // event name -> listeners
@@ -503,4 +505,15 @@ test("a navigation drops the tab's badge state and recomputes the passive off-st
   const paintsBefore = calls.badgeTexts.length;
   fire("tabRemoved", 9);
   assert.equal(calls.badgeTexts.length, paintsBefore);
+});
+
+test("manifest and README use Alt+Shift+L for toggle-interception (D2HTML-0320)", () => {
+  const extRoot = path.join(import.meta.dirname, "..");
+  const manifest = JSON.parse(fs.readFileSync(path.join(extRoot, "manifest.json"), "utf8"));
+  const readme = fs.readFileSync(path.join(extRoot, "README.md"), "utf8");
+  assert.equal(manifest.commands["open-viewer"].suggested_key.default, "Alt+Shift+O");
+  assert.equal(manifest.commands["toggle-interception"].suggested_key.default, "Alt+Shift+L");
+  assert.notEqual(manifest.commands["toggle-interception"].suggested_key.default, "Alt+Shift+R");
+  assert.match(readme, /\*\*Alt\+Shift\+L\*\*/);
+  assert.doesNotMatch(readme, /Alt\+Shift\+R/);
 });

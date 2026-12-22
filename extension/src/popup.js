@@ -12,7 +12,11 @@ import { bindGroups } from "./ui-groups.js";
 import { siteHost } from "./site-host.js";
 import { allowlistMode, hostInList, siteEnabled, setSiteEnabled } from "./site-mode.js";
 import { isInterceptableUrl } from "./intercept.js";
+import { initLog } from "./log.js";
 
+initLog("popup");
+
+const convertNoteEl = document.getElementById("convert-note");
 const globalEl = document.getElementById("global");
 const siteEl = document.getElementById("site");
 const hostEl = document.getElementById("host");
@@ -55,9 +59,13 @@ async function init() {
   applyUiProfile(opts);
   applyI18n(document);
   applyGlyphs(document);
-  document.getElementById("convert-note").textContent = msg("popupConvertNote",
-    "Off by default. Or right-click a document link and choose “{1}”.",
-    msg("convertDocMenu", "Convert with doc-html-translate"));
+  const showConvertNote = (o) => {
+    const menuName = msg("convertDocMenu", "Convert with doc-html-translate");
+    convertNoteEl.textContent = o.enabledByDefault
+      ? msg("popupConvertNoteOn", "On for supported document links. You can also right-click any document link and choose “{1}”.", menuName)
+      : msg("popupConvertNote", "Off by default. Or right-click a document link and choose “{1}”.", menuName);
+  };
+  showConvertNote(opts);
   const tab = await activeTab();
   const tabUrl = (tab && tab.url) || "";
   // activeHost is the site the per-site switch acts on (site-host.js): on the viewer's own
@@ -138,6 +146,7 @@ async function init() {
     await setOptions(o);
     siteEl.disabled = !o.enabledByDefault || !host;
     siteEl.checked = siteEnabled(o, host);
+    showConvertNote(o);
     showReason(o);
   });
 

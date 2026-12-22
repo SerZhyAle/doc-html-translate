@@ -18,7 +18,7 @@
     "message": "На сайте {1} переформатирование выключено - документы открываются как обычно."
   },
   "ocrDownloadFailed": {
-    "message": "Не удалось скачать {1}"
+    "message": "Не удалось скачать {1}. Проверьте подключение к интернету и попробуйте ещё раз."
   },
   "ocrRetry": {
     "message": "Повторить попытку"
@@ -122,10 +122,6 @@
   "ocrLangsHint": {
     "message": "Язык распознавания (английский встроен).",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "Включите, чтобы распознавать текст на изображениях - затем выберите или скачайте язык (английский встроен).",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "Просмотр с переформатированием",
@@ -336,7 +332,7 @@
     "message": "Откройте документ"
   },
   "vOpenDocBody": {
-    "message": "Выберите локальный документ для чтения (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - или изображение (PNG, JPEG, GIF, BMP, WebP), чтобы распознать в нём текст. Ссылка на документ тоже откроется здесь - расширение об этом позаботится."
+    "message": "Выберите локальный документ для чтения (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), архив комиксов (CBZ, CBT) или изображение (PNG, JPEG, GIF, BMP, WebP, JXL), чтобы распознать в нём текст. Ссылка на документ тоже откроется здесь - расширение об этом позаботится."
   },
   "vUnsupportedUrlTitle": {
     "message": "Неподдерживаемый адрес"
@@ -536,12 +532,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "Копирует короткую техническую сводку - без текста документа - чтобы вы вставили её в письмо автору.",
+    "message": "Копирует короткую техническую сводку - без текста документа - чтобы вставить её в письмо автору, или позволяет просмотреть и скачать ZIP-архив диагностики для отправки.",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "Распознать текст на всех изображениях страницы",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "Вести подробный журнал для отчётов о проблемах"
+  },
+  "optDetailedLogHint": {
+    "message": "По умолчанию выключено. Пока включено, расширение записывает, что оно делает и что не получилось: веб-адреса сокращаются до имени сайта, названия и текст документов не записываются. Журнал остаётся на этом устройстве и добавляется в ZIP с диагностикой. При выключении он удаляется."
+  },
+  "helpOptDetailedLog": {
+    "message": "Чтобы сообщить о проблеме: включите, повторите то, что не получилось, нажмите «Проверка отчёта» и отправьте файл. Затем выключите."
+  },
+  "reportPrivacyLog": {
+    "message": "Файл содержит настройки, сводку о последнем преобразовании и подробный журнал, в котором названы сайты, где вы работали. Просмотрите его перед отправкой."
   },
   "saveMediaMenu": {
     "message": "Сохранить медиафайл для перевода",
@@ -614,6 +622,10 @@
   "pageOcrStop": {
     "message": "Отмена",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "Продолжить",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "Найти новые изображения",
@@ -861,7 +873,7 @@
     "message": "Только сайты из списка"
   },
   "siteModeHint": {
-    "message": "Автоматическая обработка по умолчанию выключена. Включите её выше и выберите сайты. При смене режима оба списка сохраняются."
+    "message": "Автоматическая обработка по умолчанию выключена. Включите её на странице «Общие», затем выберите сайты. При смене режима оба списка сохраняются."
   },
   "popupInAllowlist": {
     "message": "В списке разрешённых"
@@ -1207,5 +1219,26 @@
   },
   "vShowToolbar": {
     "message": "Показать панель"
+  },
+  "optSiteListActive": {
+    "message": "Активен"
+  },
+  "optSiteListInactive": {
+    "message": "Неактивен (сохранён)"
+  },
+  "popupConvertNoteOn": {
+    "message": "Включено для поддерживаемых ссылок на документы. Вы также можете щёлкнуть правой кнопкой мыши по ссылке на документ и выбрать «{1}»."
+  },
+  "vRemoteBlockedOne": {
+    "message": "Документ хочет загрузить 1 элемент из интернета. Он заблокирован, чтобы автор не узнал, что вы его открыли."
+  },
+  "vRemoteLoadOne": {
+    "message": "Загрузить"
+  },
+  "optOcrLang": {
+    "message": "Язык распознавания"
+  },
+  "helpOptShort": {
+    "message": "Справка"
   }
 }

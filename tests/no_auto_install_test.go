@@ -18,6 +18,16 @@ import (
 	"testing"
 )
 
+func canStartProcess(f *ast.File) bool {
+	for _, spec := range f.Imports {
+		switch path, _ := strconv.Unquote(spec.Path.Value); path {
+		case "os/exec", "syscall", "doc-html-translate/internal/procrun":
+			return true
+		}
+	}
+	return false
+}
+
 func TestNoPackageManagerIsInvoked(t *testing.T) {
 	forbidden := map[string]bool{
 		"winget":                      true,
@@ -38,12 +48,18 @@ func TestNoPackageManagerIsInvoked(t *testing.T) {
 			if perr != nil {
 				return perr
 			}
+			// The sibling install record stores "winget" as a channel name. That file may say it only
+			// while it has no way to start a process.
+			channelLabel := filepath.Base(path) == "install_record_windows.go" && !canStartProcess(f)
 			ast.Inspect(f, func(n ast.Node) bool {
 				lit, ok := n.(*ast.BasicLit)
 				if !ok || lit.Kind != token.STRING {
 					return true
 				}
 				v, uerr := strconv.Unquote(lit.Value)
+				if uerr == nil && channelLabel && v == "winget" {
+					return true
+				}
 				if uerr == nil && forbidden[strings.ToLower(v)] {
 					t.Errorf("%s: %q - the converter must not drive a package manager", fset.Position(lit.Pos()), v)
 				}

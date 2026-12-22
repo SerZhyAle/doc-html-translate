@@ -40,6 +40,9 @@ func LoadGoogleAPIKey() (string, error) {
 	}
 	key, oldPath, err := loadPlainGoogleAPIKey()
 	if err != nil {
+		if errors.Is(err, errPlainKeyNotFound) {
+			return "", fmt.Errorf("key file not found: %s", path)
+		}
 		return "", err
 	}
 	if err := SaveGoogleAPIKey(key); err != nil {

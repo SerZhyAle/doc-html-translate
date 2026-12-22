@@ -66,7 +66,7 @@ Each JS module re-implements the named Go code. A change to one side is a change
 | Comic archive -> page book | [`internal/comic/`](../internal/comic/) (CBZ/CBT stdlib; CBR/CB7 shell out to 7-Zip) | [`extension/src/comic.js`](../extension/src/comic.js) (CBZ/CBT only; CBR/CB7 declined) |
 | Comic natural page order + entry filter | [`internal/comic/natural.go`](../internal/comic/natural.go), `extract.go` (`isPageEntry`) | [`extension/src/comic.js`](../extension/src/comic.js) (`naturalCompare`, `isPageEntry`) |
 | Comic forced-OCR decision | [`internal/pipeline/pipeline.go`](../internal/pipeline/pipeline.go) (`comic.IsComic` -> `forceOCR`) | [`extension/src/viewer.js`](../extension/src/viewer.js) (`loadComicData` -> `registerImagesForOcr(.., true)`) |
-| FileDO secret file (.fd-sec) unwrap | [`internal/fdsec/`](../internal/fdsec/) (decrypted by the installed FileDO; the run unwraps first and converts the inner type) | (none - desktop-only by design, see Intentional divergences) |
+| FileDO secret file (.fd-sec) unwrap | [`internal/fdsec/`](../internal/fdsec/) (decrypted by FileDO - the copy carried in the x64 packages, else an installed one; the run unwraps first and converts the inner type) | (none - desktop-only by design, see Intentional divergences) |
 | Input limits (archive listing budget, per-entry caps, capped inflation) | [`internal/limits/`](../internal/limits/) (+ `internal/epub` `maxEntryBytes`, `internal/comic` `maxPageBytes`) | [`extension/src/limits.js`](../extension/src/limits.js) |
 | HTML sanitize -> fragment | (EPUB-only in Go: `epub.go` normalize) | [`extension/src/sanitize.js`](../extension/src/sanitize.js) |
 | OCR overlay (recognize -> plates) | [`internal/ocr/overlay.go`](../internal/ocr/overlay.go), `tesseract.go` | [`extension/src/ocr-overlay.js`](../extension/src/ocr-overlay.js) (recognition) + [`ocr-plates.js`](../extension/src/ocr-plates.js) (plates) + `ocr-overlay.css` (overlay rules generated from `internal/appearance`) |
@@ -141,13 +141,19 @@ extensionless file still routes correctly and a binary is never fed to a text re
   routes to the comic reader, any other ZIP to the EPUB reader (the EPUB hot path is unchanged). Anything
   unrecognized routes to the PDF reader, which reports an unreadable file clearly. So a `.docx` or DjVu
   fails with a real error rather than rendering as garbage.
-- **Go:** the CLI still dispatches known extensions by name (its readers are extension-keyed), but the
-  `default:` "unknown extension" arm now sniffs the bytes via `internal/txt` `LooksBinary` before handing
-  them to the text extractor. A recognized binary signature - ZIP, RAR, 7z, tar (`ustar` at offset 257),
-  DjVu, and defensively PDF/MOBI/image - is refused and named; anything else with a NUL byte in the first
-  4 KB is refused as "binary data". A BOM is checked first, so UTF-16 text (which is full of NUL bytes) is
-  not mistaken for binary, and BOM-less UTF-16 is recognized by its NULs sitting on one byte parity (the
-  text decoder's step 4, below).
+- **Go:** the CLI still dispatches known extensions by name (its readers are extension-keyed), and the
+  `default:` "unknown extension" arm first refuses known unsupported binary, office, archive, media, and
+  executable extensions (`internal/pipeline` `KnownUnsupportedExtension`, such as `.docx`, `.xlsx`, `.pptx`,
+  `.zip`, `.exe`, `.djvu`) regardless of bytes, then sniffs any remaining unknown extension via
+  `internal/txt` `LooksBinary` before handing it to the text extractor. A recognized binary signature - ZIP,
+  RAR, 7z, tar (`ustar` at offset 257), DjVu, and defensively PDF/MOBI/image - is refused and named;
+  anything else with a NUL byte in the first 4 KB is refused as "binary data". A BOM is checked first, so
+  UTF-16 text (which is full of NUL bytes) is not mistaken for binary, and BOM-less UTF-16 is recognized by
+  its NULs sitting on one byte parity (the text decoder's step 4, below). Shared pre-flight readiness
+  (`internal/readiness` `Check`, backing both GUI `/api/readiness` and CLI `input check`) calls the same
+  `internal/pipeline` `UnsupportedReason` check so unsupported or binary inputs report `action`
+  (`unsupportedFormat`) before conversion starts. (Desktop GUI queue pre-flight logging in
+  `cmd/doc-html-ui/ui.html` has no extension counterpart because the extension has no batch queue.)
 
 The two are not byte-identical by design - the extension re-renders in a live tab and leans on the PDF
 reader's error path, while the Go CLI is a batch converter that must refuse with a non-zero exit and no
@@ -362,9 +368,11 @@ same floor, verified in ticket 57's checklist; the book's own content is out of 
   `internal/htmlgen`, `#doc-title` in `extension/src/viewer.{html,css}`) carry `tabindex="0"` and
   expand in place on `:focus-visible`, `:focus`, and `:hover` instead of relying on hover-only
   `title` tooltips (`INPUT-PARITY` 0.9 rule 1). Desktop GUI shortcut hints (`Ctrl+Shift+F`,
-  `Ctrl+Enter`, `Esc` as inline `<kbd class="kbd-hint" dir="ltr">`) and blocked queue row reasons
-  (inline `.qnote` wired with `aria-describedby` in `cmd/doc-html-ui/ui.html`) are desktop-GUI-only
-  surfaces with no extension counterpart.
+  `Ctrl+Enter`, `Esc` as inline `<kbd class="kbd-hint" dir="ltr">`), queue placement above Recent,
+  drop-box queued count, inline pre-run per-file readiness on queue rows (`.qnote` wired with
+  `aria-describedby`), blocked queue row reasons, and finished-queue rerun feedback
+  (`#queueNotice` in `cmd/doc-html-ui/ui.html`) are desktop-GUI-only surfaces with no extension
+  counterpart because the extension has no batch queue.
 
 ### Reader chrome: sizes, buttons and groups (ticket 119, slice R1, 2026-10-20)
 
@@ -433,12 +441,15 @@ are navigation, not buttons (the extension's chevron `<button>` takes the target
 the OCR group (`#grp-ocr`) is `hidden` until a document has plates, but a `display` rule beat `[hidden]`, so it was
 always visible - it now hides as documented.
 - **Script-free Go pages (`D2HTML-0209`, 2026-12-12).** Go-generated pages hide script-dependent controls (`.dht-js-only` with `<template>` unwrapped by `dht-js-reveal`, plus `.dht-contents` hidden unless `html.dht-js` is set) when scripts are disabled, leaving non-script `<nav>` links, `Previous page`, `Next page`, and `Table of contents` links visible and functional; redirect stubs carry `<meta http-equiv="refresh">` and a plain body link beside `location.replace(..)`.
+- **Go multipage reader init, fit-width overflow, and image-page TOC labels (`D2HTML-0335`, 2026-12-21).** In Go-generated output, chapter/page reader scripts (`navBarScript`, `readerScript`, `searchScript`, `bookmarksScript`) inject before `</body>` and wrap DOM content queries in `DOMContentLoaded` guards so `#dht-ocr-toggle` and `#dht-fitw-toggle` unhide reliably on multi-page comic and image pages; `Fit width` tracks `document.documentElement.clientWidth` with `ResizeObserver` and resets single-page comic container padding/margins to prevent horizontal overflow; and image-page fallback TOC entries skip OCR overlay plates and emit localized `Page {1}` labels (matching the extension viewer's `vPageN`). The extension viewer renders inside a single live tab with its own stylesheet and `Page {1}` TOC and is unaffected.
+- **OCR toggle label and image-page TOC summary count (`D2HTML-0338`, 2026-12-22).** Both editions display the OCR text-layer toggle with a visible swapping caption (`Hide text` when plates are visible, `Show text` when hidden), matching state-aware `title` and `aria-label`, width reservation (`data-reserve`), `view.text-layer` / `view.text-layer--off` glyphs, and no `aria-pressed` (matching `page-agent.js` and `ocr.js`); Go uses `i18n` keys `Hide text` / `Show text` held equal to the extension's `pageOcrHide` / `pageOcrShow` across all 13 languages, while `#grp-ocr` keeps `ttOcrLayer`. In Go-generated `index.html`, books whose spine entries are all image pages (`section.dht-page` or `.pdf-page-scan`) show localized `Pages: %d` instead of `Chapters: %d`; the extension viewer renders no TOC summary count line.
 
 ### Extension interface: options page, popup, image-OCR page, OCR bar (ticket 119, slice X1, 2026-10-20)
 
 **Guard:** Guarded in `npm test` by `extension/test/ui-sizing.test.mjs` (the token numbers equal the viewer's, the clamp
-and the declared 28 / 42 floors), `options-structure.test.mjs` (rail, pages, groups, option rows, no sliding switch),
-`settings-transfer.test.mjs` (version 2 round trip, version 1 still imports), `popup.test.mjs`, `ocr-lang-ui.test.mjs`,
+and the declared 28 / 42 floors), `options-structure.test.mjs` (rail, pages, groups, option rows, no sliding switch,
+LTR source-language literal), `options-store.test.mjs` (serialized writes), `options.test.mjs` (rapid edits, RTL bidi,
+active saved-flash re-translation), `settings-transfer.test.mjs` (version 2 round trip, version 1 still imports), `popup.test.mjs`, `ocr-lang-ui.test.mjs`,
 `page-agent.test.mjs` (the bar's four drawings are the table's), `product-inventory.test.mjs` and `i18n.test.mjs`; by
 `TestExtensionDrawsOnlyTabledGlyphs` ([`tests/iconography_test.go`](../tests/iconography_test.go)) for the glyphs; and measured in a
 real browser by `node tools/uicheck/run.mjs --only extension` ([`tools/uicheck/README.md`](../tools/uicheck/README.md)).
@@ -479,7 +490,10 @@ Intentional differences (do NOT "fix"):
   are **not** in `options`: they are the separate key `uiState`, because every write of `options` makes `background.js` rebuild
   the interception rules and refresh every tab's badge, and a click on the rail must not run an operation
   (`SETTINGS-NAVIGATION` 4 rule 3). The file carries the page and groups (`ui`, so an export and an import round-trip); page
-  viewports stay out, like reading positions.
+  viewports stay out, like reading positions. Extension `options` edits serialize through `options-store.js`'s write
+  queue (deferring `storage.onChanged` refills while local writes are in flight), the options page isolates
+  `<code dir="ltr">&lt;html lang&gt;</code>` in RTL locales, and active `.saved.show` notices re-translate on UI language
+  changes - all extension-only mechanics with no desktop launcher equivalent.
 - **Input profile.** `ui-boot.js` reads the primary pointer once, in `<head>`, before the first paint (a coarse pointer or
   none is touch); the saved setting is Automatic / Mouse and keyboard / Touch, as in the launcher. The extension
   options `.opt-help` caption uses `html[data-input="touch"]` (matching the GUI launcher); the viewer's toolbar,
@@ -487,6 +501,11 @@ Intentional differences (do NOT "fix"):
 - **Diagnostics.** Copy diagnostics writes the same JSON that Review diagnostics previews. A confirmed share hands
   a ZIP to the browser's file share or to a local download, with no `downloads` permission. On desktop the review
   covers recent run logs as well. Both carriers exclude document text.
+- **Detailed log.** The desktop app always writes a run log for each conversion and packs the recent ones into its
+  report. The extension keeps a log only while the reader switches on *Keep a detailed log for problem reports* (off
+  by default, `extension/src/log.js`, ticket D2HTML-0376): warnings, errors and the main steps, addresses shortened to
+  the host and file type, no document names, deleted when switched off, added to the review ZIP as its own entry.
+  Declined on desktop: switching its run log off by default would leave its reports empty.
 - **About.** Updates are the browser store's (the extension never checks; the listings and the releases page are linked);
   the resource index is a static inventory with each bundled component's own licence file, not a local lookup; the related
   products and every link come from one module, [`product-inventory.js`](../extension/src/product-inventory.js), whose
@@ -663,8 +682,9 @@ The reading-comfort additions of ticket 59 are one design on both editions:
   stamped on load - and the select's first option, **Default**, hands the measure back to the
   surface. The ladders are identical on both sides: line spacing `1.4`, `1.6`, `1.9`, `2.2`; column
   width `36em` (Narrow), `46em` (Normal), `64em` (Wide) and `none` (Full width). On the desktop the
-  width applies to the text column of every surface (body, `main.dht-single`, `section.dht-page`);
-  in the extension it is `#content`'s cap.
+  width applies to and centres the text column of every surface (`main.dht-single`,
+  `section.dht-page`, and top-level content blocks on multipage chapters - never `body` or
+  `.dht-navbar`); in the extension it is `#content`'s cap.
 - **The night-mode quick toggle** (`app.night-mode`, `aria-pressed`) swaps between the day family -
   `light`, `sepia` - and the night family - `dark`, `night` - remembering the last theme picked
   from each family (the desktop's `dht_theme_day` / `dht_theme_night`, the extension's `dayTheme` /
@@ -721,9 +741,10 @@ reading-comfort controls joined them on 2026-09-29 (ticket 59): the night-mode t
 the record's name qualified by its object as the catalog qualifies `action.convert` by its target). The
 Pages drawer button of the launcher and of the extension options page is the same pair since D2HTML-0190
 (2026-12-07): `nav.menu` under the Pages words (`pagesLabel` on both sides, unchanged), the label naming
-the destination it opens while the drawing names the menu meaning. The text
-layer shows its state the same way in both - `aria-pressed` and a pressed look, since the record has no off
-form yet; the night toggle carries `aria-pressed` the same way. The theme options are words on either
+the destination it opens while the drawing names the menu meaning. Since D2HTML-0338 (2026-12-22), the text
+layer toggle draws `view.text-layer` / `view.text-layer--off` beside a swapping caption (`Hide text` /
+`Show text` = `pageOcrHide` / `pageOcrShow`) with matching `title`/`aria-label`, width reservation, and no
+`aria-pressed`; the night toggle keeps `aria-pressed`. The theme options are words on either
 side. Colour is `currentColor`, never a literal
 (`ICON-RENDER` rule 2).
 
@@ -1568,6 +1589,10 @@ their own test where one exists.
   Per-edition wiring (the class names differ, see below, and so does the storage):
   `internal/htmlgen/navbar.go` `#dht-ocr-toggle` -> `html.dht-ocr-off` + localStorage `dht_ocr`;
   `extension/src/viewer.js` `#btn-ocr` -> `html.ocr-layer-off` + `viewerPrefs.ocrLayer`.
+  Since D2HTML-0338 (2026-12-22), both buttons show a visible swapping caption (`Hide text` /
+  `Show text`, width-reserved via `data-reserve`), dynamic `title` / `aria-label`, and glyph state
+  (`view.text-layer` / `view.text-layer--off`) without `aria-pressed`, matching `page-agent.js` and
+  `ocr.js`.
 
 **Still divergent (tracked in the parity ticket):**
 
@@ -1886,6 +1911,8 @@ Both editions ship the same 13 interface languages, in this order, `en` first:
 
 RTL is `ar` and `ur`. Script fonts: `Nirmala UI` for `hi`/`bn`, `Microsoft YaHei UI` for `zh`. The extension's
 `_locales` directories use Chrome's own naming (`pt`, `zh_CN`); Store locale tags use `pt-br` and `zh-hans`.
+The packaged extension ZIP also carries `pt_BR` and `pt_PT`, copies of `pt`, because the browser stores list
+Portuguese only under those two codes; the source tree keeps one `pt` folder.
 Adding a language means adding it on **both** sides plus the site, the installer and the listings.
 
 | Element | Go app | Extension |
@@ -2021,8 +2048,8 @@ These are by design. Do not "sync" them without a decision - document changes he
   same 30%-of-pages-with-text rule, different sample.
 - **Diagnostic report contents by edition (ADR-4).** The desktop archive carries a bounded run-log history,
   the environment summary and the last run's settings. The GUI reviews the archive before local save or mail handoff,
-  and the CLI `-report` writes it locally. The browser has no run-log store. Its archive wraps the diagnostic JSON
-  envelope, which also remains available through Copy diagnostics. A confirmed browser share or download follows
+  and the CLI `-report` writes it locally. The browser has no run-log store by default. Its archive wraps the
+  diagnostic JSON envelope, with the detailed log beside it when the reader kept one; the envelope which also remains available through Copy diagnostics. A confirmed browser share or download follows
   review. The apps open no network connection for the report. The shared fields are pinned in
   [Report field labels](#report-field-labels).
 - **Saving a web page's media file for translation is extension-only.** The right-click *Save media
@@ -2088,8 +2115,11 @@ These are by design. Do not "sync" them without a decision - document changes he
   intentional divergence, not a gap: the desktop side can do what the browser cannot. The desktop app is
   therefore the second runtime-dependency format (after MOBI/Calibre): CBR/CB7 without 7-Zip fail with an
   actionable "install 7-Zip" notice, never a crash or garbage.
+- **Carried FileDO: Windows desktop only, by capability.** The x64 packages ship `filedo.exe` beside the
+  program and use it for `.fd-sec` files and for moving a deleted result to the Recycle Bin. An extension
+  cannot ship or start an executable and keeps no output folder. Declined for that edition (D2HTML-0290).
 - **FileDO secret file (.fd-sec): desktop-only, by capability.** The desktop app opens a `.fd-sec` by calling
-  the FileDO installed on the machine (`internal/fdsec`): it asks for the password, hands it to FileDO in the
+  FileDO on the machine (`internal/fdsec`: the carried copy of `internal/carried`, else an installed one): it asks for the password, hands it to FileDO in the
   child's environment, converts the document or picture that comes out and removes the decrypted copy. The
   extension cannot start a local program (it has no `nativeMessaging`) and deliberately carries no reader of
   the format (one credential mechanism per product, `FDSEC-BEHAVIOUR`), so it **declines**: a `.fd-sec` is not a

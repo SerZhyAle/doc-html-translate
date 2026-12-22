@@ -251,3 +251,32 @@ test('mixed book reports partial coverage honestly and updates by scope', async 
   assert.equal(status.textContent, 'Enter text to search');
   assert.equal(ocrBtn.hidden, true);
 });
+
+test('Ctrl+F is ignored while search trigger sits inside a hidden toolbar group (D2HTML-0320)', () => {
+  const { document, press, chord, focus } = mountSearch();
+  const btn = document.getElementById('btn-search');
+  const group = document.createElement('div');
+  group.hidden = true;
+  btn.parentNode.insertBefore(group, btn);
+  group.appendChild(btn);
+  const panel = document.getElementById('search-panel');
+  focus(document.getElementById('elsewhere'));
+  const event = press(document.getElementById('elsewhere'), chord);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(panel.hidden, true);
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+});
+
+test('search highlight inside a bare flex .ocr-plate wraps text in .ocr-text instead of splitting flex items', async () => {
+  const { document, runSearch } = mountCoverageSearch(
+    `<section data-page="1"><div class="ocr-overlay"><div class="ocr-plate">HARROW MUST BE WAITING</div></div></section>`,
+  );
+  await runSearch('HARROW', 'book');
+  const plate = document.querySelector('.ocr-plate');
+  const mark = document.querySelector('mark.reader-search-hit');
+  assert.ok(mark, 'match must be highlighted');
+  assert.equal(mark.textContent, 'HARROW');
+  assert.equal(plate.children.length, 1, '.ocr-plate must keep a single flex child');
+  assert.equal(plate.firstElementChild.className, 'ocr-text');
+  assert.equal(mark.parentElement, plate.firstElementChild, '<mark> must sit inside span.ocr-text');
+});

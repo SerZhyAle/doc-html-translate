@@ -5,6 +5,7 @@
 ; NOT built by hand - scripts/build-installer.ps1 builds both architectures, stages the
 ; payload, and calls ISCC with these /D defines:
 ;   AppVersion  -> YY.MMDD.HHmm  (four-part is not needed here, unlike MSIX)
+;   CliVersion  -> cliVersion from the embedded command manifest
 ;   Staging     -> payload root (x64\, x86\, tessdata\, icon, LICENSE, README.md)
 ;   Output      -> where the compiled setup.exe is written
 ;
@@ -16,6 +17,9 @@
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+#ifndef CliVersion
+  #error Pass the embedded command manifest's cliVersion as /DCliVersion.
 #endif
 #ifndef Staging
   #define Staging "..\..\temp\installer-staging"
@@ -107,6 +111,10 @@ Name: "edgeext"; Description: "{cm:EdgeExtTask}"; Flags: unchecked; Check: EdgeI
 ; --- x64 binaries (64-bit Windows) ---
 Source: "{#Staging}\x64\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode
 Source: "{#Staging}\x64\{#CliExe}"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode
+; The carried FileDO (private copy: no shortcut, no PATH, no record). It needs 64-bit Windows 10.
+Source: "{#Staging}\x64\filedo.exe"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode; MinVersion: 10.0
+Source: "{#Staging}\x64\filedo.carried"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode; MinVersion: 10.0
+Source: "{#Staging}\x64\filedo-version.txt"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode; MinVersion: 10.0
 ; --- x86 binaries (32-bit Windows) ---
 Source: "{#Staging}\x86\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion; Check: not Is64BitInstallMode
 Source: "{#Staging}\x86\{#CliExe}"; DestDir: "{app}"; Flags: ignoreversion; Check: not Is64BitInstallMode
@@ -132,6 +140,12 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#CliExe}"; Parameters: "-unregister"; Flags: runhidden; RunOnceId: "unregister"
 
 [Registry]
+; SIBLING-INVOCATION rule 1. The setup owns this per-user record and logs its removal.
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.DocHtmlTranslate"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.DocHtmlTranslate"; ValueType: string; ValueName: "ManifestVersion"; ValueData: "{#CliVersion}"
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.DocHtmlTranslate"; ValueType: string; ValueName: "Channel"; ValueData: "installer"
+Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.DocHtmlTranslate"; ValueType: string; ValueName: "Exe"; ValueData: "{app}\{#CliExe}"
+
 ; --- Optional browser-extension pointers (per-user, HKCU, no admin) -------------------------
 ; Written only when the "chromeext"/"edgeext" task is selected (that task is only offered when
 ; the browser is detected). The browser reads this "external extension" key on next launch,

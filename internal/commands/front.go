@@ -51,6 +51,10 @@ type Env struct {
 	Maintain bool
 	// Launcher connects doc-html-ui.exe to the single-instance lock, command pipe and window lifecycle (ticket E0144).
 	Launcher *LauncherHooks
+	// QueueSpawn lets the console converter serve `open` by handing it to the launcher it starts. It is set only in
+	// the Store package, where the converter's execution alias is the one command name other programs have (ticket
+	// D2HTML-0291); nil everywhere else, and `open` then stays the launcher's verb.
+	QueueSpawn func() (SpawnedProcess, error)
 	// PipeName and MutexName override the session defaults in tests.
 	PipeName  string
 	MutexName string
@@ -111,7 +115,8 @@ func Front(args []string, env Env) (handled bool, exit int) {
 	if maintainGroup[cmd.Name] && !env.Maintain {
 		return true, fr.refuse(usage(ReasonUnknownVerb, msgNotServed, cmd.Name))
 	}
-	if launcherOnly[cmd.Name] && env.Launcher == nil {
+	queued := cmd.Name == "open" && env.QueueSpawn != nil
+	if launcherOnly[cmd.Name] && env.Launcher == nil && !queued {
 		return true, fr.refuse(usage(ReasonUnknownVerb, msgNotServedByLauncher, cmd.Name))
 	}
 	inv, uerr := Parse(cmd, args[used:])
@@ -247,7 +252,8 @@ func (f *front) version(m *Manifest, inv *Invocation) int {
 }
 
 // ReadableList is the output of `commands` without --json: the flag usage of the conversion parser when there is one
-// (exactly the bytes `-h` prints, assumption X1), then one block per verb with its summary and its aliases.
+// (exactly the bytes `-h` prints, assumption X1), a separator noting that verbs use double dashes, then one block per
+// verb with its summary, aliases, executable scope and default-command role.
 func ReadableList(m *Manifest, usageText string) string {
 	var b strings.Builder
 	if usageText != "" {
@@ -255,7 +261,9 @@ func ReadableList(m *Manifest, usageText string) string {
 		if !strings.HasSuffix(usageText, "\n") {
 			b.WriteString("\n")
 		}
-		b.WriteString("\n")
+		b.WriteString("\n------------------------------------------------------------------------\n")
+		b.WriteString("Verb commands (separate syntax from the legacy single-dash flags above):\n")
+		b.WriteString("Verbs use double dashes (for example: convert book.epub --multipage --force), not -multipage.\n\n")
 	}
 	fmt.Fprintf(&b, "Commands of %s (command set %s):\n", m.Product, m.CLIVersion)
 	width := 0
@@ -275,8 +283,17 @@ func ReadableList(m *Manifest, usageText string) string {
 		if len(al) > 0 {
 			fmt.Fprintf(&b, "  %-*s  aliases: %s\n", width, "", strings.Join(al, " "))
 		}
+		if c.Exe == "doc-html-ui.exe" {
+			if c.Name == "open" {
+				fmt.Fprintf(&b, "  %-*s  launcher-only (doc-html-ui.exe, desktop window program; forwarded by Store package CLI)\n", width, "")
+			} else {
+				fmt.Fprintf(&b, "  %-*s  launcher-only (doc-html-ui.exe, desktop window program)\n", width, "")
+			}
+		} else if c.Exe != "" {
+			fmt.Fprintf(&b, "  %-*s  served by %s only\n", width, "", c.Exe)
+		}
 		if c.DefaultFor != "" {
-			fmt.Fprintf(&b, "  %-*s  the call with no verb word (a path and flags) is this command\n", width, "")
+			fmt.Fprintf(&b, "  %-*s  %s\n", width, "", defaultForLine(c.DefaultFor))
 		}
 	}
 	b.WriteString("\n\"commands --json\" prints the manifest as data.\n")
@@ -285,4 +302,15 @@ func ReadableList(m *Manifest, usageText string) string {
 		b.WriteString("\nAuthor: Serhii Zhyhunenko - https://sza.od.ua\n")
 	}
 	return b.String()
+}
+
+func defaultForLine(exe string) string {
+	switch exe {
+	case "doc-html-ui.exe":
+		return "default for doc-html-ui.exe (desktop window program) when called with no verb word (a path)"
+	case "doc-html-translate.exe":
+		return "default for doc-html-translate.exe (command-line program) when called with no verb word (a path and legacy flags)"
+	default:
+		return fmt.Sprintf("default for %s when called with no verb word", exe)
+	}
 }

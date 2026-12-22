@@ -9,6 +9,9 @@ import { t, initI18n, applyI18n, loadMessages, uiLang } from "./i18n.js";
 import { applyGlyphs } from "./glyphs.js";
 import { getOptions } from "./options-store.js";
 import { applyUiProfile, revealPage } from "./ui-profile.js";
+import { initLog, logEvent } from "./log.js";
+
+initLog("save");
 
 // How long the tab of a single saved file stays: long enough for the browser to take the file over.
 const CLOSE_AFTER_MS = 8000;
@@ -34,6 +37,7 @@ async function saveOne(url) {
   const res = await fetch(url, { credentials: "include" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const blob = await res.blob();
+  logEvent("save", "read", { src: url.slice(0, 200), status: res.status, type: blob.type, bytes: blob.size });
   const name = fileNameFor({ url, disposition: res.headers.get("content-disposition"), type: blob.type });
   saveBlobFile(name, blob);
   return name;
@@ -71,6 +75,7 @@ async function run() {
       line(t("savePageItemSaved", "{1} - saved to the download folder", await saveOne(url)));
     } catch (e) {
       failed++;
+      logEvent("save", "failed", { src: url.slice(0, 200) }, e);
       line(t("savePageItemFailed", "{1} - could not save: {2}", fileNameFor({ url }), String((e && e.message) || e)));
     }
   }

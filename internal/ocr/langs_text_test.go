@@ -64,6 +64,17 @@ func TestLangsTextIsTheLegacyListing(t *testing.T) {
 	}
 }
 
+func TestLangsTextVerbUsesVerbDownloadHint(t *testing.T) {
+	stageLangs(t, []string{"rus"}, []string{"eng"})
+	got := LangsTextVerb()
+	if !strings.Contains(got, "  available - download with: ocr download --lang ") {
+		t.Errorf("verb listing missing verb download hint:\n%s", got)
+	}
+	if strings.Contains(got, "-ocr-download") {
+		t.Errorf("verb listing leaked legacy -ocr-download hint:\n%s", got)
+	}
+}
+
 func TestLangRowsMarkTheInstalledAndNameNoFolder(t *testing.T) {
 	userDir, _ := stageLangs(t, []string{"rus"}, []string{"eng"})
 	rows := LangRows()

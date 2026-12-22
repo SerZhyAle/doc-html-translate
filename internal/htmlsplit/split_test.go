@@ -296,3 +296,35 @@ func TestSplitDoesNotDescendIntoProse(t *testing.T) {
 		t.Errorf("a wrapper holding inline prose was split into %d parts", len(parts))
 	}
 }
+
+func TestSplitRecordsOriginalChapterCount(t *testing.T) {
+	dir := t.TempDir()
+	var big strings.Builder
+	big.WriteString("<html><body>")
+	for i := 0; i < 10; i++ {
+		big.WriteString("<p>Paragraph text for splitting into multiple pages.</p>")
+	}
+	big.WriteString("</body></html>")
+	small := "<html><body><p>Short chapter.</p></body></html>"
+
+	book := testBook(t, dir, map[string]string{"ch1.html": big.String(), "ch2.html": small}, []string{"ch1.html", "ch2.html"})
+	added, err := SplitIfNeeded(book, dir, 120)
+	if err != nil {
+		t.Fatalf("SplitIfNeeded: %v", err)
+	}
+	if added == 0 {
+		t.Fatalf("expected split pages to be added")
+	}
+	if book.SplitFromChapters != 2 {
+		t.Errorf("SplitFromChapters = %d, want 2", book.SplitFromChapters)
+	}
+
+	unsplitDir := t.TempDir()
+	unsplit := testBook(t, unsplitDir, map[string]string{"ch1.html": small, "ch2.html": small}, []string{"ch1.html", "ch2.html"})
+	if added2, err := SplitIfNeeded(unsplit, unsplitDir, 5000); err != nil || added2 != 0 {
+		t.Fatalf("unsplit SplitIfNeeded = %d, %v", added2, err)
+	}
+	if unsplit.SplitFromChapters != 0 {
+		t.Errorf("unsplit SplitFromChapters = %d, want 0", unsplit.SplitFromChapters)
+	}
+}

@@ -93,13 +93,13 @@ func TestUIRecentSectionAnchors(t *testing.T) {
 	for _, snippet := range []string{
 		`id="recentSection"`, `id="recentList"`, `id="btnRecentClear"`,
 		"function rememberRecent(", "function renderRecent(", "function scheduleRecentStatus(",
-		"rememberRecent(paths);",                     // every pick lands in the list
-		"if (files.length) receiveOpenPaths(files);", // the association-opened files too (ticket E0144): the
-		"function receiveOpenPaths(",                 // initial files and `open` both go through it,
-		"    rememberRecent(novel);",                 // and each one is remembered
-		"recent:         recentDocs,",                // rides the settings blob
-		"recentDocs = s.recent.filter(",              // and is restored from it
-		"api('/api/recent-status'",                   // existence comes from the server
+		"rememberRecent([cfg.input]);",                 // single conversion records the file when it starts (D2HTML-0329)
+		"if (started.length) rememberRecent(started);", // queue conversion records started items (D2HTML-0329)
+		"if (files.length) receiveOpenPaths(files);",   // the association-opened files too (ticket E0144): the
+		"function receiveOpenPaths(",                   // initial files and `open` both go through it
+		"recent:         recentDocs,",                  // rides the settings blob
+		"recentDocs = s.recent.filter(",                // and is restored from it
+		"api('/api/recent-status'",                     // existence comes from the server
 	} {
 		if !strings.Contains(uiHTML, snippet) {
 			t.Errorf("ui.html is missing %q - the recent list cannot work", snippet)
@@ -215,8 +215,8 @@ func TestUIHeartbeatAndGeometryHygiene(t *testing.T) {
 		"performance.setResourceTimingBufferSize(16)",
 		"performance.clearResourceTimings()",
 		"let aliveOpen = false;",
-		"if (!aliveOpen) api('/api/ping'",
-		"finally { aliveOpen = false; }",
+		"if (!aliveOpen && !quitting) api('/api/ping'",
+		"finally {\n        aliveOpen = false;\n        aliveController = null;\n    }",
 		"const fullscreenMQ = window.matchMedia ?",
 	} {
 		if !strings.Contains(uiHTML, snippet) {

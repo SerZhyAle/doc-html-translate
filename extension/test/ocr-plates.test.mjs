@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./_dom.mjs";
 import {
-  FONT_FIT, FONT_GROW_CAP, fitPlate, fontBasis, liftPlate, pictureBox, plateSpecs, renderPlates, transformRotates,
+  FONT_FIT, FONT_GROW_CAP, buildOverlay, fitPlate, fontBasis, liftPlate, pictureBox, plateSpecs, releaseOverlays, renderPlates, transformRotates,
 } from "../src/ocr-plates.js";
 
 test("supported left margin and expanded concealment bounds reach the rendered plate", () => {
@@ -22,6 +22,13 @@ test("supported left margin and expanded concealment bounds reach the rendered p
   assert.equal(p.style.textAlign, "left");
   b.lines[1].x0 = 150;
   assert.equal(plateSpecs({ blocks: [b], width: 1000, height: 1000 })[0].leftAligned, false);
+  // OCR-PIPELINE 1.11 item B: 4+ lines exclude the first line from left-edge spread; 3 lines keep it.
+  const indented3 = { text: "a b c", bbox: { x0: 100, y0: 100, x1: 300, y1: 180 }, lineHeight: 20, typeHeight: 20,
+    lines: [{ x0: 150, y0: 100, x1: 300, y1: 120 }, { x0: 100, y0: 130, x1: 300, y1: 150 }, { x0: 100, y0: 160, x1: 220, y1: 180 }] };
+  assert.equal(plateSpecs({ blocks: [indented3], width: 1000, height: 1000 })[0].leftAligned, false);
+  const indented4 = { text: "a b c d", bbox: { x0: 100, y0: 100, x1: 300, y1: 210 }, lineHeight: 20, typeHeight: 20,
+    lines: [{ x0: 150, y0: 100, x1: 300, y1: 120 }, { x0: 100, y0: 130, x1: 300, y1: 150 }, { x0: 101, y0: 160, x1: 220, y1: 180 }, { x0: 100, y0: 190, x1: 280, y1: 210 }] };
+  assert.equal(plateSpecs({ blocks: [indented4], width: 1000, height: 1000 })[0].leftAligned, true);
 });
 
 test("lifting long text leaves mask stripes anchored to source lines and refit resets them", () => {
@@ -369,4 +376,35 @@ test("plateSpecs shrinks tight plates statically while keeping baseFontCqw in da
   const looseStatic = parseFloat(plates[1].style.fontSize);
   const looseBase = parseFloat(plates[1].dataset.ocrCqw);
   assert.equal(looseStatic, looseBase, "loose plate keeps base font size");
+});
+
+test("buildOverlay caps inline width to min(100%, width px) to prevent small-image upscale jump", () => {
+  const sized = buildOverlay({ imageSrc: "blob:cover", blocks: [], width: 409, height: 609 });
+  try {
+    assert.equal(sized.style.aspectRatio, "409 / 609");
+    assert.equal(sized.style.width, "min(100%, 409px)");
+  } finally {
+    releaseOverlays(sized);
+  }
+  const unsized = buildOverlay({ imageSrc: "blob:unknown", blocks: [], width: 0, height: 0 });
+  try {
+    assert.equal(unsized.style.aspectRatio, "");
+    assert.equal(unsized.style.width, "");
+  } finally {
+    releaseOverlays(unsized);
+  }
+});
+
+test("renderPlates wraps plate text in a single span.ocr-text so inline highlights stay in flow", () => {
+  const container = document.createElement("div");
+  renderPlates(container, plateSpecs({
+    width: 800,
+    height: 1000,
+    blocks: [{ text: "HARROW MUST BE WAITING", bbox: { x0: 100, y0: 100, x1: 400, y1: 200 }, lineHeight: 24 }],
+  }));
+  const plate = container.querySelector(".ocr-plate");
+  assert.equal(plate.children.length, 1);
+  assert.equal(plate.firstElementChild.tagName, "SPAN");
+  assert.equal(plate.firstElementChild.className, "ocr-text");
+  assert.equal(plate.firstElementChild.textContent, "HARROW MUST BE WAITING");
 });

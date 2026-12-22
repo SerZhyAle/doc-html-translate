@@ -75,9 +75,26 @@ func TestReadinessUsesSelectedCapabilities(t *testing.T) {
 	if len(got.Issues) != 1 || got.Issues[0].Code != "ollamaService" {
 		t.Fatalf("stopped Ollama = %+v", got)
 	}
-	got = Check(context.Background(), Request{Input: file(".pdf"), Google: true, Ollama: true, MaxCost: "invalid"})
+	got = Check(context.Background(), Request{Input: file(".pdf"), Google: true, Ollama: true, MaxCost: ""})
 	if got.GoogleLimit != "0" || len(got.Issues) != 1 || got.Issues[0].Code != "googleKey" {
 		t.Fatalf("Google precedence and effective limit = %+v", got)
+	}
+	got = Check(context.Background(), Request{Input: file(".pdf"), Google: true, MaxCost: "0.0001"})
+	if got.GoogleLimit != "0.0001" || got.State != "optional" || len(got.Issues) != 1 || got.Issues[0].Code != "googleKey" {
+		t.Fatalf("small positive maxCost = %+v", got)
+	}
+	for _, bad := range []string{"-5", "-0.01", "invalid", "NaN", "Inf", "-Inf"} {
+		got = Check(context.Background(), Request{Input: file(".pdf"), Google: true, MaxCost: bad})
+		if got.State != "action" || got.GoogleLimit != "" {
+			t.Fatalf("bad maxCost %q: want action and empty GoogleLimit, got %+v", bad, got)
+		}
+		var codes []string
+		for _, issue := range got.Issues {
+			codes = append(codes, issue.Code)
+		}
+		if !slices.Contains(codes, "maxCost") {
+			t.Fatalf("bad maxCost %q: missing maxCost issue in %+v", bad, got.Issues)
+		}
 	}
 }
 
@@ -138,6 +155,52 @@ func TestReadinessForAPathThatIsNotADocument(t *testing.T) {
 	}
 	if got := Check(context.Background(), Request{Input: "  "}); got.State != "ready" || len(got.Issues) != 0 {
 		t.Errorf("nothing asked about = %+v", got)
+	}
+}
+
+// Known unsupported formats (such as .docx, .xlsx, .pptx, .zip, .exe) and binary files under
+// unknown extensions must report action + unsupportedFormat before conversion runs, while
+// genuine plain-text files under unknown extensions remain ready.
+func TestReadinessRejectsUnsupportedAndBinaryFormats(t *testing.T) {
+	swapProbes(t)
+	Probes.GoogleKey = func() (string, error) { return "", errors.New("missing") }
+
+	dir := t.TempDir()
+	write := func(name string, data []byte) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	for _, tc := range []struct {
+		name       string
+		file       string
+		data       []byte
+		wantDetail string
+	}{
+		{"text-like docx", "05-unsupported.docx", []byte("not really a zip"), ".docx"},
+		{"zip docx", "real.docx", []byte("PK\x03\x04docx"), ".docx"},
+		{"xlsx", "sheet.xlsx", []byte("PK\x03\x04xlsx"), ".xlsx"},
+		{"pptx", "deck.pptx", []byte("PK\x03\x04pptx"), ".pptx"},
+		{"zip", "archive.zip", []byte("PK\x03\x04zip"), ".zip"},
+		{"exe", "setup.exe", []byte("MZ\x90\x00exe"), ".exe"},
+		{"binary dat", "blob.dat", []byte("PK\x03\x04zip"), "a ZIP archive (DOCX, XLSX, PPTX, ODT and CBZ are ZIP-based)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Pass Google: true to verify unsupportedFormat returns early without optional warnings.
+			got := Check(context.Background(), Request{Input: write(tc.file, tc.data), Google: true})
+			if got.State != "action" || len(got.Issues) != 1 || got.Issues[0].Code != "unsupportedFormat" || got.Issues[0].Level != "action" || got.Issues[0].Detail != tc.wantDetail {
+				t.Fatalf("got %+v, want action unsupportedFormat (%q)", got, tc.wantDetail)
+			}
+		})
+	}
+
+	got := Check(context.Background(), Request{Input: write("notes.dat", []byte("Plain text notes.\n"))})
+	if got.State != "ready" || len(got.Issues) != 0 {
+		t.Fatalf("plain-text .dat = %+v, want ready with no issues", got)
 	}
 }
 

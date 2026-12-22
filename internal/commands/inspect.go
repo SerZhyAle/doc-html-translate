@@ -131,9 +131,11 @@ func (f *front) inputCheck(inv *Invocation) int {
 	if err != nil {
 		return f.failText(err.Error())
 	}
-	if _, err := os.Stat(abs); errors.Is(err, fs.ErrNotExist) {
+	info, statErr := os.Stat(abs)
+	if errors.Is(statErr, fs.ErrNotExist) {
 		return f.targetMissing()
 	}
+	inputReason := inputIssueReason(info, statErr)
 	// The converter's own parser reads the options, so the defaults (--src en, the default Ollama model) and the alias
 	// --free are the converter's; the verb has no second set.
 	args, uerr := LegacyArgs(inv, abs, "in", "json", "result")
@@ -157,11 +159,16 @@ func (f *front) inputCheck(inv *Invocation) int {
 		OCRLang:     cfg.OCRLang,
 	})
 	data := InputCheckData{State: res.State, Issues: res.Issues}
-	return f.respond(inv, asJSON, encode(data), ReadableInputCheck(data))
+	return f.respond(inv, asJSON, encode(data), readableInputCheck(data, inputReason))
 }
 
-// ReadableInputCheck is `input check` without --json: the state, then one line per issue.
+// ReadableInputCheck is `input check` without --json: the state, then each issue line with a plain-language
+// explanation and next step.
 func ReadableInputCheck(d InputCheckData) string {
+	return readableInputCheck(d, "")
+}
+
+func readableInputCheck(d InputCheckData, inputReason string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "state: %s\n", d.State)
 	for _, i := range d.Issues {
@@ -170,12 +177,90 @@ func ReadableInputCheck(d InputCheckData) string {
 			fmt.Fprintf(&b, " %s", i.Detail)
 		}
 		b.WriteString("\n")
+		if hint := inputCheckIssueHint(i, inputReason); hint != "" {
+			fmt.Fprintf(&b, "  %s\n", hint)
+		}
 	}
 	return b.String()
 }
 
-// ocrLangs serves `ocr langs`: the catalogue with the installed languages marked. Without --json it prints the very
-// listing the frozen alias -ocr-langs prints.
+func inputIssueReason(info fs.FileInfo, err error) string {
+	switch {
+	case err != nil || info == nil:
+		return "unreadable"
+	case info.IsDir():
+		return "dir"
+	case !info.Mode().IsRegular():
+		return "not-regular"
+	case info.Size() == 0:
+		return "empty"
+	default:
+		return ""
+	}
+}
+
+func inputCheckIssueHint(i readiness.Issue, inputReason string) string {
+	switch i.Code {
+	case "input":
+		switch inputReason {
+		case "empty":
+			return "The file is empty (0 bytes). Choose a non-empty document file to convert."
+		case "dir":
+			return "The path is a folder, not a file. Pass a single document file path instead."
+		case "not-regular":
+			return "The path is not a regular file. Pass a document file path instead."
+		case "unreadable":
+			return "The file could not be read. Check file permissions and path, then try again."
+		default:
+			return "The input is not a valid non-empty file. Choose an existing, non-empty document file."
+		}
+	case "filedo":
+		return `Opening a FileDO secret file (.fd-sec) needs FileDO. Install FileDO (winget install SerZhyAle.FileDO, or from the Microsoft Store), then run "doctor" to verify.`
+	case "fdsecScreen":
+		return "This file cannot be a FileDO secret file because its size rules it out. It is not a valid .fd-sec container or it is damaged."
+	case "unsupportedFormat":
+		if i.Detail != "" {
+			return fmt.Sprintf(`Unsupported file format (%s). Choose a supported document, comic, or image file, or run "doctor" to list supported formats.`, i.Detail)
+		}
+		return `Unsupported file format. Choose a supported document, comic, or image file, or run "doctor" to list supported formats.`
+	case "calibre":
+		return `Calibre (ebook-convert) is missing; it is needed to convert MOBI and AZW3 books. Install Calibre from https://calibre-ebook.com, then run "doctor" to verify.`
+	case "sevenzip":
+		return `7-Zip is missing; it is needed to convert CBR and CB7 comic archives. Install 7-Zip from https://www.7-zip.org (or use CBZ/CBT), then run "doctor" to verify.`
+	case "tesseract":
+		return `Tesseract OCR is missing; text inside images will not be recognized. Text documents still convert; install Tesseract and run "doctor" to verify.`
+	case "ocrData":
+		var cmds []string
+		for _, part := range strings.Split(i.Detail, ",") {
+			if code := strings.TrimSpace(part); code != "" {
+				cmds = append(cmds, fmt.Sprintf(`"ocr download --lang %s"`, code))
+			}
+		}
+		if len(cmds) == 0 {
+			return `OCR language data is missing; image text will not be recognized. Run "ocr langs" to list and download packs.`
+		}
+		return fmt.Sprintf(`OCR language data missing (%s); image text will not be recognized. Run %s (or "ocr langs" to list packs).`, i.Detail, strings.Join(cmds, ", "))
+	case "googleKey":
+		return "Google Cloud Translation API key is missing. The book will convert without API translation; add a key in doc-html-ui.exe or omit --google."
+	case "maxCost":
+		if i.Detail != "" {
+			return fmt.Sprintf("Invalid max cost (%s). Give a non-negative USD amount (for example --max-cost 2).", i.Detail)
+		}
+		return "Invalid max cost. Give a non-negative USD amount (for example --max-cost 2)."
+	case "ollamaService":
+		return "Ollama server is unavailable. Start Ollama locally to translate with it, or omit --ollama to convert without translation."
+	case "ollamaModel":
+		if i.Detail != "" {
+			return fmt.Sprintf(`Ollama model %q is not installed locally. Run "ollama pull %s", or omit --ollama to convert without translation.`, i.Detail, i.Detail)
+		}
+		return "The requested Ollama model is not installed locally. Pull it in Ollama, or omit --ollama to convert without translation."
+	default:
+		return ""
+	}
+}
+
+// ocrLangs serves `ocr langs`: the catalogue with the installed languages marked. Without --json it prints the
+// readable listing with verb-mode download hints (`ocr download --lang <code>`).
 func (f *front) ocrLangs(inv *Invocation) int {
 	asJSON, uerr := inv.Bool("json")
 	if uerr != nil {
@@ -184,5 +269,5 @@ func (f *front) ocrLangs(inv *Invocation) int {
 	data := encode(struct {
 		Languages []ocr.LangRow `json:"languages"`
 	}{ocr.LangRows()})
-	return f.respond(inv, asJSON, data, ocr.LangsText())
+	return f.respond(inv, asJSON, data, ocr.LangsTextVerb())
 }

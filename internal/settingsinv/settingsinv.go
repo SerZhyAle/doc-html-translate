@@ -107,13 +107,14 @@ func (r *Report) Code() int {
 
 // sessionContext are the persisted keys that are state of the session, with the reason each is not a setting.
 var sessionContext = map[string]string{
-	"assocPrompted": "whether the first-run Windows question was answered; the answer itself lives in Windows",
-	"recent":        "the recent-documents list, a convenience the user clears with a button",
-	"win":           "the last window geometry, restored once at the next start",
-	"page":          "the page the user left, restored at the next start",
-	"groups":        "the open or closed state of each group by its stable id",
-	"pageScrolls":   "each page's viewport as a stable anchor and an offset",
-	"presets":       "user-saved named conversion presets, managed from the preset bar on the Convert page",
+	"assocPrompted":  "whether the first-run Windows question was answered; the answer itself lives in Windows",
+	"shellAskParams": "remembered preference for the document parameter-prompt option while Explorer integration or document conversion is off; active value lives in Windows",
+	"recent":         "the recent-documents list, a convenience the user clears with a button",
+	"win":            "the last window geometry, restored once at the next start",
+	"page":           "the page the user left, restored at the next start",
+	"groups":         "the open or closed state of each group by its stable id",
+	"pageScrolls":    "each page's viewport as a stable anchor and an offset",
+	"presets":        "user-saved named conversion presets, managed from the preset bar on the Convert page",
 }
 
 // keyControls are the persisted keys whose value does not read as el('<id>').value or .checked in collectSettings().

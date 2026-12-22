@@ -27,6 +27,7 @@ func TestHideDocumentNamesInPaths(t *testing.T) {
 		{"a file URL", `file:///C:/Lib/Dune%20Messiah.azw3`, `file:///C:/Lib/<document>.azw3`},
 		{"a variable root", `%USERPROFILE%\Books\Emma.cbz`, `%USERPROFILE%\Books\<document>.cbz`},
 		{"profile root file", `%USERPROFILE%\Emma.epub`, `%USERPROFILE%\<document>.epub`},
+		{"appdir root file", `<appdir>\sample.epub`, `<appdir>\<document>.epub`},
 		{"drive root file", `D:\Emma.epub`, `D:\<document>.epub`},
 		{"two paths first at drive root", `copy D:\Dune.pdf and D:\Out\Emma.fb2`, `copy D:\<document>.pdf and D:\Out\<document>.fb2`},
 		{"fd-sec container", `C:\Docs\My Diary.fd-sec`, `C:\Docs\<document>.fd-sec`},
@@ -59,10 +60,25 @@ func TestHideDocumentNamesLeavesTheAppsOwnNames(t *testing.T) {
 
 func TestHideDocumentNamesHidesTitles(t *testing.T) {
 	forgetHidden(t)
-	in := "Reading EPUB..\n  Title: War and Peace\n  Chapters: 361\n   Title:\tAnna\n"
-	want := "Reading EPUB..\n  Title: <document title>\n  Chapters: 361\n   Title:\t<document title>\n"
+	in := "Reading EPUB..\n" +
+		"  Title: War and Peace\n" +
+		"  Chapters: 361\n" +
+		"   Title:\tAnna\n" +
+		"[23:24:42]   Title: Le Fantôme de l'Opéra\n" +
+		"[23:24:42]   Title: The Raven\r\n" +
+		"2026-12-21T23:24:42+01:00   Title: GUI Log Book\n"
+	want := "Reading EPUB..\n" +
+		"  Title: <document title>\n" +
+		"  Chapters: 361\n" +
+		"   Title:\t<document title>\n" +
+		"[23:24:42]   Title: <document title>\n" +
+		"[23:24:42]   Title: <document title>\r\n" +
+		"2026-12-21T23:24:42+01:00   Title: <document title>\n"
 	if got := hideDocumentNames(in); got != want {
 		t.Errorf("got %q\nwant %q", got, want)
+	}
+	if twice := hideDocumentNames(want); twice != want {
+		t.Errorf("title redaction not idempotent:\n once: %q\ntwice: %q", want, twice)
 	}
 }
 
@@ -124,12 +140,20 @@ func TestHideDocumentNamesProtectsKeysAndPlaceholders(t *testing.T) {
 	HideDocument(`D:\Lib\password.epub`)
 	HideDocument(`D:\Lib\document.epub`)
 	HideDocument(`D:\Lib\redacted.epub`)
+	HideDocument(`D:\Lib\path.epub`)
+	HideDocument(`D:\Lib\appdir.epub`)
 
 	in := "  Title: Secret Book\n" +
+		"[23:24:42]   Title: Timestamped Secret\n" +
+		"ocr_data_dir=%LOCALAPPDATA%\\doc-html-translate\\tessdata; <appdir>\\tessdata\n" +
+		"TOC created: <path>\\index.html\n" +
 		`{"password":"[REDACTED]","file":"password.epub"}` + "\n" +
 		"token=[REDACTED]&password=[REDACTED]\n" +
 		"Opening D:\\Lib\\document.epub and redacted\n"
 	want := "  Title: <document title>\n" +
+		"[23:24:42]   Title: <document title>\n" +
+		"ocr_data_dir=%LOCALAPPDATA%\\doc-html-translate\\tessdata; <appdir>\\tessdata\n" +
+		"TOC created: <path>\\index.html\n" +
 		`{"password":"[REDACTED]","file":"<document>.epub"}` + "\n" +
 		"token=[REDACTED]&password=[REDACTED]\n" +
 		"Opening D:\\Lib\\<document>.epub and <document>\n"

@@ -20,8 +20,10 @@
 <Package
     xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
     xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+    xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
     xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-    IgnorableNamespaces="uap rescap">
+    IgnorableNamespaces="uap uap3 desktop rescap">
 
   <Identity
       Name="{{IDENTITY_NAME}}"
@@ -125,6 +127,14 @@
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
+        <!-- The one command name other programs can call (SIBLING-INVOCATION, ticket D2HTML-0291): the
+             converter, which also serves `open` for the window program. One alias per application, so
+             there is no second one and no second (headless) application. -->
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="doc-html-translate.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="doc-html-translate.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
       </Extensions>
     </Application>
   </Applications>

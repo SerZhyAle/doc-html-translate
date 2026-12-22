@@ -21,6 +21,7 @@ function Assert-MsixReadback {
         [Parameter(Mandatory)][string]$Version
     )
     $problems = [System.Collections.Generic.List[string]]::new()
+    $manifest = $null
     if ((Get-Command Get-FileDoArchiveEntries -ErrorAction SilentlyContinue) -and (Get-Command Expand-FileDoArchiveEntry -ErrorAction SilentlyContinue)) {
         $entrySet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
         foreach ($e in @(Get-FileDoArchiveEntries -Path $Path)) { [void]$entrySet.Add([string]$e.Path) }
@@ -52,6 +53,9 @@ function Assert-MsixReadback {
         if ($entrySet.Contains('AppxSignature.p7x')) {
             $problems.Add('AppxSignature.p7x is present: the package is already signed before the upload step')
         }
+        foreach ($f in 'filedo.exe', 'filedo.carried') {
+            if (-not $entrySet.Contains($f)) { $problems.Add("$f (the carried FileDO) is missing from the archive") }
+        }
         if (-not $entrySet.Contains('THIRD-PARTY-NOTICES.txt')) {
             $problems.Add('THIRD-PARTY-NOTICES.txt is missing from the archive')
         }
@@ -82,11 +86,21 @@ function Assert-MsixReadback {
             if ($zip.GetEntry('AppxSignature.p7x')) {
                 $problems.Add('AppxSignature.p7x is present: the package is already signed before the upload step')
             }
+            foreach ($f in 'filedo.exe', 'filedo.carried') {
+                if (-not $zip.GetEntry($f)) { $problems.Add("$f (the carried FileDO) is missing from the archive") }
+            }
             if (-not $zip.GetEntry('THIRD-PARTY-NOTICES.txt')) {
                 $problems.Add('THIRD-PARTY-NOTICES.txt is missing from the archive')
             }
         } finally {
             $zip.Dispose()
+        }
+    }
+    # The alias is how other programs call the Store copy (SIBLING-INVOCATION rule 2).
+    if ($manifest) {
+        $aliases = @($manifest.GetElementsByTagName('desktop:ExecutionAlias') | ForEach-Object { $_.GetAttribute('Alias') })
+        if ($aliases -cnotcontains 'doc-html-translate.exe') {
+            $problems.Add('the execution alias doc-html-translate.exe is missing from the manifest')
         }
     }
     if ($problems.Count -gt 0) {

@@ -19,10 +19,15 @@ import (
 type openEventMsg struct {
 	Type  string   `json:"type"`
 	ID    string   `json:"id,omitempty"`
-	Paths []string `json:"paths"`
+	Paths []string `json:"paths,omitempty"`
 }
 
-const windowOpeningWindow = 10 * time.Second
+const (
+	windowOpeningWindow = 10 * time.Second
+	quitEventGrace      = 600 * time.Millisecond
+	quitCloseGrace      = 1400 * time.Millisecond
+	quitPollTick        = 25 * time.Millisecond
+)
 
 type instanceState struct {
 	version        string
@@ -44,6 +49,7 @@ type instanceState struct {
 	setClosing     func()
 	openWindow     func()
 	raiseWindow    func() (found, focused bool)
+	closeWindows   func(time.Duration) int
 	onQuit         func()
 }
 
@@ -187,6 +193,9 @@ func (s *instanceState) handleEvents(w http.ResponseWriter, r *http.Request) {
 			}
 			if flusher != nil {
 				flusher.Flush()
+			}
+			if msg.Type == "quit" {
+				return
 			}
 		case <-tick.C:
 			if _, err := w.Write([]byte("\n")); err != nil {
@@ -345,7 +354,44 @@ func (s *instanceState) Show(ctx context.Context) (commands.ShowData, int, strin
 	return commands.ShowData{Focused: true, Reopened: true}, commands.ExitDone, "", commands.MsgShowDone
 }
 
-func (s *instanceState) Quit(_ context.Context, cancelRuns bool) (commands.QuitData, int, string, string, func()) {
+func (s *instanceState) notifyQuit() int {
+	msg := openEventMsg{Type: "quit"}
+	s.mu.Lock()
+	delivered := 0
+	for ch := range s.subs {
+		select {
+		case ch <- msg:
+			delivered++
+		default:
+		}
+	}
+	s.mu.Unlock()
+	return delivered
+}
+
+func (s *instanceState) waitWindowClosed(ctx context.Context, timeout time.Duration) {
+	if timeout <= 0 || s.windowOpen == nil || !s.windowOpen() {
+		return
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	tick := time.NewTicker(quitPollTick)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			return
+		case <-tick.C:
+			if !s.windowOpen() {
+				return
+			}
+		}
+	}
+}
+
+func (s *instanceState) Quit(ctx context.Context, cancelRuns bool) (commands.QuitData, int, string, string, func()) {
 	if s.isClosing() {
 		return commands.QuitData{}, commands.ExitNotFound, commands.ReasonBusy, commands.MsgLauncherBusy, nil
 	}
@@ -354,6 +400,23 @@ func (s *instanceState) Quit(_ context.Context, cancelRuns bool) (commands.QuitD
 	}
 	s.setClosing()
 	cancelled := s.cancelRuns()
+	if s.notifyQuit() > 0 {
+		s.waitWindowClosed(ctx, quitEventGrace)
+	}
+	if s.closeWindows != nil {
+		grace := quitCloseGrace
+		if ctx.Err() != nil {
+			grace = 0
+		} else if dl, ok := ctx.Deadline(); ok {
+			if rem := time.Until(dl); rem < grace {
+				grace = rem
+			}
+		}
+		if grace < 0 {
+			grace = 0
+		}
+		_ = s.closeWindows(grace)
+	}
 	return commands.QuitData{CancelledRuns: cancelled}, commands.ExitDone, "", commands.MsgQuitDone, s.onQuit
 }
 

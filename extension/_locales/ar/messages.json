@@ -18,7 +18,7 @@
     "message": "إعادة التدفق متوقفة على {1} - تُفتح المستندات كالمعتاد."
   },
   "ocrDownloadFailed": {
-    "message": "تعذر تنزيل {1}"
+    "message": "تعذر تنزيل {1}. تحقق من اتصالك بالإنترنت وحاول مرة أخرى."
   },
   "ocrRetry": {
     "message": "أعد المحاولة"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "لغة التعرف (الإنجليزية مضمنة).",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "فعّله للتعرف على النص داخل الصور - ثم اختر لغة أو نزّلها (الإنجليزية مضمنة).",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "عرض معاد التدفق",
@@ -320,7 +316,7 @@
     "message": "افتح مستندًا"
   },
   "vOpenDocBody": {
-    "message": "اختر مستندًا محليًا للقراءة (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - أو صورة (PNG, JPEG, GIF, BMP, WebP) لاستخراج نصها. ورابط أي مستند يُفتح هنا أيضًا - هذا ما تفعله الإضافة."
+    "message": "اختر مستندًا محليًا للقراءة (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML)، أو أرشيف قصص مصورة (CBZ, CBT)، أو صورة (PNG, JPEG, GIF, BMP, WebP, JXL) لاستخراج نصها. ورابط أي مستند يُفتح هنا أيضًا - هذا ما تفعله الإضافة."
   },
   "vUnsupportedUrlTitle": {
     "message": "عنوان غير مدعوم"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "ينسخ ملخصًا تقنيًا قصيرًا - بلا نص المستند - لتلصقه في رسالة إلى المؤلف.",
+    "message": "ينسخ ملخصًا تقنيًا قصيرًا - بلا نص المستند - للصقه في رسالة، أو يتيح مراجعة أرشيف ZIP للتشخيص وتنزيله لإرفاقه.",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "استخراج النص من كل صور هذه الصفحة",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "الاحتفاظ بسجل مفصل للإبلاغ عن المشكلات"
+  },
+  "optDetailedLogHint": {
+    "message": "متوقف افتراضيًا. أثناء تشغيله تسجل الإضافة ما تفعله وما يفشل: تُختصر عناوين الويب إلى اسم الموقع، دون أسماء المستندات أو نصوصها. يبقى السجل على هذا الجهاز ويضاف إلى ملف ZIP الخاص بالتشخيص. يؤدي إيقافه إلى حذفه."
+  },
+  "helpOptDetailedLog": {
+    "message": "للإبلاغ عن مشكلة: شغّل هذا الخيار، وكرر ما لم ينجح، ثم اضغط «مراجعة التشخيص» وأرسل الملف. بعد ذلك أوقفه."
+  },
+  "reportPrivacyLog": {
+    "message": "يحتوي هذا الملف على إعدادات التطبيق وملخص لآخر تحويل والسجل المفصل الذي يذكر المواقع التي استخدمتها. راجعه قبل مشاركته."
   },
   "saveMediaMenu": {
     "message": "حفظ ملف الوسائط للترجمة",
@@ -598,6 +606,10 @@
   "pageOcrStop": {
     "message": "إلغاء",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "استئناف",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "البحث عن صور جديدة",
@@ -845,7 +857,7 @@
     "message": "المواقع المدرجة فقط"
   },
   "siteModeHint": {
-    "message": "إعادة التنسيق التلقائية معطلة افتراضيًا. فعّلها أعلاه ثم اختر المواقع. يبقى كلا القائمتين عند تغيير الوضع."
+    "message": "إعادة التنسيق التلقائية معطلة افتراضيًا. فعّلها من صفحة «عام» ثم اختر المواقع. يبقى كلا القائمتين عند تغيير الوضع."
   },
   "popupInAllowlist": {
     "message": "ضمن قائمة السماح"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "إظهار شريط الأدوات"
+  },
+  "optSiteListActive": {
+    "message": "نشطة"
+  },
+  "optSiteListInactive": {
+    "message": "غير نشطة (محفوظة)"
+  },
+  "popupConvertNoteOn": {
+    "message": "مفعّل لروابط المستندات المدعومة. يمكنك أيضًا النقر بزر الماوس الأيمن على أي رابط مستند واختيار «{1}»."
+  },
+  "vRemoteBlockedOne": {
+    "message": "يريد هذا المستند تحميل عنصر واحد من الإنترنت. تم حظره حتى لا يعرف مؤلفه أنك فتحته."
+  },
+  "vRemoteLoadOne": {
+    "message": "تحميله"
+  },
+  "optOcrLang": {
+    "message": "لغة التعرف"
+  },
+  "helpOptShort": {
+    "message": "مساعدة"
   }
 }

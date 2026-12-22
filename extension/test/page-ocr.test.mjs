@@ -386,3 +386,101 @@ test("fallbackSource admits only http(s) on a public host name", () => {
     assert.equal(fallbackSource(src), "", src);
   }
 });
+
+// ---- D2HTML-0314: SW idle restart counter sync and stopped-run resume ----
+
+test("rescan after a service-worker restart preserves prior done and failed counts from the page agent", async () => {
+  useOffscreenHost();
+  // Tab 41 has no entry in `runs` (simulating a freshly restarted MV3 service worker), while the
+  // live page agent reports 3 pictures already done and 1 newly loaded picture to read.
+  agent = (tabId, msg) => (msg.t === "collect"
+    ? { ok: true, images: [{ id: "p4", src: "https://x.test/p4.png" }], done: 3, failed: 0 }
+    : null);
+  host = (msg) => {
+    if (msg.t !== "recognize") return;
+    queueMicrotask(() => deliver({ t: "job-done", hostId: msg.hostId, jobId: msg.jobId, ok: true, specs: [{ text: "panel4" }], htmlLang: "en" }));
+  };
+
+  await startRun(41, { rescan: true });
+
+  const st = lastStatus(41);
+  assert.equal(st.running, false);
+  assert.equal(st.stopped, false);
+  assert.equal(st.done, 4);
+  assert.equal(st.failed, 0);
+  assert.equal(st.total, 4);
+
+  // Tab 42 starts with 2 done and 1 failed before the restart, and 1 new picture fails too.
+  agent = (tabId, msg) => (msg.t === "collect"
+    ? { ok: true, images: [{ id: "p4", src: "https://x.test/bad4.png" }], done: 2, failed: 1 }
+    : null);
+  host = (msg) => {
+    if (msg.t !== "recognize") return;
+    queueMicrotask(() => deliver({ t: "job-done", hostId: msg.hostId, jobId: msg.jobId, ok: false, error: "fetch" }));
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await startRun(42, { rescan: true });
+  } finally {
+    console.warn = warn;
+  }
+
+  assert.deepEqual(forTab(42, "failed").map((m) => m.id), ["p4"], "the broker tells the page agent which picture failed");
+  const st42 = lastStatus(42);
+  assert.equal(st42.done, 2);
+  assert.equal(st42.failed, 2);
+  assert.equal(st42.total, 4);
+});
+
+test("resuming a stopped run re-reads only unread pictures without double-counting total", async () => {
+  useOffscreenHost();
+  let phase = 1;
+  agent = (tabId, msg) => {
+    if (msg.t !== "collect") return null;
+    if (phase === 1) {
+      return {
+        ok: true,
+        images: [
+          { id: "p1", src: "https://x.test/1.png" },
+          { id: "p2", src: "https://x.test/2.png" },
+          { id: "p3", src: "https://x.test/3.png" },
+        ],
+        done: 0,
+        failed: 0,
+      };
+    }
+    return {
+      ok: true,
+      images: [
+        { id: "p2", src: "https://x.test/2.png" },
+        { id: "p3", src: "https://x.test/3.png" },
+      ],
+      done: 1,
+      failed: 0,
+    };
+  };
+  host = (msg) => {
+    if (msg.t !== "recognize") return;
+    if (phase === 1 && msg.src.endsWith("/2.png")) {
+      queueMicrotask(() => deliver({ t: "stop" }, 43));
+      return;
+    }
+    queueMicrotask(() => deliver({ t: "job-done", hostId: msg.hostId, jobId: msg.jobId, ok: true, specs: [{ text: msg.src }], htmlLang: "en" }));
+  };
+
+  await startRun(43);
+  const stopped = lastStatus(43);
+  assert.equal(stopped.stopped, true);
+  assert.equal(stopped.done, 1);
+  assert.equal(stopped.total, 3);
+
+  phase = 2;
+  await startRun(43, { rescan: true });
+  const finished = lastStatus(43);
+  assert.equal(finished.running, false);
+  assert.equal(finished.stopped, false);
+  assert.equal(finished.done, 3);
+  assert.equal(finished.failed, 0);
+  assert.equal(finished.total, 3);
+});

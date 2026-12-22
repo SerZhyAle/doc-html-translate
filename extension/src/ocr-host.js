@@ -17,6 +17,9 @@
 
 import { recognize, ocrLangToHtmlLang } from "./ocr-overlay.js";
 import { plateSpecs } from "./ocr-plates.js";
+import { initLog, logEvent } from "./log.js";
+
+initLog("ocr-host");
 
 const HOST_ID = new URLSearchParams(location.search).get("host") || "";
 
@@ -73,6 +76,7 @@ async function runJob(job) {
     if (isCancelled()) return;
     // A picture that cannot be fetched or cannot be read fails alone. The broker moves to the next
     // one; the reader is told how many were skipped, not left with a run that stopped silently.
+    logEvent("ocr-host", "job failed", { lang: job.lang, src: job.src.slice(0, 200) }, e);
     send({ t: "job-done", jobId: job.jobId, ok: false, error: String((e && e.message) || e) });
   }
 }

@@ -17,6 +17,8 @@
 // (save-file.js), under the file's own name. A service worker has no document for such a link, so this
 // module only finds the addresses, leaves them in session storage and opens that page.
 
+import { logEvent } from "./log.js";
+
 const NOTICE_MS = 4000;
 const CAROUSEL_STEP_MS = 400;
 const MAX_NAME_LENGTH = 150;
@@ -329,13 +331,18 @@ async function pickTargets(info, tab) {
   try {
     const carousel = await inFrame({ func: findCarouselMedia, args: [clicked, CAROUSEL_STEP_MS] });
     const urls = ((carousel && carousel.urls) || []).filter(savableUrl);
-    if (urls.length) return urls;
-  } catch { /* an unreadable frame, or the page moved on - the single file below */ }
+    if (urls.length) {
+      logEvent("media", "carousel", { files: urls.length });
+      return urls;
+    }
+  } catch (e) { logEvent("media", "carousel not readable", e); /* the single file below */ }
   if (clicked) return [clicked];
+  if (info.srcUrl) logEvent("media", "the clicked address is not a file the extension can read", { src: info.srcUrl.slice(0, 200) });
   try {
     const found = await inFrame({ func: findFrameMedia });
     return found && savableUrl(found.url) ? [found.url] : [];
-  } catch {
+  } catch (e) {
+    logEvent("media", "frame not readable", e);
     const own = directFileUrl(info.frameUrl || info.pageUrl || (tab && tab.url) || "");
     return own ? [own] : [];
   }
@@ -348,6 +355,7 @@ export async function saveMedia(info, tab) {
   const tabId = tab && tab.id != null ? tab.id : null;
   if (tabId == null) return { ok: false, reason: "no-tab" };
   const urls = await pickTargets(info, tab);
+  logEvent("media", "files to save", urls.length, ...urls.slice(0, 5).map((u) => u.slice(0, 200)));
   if (!urls.length) {
     await notify(tabId, message("mediaSaveNoneFound", "No media file found here to save."));
     return { ok: false, reason: "none" };
@@ -359,6 +367,7 @@ export async function saveMedia(info, tab) {
     if (Number.isInteger(tab.index)) page.index = tab.index + 1;
     await chrome.tabs.create(page);
   } catch (e) {
+    logEvent("media", "could not open the saving page", e);
     await notify(tabId, message("mediaSaveFailed", "Could not save the media file: {1}", String((e && e.message) || e)));
     return { ok: false, reason: "page" };
   }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"doc-html-translate/internal/carried"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/outputpath"
 )
@@ -65,6 +68,35 @@ func TestDeleteOutputRemovesOwnResult(t *testing.T) {
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Fatalf("output still present: %v", err)
+	}
+}
+
+// The window's delete goes to the Recycle Bin through the carried FileDO, and happens here
+// when that copy fails.
+func TestRemoveResultFallsBack(t *testing.T) {
+	old := recycleResult
+	t.Cleanup(func() { recycleResult = old })
+	for name, answer := range map[string]error{"failed": errors.New("blocked"), "no copy": carried.ErrNoCopy} {
+		recycleResult = func(context.Context, string) error { return answer }
+		dir := filepath.Join(t.TempDir(), "book")
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := removeResult(context.Background(), dir); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Fatalf("%s: the folder is still there", name)
+		}
+	}
+	recycled := false
+	recycleResult = func(context.Context, string) error { recycled = true; return nil }
+	kept := t.TempDir()
+	if err := removeResult(context.Background(), kept); err != nil || !recycled {
+		t.Fatalf("recycle not used: %v", err)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Fatal("the folder was deleted here although FileDO took it")
 	}
 }
 

@@ -51,6 +51,16 @@ test('an inheriting row answers with its parent, keeping its own anchor', () => 
     assert.equal(help.resolve(m, 'loop', '', 'en'), null);
 });
 
+test('inheriting dialogs resolve to their target anchors in the real help map', () => {
+    const review = help.resolve(map, 'dlg-report-review', '', 'ru');
+    assert.deepEqual(review, {surface: 'settings', path: '/help/ru/settings.html', anchor: 'about', locale: 'ru'});
+    assert.equal(help.targetUrl(review, 'light'), '/help/ru/settings.html?theme=light#about');
+
+    const preset = help.resolve(map, 'dlg-preset-name', '', 'en');
+    assert.deepEqual(preset, {surface: 'main', path: '/help/en/converter.html', anchor: 'options', locale: 'en'});
+    assert.equal(help.targetUrl(preset, ''), '/help/en/converter.html#options');
+});
+
 test('the address carries the pinned theme and the anchor, and nothing else', () => {
     const r = help.resolve(map, 'main', 'main.output', 'en');
     assert.equal(help.targetUrl(r, 'dark'), '/help/en/converter.html?theme=dark#output');

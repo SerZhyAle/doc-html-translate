@@ -69,7 +69,7 @@ const { document, setShowModalError } = setupDom();
 const storage = setupChromeStorage({ options: { ...DEFAULT_OPTIONS, theme: "dark" }, uiLang: "ru", uiState: { page: "data", groups: {} } });
 
 const { confirmDialog } = await import("../src/ui-dialog.js");
-const { initSettingsTransfer } = await import("../src/options-data.js");
+const { initSettingsTransfer, SETTING_LABELS, settingLabel } = await import("../src/options-data.js");
 const { setUiState, getUiState } = await import("../src/options-store.js");
 const { initNav, showPage, flushNavState } = await import("../src/options-nav.js");
 
@@ -225,4 +225,66 @@ test("import/reset flushes debounced navigation timer and serializes with setUiS
   assert.equal(finalState.page, "about", "debounced nav timer was flushed and did not overwrite imported page");
   assert.deepEqual(finalState.groups, { aboutSupport: false });
   assert.deepEqual(finalState.scroll, { about: { id: "about-ver", off: 12 } });
+});
+
+test("settings import confirmation and status show human-readable labels for every setting key (D2HTML-0324)", async () => {
+  const enMessages = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "_locales", "en", "messages.json"), "utf8"));
+  const allKeys = [...Object.keys(DEFAULT_OPTIONS), "uiLang"];
+  for (const key of allKeys) {
+    assert.ok(key in SETTING_LABELS, `SETTING_LABELS missing key: ${key}`);
+    const [msgKey, fallback] = SETTING_LABELS[key];
+    assert.ok(msgKey in enMessages, `en/messages.json missing key: ${msgKey} (for ${key})`);
+    assert.ok(fallback && fallback !== key, `fallback for ${key} must be human-readable`);
+    assert.equal(settingLabel(key), fallback);
+  }
+
+  Object.assign(storage.store, {
+    options: { ...DEFAULT_OPTIONS },
+    uiLang: "",
+    uiState: { page: "data", groups: {} },
+  });
+  const imported = makeSettingsFile({
+    ...DEFAULT_OPTIONS,
+    enabledByDefault: true,
+    theme: "dark",
+    ocrLang: "rus",
+    uiSize: "large",
+    textSize: "large",
+    inputProfile: "touch",
+    chromeTheme: "dark",
+  }, "ru", { page: "data", groups: {} });
+
+  pickImportFile(imported, null, "backup.json");
+  await flushMicrotasks(16);
+
+  const dlg = document.querySelector("sza-dialog[data-open]");
+  assert.ok(dlg, "confirmation dialog opened");
+  const confirmText = dlg.querySelector("#dlgMessage").textContent;
+  const expectedLabels = [
+    "Reflow documents automatically",
+    "Reading theme",
+    "Recognition language",
+    "Interface size",
+    "Text size",
+    "Controls",
+    "Interface theme",
+    "Interface language",
+  ];
+  for (const label of expectedLabels) {
+    assert.ok(confirmText.includes(label), `confirm message missing "${label}": ${confirmText}`);
+  }
+  for (const rawKey of ["enabledByDefault", "ocrLang", "uiSize", "textSize", "inputProfile", "chromeTheme", "uiLang"]) {
+    assert.ok(!confirmText.includes(rawKey), `confirm message leaked raw key "${rawKey}": ${confirmText}`);
+  }
+
+  dlg.close("yes");
+  await flushMicrotasks(20);
+
+  const statusText = document.getElementById("settings-status").textContent;
+  for (const label of expectedLabels) {
+    assert.ok(statusText.includes(label), `status message missing "${label}": ${statusText}`);
+  }
+  for (const rawKey of ["enabledByDefault", "ocrLang", "uiSize", "textSize", "inputProfile", "chromeTheme", "uiLang"]) {
+    assert.ok(!statusText.includes(rawKey), `status message leaked raw key "${rawKey}": ${statusText}`);
+  }
 });

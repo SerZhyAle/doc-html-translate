@@ -182,6 +182,9 @@ func (f *front) forwardOrColdStart(cmd *Command, rawArgs []string, resultPath st
 	}
 
 	spawn := defaultSpawnFirstInstance
+	if f.env.QueueSpawn != nil {
+		spawn = f.env.QueueSpawn // the converter starts the launcher, not another copy of itself
+	}
 	if f.env.Launcher != nil && f.env.Launcher.SpawnFirstInstance != nil {
 		spawn = f.env.Launcher.SpawnFirstInstance
 	}
@@ -338,7 +341,7 @@ func (f *front) launcherOpen(cmd *Command, inv *Invocation) int {
 		return f.targetMissing()
 	}
 	unique := dedupPaths(paths)
-	if f.env.Launcher.BypassSingleInstance {
+	if f.env.Launcher != nil && f.env.Launcher.BypassSingleInstance {
 		return f.env.Launcher.StartFirstInstance(nil, unique, func() {
 			_ = f.emitLocalDone(cmd.Name, inv, OpenData{Queued: len(unique), Reopened: true}, msgOpenDone, len(unique))
 		})

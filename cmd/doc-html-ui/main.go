@@ -27,6 +27,7 @@ import (
 	"unicode/utf16"
 
 	"doc-html-translate/internal/browser"
+	"doc-html-translate/internal/carried"
 	"doc-html-translate/internal/commands"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/fdsec"
@@ -83,6 +84,7 @@ func startFirstInstance(lock commands.InstanceLock, files []string, onReady func
 	if lock != nil {
 		defer lock.Release()
 	}
+	commands.RecordSiblingInstall(Version)
 	uiState.version = Version
 	uiState.setInitialFiles(files)
 	defer discardPendingReports()
@@ -115,6 +117,7 @@ func startFirstInstance(lock commands.InstanceLock, files []string, onReady func
 	}
 
 	if !noWindow {
+		uiState.closeWindows = closeLauncherWindows
 		uiState.markWindowOpening()
 	}
 
@@ -191,6 +194,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/api/shell-entries", jsonPost(handleShellEntries))
 	mux.HandleFunc("/api/recent-status", jsonPost(handleRecentStatus))
 	mux.HandleFunc("/api/ocr-download", jsonPost(handleOCRDownload))
+	mux.HandleFunc("/api/ocr-remove", jsonPost(handleOCRRemove))
 	mux.HandleFunc("/api/report-reveal", jsonPost(handleReportReveal))
 	mux.HandleFunc("/api/report-open", jsonPost(handleReportOpen))
 	mux.HandleFunc("/api/report-review", jsonPost(handleReportReview))
@@ -205,6 +209,39 @@ func newMux() *http.ServeMux {
 
 // ── HTTP handlers ───────────────────────────────────────────
 
+var detectSystemLang = syslocale.Lang
+
+// savedUILang reads the saved UI language from ui-settings.json without touching a corrupt file
+// (setting aside corrupt settings belongs to GET /api/settings so it can report X-Settings-Corrupt).
+func savedUILang() string {
+	data, err := os.ReadFile(settingsPath())
+	if err != nil {
+		return ""
+	}
+	var s struct {
+		Lang string `json:"lang"`
+	}
+	if err := json.Unmarshal(data, &s); err != nil {
+		return ""
+	}
+	return s.Lang
+}
+
+// resolveRequestLang picks the active UI language for a GUI HTTP request: explicit ?lang=,
+// then the saved settings language, then the OS UI language, falling back to English.
+func resolveRequestLang(r *http.Request) string {
+	return i18n.Resolve(r.URL.Query().Get("lang"), savedUILang(), detectSystemLang())
+}
+
+// renderUIHTML injects the resolved UI language onto <html> and stamps this launch's token.
+// Serving the resolved language (together with translate="no" and meta notranslate) prevents
+// Edge/Chrome from offering browser page translation over an already-localized GUI window.
+func renderUIHTML(lang, token string) string {
+	resolved := i18n.Resolve(lang, "", "")
+	out := strings.Replace(uiHTML, `<html lang="en"`, `<html lang="`+resolved+`"`, 1)
+	return strings.Replace(out, tokenPlaceholder, token, 1)
+}
+
 // handleUI serves the page with this launch's token in it. The page must not be cached:
 // a copy from an earlier launch would carry a dead token.
 func handleUI(w http.ResponseWriter, r *http.Request) {
@@ -212,11 +249,13 @@ func handleUI(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	lang := resolveRequestLang(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Language", lang)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
-	_, _ = io.WriteString(w, strings.Replace(uiHTML, tokenPlaceholder, uiToken, 1))
+	_, _ = io.WriteString(w, renderUIHTML(lang, uiToken))
 }
 
 // handleI18nJS serves the GUI dictionary. It is a separate file rather than an inline block
@@ -273,7 +312,7 @@ func busy() func() {
 //	POST → {"paths": ["..", ".."], "path": first}
 func handleBrowseFile(w http.ResponseWriter, r *http.Request) {
 	defer busy()()
-	paths, err := browseFile(r.Context(), dialogTitle(r, "Select input file"))
+	paths, err := browseFile(r.Context(), dialogTitle(r, "Select input file"), resolveRequestLang(r))
 	if err != nil {
 		logFailure("browse file", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -301,7 +340,7 @@ var browseViewerDialog = browseViewer
 
 func handleBrowseViewer(w http.ResponseWriter, r *http.Request) {
 	defer busy()()
-	path, err := browseViewerDialog(r.Context(), dialogTitle(r, "Select Fast Media Sorter & Sharing"))
+	path, err := browseViewerDialog(r.Context(), dialogTitle(r, "Select Fast Media Sorter & Sharing"), resolveRequestLang(r))
 	if err != nil {
 		logFailure("browse viewer", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -625,6 +664,8 @@ func handleOutputStatus(w http.ResponseWriter, r *http.Request) {
 	resp["exists"] = true
 	resp["outputDir"] = outputDir
 	resp["paramsChanged"] = optionsChanged(req, outputDir)
+	// The delete dialog says where the folder goes: the Recycle Bin, with the carried FileDO.
+	_, resp["recycle"] = carried.Path()
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
@@ -741,12 +782,29 @@ func handleDeleteOutput(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "cause": "locked", "error": outputpath.ErrLocked.Error()})
 		return
 	}
-	if err := os.RemoveAll(outputDir); err != nil {
+	if err := removeResult(context.WithoutCancel(r.Context()), outputDir); err != nil {
 		logFailure("delete result", err)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+// recycleResult is replaceable so a test does not need a carried FileDO.
+var recycleResult = carried.Recycle
+
+// removeResult deletes a finished output folder: to the Recycle Bin, with undo, through the
+// carried FileDO; itself, as before, when that copy is missing, blocked, too old or fails. The
+// caller has already checked that the folder is the converter's own.
+func removeResult(ctx context.Context, dir string) error {
+	err := recycleResult(ctx, dir)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, carried.ErrNoCopy) {
+		logFailure("recycle result with FileDO, deleting it here instead", err)
+	}
+	return os.RemoveAll(dir)
 }
 
 // handleRegister sets this app as the default Windows handler for the supported
@@ -1000,7 +1058,8 @@ func logStoreSize() (count int, bytes int64, err error) {
 }
 
 // handleOCRLangs reports the OCR language catalog with an installed flag, so the GUI can
-// show which languages are ready and which need downloading.
+// show which languages are ready and which need downloading. Bundled says which packs ship
+// with the app (never removable), removable which downloaded ones the per-user folder holds.
 func handleOCRLangs(w http.ResponseWriter, _ *http.Request) {
 	installed := map[string]bool{}
 	for _, c := range ocr.Installed() {
@@ -1009,14 +1068,56 @@ func handleOCRLangs(w http.ResponseWriter, _ *http.Request) {
 	type row struct {
 		Code      string `json:"code"`
 		Name      string `json:"name"`
-		ISO       string `json:"iso"` // ISO-639-1 code of -src that selects this data, "" if none
+		ISO       string `json:"iso"`  // ISO-639-1 code of -src that selects this data, "" if none
+		Size      int64  `json:"size"` // pinned pack size in bytes (0 if unknown)
 		Installed bool   `json:"installed"`
+		Bundled   bool   `json:"bundled"`   // ships with the app - offered, never removable
+		Removable bool   `json:"removable"` // a downloaded pack the per-user folder holds
 	}
 	out := make([]row, 0, len(ocr.Available))
 	for _, l := range ocr.Available {
-		out = append(out, row{Code: l.Code, Name: l.Name, ISO: ocr.ISOFor(l.Code), Installed: installed[l.Code]})
+		out = append(out, row{Code: l.Code, Name: l.Name, ISO: ocr.ISOFor(l.Code), Size: ocr.PackSize(l.Code),
+			Installed: installed[l.Code], Bundled: ocr.IsBundled(l.Code), Removable: ocr.CanRemove(l.Code)})
 	}
 	_ = json.NewEncoder(w).Encode(out)
+}
+
+// handleOCRRemove deletes a downloaded OCR language pack from the per-user tessdata folder on
+// request from the GUI. A refusal carries a cause code the page words itself (bundled / lang /
+// missing); the raw error goes to the GUI log for a real failure, and "error" keeps the localized
+// text for callers that want it - the shape mirrors handleOCRDownload.
+func handleOCRRemove(w http.ResponseWriter, r *http.Request) {
+	defer busy()()
+	var req struct {
+		Lang   string `json:"lang"`
+		UILang string `json:"uiLang"` // the page's language, for the error text
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+
+	err := ocr.Remove(req.Lang)
+	resp := map[string]any{"ok": err == nil}
+	if err != nil {
+		cause := "error"
+		switch {
+		case errors.Is(err, ocr.ErrBundledLang):
+			cause = "bundled"
+		case errors.Is(err, ocr.ErrUnknownLang):
+			cause = "lang"
+		case errors.Is(err, os.ErrNotExist):
+			cause = "missing"
+		}
+		// A refused code is an answer, not a failure; only a real failure is logged.
+		if cause == "error" {
+			logFailure("ocr remove "+req.Lang, err)
+		}
+		resp["cause"] = cause
+		resp["error"] = ocr.ErrorText(err, req.UILang)
+	}
+	_ = json.NewEncoder(w).Encode(resp)
 }
 
 // handleOCRDownload downloads a single OCR language pack on request from the GUI. The answer is
@@ -1329,14 +1430,33 @@ func psString(s string) string {
 	return "[System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64.StdEncoding.EncodeToString([]byte(s)) + "'))"
 }
 
+func browseFileFilter(lang string) string {
+	return strings.Join([]string{
+		i18n.T(lang, "Documents, images & comics"), "*.epub;*.mobi;*.azw3;*.fb2;*.pdf;*.txt;*.md;*.html;*.htm;*.rtf;*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.jxl;*.cbz;*.cbr;*.cb7;*.cbt;*.fd-sec",
+		i18n.T(lang, "Documents"), "*.epub;*.mobi;*.azw3;*.fb2;*.pdf;*.txt;*.md;*.html;*.htm;*.rtf",
+		i18n.T(lang, "Images"), "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.jxl",
+		i18n.T(lang, "Comics"), "*.cbz;*.cbr;*.cb7;*.cbt",
+		i18n.T(lang, "FileDO secret files"), "*.fd-sec",
+		i18n.T(lang, "All files"), "*.*",
+	}, "|")
+}
+
+func browseViewerFilter(lang string) string {
+	return strings.Join([]string{
+		"FastMediaSorter_LITE.exe", "FastMediaSorter_LITE.exe",
+		i18n.T(lang, "Programs (*.exe)"), "*.exe",
+		i18n.T(lang, "All files"), "*.*",
+	}, "|")
+}
+
 // browseFile opens the document picker with several selection allowed and returns the
 // picked paths in dialog order. An empty result means the dialog was cancelled.
-func browseFile(ctx context.Context, title string) ([]string, error) {
+func browseFile(ctx context.Context, title, lang string) ([]string, error) {
 	script := `Add-Type -AssemblyName System.Windows.Forms
 ` + dialogOwner + `
 $f = New-Object System.Windows.Forms.OpenFileDialog
 $f.Multiselect = $true
-$f.Filter = "Documents, images & comics|*.epub;*.mobi;*.azw3;*.fb2;*.pdf;*.txt;*.md;*.html;*.htm;*.rtf;*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.jxl;*.cbz;*.cbr;*.cb7;*.cbt;*.fd-sec|Documents|*.epub;*.mobi;*.azw3;*.fb2;*.pdf;*.txt;*.md;*.html;*.htm;*.rtf|Images|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.jxl|Comics|*.cbz;*.cbr;*.cb7;*.cbt|FileDO secret files|*.fd-sec|All files|*.*"
+$f.Filter = ` + psString(browseFileFilter(lang)) + `
 $f.Title = ` + psString(title) + `
 $res = $f.ShowDialog($owner)
 if ($res -eq 'OK') { $f.FileNames | ForEach-Object { [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($_)) } }`
@@ -1361,12 +1481,12 @@ if ($res -eq 'OK') { [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetB
 	return decodeDialogPath(out)
 }
 
-func browseViewer(ctx context.Context, title string) (string, error) {
+func browseViewer(ctx context.Context, title, lang string) (string, error) {
 	script := `Add-Type -AssemblyName System.Windows.Forms
 ` + dialogOwner + `
 $f = New-Object System.Windows.Forms.OpenFileDialog
 $f.Multiselect = $false
-$f.Filter = "FastMediaSorter_LITE.exe|FastMediaSorter_LITE.exe|Programs (*.exe)|*.exe|All files|*.*"
+$f.Filter = ` + psString(browseViewerFilter(lang)) + `
 $f.Title = ` + psString(title) + `
 $res = $f.ShowDialog($owner)
 if ($res -eq 'OK') { [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($f.FileName)) }`

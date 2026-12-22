@@ -228,11 +228,11 @@ func TestReaderChromeAccessibilityFloor(t *testing.T) {
 		"--dht-radius: calc(4px * var(--dht-s))",  // BUTTONS 3: rectangular, radius 4
 		"--dht-gap: calc(8px * var(--dht-s))",
 		`.dht-navbar[dir="rtl"] .nav-turn .dht-glyph { transform: scaleX(-1); }`,
-		"padding-inline-end: 12px", // RTL mirrors through logical properties
-		"color: var(--dht-bg)",     // accent buttons take theme ink, never white
-		"align-items: stretch",     // one visual line, one height (BUTTONS 3 rule 4)
+		"inset-inline-end: 8px", // RTL mirrors through logical properties
+		"color: var(--dht-bg)",  // accent buttons take theme ink, never white
+		"align-items: stretch",  // one visual line, one height (BUTTONS 3 rule 4)
 		"@media (forced-colors: active)",
-		`.dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }`,
+		`.dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"]:not(#dht-bar-collapse) { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }`,
 		`.dht-toolbar a.dht-continue { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }`,
 		`.dht-progress { forced-color-adjust: none; background: Highlight; }`,
 		`.dht-navbar a.nav-version::after { forced-color-adjust: none; background-color: LinkText; }`,
@@ -275,11 +275,23 @@ func TestReaderChromeButtonMarkup(t *testing.T) {
 			t.Errorf("the Search button lacks %q: %s", want, search)
 		}
 	}
-	for _, id := range []string{"dht-font-dec", "dht-font-inc", "dht-size-reset", "dht-night-toggle", "dht-ocr-toggle"} {
+	for _, id := range []string{"dht-font-dec", "dht-font-inc", "dht-size-reset", "dht-night-toggle"} {
 		btn := regexp.MustCompile(`(?s)<button id="` + id + `"[^>]*>`).FindString(bar)
 		if !strings.Contains(btn, `class="dht-btn dht-ico"`) || !strings.Contains(btn, "aria-label=") || !strings.Contains(btn, "title=") {
 			t.Errorf("%s is not a named glyph-only button: %s", id, btn)
 		}
+	}
+	ocrBtn := regexp.MustCompile(`(?s)<button id="dht-ocr-toggle"[^>]*>.*?</button>`).FindString(bar)
+	for _, want := range []string{`class="dht-btn"`, `title="Hide text"`, `aria-label="Hide text"`, `data-reserve="Show text"`, `>Hide text</span>`} {
+		if !strings.Contains(ocrBtn, want) {
+			t.Errorf("dht-ocr-toggle lacks %q: %s", want, ocrBtn)
+		}
+	}
+	if strings.Contains(ocrBtn, "dht-ico") || strings.Contains(ocrBtn, "aria-pressed") {
+		t.Errorf("dht-ocr-toggle must not use dht-ico or aria-pressed: %s", ocrBtn)
+	}
+	if !strings.Contains(chromeUICSS, `.dht-cap[data-reserve]::after`) {
+		t.Error("chromeUICSS missing .dht-cap width-reserve rule")
 	}
 	// The version link is an external destination; its marker is a CSS mask of nav.open-external.
 	if !strings.Contains(chromeUICSS, `a.nav-version::after`) || !strings.Contains(chromeUICSS, "mask:") {
@@ -338,6 +350,11 @@ func TestReaderComfortControls(t *testing.T) {
 		`applySize(DEFSZ, true)`, // the reset returns the shipped size, persisted
 		`aria-valuenow`,          // the number form of the bar
 		`var OCR_ON_D = `, `OCR_OFF_D = `,
+		`var OCR_HIDE = `, `OCR_SHOW = `,
+		`var ocrOn = getOCR();`,
+		`ocrBtn.setAttribute("title", label)`,
+		`ocrBtn.setAttribute("aria-label", label)`,
+		`ocrCap.setAttribute("data-reserve", on ? OCR_SHOW : OCR_HIDE)`,
 		Glyphs["view.text-layer--off"],
 		`ocrPath.setAttribute("d", on ? OCR_ON_D : OCR_OFF_D)`,
 	} {
@@ -348,11 +365,39 @@ func TestReaderComfortControls(t *testing.T) {
 
 	// The comfort CSS gates on the reader's own choices - nothing applied before one is made.
 	for _, want := range []string{
-		"html[data-dht-leading] body", "html[data-dht-width] body",
+		"html[data-dht-leading] body",
+		"html[data-dht-width] body { max-width:none; }",
+		"html[data-dht-width] main.dht-single,",
+		"html[data-dht-width] section.dht-page { max-width:var(--dht-width); margin-inline:auto; }",
+		"html[data-dht-width] body > :where(:not(.dht-navbar, .dht-bar-expand, .dht-contents, .dht-toolbar, .pdf-page-scan, main.dht-single, section.dht-page, script, style)) { max-width:var(--dht-width-col, var(--dht-width)); margin-inline:auto; }",
+		".dht-progress::before { content:\"\"; position:absolute; inset-inline:0; top:-4px; bottom:-6px; }",
+		"top:calc(100% + 6px); inset-inline-start:8px;",
+		"pointer-events:none;",
 		"html.dht-fitw .pdf-page-scan", "#dht-progress:hover .dht-progress-tip",
 	} {
 		if !strings.Contains(readerCSS, want) {
 			t.Errorf("reader CSS lost %q", want)
+		}
+	}
+	// Regression guard (D2HTML-0327): body must never be capped to --dht-width (collapses sticky
+	// .dht-navbar flush-left), and the progress tooltip must not sit above the bottom edge over
+	// #dht-search-button.
+	for _, banned := range []string{
+		"html[data-dht-width] body, html[data-dht-width] main.dht-single",
+		".dht-progress-tip { display:none; position:absolute; bottom:8px;",
+	} {
+		if strings.Contains(readerCSS, banned) {
+			t.Errorf("reader CSS still contains regressed rule %q", banned)
+		}
+	}
+	script := readerScript("k", "c01.xhtml", 1, 3)
+	for _, want := range []string{
+		`setProperty("--dht-reader-scale", String(n / 100))`,
+		`setProperty("--dht-width-col"`,
+		`removeProperty("--dht-width-col")`,
+	} {
+		if !strings.Contains(script, want) {
+			t.Errorf("reader script missing %q", want)
 		}
 	}
 }
@@ -594,5 +639,240 @@ func TestCollapsibleToolbar(t *testing.T) {
 		if !strings.Contains(script, want) {
 			t.Errorf("readerScript missing %q", want)
 		}
+	}
+}
+
+func TestReaderComfortDropdownLabels(t *testing.T) {
+	origLang := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(origLang) })
+
+	for _, tc := range []struct {
+		lang    string
+		leading string
+		width   string
+	}{
+		{"en", "Line spacing", "Column width"},
+		{"ru", "Межстрочный интервал", "Ширина колонки"},
+	} {
+		i18n.SetLanguage(tc.lang)
+		navHTML := buildNavBarHTML(NavInfo{
+			PrevHref:   "ch1.html",
+			NextHref:   "ch3.html",
+			IndexHref:  "index.html",
+			Title:      "Test Book",
+			SourceName: "test.epub",
+			Current:    2,
+			Total:      3,
+		})
+		singleHTML := buildSinglePageHeader("test.epub", "Test Book", 0, false)
+		controlsHTML := readerControlsHTML()
+
+		wantLeading := `<span class="dht-sel"><label for="dht-leading-sel" class="dht-sel-label">` + tc.leading + `</label><select id="dht-leading-sel"`
+		wantWidth := `<span class="dht-sel"><label for="dht-width-sel" class="dht-sel-label">` + tc.width + `</label><select id="dht-width-sel"`
+
+		for _, sample := range []struct {
+			name, html string
+		}{
+			{"navbar", navHTML},
+			{"singlepage", singleHTML},
+			{"controls", controlsHTML},
+		} {
+			if !strings.Contains(sample.html, wantLeading) {
+				t.Errorf("%s (%s): missing visible leading label %q", sample.name, tc.lang, wantLeading)
+			}
+			if !strings.Contains(sample.html, wantWidth) {
+				t.Errorf("%s (%s): missing visible width label %q", sample.name, tc.lang, wantWidth)
+			}
+		}
+	}
+
+	for _, want := range []string{
+		`.dht-sel { display: inline-flex; flex-wrap: wrap; align-items: stretch; gap: var(--dht-gap); max-width: 100%; }`,
+		`.dht-sel > .dht-glyph, .dht-sel > .dht-sel-label { align-self: center; }`,
+		`.dht-sel-label { color: var(--dht-bar-fg); font-size: var(--dht-fs-note); white-space: nowrap; }`,
+	} {
+		if !strings.Contains(chromeUICSS, want) {
+			t.Errorf("chromeUICSS missing %q", want)
+		}
+	}
+}
+
+func TestInjectNavBars_ScriptsAfterContentAndReadyGuards(t *testing.T) {
+	dir := t.TempDir()
+	page := `<!DOCTYPE html><html><head><title>Comic</title></head><body><section class="dht-page" id="page_001"><div class="ocr-fig"><img src="p1.png" alt="p1"><div class="ocr-box">HI</div></div></section></body></html>`
+	if err := os.WriteFile(filepath.Join(dir, "page_001.html"), []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	book := &epub.Book{
+		Title:    "Comic",
+		Manifest: []epub.ManifestItem{{ID: "p1", Href: "page_001.html", MediaType: "text/html"}},
+		Spine:    []epub.SpineItem{{IDRef: "p1"}},
+	}
+	if err := InjectNavBars(book, dir, "comic.cbz"); err != nil {
+		t.Fatal(err)
+	}
+	out := readFile(t, filepath.Join(dir, "page_001.html"))
+	navIdx := strings.Index(out, `class="dht-navbar"`)
+	revealIdx := strings.Index(out, `id="dht-js-reveal"`)
+	secStart := strings.Index(out, `<section class="dht-page"`)
+	secEnd := secStart + strings.Index(out[secStart:], `</section>`)
+	zoomIdx := strings.Index(out, `id="dht-zoom-sync"`)
+	readerIdx := strings.Index(out, `id="dht-reader"`)
+	bodyEnd := strings.Index(out, `</body>`)
+	if navIdx <= 0 || revealIdx <= navIdx || secStart <= revealIdx || secEnd <= secStart || zoomIdx <= secEnd || readerIdx <= zoomIdx || bodyEnd <= readerIdx {
+		t.Fatalf("unexpected injection order: nav=%d reveal=%d secStart=%d secEnd=%d zoom=%d reader=%d bodyEnd=%d",
+			navIdx, revealIdx, secStart, secEnd, zoomIdx, readerIdx, bodyEnd)
+	}
+	if !strings.Contains(navBarScript, `document.addEventListener("DOMContentLoaded", fn, { once: true })`) {
+		t.Error("navBarScript missing DOMContentLoaded ready guard")
+	}
+	rs := readerScript("k", "page_001.html", 1, 1)
+	if !strings.Contains(rs, `document.addEventListener("DOMContentLoaded", fn, { once: true })`) {
+		t.Error("readerScript missing DOMContentLoaded ready guard")
+	}
+}
+
+func TestFitWidthCSSAndClientWidthSync(t *testing.T) {
+	for _, want := range []string{
+		`html.dht-fitw main.dht-single:has(section.dht-page) { width:100%; max-width:none; margin-inline:0; padding-inline:0; box-sizing:border-box; }`,
+		`html.dht-fitw .pdf-page-scan { max-width:none; width:var(--dht-fitw, 100%) !important; box-sizing:border-box; }`,
+		`html.dht-fitw section.dht-page { max-width:none; width:100%; margin-inline:0; box-sizing:border-box; }`,
+	} {
+		if !strings.Contains(readerCSS, want) {
+			t.Errorf("readerCSS missing %q", want)
+		}
+	}
+	for _, want := range []string{
+		`document.documentElement.clientWidth`,
+		`new ResizeObserver(syncFitwWidth)`,
+		`requestAnimationFrame(syncFitwWidth)`,
+	} {
+		if !strings.Contains(navBarScript, want) {
+			t.Errorf("navBarScript missing %q", want)
+		}
+	}
+}
+
+func TestNavTitleDeduplication(t *testing.T) {
+	cases := []struct {
+		name      string
+		source    string
+		title     string
+		wantTitle bool
+	}{
+		{"matching stem cbz", "nyoka-comic-3pages.cbz", "nyoka-comic-3pages", false},
+		{"matching stem png case-insensitive", "Nyoka-Page.PNG", "nyoka-page", false},
+		{"exact match", "readme.txt", "readme.txt", false},
+		{"fd-sec double extension stem", "nyoka-comic-3pages.cbz.fd-sec", "nyoka-comic-3pages", false},
+		{"distinct title kept", "nyoka-comic-3pages.cbz", "Nyoka the Jungle Girl #71", true},
+		{"empty source keeps title", "", "Standalone Title", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			navHTML := buildNavBarHeaderHTML(NavInfo{
+				IndexHref:  "index.html",
+				SourceName: tc.source,
+				Title:      tc.title,
+				Current:    1,
+				Total:      3,
+			})
+			singleHTML := buildSinglePageHeader(tc.source, tc.title, 3, false)
+			for _, sample := range []struct{ kind, html string }{
+				{"navbar", navHTML},
+				{"singlepage", singleHTML},
+			} {
+				hasTitle := strings.Contains(sample.html, `class="nav-title"`)
+				if hasTitle != tc.wantTitle {
+					t.Errorf("%s (%q / %q): has nav-title = %v, want %v", sample.kind, tc.source, tc.title, hasTitle, tc.wantTitle)
+				}
+			}
+		})
+	}
+}
+
+func TestPurePagedHidesProseControls(t *testing.T) {
+	if !strings.Contains(chromeUICSS, `.dht-btn[hidden], .dht-group[hidden], .dht-sel[hidden], .dht-navbar select[hidden], .dht-js-only { display: none !important; }`) {
+		t.Error("chromeUICSS must enforce display:none on hidden .dht-sel and select elements")
+	}
+	rs := readerScript("k", "index.html", 1, 1)
+	for _, want := range []string{
+		`if (!document.querySelector("section.dht-page")) return;`,
+		`dec.parentElement.hidden = true`,
+		`if (fam) fam.hidden = true;`,
+		`["dht-leading-sel", "dht-width-sel"]`,
+	} {
+		if !strings.Contains(rs, want) {
+			t.Errorf("readerScript missing pure-paged prose-control hide logic %q", want)
+		}
+	}
+}
+
+func TestMultipageNavbarCompactAndRestingCollapse(t *testing.T) {
+	for _, want := range []string{
+		`max-width: min(12ch, 10%);`,
+		`max-width: min(14ch, 12%);`,
+		`html:not([data-dht-width]) body > :where(:not(.dht-navbar, .dht-bar-expand, .dht-contents, .dht-toolbar, .pdf-page-scan, main.dht-single, section.dht-page, script, style))`,
+		`max-width: calc(46 * var(--dht-reader-scale, 1.75) * 1rem);`,
+	} {
+		if !strings.Contains(navBarCSS, want) {
+			t.Errorf("navBarCSS missing %q", want)
+		}
+	}
+	for _, want := range []string{
+		`.dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"]:not(#dht-bar-collapse)`,
+		`.dht-navbar a.dht-nav-link, .dht-navbar a.disabled { font-size: var(--dht-fs-note); }`,
+		`.dht-navbar select { font-size: var(--dht-fs-note); }`,
+	} {
+		if !strings.Contains(chromeUICSS, want) {
+			t.Errorf("chromeUICSS missing %q", want)
+		}
+	}
+}
+
+func TestEnrichChapterTitle(t *testing.T) {
+	cases := []struct {
+		name      string
+		html      string
+		bookTitle string
+		want      string
+	}{
+		{
+			name:      "bare roman numeral appends book title",
+			html:      `<!DOCTYPE html><html><head><title>II</title></head><body><p>Text</p></body></html>`,
+			bookTitle: "Le Fantôme de l'Opéra",
+			want:      `<title>II - Le Fantôme de l&#39;Opéra</title>`,
+		},
+		{
+			name:      "empty title becomes book title",
+			html:      `<!DOCTYPE html><html><head><title>  </title></head><body><p>Text</p></body></html>`,
+			bookTitle: "My Book",
+			want:      `<title>My Book</title>`,
+		},
+		{
+			name:      "missing title inserted before closing head",
+			html:      `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><p>Text</p></body></html>`,
+			bookTitle: "My Book",
+			want:      `<title>My Book</title></head>`,
+		},
+		{
+			name:      "existing title containing book title left untouched",
+			html:      `<!DOCTYPE html><html><head><title>My Book — Page 3</title></head><body><p>Text</p></body></html>`,
+			bookTitle: "My Book",
+			want:      `<title>My Book — Page 3</title>`,
+		},
+		{
+			name:      "svg title in body is not touched",
+			html:      `<!DOCTYPE html><html><head><title>Ch 1</title></head><body><svg><title>Cover</title></svg></body></html>`,
+			bookTitle: "My Book",
+			want:      `<title>Ch 1 - My Book</title></head><body><svg><title>Cover</title></svg>`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := enrichChapterTitle(tc.html, tc.bookTitle)
+			if !strings.Contains(got, tc.want) {
+				t.Errorf("enrichChapterTitle got:\n%s\nwant substring:\n%s", got, tc.want)
+			}
+		})
 	}
 }

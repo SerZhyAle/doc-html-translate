@@ -10,6 +10,7 @@ import (
 	"doc-html-translate/internal/epub"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/logging"
+	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/translator"
 )
 
@@ -97,7 +98,69 @@ func TestBillableCharsIncludeTitleAndTOC(t *testing.T) {
 	}
 }
 
-func TestMaxCostRefusalLocalized(t *testing.T) {
+func TestMaxCostRefusalEnglishProgressAndFlagSpelling(t *testing.T) {
+	i18n.SetLanguage("ru")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	for _, tc := range []struct {
+		name     string
+		verbMode bool
+		wantFlag string
+	}{
+		{"legacy", false, "-max-cost"},
+		{"verb", true, "--max-cost"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logging.StartRunLog(&buf)
+			t.Cleanup(logging.StopRunLog)
+
+			g := newGoogleRun(cyrillicBook(t, 800), 0.01, true)
+			g.runner.cfg.VerbMode = tc.verbMode
+			if code, err := g.runner.Run(); code != ExitOK || err != nil {
+				t.Fatalf("run: %d %v", code, err)
+			}
+			if g.engine.calls != 0 {
+				t.Fatal("a book over -max-cost was sent to the engine")
+			}
+			out := buf.String()
+			if !strings.Contains(out, "Translation skipped - estimated cost") {
+				t.Errorf("progress output must stay English under ru locale: %q", out)
+			}
+			if strings.Contains(out, "Перевод пропущен") {
+				t.Errorf("progress output must not mix Russian into English stdout: %q", out)
+			}
+			if !strings.Contains(out, "exceeds "+tc.wantFlag+" ") {
+				t.Errorf("progress output missing %q: %q", tc.wantFlag, out)
+			}
+		})
+	}
+}
+
+func TestRebuildMessageEnglishAndVerbFlags(t *testing.T) {
+	i18n.SetLanguage("ru")
+	t.Cleanup(func() { i18n.SetLanguage("en") })
+
+	changed := []string{"-google/-ollama", "-multipage", "-split", "-toc-depth"}
+	legacy := rebuildMessage(outputpath.ReuseOptionsChanged, changed, false)
+	if !strings.Contains(legacy, "The existing output was made with different settings (-google/-ollama, -multipage, -split, -toc-depth)") {
+		t.Errorf("legacy rebuildMessage = %q", legacy)
+	}
+	verb := rebuildMessage(outputpath.ReuseOptionsChanged, changed, true)
+	if !strings.Contains(verb, "The existing output was made with different settings (--google/--ollama, --multipage, --split, --toc-depth)") {
+		t.Errorf("verb rebuildMessage = %q", verb)
+	}
+	for _, r := range []outputpath.Reason{
+		outputpath.ReuseSourceChanged, outputpath.ReusePartial, outputpath.ReuseUntranslated, outputpath.ReuseNoRecord,
+	} {
+		msg := rebuildMessage(r, nil, true)
+		if strings.Contains(msg, "Готовый") || strings.Contains(msg, "Документ") {
+			t.Errorf("rebuildMessage(%v) leaked Russian into English stdout: %q", r, msg)
+		}
+	}
+}
+
+func TestVerbModeProgressFlagHints(t *testing.T) {
 	i18n.SetLanguage("ru")
 	t.Cleanup(func() { i18n.SetLanguage("en") })
 
@@ -105,21 +168,27 @@ func TestMaxCostRefusalLocalized(t *testing.T) {
 	logging.StartRunLog(&buf)
 	t.Cleanup(logging.StopRunLog)
 
-	g := newGoogleRun(cyrillicBook(t, 800), 0.01, true)
-	if code, err := g.runner.Run(); code != ExitOK || err != nil {
+	src := cyrillicBook(t, 50)
+	r := NewRunner(config.Config{
+		InputFile: src,
+		NoOpen:    true,
+		VerbMode:  true,
+	})
+	if code, err := r.Run(); code != ExitOK || err != nil {
 		t.Fatalf("run: %d %v", code, err)
 	}
-	if g.engine.calls != 0 {
-		t.Fatal("a book over -max-cost was sent to the engine")
-	}
 	out := buf.String()
-	if !strings.Contains(out, "-max-cost") {
-		t.Errorf("refusal output missing -max-cost flag token: %q", out)
+	for _, want := range []string{
+		"[3/4] Translation skipped (use --google or --ollama to enable)",
+		"[4/4] Browser open skipped (--noopen)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("verb-mode progress log missing %q:\n%s", want, out)
+		}
 	}
-	if !strings.Contains(out, "Перевод пропущен") {
-		t.Errorf("refusal output not localized to Russian: %q", out)
-	}
-	if strings.Contains(out, "Translation skipped") {
-		t.Errorf("refusal output still contains English fallback: %q", out)
+	for _, bad := range []string{" -google ", " -ollama ", "(-noopen)"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("verb-mode progress log leaked legacy flag %q:\n%s", bad, out)
+		}
 	}
 }

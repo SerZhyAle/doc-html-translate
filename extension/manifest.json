@@ -46,7 +46,7 @@
     },
     "toggle-interception": {
       "suggested_key": {
-        "default": "Alt+Shift+R"
+        "default": "Alt+Shift+L"
       },
       "description": "__MSG_commandToggleInterception__"
     }

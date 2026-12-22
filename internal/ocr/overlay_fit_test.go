@@ -82,3 +82,42 @@ func TestStaticFontFitShrinksTightPlatesAndPreservesBaseCqw(t *testing.T) {
 		t.Fatalf("loose plate should keep base font size: static=%v base=%v", looseStatic, looseBase)
 	}
 }
+
+func TestOcrBoxWrapsTextInInlineSpan(t *testing.T) {
+	doc, err := gohtml.Parse(strings.NewReader(`<html><head></head><body><img src="p.png"></body></html>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	imgs := collectImgs(doc)
+	if len(imgs) != 1 {
+		t.Fatalf("imgs=%d", len(imgs))
+	}
+	wrapImage(imgs[0], Result{
+		Width:  800,
+		Height: 1000,
+		Blocks: []Block{{Text: "HARROW MUST BE WAITING", X0: 100, Y0: 100, X1: 400, Y1: 200, LineH: 24, TypeH: 24}},
+	}, nil)
+
+	var box *gohtml.Node
+	var walk func(*gohtml.Node)
+	walk = func(n *gohtml.Node) {
+		if n.Type == gohtml.ElementNode && strings.Contains(" "+attrVal(n, "class")+" ", " ocr-box ") {
+			box = n
+			return
+		}
+		for c := n.FirstChild; c != nil && box == nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(doc)
+	if box == nil {
+		t.Fatal("missing .ocr-box")
+	}
+	child := box.FirstChild
+	if child == nil || child != box.LastChild || child.Type != gohtml.ElementNode || child.Data != "span" || attrVal(child, "class") != "ocr-text" {
+		t.Fatalf(".ocr-box must wrap plate text in a single <span class=\"ocr-text\">, got child=%+v", child)
+	}
+	if child.FirstChild == nil || child.FirstChild.Type != gohtml.TextNode || child.FirstChild.Data != "HARROW MUST BE WAITING" {
+		t.Fatalf(".ocr-text child mismatch: %+v", child.FirstChild)
+	}
+}

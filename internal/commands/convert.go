@@ -156,6 +156,7 @@ func (f *front) convert(inv *Invocation) int {
 		// The parser's own sentence for a value the grammar cannot judge (a negative --split): bad arguments, exit 1.
 		return f.failText(err.Error())
 	}
+	cfg.VerbMode = true
 	// A paid run is never spent on a result file that cannot land: the folder is tried before the run starts.
 	if result != "" && !resultWritable(result) {
 		return f.fail(msgResultFailed)

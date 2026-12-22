@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	"doc-html-translate/internal/config"
+	"doc-html-translate/internal/i18n"
+	"doc-html-translate/internal/ocr"
 	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/translator"
 	"doc-html-translate/internal/windowsreg"
@@ -198,6 +200,79 @@ func TestHandleOCRLangsCarriesTheISOAlias(t *testing.T) {
 	t.Errorf(`no "rus" row in the OCR catalog: %s`, rec.Body.String())
 }
 
+func TestHandleOCRLangsIncludesPackSize(t *testing.T) {
+	rec := httptest.NewRecorder()
+	handleOCRLangs(rec, httptest.NewRequest(http.MethodGet, "/api/ocr-langs", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	var rows []struct {
+		Code string `json:"code"`
+		Size int64  `json:"size"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &rows); err != nil {
+		t.Fatalf("decode: %v (body %s)", err, rec.Body.String())
+	}
+	if len(rows) != len(ocr.Available) {
+		t.Fatalf("got %d rows, want %d", len(rows), len(ocr.Available))
+	}
+	for _, r := range rows {
+		want := ocr.PackSize(r.Code)
+		if want <= 0 {
+			t.Errorf("%q has no pinned pack size in ocr.PackSize", r.Code)
+		}
+		if r.Size != want {
+			t.Errorf("%q row size = %d, want %d", r.Code, r.Size, want)
+		}
+	}
+}
+
+// Bundled and removable are what the installed-packs list is built from: a bundled pack is offered
+// with a built-in note and never a Remove button, a downloaded one the per-user folder holds is
+// removable. English must be bundled whatever this machine's tessdata holds.
+func TestHandleOCRLangsMarksBundledAndRemovable(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", root)
+	t.Setenv("LocalAppData", root)
+	t.Setenv("HOME", root)
+	if err := os.MkdirAll(filepath.Join(root, "doc-html-translate", "tessdata"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "doc-html-translate", "tessdata", "rus.traineddata"), []byte("rus"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := httptest.NewRecorder()
+	handleOCRLangs(rec, httptest.NewRequest(http.MethodGet, "/api/ocr-langs", nil))
+	var rows []struct {
+		Code      string `json:"code"`
+		Bundled   bool   `json:"bundled"`
+		Removable bool   `json:"removable"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &rows); err != nil {
+		t.Fatalf("decode: %v (body %s)", err, rec.Body.String())
+	}
+	byCode := map[string]struct {
+		Bundled   bool
+		Removable bool
+	}{}
+	for _, r := range rows {
+		byCode[r.Code] = struct {
+			Bundled   bool
+			Removable bool
+		}{r.Bundled, r.Removable}
+	}
+	if !byCode["eng"].Bundled || byCode["eng"].Removable {
+		t.Errorf(`eng bundled = %v removable = %v, want true, false`, byCode["eng"].Bundled, byCode["eng"].Removable)
+	}
+	if byCode["rus"].Bundled || !byCode["rus"].Removable {
+		t.Errorf(`rus bundled = %v removable = %v, want false, true (the pack is in the per-user folder)`, byCode["rus"].Bundled, byCode["rus"].Removable)
+	}
+	if byCode["jpn"].Removable {
+		t.Error("jpn is removable although nothing installed it")
+	}
+}
+
 // The automatic entry is the GUI's default, and it must reach the CLI as no -ocr-lang at all: the
 // CLI then derives the language from -src and runs the script check, which an explicit -ocr-lang
 // switches off.
@@ -262,11 +337,15 @@ func TestUIMarkupExposesOCRControls(t *testing.T) {
 func TestUIMarkupExposesQueueControls(t *testing.T) {
 	for _, id := range []string{
 		`id="queueSection"`, `id="queueList"`, `id="queueProgress"`, `id="queueConcurrency"`,
+		`id="queueNotice"`, `id="dropSub"`,
 		`id="btnRetryFailed"`, `id="btnCancelQueue"`, `id="btnQueueClear"`,
 	} {
 		if !strings.Contains(uiHTML, id) {
 			t.Errorf("ui.html has no %s - the batch queue cannot render", id)
 		}
+	}
+	if qPos, rPos := strings.Index(uiHTML, `id="queueSection"`), strings.Index(uiHTML, `id="recentSection"`); qPos < 0 || rPos < 0 || qPos >= rPos {
+		t.Error("ui.html must place #queueSection above #recentSection so an active batch stays visible above the fold")
 	}
 	for _, snippet := range []string{
 		"function runQueue()",
@@ -297,6 +376,36 @@ func TestUIRunQuestionOwnership(t *testing.T) {
 	cmd := exec.Command("node", "--test", "ui_dialog_test.mjs")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("GUI page interaction test: %v\n%s", err, output)
+	}
+}
+
+func TestUIQueuePreFlightLog(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Fatal("node is needed for the GUI queue log test")
+	}
+	cmd := exec.Command("node", "--test", "ui_queue_log_test.mjs")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("GUI queue log test: %v\n%s", err, output)
+	}
+}
+
+func TestUIQueueVisibilityAndReadiness(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Fatal("node is needed for the GUI queue UX test")
+	}
+	cmd := exec.Command("node", "--test", "ui_queue_ux_test.mjs")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("GUI queue UX test: %v\n%s", err, output)
+	}
+}
+
+func TestUIConvertRecentAndPostConvertCopy(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Fatal("node is needed for the GUI convert recent/status test")
+	}
+	cmd := exec.Command("node", "--test", "ui_convert_recent_test.mjs")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("GUI convert recent/status test: %v\n%s", err, output)
 	}
 }
 
@@ -842,5 +951,148 @@ func TestHandleRegisterWritesOnlyHandlerAssociations(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp.OK || resp.Error == "" || regCalls != 0 {
 		t.Fatalf("packaged refusal unexpected: resp=%+v regCalls=%d", resp, regCalls)
+	}
+}
+
+func TestHandleUILangAndNotranslate(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("LOCALAPPDATA", tmp)
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+	t.Setenv("HOME", tmp)
+
+	origDetect := detectSystemLang
+	detectSystemLang = func() string { return "ru" }
+	t.Cleanup(func() { detectSystemLang = origDetect })
+
+	// 1. First-run on ru OS (no settings file): serves lang="ru", translate="no", meta notranslate.
+	rec := httptest.NewRecorder()
+	handleUI(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	body := rec.Body.String()
+	if got := rec.Header().Get("Content-Language"); got != "ru" {
+		t.Errorf("first-run Content-Language = %q, want %q", got, "ru")
+	}
+	if !strings.Contains(body, `<html lang="ru" translate="no" data-uk-profile="compact">`) {
+		t.Errorf("first-run HTML missing resolved ru lang and translate=\"no\"")
+	}
+	if !strings.Contains(body, `<meta name="google" content="notranslate">`) {
+		t.Errorf("first-run HTML missing google notranslate meta tag")
+	}
+
+	// 2. Saved settings language overrides OS locale.
+	sp := settingsPath()
+	if err := os.MkdirAll(filepath.Dir(sp), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sp, []byte(`{"lang":"uk"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	handleUI(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if got := rec.Header().Get("Content-Language"); got != "uk" {
+		t.Errorf("saved-lang Content-Language = %q, want %q", got, "uk")
+	}
+	if !strings.Contains(rec.Body.String(), `<html lang="uk" translate="no" data-uk-profile="compact">`) {
+		t.Errorf("saved-lang HTML did not use saved uk lang")
+	}
+
+	// 3. Explicit ?lang= query overrides both saved and OS locale.
+	rec = httptest.NewRecorder()
+	handleUI(rec, httptest.NewRequest(http.MethodGet, "/?lang=de", nil))
+	if got := rec.Header().Get("Content-Language"); got != "de" {
+		t.Errorf("query-lang Content-Language = %q, want %q", got, "de")
+	}
+	if !strings.Contains(rec.Body.String(), `<html lang="de" translate="no" data-uk-profile="compact">`) {
+		t.Errorf("query-lang HTML did not use query de lang")
+	}
+
+	// 4. Corrupt ui-settings.json falls back to OS locale without moving the corrupt file aside.
+	if err := os.WriteFile(sp, []byte(`{not valid json`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec = httptest.NewRecorder()
+	handleUI(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if got := rec.Header().Get("Content-Language"); got != "ru" {
+		t.Errorf("corrupt-settings Content-Language = %q, want %q", got, "ru")
+	}
+	if _, err := os.Stat(sp); err != nil {
+		t.Errorf("handleUI mutated corrupt settings file (should leave for /api/settings): %v", err)
+	}
+}
+
+func TestBrowseFileFilterLocalized(t *testing.T) {
+	wantPatterns := []string{
+		"*.epub;*.mobi;*.azw3;*.fb2;*.pdf;*.txt;*.md;*.html;*.htm;*.rtf;*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.jxl;*.cbz;*.cbr;*.cb7;*.cbt;*.fd-sec",
+		"*.epub;*.mobi;*.azw3;*.fb2;*.pdf;*.txt;*.md;*.html;*.htm;*.rtf",
+		"*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.jxl",
+		"*.cbz;*.cbr;*.cb7;*.cbt",
+		"*.fd-sec",
+		"*.*",
+	}
+	for _, code := range i18n.Codes {
+		f := browseFileFilter(code)
+		parts := strings.Split(f, "|")
+		if len(parts) != len(wantPatterns)*2 {
+			t.Fatalf("%s: filter has %d parts, want %d: %q", code, len(parts), len(wantPatterns)*2, f)
+		}
+		for i, wantPat := range wantPatterns {
+			label, pat := parts[2*i], parts[2*i+1]
+			if label == "" {
+				t.Errorf("%s: empty filter label at pair %d", code, i)
+			}
+			if pat != wantPat {
+				t.Errorf("%s: pattern[%d] = %q, want %q", code, i, pat, wantPat)
+			}
+		}
+		if code != "en" {
+			if parts[0] == "Documents, images & comics" {
+				t.Errorf("%s: primary filter label stayed in English", code)
+			}
+			if parts[10] == "All files" {
+				t.Errorf("%s: All files label stayed in English", code)
+			}
+		}
+	}
+	ruParts := strings.Split(browseFileFilter("ru"), "|")
+	wantRuLabels := []string{
+		"Документы, изображения и комиксы",
+		"Документы",
+		"Изображения",
+		"Комиксы",
+		"Секретные файлы FileDO",
+		"Все файлы",
+	}
+	for i, want := range wantRuLabels {
+		if got := ruParts[2*i]; got != want {
+			t.Errorf("ru label[%d] = %q, want %q", i, got, want)
+		}
+	}
+	if got, want := browseFileFilter("xx"), browseFileFilter("en"); got != want {
+		t.Errorf("unknown lang fallback = %q, want English %q", got, want)
+	}
+}
+
+func TestBrowseViewerFilterLocalized(t *testing.T) {
+	wantPatterns := []string{"FastMediaSorter_LITE.exe", "*.exe", "*.*"}
+	for _, code := range i18n.Codes {
+		f := browseViewerFilter(code)
+		parts := strings.Split(f, "|")
+		if len(parts) != len(wantPatterns)*2 {
+			t.Fatalf("%s: viewer filter has %d parts, want %d: %q", code, len(parts), len(wantPatterns)*2, f)
+		}
+		for i, wantPat := range wantPatterns {
+			if parts[2*i] == "" {
+				t.Errorf("%s: empty viewer filter label at pair %d", code, i)
+			}
+			if parts[2*i+1] != wantPat {
+				t.Errorf("%s: viewer pattern[%d] = %q, want %q", code, i, parts[2*i+1], wantPat)
+			}
+		}
+		if code != "en" && parts[4] == "All files" {
+			t.Errorf("%s: viewer All files label stayed in English", code)
+		}
+	}
+	ruParts := strings.Split(browseViewerFilter("ru"), "|")
+	if ruParts[2] != "Программы (*.exe)" || ruParts[4] != "Все файлы" {
+		t.Errorf("ru viewer filter labels unexpected: %q", ruParts)
 	}
 }

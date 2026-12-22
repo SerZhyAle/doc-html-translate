@@ -1,6 +1,7 @@
 package fdsec
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -88,7 +89,7 @@ func Unwrap(ctx context.Context, container string, ask Asker, convertible func(e
 		if err != nil {
 			return fail(withName(err, name))
 		}
-		_, err = restore(ctx, filedo, container, dir, secret)
+		filedo, err = restoreNewest(ctx, filedo, container, dir, secret)
 		if err == nil {
 			break
 		}
@@ -111,6 +112,29 @@ func Unwrap(ctx context.Context, container string, ask Asker, convertible func(e
 	}
 	p.Path, p.Ext = neutral, ext
 	return p, nil
+}
+
+// restoreNewest restores with filedo. The carried copy is frozen at our release, so when it
+// answers that the container's kind is unsupported, an installed FileDO - possibly newer - gets
+// the same call. It returns the FileDO that answered, so a password retry goes there too.
+func restoreNewest(ctx context.Context, filedo, container, dir string, secret []byte) (string, error) {
+	var other string
+	if p, ok := carriedPath(); ok && p == filedo {
+		other, _ = installed()
+	}
+	var again []byte
+	if other != "" {
+		again = bytes.Clone(secret) // restore clears what it is given
+		defer clear(again)
+	}
+	_, err := restore(ctx, filedo, container, dir, secret)
+	var fe *Error
+	if other == "" || !errors.As(err, &fe) || fe.Class != Unsupported {
+		return filedo, err
+	}
+	clearDir(dir)
+	_, err = restore(ctx, other, container, dir, again)
+	return other, err
 }
 
 // withName stamps the container's name on a typed error that lacks one.

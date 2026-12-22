@@ -24,7 +24,7 @@
     "description": "Popup note when the current site's documents are left alone. {1} is the site's host name."
   },
   "ocrDownloadFailed": {
-    "message": "Couldn't download {1}",
+    "message": "Couldn't download {1}. Check your internet connection and try again.",
     "description": "Inline message next to a failed OCR language download. {1} is the language's name."
   },
   "ocrRetry": {
@@ -134,10 +134,6 @@
   "ocrLangsHint": {
     "message": "Recognition language (English is built-in).",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "Turn on to recognize text in images - then pick or download a language (English is built-in).",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "Reflow viewer",
@@ -360,7 +356,7 @@
     "description": "Viewer runtime string."
   },
   "vOpenDocBody": {
-    "message": "Pick a local document to read here (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - or an image (PNG, JPEG, GIF, BMP, WebP) to OCR into translatable text. Opening a document link loads it here too - the extension is helpful like that.",
+    "message": "Pick a local document to read here (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), a comic archive (CBZ, CBT), or an image (PNG, JPEG, GIF, BMP, WebP, JXL) to OCR into translatable text. Opening a document link loads it here too - the extension is helpful like that.",
     "description": "Viewer runtime string."
   },
   "vUnsupportedUrlTitle": {
@@ -620,12 +616,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "Copies a short technical summary - no document text - so you can paste it into a mail to the author.",
+    "message": "Copy a short technical summary - no document text - to paste into a message, or review and download the diagnostics ZIP archive to attach.",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "OCR every image on this page",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "Keep a detailed log for problem reports"
+  },
+  "optDetailedLogHint": {
+    "message": "Off by default. While on, the extension notes what it does and what fails: web addresses shortened to the site name, no document names or text. The log stays on this device and is added to the diagnostics ZIP. Turning this off deletes it."
+  },
+  "helpOptDetailedLog": {
+    "message": "To report a problem: turn this on, repeat what went wrong, press Review diagnostics and send the file. Then turn it off."
+  },
+  "reportPrivacyLog": {
+    "message": "This file contains app settings, a summary of your last conversion and the detailed log, which names the sites you used. Review it before sharing."
   },
   "saveMediaMenu": {
     "message": "Save media file for translation",
@@ -699,6 +707,10 @@
     "message": "Cancel",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
   },
+  "pageOcrResume": {
+    "message": "Resume",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
+  },
   "pageOcrRescan": {
     "message": "Scan new pictures",
     "description": "Page-OCR control bar: recognize pictures that appeared after the run started."
@@ -732,8 +744,8 @@
     "description": "Shown when the whole-page run could not be started at all."
   },
   "vRemoteBlocked": {
-    "message": "This document wants to load {1} item(s) from the internet. They are blocked, so its author cannot see that you opened it.",
-    "description": "Viewer notice when a document references remote images. {1} is the number of items."
+    "message": "This document wants to load {1} items from the internet. They are blocked, so its author cannot see that you opened it.",
+    "description": "Viewer notice when a document references multiple remote images. {1} is the number of items."
   },
   "vRemoteLoad": {
     "message": "Load them",
@@ -945,7 +957,7 @@
     "message": "Only listed sites"
   },
   "siteModeHint": {
-    "message": "Automatic reflow is off by default. Turn it on above, then choose which sites it applies to. Switching modes keeps both lists."
+    "message": "Automatic reflow is off by default. Turn it on on the General page, then choose which sites it applies to. Switching modes keeps both lists."
   },
   "popupInAllowlist": {
     "message": "In the allowlist"
@@ -1363,5 +1375,33 @@
   },
   "vShowToolbar": {
     "message": "Show toolbar"
+  },
+  "optSiteListActive": {
+    "message": "Active",
+    "description": "Badge on the site list currently used by the selected Site mode."
+  },
+  "optSiteListInactive": {
+    "message": "Inactive (saved)",
+    "description": "Badge on the site list kept saved while the other Site mode is selected."
+  },
+  "popupConvertNoteOn": {
+    "message": "On for supported document links. You can also right-click any document link and choose “{1}”.",
+    "description": "Popup note under the reflow switch when automatic reflow is turned on. {1} is the right-click menu item name (convertDocMenu)."
+  },
+  "vRemoteBlockedOne": {
+    "message": "This document wants to load 1 item from the internet. It is blocked, so its author cannot see that you opened it.",
+    "description": "Viewer notice when a document references a single remote image."
+  },
+  "vRemoteLoadOne": {
+    "message": "Load it",
+    "description": "Button: load the single blocked remote item for this document only."
+  },
+  "optOcrLang": {
+    "message": "Recognition language",
+    "description": "Human-readable label for the OCR recognition language setting (used in settings import summary)."
+  },
+  "helpOptShort": {
+    "message": "Help",
+    "description": "Concise visible Touch-mode caption for inline option help buttons."
   }
 }

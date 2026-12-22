@@ -53,7 +53,7 @@ function presetHarness(overrides = {}) {
         srcLang: makeSelect('srcLang', 'en', ['en', 'ja', 'ru']),
         dstLang: makeSelect('dstLang', 'ru', ['ru', 'uk', 'en']),
         splitSize: {id: 'splitSize', value: '0'},
-        tocDepth: {id: 'tocDepth', value: '2'},
+        tocDepth: {id: 'tocDepth', value: '0'},
         maxCost: {id: 'maxCost', value: ''},
         ollamaModel: {id: 'ollamaModel', value: 'qwen2.5:7b'},
         ollamaParallel: {id: 'ollamaParallel', value: '2'},
@@ -97,15 +97,17 @@ function presetHarness(overrides = {}) {
         presetSumOpen: 'Open after',
         presetSumNoOpen: "Don't open",
         presetSumForce: 'Force rebuild',
-        presetSumOutputNext: 'Output: next to file',
-        presetSumOutputDir: 'Output: {dir}',
+        chkVerbose: 'Verbose log',
+        presetSumSplit: 'Split size: {n} chars',
+        presetSumTocDepth: 'TOC depth: {n}',
+        presetSumMaxCost: 'Max cost: ${n}',
         presetErrEmpty: 'Enter a preset name.',
         presetErrDuplicate: 'A preset with this name already exists. Choose a different name.',
         confirmPresetDelete: 'Delete preset "{name}"?',
     };
 
     const ctx = vm.createContext({
-        Date, Set, Object, String, Array, Promise,
+        Date, Number, Set, Object, String, Array, Promise,
         el: id => elements[id],
         document: {
             createElement: tag => makeNode(tag),
@@ -155,10 +157,11 @@ function presetHarness(overrides = {}) {
     };
 }
 
-test('built-in presets switch options and summary immediately without changing output folder', () => {
+test('built-in presets switch options and summary immediately without changing or showing output folder', () => {
     const h = presetHarness();
     assert.equal(h.elements.presetSelect.value, 'builtin:free-local');
-    assert.match(h.elements.presetSummary.textContent, /Chrome \(free\).*OCR: off.*Output: C:\\Books\\Out/);
+    assert.match(h.elements.presetSummary.textContent, /Chrome \(free\).*OCR: off/);
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /Books\\Out|Output:/);
     assert.equal(h.elements.btnPresetDelete.disabled, true);
     assert.equal(h.elements.btnPresetRename.disabled, true);
 
@@ -166,6 +169,7 @@ test('built-in presets switch options and summary immediately without changing o
     assert.equal(h.elements.chkOCR.checked, true);
     assert.equal(h.elements.outputFolder.value, 'C:\\Books\\Out');
     assert.match(h.elements.presetSummary.textContent, /OCR: auto/);
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /Books\\Out|Output:/);
     assert.equal(h.elements.btnPresetDelete.disabled, true);
 
     vm.runInContext("selectPreset('builtin:ollama-local');", h.ctx);
@@ -174,17 +178,21 @@ test('built-in presets switch options and summary immediately without changing o
     assert.equal(h.elements.ollamaModel.value, 'qwen2.5:7b');
     assert.equal(h.elements.outputFolder.value, 'C:\\Books\\Out');
     assert.match(h.elements.presetSummary.textContent, /Ollama \(local\) \(en -> ru, qwen2\.5:7b\)/);
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /Books\\Out|Output:/);
 });
 
-test('manual tweaks switch to Custom while output folder changes keep active preset', () => {
+test('manual tweaks switch to Custom while output folder changes keep active preset and summary', () => {
     const h = presetHarness();
     assert.equal(h.elements.presetSelect.value, 'builtin:free-local');
+    const summaryBefore = h.elements.presetSummary.textContent;
 
-    // Output folder change refreshes summary but never switches preset to Custom.
+    // Output folder change neither switches preset to Custom nor alters summary.
     h.elements.outputFolder.value = 'D:\\Converted';
     for (const fn of h.docListeners.change) fn({target: h.elements.outputFolder});
+    for (const fn of h.docListeners.input) fn({target: h.elements.outputFolder});
     assert.equal(h.elements.presetSelect.value, 'builtin:free-local');
-    assert.match(h.elements.presetSummary.textContent, /Output: D:\\Converted/);
+    assert.equal(h.elements.presetSummary.textContent, summaryBefore);
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /Converted|Output:/);
 
     // Tweaking OCR switches to Custom.
     h.elements.chkOCR.checked = true;
@@ -192,6 +200,66 @@ test('manual tweaks switch to Custom while output folder changes keep active pre
     for (const fn of h.docListeners.change) fn({target: h.elements.ocrLang});
     assert.equal(h.elements.presetSelect.value, '__custom__');
     assert.match(h.elements.presetSummary.textContent, /OCR: jpn/);
+});
+
+test('summary omits default and invalid numeric options and shows non-default stored values', () => {
+    const h = presetHarness();
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /Split size:|TOC depth:|Max cost:|Verbose log/);
+
+    h.elements.splitSize.value = '-5';
+    h.elements.tocDepth.value = 'abc';
+    h.elements.maxCost.value = '0';
+    for (const fn of h.docListeners.input) fn({target: h.elements.splitSize});
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /Split size:|TOC depth:|Max cost:/);
+
+    // Sparse built-in preset does not pin splitSize/tocDepth, so editing them keeps the match and updates summary.
+    h.elements.splitSize.value = '50000';
+    h.elements.tocDepth.value = '2';
+    h.elements.maxCost.value = '2.5';
+    h.elements.chkVerbose.checked = true;
+    for (const fn of h.docListeners.input) fn({target: h.elements.splitSize});
+    assert.equal(h.elements.presetSelect.value, 'builtin:free-local');
+    assert.match(h.elements.presetSummary.textContent, /Verbose log/);
+    assert.match(h.elements.presetSummary.textContent, /Split size: 50000 chars/);
+    assert.match(h.elements.presetSummary.textContent, /TOC depth: 2/);
+    assert.match(h.elements.presetSummary.textContent, /Max cost: \$2\.5/);
+
+    for (const fn of h.docListeners.change) fn({target: h.elements.tocDepth});
+    assert.match(h.elements.presetSummary.textContent, /TOC depth: 2/);
+});
+
+test('save and restore round-trip custom splitSize and tocDepth in summary and trigger Custom on edit', async () => {
+    const h = presetHarness();
+    h.elements.splitSize.value = '40000';
+    h.elements.tocDepth.value = '3';
+    h.elements.outputFolder.value = 'E:\\NeverShown';
+    h.setPromptAnswer('Long chapters');
+    await vm.runInContext('savePresetAs()', h.ctx);
+
+    const savedList = vm.runInContext('userPresets', h.ctx);
+    assert.equal(savedList[0].opts.splitSize, '40000');
+    assert.equal(savedList[0].opts.tocDepth, '3');
+    assert.match(h.elements.presetSummary.textContent, /Split size: 40000 chars/);
+    assert.match(h.elements.presetSummary.textContent, /TOC depth: 3/);
+    assert.doesNotMatch(h.elements.presetSummary.textContent, /NeverShown|Output:/);
+
+    // Saved preset pins splitSize/tocDepth, so tweaking either switches to Custom and enables Update.
+    h.elements.splitSize.value = '60000';
+    for (const fn of h.docListeners.change) fn({target: h.elements.splitSize});
+    assert.equal(h.elements.presetSelect.value, '__custom__');
+    assert.equal(h.elements.btnPresetUpdate.disabled, false);
+    assert.match(h.elements.presetSummary.textContent, /Split size: 60000 chars/);
+
+    const h2 = presetHarness();
+    h2.elements.outputFolder.value = 'Z:\\OtherOut';
+    const serialized = JSON.parse(JSON.stringify({activePreset: savedList[0].id, presets: savedList}));
+    vm.runInContext(`restorePresetsFromSettings(${JSON.stringify(serialized)});`, h2.ctx);
+    vm.runInContext(`selectPreset(${JSON.stringify(serialized.activePreset)});`, h2.ctx);
+    assert.equal(h2.elements.splitSize.value, '40000');
+    assert.equal(h2.elements.tocDepth.value, '3');
+    assert.equal(h2.elements.outputFolder.value, 'Z:\\OtherOut');
+    assert.match(h2.elements.presetSummary.textContent, /Split size: 40000 chars - TOC depth: 3/);
+    assert.doesNotMatch(h2.elements.presetSummary.textContent, /OtherOut|NeverShown|Output:/);
 });
 
 test('save, persist/restore round-trip, update, rename, delete, and name validation', async () => {
@@ -293,6 +361,7 @@ test('running queue freezes options at start even when preset changes mid-queue'
         document: {getElementById: id => elements[id]},
         setQueueControls() {},
         renderQueue() {},
+        rememberRecent() {},
         makeLogAppender: () => () => {},
         t: key => key,
         summaryCounts: () => ({}),
@@ -337,4 +406,35 @@ test('running queue freezes options at start even when preset changes mid-queue'
     assert.equal(startedCfgs[0].ocr, false);
     assert.equal(startedCfgs[1].ollama, false, 'second item must keep queue-start options');
     assert.equal(startedCfgs[1].ocr, false, 'second item must keep queue-start OCR option');
+});
+
+test('preset summary shows automatic OCR for comics and standalone images even when chkOCR is unchecked', () => {
+    const h = presetHarness();
+    h.elements.inputFile = {id: 'inputFile', value: ''};
+    h.ctx.queue = [];
+    const imgDetectCode = section('const IMAGE_COMIC_EXTS =', 'function currentOcrLangValue()');
+    vm.runInContext(imgDetectCode, h.ctx);
+
+    // Non-image book with chkOCR unchecked -> OCR: off.
+    h.elements.chkOCR.checked = false;
+    h.elements.inputFile.value = 'C:\\Books\\novel.epub';
+    vm.runInContext('renderPresetSummary();', h.ctx);
+    assert(h.elements.presetSummary.textContent.includes('OCR: off'), h.elements.presetSummary.textContent);
+
+    // Comic archive with chkOCR unchecked -> OCR: auto (never OCR: off).
+    h.elements.inputFile.value = 'C:\\Comics\\nyoka-comic-3pages.cbz';
+    vm.runInContext('renderPresetSummary();', h.ctx);
+    assert(h.elements.presetSummary.textContent.includes('OCR: auto'), h.elements.presetSummary.textContent);
+    assert(!h.elements.presetSummary.textContent.includes('OCR: off'), h.elements.presetSummary.textContent);
+
+    // Standalone image with explicit OCR language -> OCR: jpn.
+    h.elements.inputFile.value = 'C:\\Images\\nyoka-page.png';
+    h.elements.ocrLang.value = 'jpn';
+    vm.runInContext('renderPresetSummary();', h.ctx);
+    assert(h.elements.presetSummary.textContent.includes('OCR: jpn'), h.elements.presetSummary.textContent);
+
+    // Switching back to EPUB restores OCR: off.
+    h.elements.inputFile.value = 'C:\\Books\\novel.epub';
+    vm.runInContext('renderPresetSummary();', h.ctx);
+    assert(h.elements.presetSummary.textContent.includes('OCR: off'), h.elements.presetSummary.textContent);
 });

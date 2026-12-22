@@ -92,3 +92,7 @@ extension/*.traineddata
 !cmd/doc-html-ui/help/*/secret-file-password*
 !site/help/*/secret-file-password*
 !tools/helpgen/copy/secret-file-password.json
+# ..and the UI kit's design tokens: style sheets, not credentials. While ignored they never reached a
+# tag, and CI packaged the extension and the window without them.
+!extension/src/uikit/tokens.css
+!cmd/doc-html-ui/uikit/tokens.css

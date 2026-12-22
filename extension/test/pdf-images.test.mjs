@@ -17,7 +17,7 @@ globalThis.DOMMatrix ??= class DOMMatrix {
   }
 };
 
-const { composeTransform, paintFlips, sameShapeRaster, dedupeSameShape, needsPageComposite, rasterScale, RASTER_MAX_PIXELS, RASTER_MAX_SIDE } = await import("../src/pdf-images.js");
+const { composeTransform, paintFlips, paintDisplaySize, PDF_PT_TO_CSS_PX, sameShapeRaster, dedupeSameShape, needsPageComposite, rasterScale, RASTER_MAX_PIXELS, RASTER_MAX_SIDE } = await import("../src/pdf-images.js");
 const mrcFixture = JSON.parse(readFileSync(new URL("../../tests/testdata/pdf_mrc_pair.json", import.meta.url)));
 
 const IDENTITY = [1, 0, 0, 1, 0, 0];
@@ -167,4 +167,39 @@ test("ocrWorthy: only a picture of real size is queued for recognition", () => {
   assert.equal(ocrWorthy({ width: 20, height: 27 }), false);
   assert.equal(ocrWorthy({ width: 767, height: OCR_MIN_SIDE - 1 }), false);
   assert.equal(ocrWorthy({ width: OCR_MIN_SIDE, height: OCR_MIN_SIDE }), true);
+  // High-DPI icon (1200x580 bitmap drawn into 18.1x8.8 pt -> 24x12 CSS px) is not OCR-worthy.
+  assert.equal(ocrWorthy({ width: 1200, height: 580, displayWidth: 24, displayHeight: 12 }), false);
+  // High-DPI illustration drawn at a readable box stays OCR-worthy.
+  assert.equal(ocrWorthy({ width: 1200, height: 800, displayWidth: 300, displayHeight: 200 }), true);
+});
+
+test("paintDisplaySize: converts PDF CTM box in points to CSS px", () => {
+  assert.equal(PDF_PT_TO_CSS_PX, 96 / 72);
+  // UN resolution PDF recycle icon: 18.1 x 8.8 pt -> 24 x 12 CSS px.
+  assert.deepEqual(paintDisplaySize([18.1, 0, 0, 8.8, 472.7, 63.1]), { displayWidth: 24, displayHeight: 12 });
+  // Negative / mirrored scale still yields positive dimensions.
+  assert.deepEqual(paintDisplaySize([-18.1, 0, 0, -8.8, 0, 0]), { displayWidth: 24, displayHeight: 12 });
+  // 90-degree rotated placement uses Euclidean column norms.
+  assert.deepEqual(paintDisplaySize([0, 72, -144, 0, 0, 0]), { displayWidth: 96, displayHeight: 192 });
+  // Degenerate zero-scale matrix returns null.
+  assert.equal(paintDisplaySize([0, 0, 0, 10, 0, 0]), null);
+});
+
+test("extractPageImages: attaches CTM display size for transformed PDF graphics (D2HTML-0317)", async () => {
+  const icon = { data: new Uint8Array(1200 * 580 * 3), width: 1200, height: 580 };
+  const page = {
+    getOperatorList: async () => ({
+      fnArray: [OPS.save, OPS.transform, OPS.paintImageXObject, OPS.restore],
+      argsArray: [[], [18.1, 0, 0, 8.8, 472.7, 63.1], ["img_p0_1", 1200, 580], []],
+    }),
+    objs: { get: (name, cb) => cb(name === "img_p0_1" ? icon : null) },
+    commonObjs: { get: (_name, cb) => cb(null) },
+  };
+  const imgs = await extractPageImages(page);
+  assert.equal(imgs.length, 1);
+  assert.equal(imgs[0].width, 1200);
+  assert.equal(imgs[0].height, 580);
+  assert.equal(imgs[0].displayWidth, 24);
+  assert.equal(imgs[0].displayHeight, 12);
+  assert.equal(ocrWorthy(imgs[0]), false);
 });

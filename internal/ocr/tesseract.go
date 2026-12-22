@@ -127,6 +127,9 @@ type Result struct {
 // ErrNoTesseract is returned by Locate when no tesseract binary can be found.
 var ErrNoTesseract = errors.New("tesseract executable not found (set DOCHT_TESSERACT, place it next to the app, or add it to PATH)")
 
+// lookPath is replaceable so tests do not depend on the host PATH.
+var lookPath = exec.LookPath
+
 func tesseractExeName() string {
 	if runtime.GOOS == "windows" {
 		return "tesseract.exe"
@@ -134,23 +137,62 @@ func tesseractExeName() string {
 	return "tesseract"
 }
 
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
+// standardTesseractPaths lists standard Windows Tesseract install locations (such as the
+// UB-Mannheim installer, which does not add itself to PATH by default), checked strictly
+// after DOCHT_TESSERACT, the bundled folder, and PATH.
+func standardTesseractPaths() []string {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	exe := tesseractExeName()
+	var out []string
+	seen := make(map[string]bool, 4)
+	add := func(p string) {
+		k := strings.ToLower(p)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, p)
+		}
+	}
+	for _, env := range []string{"ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"} {
+		if dir := os.Getenv(env); dir != "" {
+			add(filepath.Join(dir, "Tesseract-OCR", exe))
+		}
+	}
+	if la := os.Getenv("LOCALAPPDATA"); la != "" {
+		add(filepath.Join(la, "Programs", "Tesseract-OCR", exe))
+	}
+	return out
+}
+
 // Locate finds the tesseract executable: the DOCHT_TESSERACT env var, then a copy shipped
-// next to the running executable (tesseract/tesseract.exe), then PATH. This order is pinned by
-// OCR-INVOCATION.md section 2 - an embedder sets the variable and expects it to win.
+// next to the running executable (tesseract/tesseract.exe), then PATH, then standard
+// Windows install directories. The 1-3 precedence is pinned by OCR-INVOCATION.md section 2 -
+// an embedder sets the variable and expects it to win.
 func Locate() (string, error) {
 	if p := os.Getenv("DOCHT_TESSERACT"); p != "" {
-		if _, err := os.Stat(p); err == nil {
+		if isRegularFile(p) {
 			return p, nil
 		}
 	}
 	if dir := runningExecutableDir(); dir != "" {
 		cand := filepath.Join(dir, "tesseract", tesseractExeName())
-		if _, err := os.Stat(cand); err == nil {
+		if isRegularFile(cand) {
 			return cand, nil
 		}
 	}
-	if p, err := exec.LookPath("tesseract"); err == nil {
+	if p, err := lookPath("tesseract"); err == nil {
 		return p, nil
+	}
+	for _, cand := range standardTesseractPaths() {
+		if isRegularFile(cand) {
+			return cand, nil
+		}
 	}
 	return "", ErrNoTesseract
 }

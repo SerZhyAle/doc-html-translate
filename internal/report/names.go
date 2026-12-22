@@ -23,20 +23,21 @@ const (
 const documentExts = `epub|pdf|mobi|azw3|azw|fb2|rtf|txt|md|markdown|docx|doc|odt|cbz|cbr|cb7|cbt|fd-sec`
 
 var (
-	// A path is a drive, UNC or %VARIABLE% root followed by optional folders; its last component is a
+	// A path is a drive, UNC, %VARIABLE%, or <appdir>/<path> root followed by optional folders; its last component is a
 	// document file name when it ends in one of documentExts. Folders may hold spaces, so the
 	// folder part is lazy: the first folder prefix that leaves a component ending in a document
 	// extension is taken, and the scan resumes behind it for a second path on the same line.
 	// '<' and '>' are not filename characters, so a replaced name is not matched again, while folder segments may already hold <document>.
-	pathedDocument = regexp.MustCompile(`(?i)((?:[A-Za-z]:[\\/]|\\\\|%[A-Za-z]+%[\\/])(?:(?:<document>|[^\r\n"<>|*?])*?[\\/])??)[^\\/\r\n"<>|*?]+?(\.(?:` + documentExts + `))\b`)
-	// Every format's extractor logs `  Title: <title>`; the title is the book's, not the app's.
-	titleLine = regexp.MustCompile(`(?m)^([ \t]*Title:[ \t]).*$`)
+	pathedDocument = regexp.MustCompile(`(?i)((?:[A-Za-z]:[\\/]|\\\\|(?:%[A-Za-z]+%|<appdir>|<path>)[\\/])(?:(?:<document>|[^\r\n"<>|*?])*?[\\/])??)[^\\/\r\n"<>|*?]+?(\.(?:` + documentExts + `))\b`)
+	// Every format's extractor logs `  Title: <title>` through the timestamped logger (`[HH:MM:SS]   Title: <title>`);
+	// the title is the book's, not the app's. Match optional run-log or GUI-log timestamps and preserve CRLF endings.
+	titleLine = regexp.MustCompile(`(?m)^((?:\[\d{2}:\d{2}:\d{2}\][ \t]+|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})[ \t]+)?[ \t]*Title:[ \t])[^\r\n]*`)
 	// Protected spans that hiddenNames.re must never rewrite: redaction/path placeholders,
 	// JSON object keys, and key=value / key: value field names.
-	placeholderSpan = regexp.MustCompile(`\[REDACTED\]|<document(?: title)?>|%USERPROFILE%|%LOCALAPPDATA%`)
+	placeholderSpan = regexp.MustCompile(`\[REDACTED\]|<document(?: title)?>|<appdir>|<path>|%USERPROFILE%|%LOCALAPPDATA%`)
 	jsonKeySpan     = regexp.MustCompile(`(?m)(?:^|[\n\r{,\[])[ \t]*("(?:[^"\\]|\\.)*")[ \t]*:`)
 	kvEqKeySpan     = regexp.MustCompile(`(?m)(?:^|[ \t?&;(\[{,])(["']?[A-Za-z0-9_.-]+["']?)[ \t]*=`)
-	kvColonKeySpan  = regexp.MustCompile(`(?m)(?:^[ \t]*|[;,({\[]\s*)(["']?[A-Za-z0-9_.-]+["']?)[ \t]*:`)
+	kvColonKeySpan  = regexp.MustCompile(`(?m)(?:^[ \t]*(?:\[\d{2}:\d{2}:\d{2}\][ \t]+|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})[ \t]+)?|[;,({\[]\s*)(["']?[A-Za-z0-9_.-]+["']?)[ \t]*:`)
 )
 
 // hiddenNames is the set of names this process knows belong to the document it is converting:

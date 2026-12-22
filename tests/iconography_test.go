@@ -249,6 +249,8 @@ func TestEditionsNameSharedControlsAlike(t *testing.T) {
 		"Font":              "ariaFont",
 		"Theme":             "ariaTheme",
 		"Text layer":        "ttOcrLayer",
+		"Hide text":         "pageOcrHide",
+		"Show text":         "pageOcrShow",
 		"Go to page":        "ttGoToPage",
 		"Search":            "vSearch", // action.search's word, ticket 119 slice R1
 		"Continue reading":  "vResumeContinue",
@@ -551,7 +553,9 @@ func TestTouchNamingAndToTopTitle(t *testing.T) {
 	}{
 		{[]string{"internal", "htmlgen", "chromecss.go"}, `.dht-ico::after { content: attr(title); content: attr(title) / ""; }`},
 		{[]string{"extension", "src", "viewer.css"}, `#toolbar button.ico::after { content: attr(title); content: attr(title) / ""; }`},
-		{[]string{"extension", "src", "ui-components.css"}, `html[data-input="touch"] .opt-help::after { content: attr(title); content: attr(title) / ""; }`},
+		// The extension's option help draws a short caption ("Help"); title and aria-label keep the full
+		// name (D2HTML-0324).
+		{[]string{"extension", "src", "ui-components.css"}, `html[data-input="touch"] .opt-help::after { content: attr(data-touch-label); content: attr(data-touch-label) / ""; }`},
 		{[]string{"cmd", "doc-html-ui", "ui.html"}, `html[data-input="touch"] .opt-help::after { content: attr(title); content: attr(title) / ""; }`},
 		{[]string{"assets", "site.css"}, `.to-top::after{content:attr(title);content:attr(title) / ""}`},
 	}

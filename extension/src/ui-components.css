@@ -127,11 +127,14 @@ select:disabled, .uk-select:disabled { opacity: 0.6; cursor: not-allowed; }
 /* The OCR language list both the popup and the options page draw (ocr-lang-ui.js): a row is a radio choice,
    or a name and its Download button; a failed download reports inline beside its own Retry. */
 .ocr-lang { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap); min-height: var(--tgt); }
-/* The name takes a column of its own, so the Download buttons line up one gap after the names instead of
-   being pinned to the far end of a wide row (BUTTONS 4 rule 2). */
-.ocr-lang > .choice, .ocr-lang > .name { flex: 0 1 7.5em; min-width: 0; }
-.ocr-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin: 0 0 var(--gap); color: var(--text-primary); font-size: var(--fs-note); }
-.ocr-error > span { flex: 1 1 8em; }
+/* The name of a not-yet-installed language takes a column of its own, so the Download buttons line up one
+   gap after the names instead of being pinned to the far end of a wide row (BUTTONS 4 rule 2). Installed
+   choices have no button beside them and size to their label so "(installed)" stays on one line on wide
+   viewports while still wrapping safely in narrow containers. */
+.ocr-lang > .name { flex: 0 1 7.5em; min-width: 0; }
+.ocr-lang > .choice { flex: 0 1 auto; min-width: 0; }
+.ocr-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); width: fit-content; max-width: min(100%, 28em); margin: 0 0 var(--gap); color: var(--text-primary); font-size: var(--fs-note); }
+.ocr-error > span { flex: 0 1 auto; min-width: 0; }
 /* BOOLEAN-OPTION 2.0. One option: a visible square checkbox at the reading start, one text cell at its end -
    a heading row (optional meaning glyph, the caption, optional help button) and the explanation below. The
    checkbox is the native input drawn as a vector at the box size, its hit area extended to the target size
@@ -190,7 +193,7 @@ select:disabled, .uk-select:disabled { opacity: 0.6; cursor: not-allowed; }
 .opt-help { padding: 0; width: var(--tgt); height: var(--tgt); background: transparent; border-color: transparent; }
 .uk-btn.uk-btn-flat.opt-help { border-color: transparent; }
 html[data-input="touch"] .opt-help { width: auto; height: auto; padding: calc(5px * var(--s)) var(--pad); border-color: var(--border-strong); background: var(--control); }
-html[data-input="touch"] .opt-help::after { content: attr(title); content: attr(title) / ""; }
+html[data-input="touch"] .opt-help::after { content: attr(data-touch-label); content: attr(data-touch-label) / ""; }
 html[data-input="touch"] .dlg-close { width: auto; height: auto; padding: calc(5px * var(--s)) var(--pad); }
 html[data-input="touch"] .dlg-close::after { content: attr(title); content: attr(title) / ""; }
 .opt-pop {

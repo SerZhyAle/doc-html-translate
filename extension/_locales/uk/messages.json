@@ -18,7 +18,7 @@
     "message": "На сайті {1} переформатування вимкнено - документи відкриваються як зазвичай."
   },
   "ocrDownloadFailed": {
-    "message": "Не вдалося завантажити {1}"
+    "message": "Не вдалося завантажити {1}. Перевірте підключення до інтернету та спробуйте ще раз."
   },
   "ocrRetry": {
     "message": "Повторити спробу"
@@ -122,10 +122,6 @@
   "ocrLangsHint": {
     "message": "Мова розпізнавання (англійська вбудована).",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "Увімкніть, щоб розпізнавати текст на зображеннях - потім виберіть або завантажте мову (англійська вбудована).",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "Перегляд із переформатуванням",
@@ -336,7 +332,7 @@
     "message": "Відкрийте документ"
   },
   "vOpenDocBody": {
-    "message": "Виберіть локальний документ для читання (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - або зображення (PNG, JPEG, GIF, BMP, WebP), щоб розпізнати в ньому текст. Посилання на документ теж відкриється тут - розширення про це подбає."
+    "message": "Виберіть локальний документ для читання (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), архів коміксів (CBZ, CBT) або зображення (PNG, JPEG, GIF, BMP, WebP, JXL), щоб розпізнати в ньому текст. Посилання на документ теж відкриється тут - розширення про це подбає."
   },
   "vUnsupportedUrlTitle": {
     "message": "Непідтримувана адреса"
@@ -536,12 +532,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "Копіює коротку технічну зведення - без тексту документа - щоб ви вставили її в лист авторові.",
+    "message": "Копіює коротке технічне зведення - без тексту документа - щоб вставити його в лист авторові, або дозволяє переглянути й завантажити ZIP-архів діагностики для надсилання.",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "Розпізнати текст на всіх зображеннях сторінки",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "Вести докладний журнал для звітів про проблеми"
+  },
+  "optDetailedLogHint": {
+    "message": "Типово вимкнено. Поки ввімкнено, розширення записує, що воно робить і що не вдалося: вебадреси скорочуються до назви сайту, назви й текст документів не записуються. Журнал лишається на цьому пристрої й додається до ZIP із діагностикою. Після вимкнення він видаляється."
+  },
+  "helpOptDetailedLog": {
+    "message": "Щоб повідомити про проблему: увімкніть, повторіть те, що не вдалося, натисніть «Перевірка звіту» й надішліть файл. Потім вимкніть."
+  },
+  "reportPrivacyLog": {
+    "message": "Файл містить налаштування, зведення про останнє перетворення та докладний журнал, у якому названо сайти, де ви працювали. Перегляньте його перед надсиланням."
   },
   "saveMediaMenu": {
     "message": "Зберегти медіафайл для перекладу",
@@ -614,6 +622,10 @@
   "pageOcrStop": {
     "message": "Скасувати",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "Продовжити",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "Знайти нові зображення",
@@ -861,7 +873,7 @@
     "message": "Лише сайти зі списку"
   },
   "siteModeHint": {
-    "message": "Автоматичну обробку за замовчуванням вимкнено. Увімкніть її вище та виберіть сайти. Обидва списки зберігаються при зміні режиму."
+    "message": "Автоматичну обробку за замовчуванням вимкнено. Увімкніть її на сторінці «Загальні», потім виберіть сайти. Обидва списки зберігаються при зміні режиму."
   },
   "popupInAllowlist": {
     "message": "У списку дозволених"
@@ -1207,5 +1219,26 @@
   },
   "vShowToolbar": {
     "message": "Показати панель"
+  },
+  "optSiteListActive": {
+    "message": "Активний"
+  },
+  "optSiteListInactive": {
+    "message": "Неактивний (збережено)"
+  },
+  "popupConvertNoteOn": {
+    "message": "Увімкнено для підтримуваних посилань на документи. Ви також можете клацнути правою кнопкою миші посилання на документ і вибрати «{1}»."
+  },
+  "vRemoteBlockedOne": {
+    "message": "Документ хоче завантажити 1 елемент з інтернету. Його заблоковано, щоб автор не дізнався, що ви його відкрили."
+  },
+  "vRemoteLoadOne": {
+    "message": "Завантажити"
+  },
+  "optOcrLang": {
+    "message": "Мова розпізнавання"
+  },
+  "helpOptShort": {
+    "message": "Довідка"
   }
 }

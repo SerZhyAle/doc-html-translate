@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"doc-html-translate/internal/epub"
+	"doc-html-translate/internal/i18n"
 )
 
 func TestGenerateIndex(t *testing.T) {
@@ -315,5 +316,223 @@ func TestGenerateSinglePageIndexScriptFreeRedirect(t *testing.T) {
 		if strings.Contains(stub, banned) {
 			t.Errorf("stub must not carry legacy signature %q", banned)
 		}
+	}
+}
+
+func TestExtractSnippet_SkipsOCROverlay(t *testing.T) {
+	dir := t.TempDir()
+	comicPath := filepath.Join(dir, "comic.html")
+	if err := os.WriteFile(comicPath, []byte(`<html><body><section class="dht-page"><div class="ocr-fig"><img src="p1.png"><div class="ocr-box">ALL CAPS BUBBLE</div></div></section></body></html>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := extractSnippet(comicPath); got != "" {
+		t.Errorf("comic OCR snippet = %q, want empty", got)
+	}
+
+	mixedPath := filepath.Join(dir, "mixed.html")
+	if err := os.WriteFile(mixedPath, []byte(`<html><body><div class="ocr-fig"><img src="fig.png"><div class="ocr-box">CAPTION OCR NOISE</div></div><p>Clean prose starts here.</p></body></html>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := extractSnippet(mixedPath)
+	if got != "Clean prose starts here." {
+		t.Errorf("mixed snippet = %q, want %q", got, "Clean prose starts here.")
+	}
+}
+
+func TestGenerateIndex_FlatComicTOCUsesPageLabels(t *testing.T) {
+	dir := t.TempDir()
+	for i := 1; i <= 2; i++ {
+		name := "page_00" + string(rune('0'+i)) + ".html"
+		body := `<html><body><section class="dht-page"><div class="ocr-fig"><img src="p.png"><div class="ocr-box">NO! RAW SPEECH BUBBLE</div></div></section></body></html>`
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	book := &epub.Book{
+		Title: "Comic",
+		Manifest: []epub.ManifestItem{
+			{ID: "p1", Href: "page_001.html", MediaType: "text/html"},
+			{ID: "p2", Href: "page_002.html", MediaType: "text/html"},
+		},
+		Spine: []epub.SpineItem{{IDRef: "p1"}, {IDRef: "p2"}},
+	}
+	idxPath, err := GenerateIndex(book, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := readFile(t, idxPath)
+	if strings.Contains(content, "NO! RAW SPEECH BUBBLE") {
+		t.Error("flat comic TOC leaked OCR speech bubble text")
+	}
+	if !strings.Contains(content, ">Page 1</span>") || !strings.Contains(content, ">Page 2</span>") {
+		t.Errorf("flat comic TOC missing Page 1 / Page 2 labels:\n%s", content)
+	}
+	if !strings.Contains(content, `<p class="meta">Pages: 2</p>`) || strings.Contains(content, "Chapters: 2") {
+		t.Errorf("flat comic TOC should display Pages: 2 instead of Chapters: 2:\n%s", content)
+	}
+}
+
+func TestGenerateIndex_TOCSummaryCountByContentType(t *testing.T) {
+	origLang := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(origLang) })
+
+	comicBody := `<html><body><section class="dht-page"><div class="ocr-fig"><img src="p.png"></div></section></body></html>`
+	scanBody := `<html><body><div class="pdf-page-scan"><img src="p.png"></div></body></html>`
+	proseBody := `<html><body><p>Plain chapter prose.</p></body></html>`
+
+	cases := []struct {
+		name     string
+		lang     string
+		pages    []string
+		toc      []epub.TOCEntry
+		wantMeta string
+	}{
+		{
+			name:     "comic with populated TOC",
+			lang:     "en",
+			pages:    []string{comicBody, comicBody, comicBody},
+			toc:      []epub.TOCEntry{{Title: "Page 1", Href: "p1.html"}, {Title: "Page 2", Href: "p2.html"}, {Title: "Page 3", Href: "p3.html"}},
+			wantMeta: `<p class="meta">Pages: 3</p>`,
+		},
+		{
+			name:     "comic Russian localization",
+			lang:     "ru",
+			pages:    []string{comicBody, comicBody},
+			wantMeta: `<p class="meta">Страниц: 2</p>`,
+		},
+		{
+			name:     "comic Ukrainian localization",
+			lang:     "uk",
+			pages:    []string{comicBody, comicBody},
+			wantMeta: `<p class="meta">Сторінок: 2</p>`,
+		},
+		{
+			name:     "scanned PDF all image pages",
+			lang:     "en",
+			pages:    []string{scanBody, scanBody},
+			wantMeta: `<p class="meta">Pages: 2</p>`,
+		},
+		{
+			name:     "mixed comic and prose keeps Chapters",
+			lang:     "en",
+			pages:    []string{comicBody, proseBody},
+			wantMeta: `<p class="meta">Chapters: 2</p>`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			i18n.SetLanguage(tc.lang)
+			dir := t.TempDir()
+			book := &epub.Book{Title: "Test", TOC: tc.toc}
+			for i, body := range tc.pages {
+				name := "p" + string(rune('1'+i)) + ".html"
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				id := "p" + string(rune('1'+i))
+				book.Manifest = append(book.Manifest, epub.ManifestItem{ID: id, Href: name, MediaType: "text/html"})
+				book.Spine = append(book.Spine, epub.SpineItem{IDRef: id})
+			}
+			idxPath, err := GenerateIndex(book, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content := readFile(t, idxPath)
+			if !strings.Contains(content, tc.wantMeta) {
+				t.Errorf("got index.html without %q:\n%s", tc.wantMeta, content)
+			}
+		})
+	}
+}
+
+func TestGenerateIndex_SplitBookMetaCount(t *testing.T) {
+	origLang := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(origLang) })
+
+	prose := `<html><body><p>Chapter prose.</p></body></html>`
+	cases := []struct {
+		name              string
+		lang              string
+		splitFromChapters int
+		pageCount         int
+		wantMeta          string
+	}{
+		{"multi-chapter split en", "en", 13, 4, `<p class="meta">Chapters: 13 - Pages: 4</p>`},
+		{"multi-chapter split ru", "ru", 13, 4, `<p class="meta">Глав: 13 - Страниц: 4</p>`},
+		{"single-chapter split en", "en", 1, 3, `<p class="meta">Pages: 3</p>`},
+		{"unsplit book keeps chapters", "en", 0, 2, `<p class="meta">Chapters: 2</p>`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			i18n.SetLanguage(tc.lang)
+			dir := t.TempDir()
+			book := &epub.Book{Title: "Split Book", SplitFromChapters: tc.splitFromChapters}
+			for i := 1; i <= tc.pageCount; i++ {
+				name := "p" + string(rune('0'+i)) + ".html"
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(prose), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				id := "p" + string(rune('0'+i))
+				book.Manifest = append(book.Manifest, epub.ManifestItem{ID: id, Href: name, MediaType: "text/html"})
+				book.Spine = append(book.Spine, epub.SpineItem{IDRef: id})
+			}
+			idxPath, err := GenerateIndex(book, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content := readFile(t, idxPath)
+			if !strings.Contains(content, tc.wantMeta) {
+				t.Errorf("got index.html without %q:\n%s", tc.wantMeta, content)
+			}
+		})
+	}
+}
+
+func TestGenerateIndex_RTLDirectionWithoutRootMirror(t *testing.T) {
+	origLang := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(origLang) })
+
+	for _, tc := range []struct {
+		lang     string
+		wantMeta string
+		wantBar  string
+	}{
+		{"ar", `<p class="meta" dir="rtl">`, `class="dht-toolbar dht-js-only" lang="ar" dir="rtl"`},
+		{"ur", `<p class="meta" dir="rtl">`, `class="dht-toolbar dht-js-only" lang="ur" dir="rtl"`},
+		{"en", `<p class="meta">Chapters: 1</p>`, `class="dht-toolbar dht-js-only" lang="en" hidden`},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			i18n.SetLanguage(tc.lang)
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "page_001.html"), []byte("<!DOCTYPE html>\n<html><body><h1 dir=\"auto\">الفصل الأول</h1><p dir=\"auto\">نص عربي.</p></body></html>\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			book := &epub.Book{
+				Title:    "أليس في بلاد العجائب",
+				Manifest: []epub.ManifestItem{{ID: "p1", Href: "page_001.html", MediaType: "text/html"}},
+				Spine:    []epub.SpineItem{{IDRef: "p1"}},
+				TOC:      []epub.TOCEntry{{Title: "الفصل الأول", Href: "page_001.html"}},
+			}
+			idxPath, err := GenerateIndex(book, dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			content := readFile(t, idxPath)
+			if !strings.Contains(content, "\n<html>\n") {
+				t.Errorf("expected bare <html> without lang/dir:\n%s", content)
+			}
+			for _, want := range []string{
+				`<h1 dir="auto">أليس في بلاد العجائب</h1>`,
+				tc.wantMeta,
+				tc.wantBar,
+				`<nav dir="auto">`,
+			} {
+				if !strings.Contains(content, want) {
+					t.Errorf("missing %q in index.html:\n%s", want, content)
+				}
+			}
+		})
 	}
 }

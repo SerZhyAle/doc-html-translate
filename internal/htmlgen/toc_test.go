@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"doc-html-translate/internal/epub"
+	"doc-html-translate/internal/i18n"
 )
 
 func nestedTOCBook() *epub.Book {
@@ -227,4 +228,56 @@ func tocString(entries []epub.TOCEntry) string {
 	}
 	walk(entries, 0)
 	return sb.String()
+}
+
+func TestBuildFallbackTOC_ImageAndComicPagesUsePageLabels(t *testing.T) {
+	origLang := i18n.Language()
+	t.Cleanup(func() { i18n.SetLanguage(origLang) })
+
+	dir := t.TempDir()
+	pages := []struct {
+		href string
+		html string
+	}{
+		{
+			"page_001.html",
+			`<html><body><section class="dht-page" id="page_001"><div class="ocr-fig"><img src="p1.png"><div class="ocr-box">RAW BUBBLE ONE</div></div></section></body></html>`,
+		},
+		{
+			"page_002.html",
+			`<html><body><div class="pdf-images pdf-page-scan"><div class="ocr-fig"><img src="p2.png"><div class="ocr-box">RAW SCAN TEXT</div></div></div></body></html>`,
+		},
+		{
+			"page_003.html",
+			`<html><body><p>Ordinary prose paragraph.</p></body></html>`,
+		},
+	}
+	book := &epub.Book{Title: "Mixed"}
+	for _, p := range pages {
+		if err := os.WriteFile(filepath.Join(dir, p.href), []byte(p.html), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		book.Manifest = append(book.Manifest, epub.ManifestItem{ID: p.href, Href: p.href, MediaType: "text/html"})
+		book.Spine = append(book.Spine, epub.SpineItem{IDRef: p.href})
+	}
+	// Even if upstream translation populated snippets, image pages must use clean Page N labels.
+	snippets := map[string]string{
+		"page_001.html": "NO! THERE IS SOMETHING ELSE GOING ON",
+		"page_002.html": "SCANNED OCR NOISE",
+		"page_003.html": "Translated prose paragraph.",
+	}
+
+	i18n.SetLanguage("en")
+	tocEN := BuildFallbackTOC(book, dir, snippets)
+	wantEN := "Page 1|page_001.html\nPage 2|page_002.html\nTranslated prose paragraph.|page_003.html\n"
+	if got := tocString(tocEN); got != wantEN {
+		t.Errorf("en fallback TOC:\n got:\n%s want:\n%s", got, wantEN)
+	}
+
+	i18n.SetLanguage("ru")
+	tocRU := BuildFallbackTOC(book, dir, snippets)
+	wantRU := "Страница 1|page_001.html\nСтраница 2|page_002.html\nTranslated prose paragraph.|page_003.html\n"
+	if got := tocString(tocRU); got != wantRU {
+		t.Errorf("ru fallback TOC:\n got:\n%s want:\n%s", got, wantRU)
+	}
 }

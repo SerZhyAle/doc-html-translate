@@ -92,7 +92,7 @@ test("every boolean option is a checkbox row: a heading label, a description, he
       }
     }
   }
-  assert.deepEqual([...options.querySelectorAll("input.opt-box")].map((b) => b.id), ["enabled", "ocr-images", "allow-remote"]);
+  assert.deepEqual([...options.querySelectorAll("input.opt-box")].map((b) => b.id), ["enabled", "ocr-images", "allow-remote", "detailed-log"]);
   assert.deepEqual([...popup.querySelectorAll("input.opt-box")].map((b) => b.id), ["ocr-images", "global", "site"]);
 });
 
@@ -141,7 +141,7 @@ test("options and popup use Sza.UiKit.Web component forms", () => {
     assert.ok(g.querySelector(":scope > .uk-group-body"));
   }
   assert.ok(options.querySelectorAll(".uk-row .uk-row-caption").length >= 6);
-  assert.ok(options.querySelectorAll(".uk-check .uk-checkbox.opt-box").length === 3);
+  assert.ok(options.querySelectorAll(".uk-check .uk-checkbox.opt-box").length === 4);
   assert.ok(options.querySelectorAll("button.uk-btn").length >= 5);
   const diag = options.querySelector("sza-dialog#diag-review.uk-dialog-overlay");
   assert.ok(diag && diag.querySelector(".uk-dialog .uk-answer-row"));
@@ -152,4 +152,11 @@ test("options and popup use Sza.UiKit.Web component forms", () => {
   assert.equal(popup.querySelectorAll(".uk-check .uk-checkbox.opt-box").length, 3);
   const popupGroup = popup.querySelector("details#popupOcrLangs.uk-group");
   assert.ok(popupGroup && popupGroup.querySelector(":scope > summary > .uk-tri") && popupGroup.querySelector(":scope > .uk-group-body"));
+});
+
+test("source-language hint isolates the <html lang> literal as LTR", () => {
+  const code = options.querySelector("#source-lang-hint code");
+  assert.ok(code, "#source-lang-hint code is present");
+  assert.equal(code.getAttribute("dir"), "ltr");
+  assert.equal(code.textContent, "<html lang>");
 });

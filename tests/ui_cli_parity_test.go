@@ -27,6 +27,8 @@ func TestParityGUIExposesEveryCLIFlag(t *testing.T) {
 		"free":               `alias of -ollama`,
 		"report":             `About section "Send logs to the author" button + /api/report`,
 		"fdsec-password-env": `the window asks for the password in its own masked dialog over the host channel (/api/secret); a variable name is a scripting source`,
+		"events":             `CLI-EVENT-STREAM channel file for scripts that follow a run (headless progress feed); the window shows its own progress`,
+		"stop-file":          `CLI-EVENT-STREAM stop request for scripts (headless cancel by file); the window has its own cancel control`,
 	}
 
 	re := regexp.MustCompile(`fs\.(?:Bool|String|Int|Float64)\("([a-z0-9-]+)"`)

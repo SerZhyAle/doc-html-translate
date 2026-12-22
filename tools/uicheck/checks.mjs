@@ -373,8 +373,8 @@ export async function navigation(session, report) {
     const win1 = await page.evaluate(() => [window.outerWidth, window.outerHeight, window.__uic.rect(document.getElementById('rail')).x]);
     report.check('nav.outer-window-unchanged', win0.join() === win1.join(), `outer window and rail position unchanged (${win0.join(' x ')})`);
     report.check('nav.edit-preserved', (await page.inputValue('#outputFolder')) === 'D:\\typed-by-the-test', 'an unsaved edit survived five page changes');
-    const ops = page.requests.filter((r) => !/api\/(settings|resources)/.test(r));
-    report.check('nav.no-operation', ops.length === 0, ops.join(', ') || 'only the settings save and the local resource lookup were requested');
+    const ops = page.requests.filter((r) => !/api\/(settings|resources|env)/.test(r));
+    report.check('nav.no-operation', ops.length === 0, ops.join(', ') || 'only the settings save and the local resource and log-size lookups were requested');
     report.check('nav.focus-stays-on-rail', await page.evaluate(() => document.activeElement.id === 'tab-convert'), 'focus stayed on the rail (no jump to an input)');
     // About: opening it contacts nothing remote
     const remote = [];
@@ -460,4 +460,75 @@ export async function timings(session, report, outDir, { warm = 20, cold = 20 } 
     report.check(`timing.first-visit/${id}`, p95 < 500, `p95 ${p95.toFixed(1)} ms, max ${max.toFixed(1)} ms over ${samples.length} independent first visits (budget 500)`);
   }
   writeJSON(path.join(outDir, 'timings.raw.json'), { method: 'activation (click) to the second animation frame after it, performance.now()', raw });
+}
+
+// ---- Advanced page column alignment & Convert preset summary scope ----------------------------------------
+export async function advancedAndPreset(session, report) {
+  const controlIds = ['splitSize', 'tocDepth', 'maxCost', 'openWith', 'viewerPath'];
+  for (const cfg of [
+    { lang: 'en', w: 1366, h: 768, rtl: false },
+    { lang: 'ru', w: 1366, h: 768, rtl: false },
+    { lang: 'ar', w: 1366, h: 768, rtl: true },
+  ]) {
+    const tag = `${cfg.lang}/${cfg.w}`;
+    const { page, close } = await session.page({ q: { page: 'advanced', lang: cfg.lang }, w: cfg.w, h: cfg.h });
+    try {
+      await prepare(page);
+      await page.evaluate(() => { setStatus('viewerStatus', 'viewerStatusTooOld', null, 'warn'); });
+      const res = await page.evaluate(({ ids, rtl }) => {
+        const U = window.__uic;
+        const st = document.getElementById('viewerStatus');
+        const rects = ids.map((id) => ({ id, r: U.rect(document.getElementById(id)) }));
+        const starts = rects.map((x) => (rtl ? x.r.x + x.r.w : x.r.x));
+        return {
+          hasRowDesc: st.classList.contains('uk-row-desc'),
+          spread: Math.max(...starts) - Math.min(...starts),
+          rects,
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+        };
+      }, { ids: controlIds, rtl: cfg.rtl });
+      report.check(`advanced.viewer-status-row-desc/${tag}`, res.hasRowDesc, 'viewerStatus keeps uk-row-desc after setStatus');
+      report.check(`advanced.editor-column-aligned/${tag}`, res.spread <= 1.5, `start-edge spread ${res.spread.toFixed(1)} px across ${controlIds.join(', ')}`);
+      report.check(`advanced.no-horizontal-overflow/${tag}`, !res.overflow, 'no horizontal page scroll');
+    } finally { await close(); }
+  }
+
+  const narrow = await session.page({ q: { page: 'advanced', lang: 'ru' }, w: 700, h: 800 });
+  try {
+    await prepare(narrow.page);
+    await narrow.page.evaluate(() => { setStatus('viewerStatus', 'viewerStatusTooOld', null, 'warn'); });
+    const check = await narrow.page.evaluate(() => {
+      const U = window.__uic;
+      const els = [...document.querySelectorAll('#page-advanced :is(button, input, select, a[href])')]
+        .filter((e) => U.visible(e) && !e.closest('[hidden]'));
+      const overlaps = [];
+      for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+        const r = U.rect(els[i]), q = U.rect(els[j]);
+        const ox = Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x);
+        const oy = Math.min(r.y + r.h, q.y + q.h) - Math.max(r.y, q.y);
+        if (ox > 1 && oy > 1) overlaps.push((els[i].id || els[i].tagName) + ' x ' + (els[j].id || els[j].tagName));
+      }
+      return { overflow: document.documentElement.scrollWidth > window.innerWidth + 1, overlaps };
+    });
+    report.check('advanced.narrow-no-overflow/ru/700', !check.overflow, 'no horizontal page scroll at 700 px');
+    report.check('advanced.narrow-no-overlap/ru/700', check.overlaps.length === 0, check.overlaps.join('; ') || 'no overlapping interactive controls');
+  } finally { await narrow.close(); }
+
+  for (const lang of ['en', 'ru']) {
+    const { page, close } = await session.page({ q: { page: 'convert', lang }, w: 1366, h: 768 });
+    try {
+      await prepare(page);
+      const text = await page.evaluate(() => {
+        document.getElementById('outputFolder').value = 'C:\\GlobalOutputTest';
+        document.getElementById('outputFolder').dispatchEvent(new Event('change', { bubbles: true }));
+        document.getElementById('splitSize').value = '50000';
+        document.getElementById('splitSize').dispatchEvent(new Event('input', { bubbles: true }));
+        document.getElementById('tocDepth').value = '2';
+        document.getElementById('tocDepth').dispatchEvent(new Event('input', { bubbles: true }));
+        return document.getElementById('presetSummary').textContent;
+      });
+      report.check(`preset.summary-omits-output/${lang}`, !text.includes('GlobalOutputTest'), `summary: ${text}`);
+      report.check(`preset.summary-shows-split-and-toc/${lang}`, text.includes('50000') && text.includes('2'), `summary: ${text}`);
+    } finally { await close(); }
+  }
 }

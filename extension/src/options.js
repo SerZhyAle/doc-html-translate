@@ -8,7 +8,7 @@
 import { renderOcrLangs } from "./ocr-lang-ui.js";
 import { glyph, applyGlyphs } from "./glyphs.js";
 import { DEFAULT_OPTIONS } from "./defaults.js";
-import { getOptions, setOptions } from "./options-store.js";
+import { getOptions, updateOptions, flushOptionsWrites } from "./options-store.js";
 import { t, initI18n, applyI18n, loadMessages, setUiLang, uiLang } from "./i18n.js";
 import { applyUiProfile, revealPage } from "./ui-profile.js";
 import { initOptionHelp, refreshOptionHelp } from "./ui-help.js";
@@ -16,6 +16,9 @@ import { bindGroups } from "./ui-groups.js";
 import { initNav, flushNavState } from "./options-nav.js";
 import { initSettingsTransfer } from "./options-data.js";
 import { renderAbout, initDiagnostics } from "./options-about.js";
+import { initLog } from "./log.js";
+
+initLog("options");
 
 // UI languages the extension ships, by endonym - the only label that helps a reader who cannot
 // read the language currently on screen. Mirrors internal/i18n.Codes on the desktop side.
@@ -31,6 +34,10 @@ const themeEl = $("theme");
 const langEl = $("lang");
 const hostsEl = $("hosts");
 const allowedHostsEl = $("allowed-hosts");
+const hostsFieldEl = $("hosts-field");
+const allowedHostsFieldEl = $("allowed-hosts-field");
+const hostsStateEl = $("hosts-state");
+const allowedHostsStateEl = $("allowed-hosts-state");
 const siteModeEl = $("site-mode");
 const ocrImagesEl = $("ocr-images");
 const allowRemoteEl = $("allow-remote");
@@ -62,6 +69,15 @@ function flash(id) {
   e._hideTimer = setTimeout(() => { e.classList.remove("show"); e.textContent = ""; }, 900);
 }
 
+// refreshSavedFlashes re-translates any currently visible ".saved.show" confirmations after a UI
+// language change while leaving inactive live regions empty.
+function refreshSavedFlashes() {
+  for (const e of document.querySelectorAll(".saved.show")) {
+    const next = msg(e.dataset.savedKey, e.dataset.savedFallback || "");
+    if (e.textContent !== next) e.textContent = next;
+  }
+}
+
 function renderHosts(hosts, element, key) {
   element.replaceChildren();
   if (!hosts.length) {
@@ -85,10 +101,12 @@ function renderHosts(hosts, element, key) {
     // visible label and tells apart the rows of one list.
     btn.setAttribute("aria-label", `${caption.textContent}: ${h}`);
     btn.addEventListener("click", async () => {
-      const o = await getOptions();
-      o[key] = (o[key] || []).filter((x) => x !== h);
-      await setOptions(o);
-      renderHosts(o[key], element, key);
+      try {
+        const o = await update((opts) => {
+          opts[key] = (opts[key] || []).filter((x) => x !== h);
+        });
+        renderHosts(o[key], element, key);
+      } catch { /* storage write failed: keep UI aligned on next sync */ }
     });
     li.append(name, btn);
     element.append(li);
@@ -99,20 +117,38 @@ function renderHosts(hosts, element, key) {
 // attribute name goes: it stays a <code> literal inside the translated sentence.
 function renderSourceLangHint() {
   const code = document.createElement("code");
+  code.setAttribute("dir", "ltr");
   code.textContent = "<html lang>";
   const [before, after = ""] = msg("optSourceLangHint",
     "Sets {1} so the browser offers the right translation. Auto-detect works for most documents (EPUBs also use their declared language) - and guesses right more often than not.").split("{1}");
   $("source-lang-hint").replaceChildren(before, code, after);
 }
 
+// updateSiteListStates marks which site list currently governs automatic reflow and which one
+// is saved for the other mode, updating both the visual attribute and the localized badge text.
+function updateSiteListStates(mode) {
+  const allowlist = mode === "allowlist";
+  const activeText = msg("optSiteListActive", "Active");
+  const inactiveText = msg("optSiteListInactive", "Inactive (saved)");
+  if (hostsFieldEl) hostsFieldEl.dataset.listState = allowlist ? "inactive" : "active";
+  if (allowedHostsFieldEl) allowedHostsFieldEl.dataset.listState = allowlist ? "active" : "inactive";
+  if (hostsStateEl) hostsStateEl.textContent = allowlist ? inactiveText : activeText;
+  if (allowedHostsStateEl) allowedHostsStateEl.textContent = allowlist ? activeText : inactiveText;
+}
+
+const detailedLogEl = $("detailed-log");
+
 // fillFields puts the stored options into the editors. It sets values only, so no change event fires.
 function fillFields(o) {
   enabledEl.checked = o.enabledByDefault;
-  siteModeEl.value = o.siteMode === "allowlist" ? "allowlist" : "all";
+  const mode = o.siteMode === "allowlist" ? "allowlist" : "all";
+  siteModeEl.value = mode;
+  updateSiteListStates(mode);
   themeEl.value = o.theme;
   langEl.value = o.sourceLang;
   ocrImagesEl.checked = o.ocrImages;
   allowRemoteEl.checked = o.allowRemoteContent === true;
+  detailedLogEl.checked = o.detailedLog === true;
   for (const [id, key] of INTERFACE_EDITORS) {
     $(id).value = o[key];
     // A stored value this build does not offer leaves the select blank; show the default it falls back to.
@@ -122,33 +158,66 @@ function fillFields(o) {
   renderHosts(o.allowedHosts || [], allowedHostsEl, "allowedHosts");
 }
 
-// update merges one change into the stored options. Each editor commits on its own change, as it always has.
-async function update(patch) {
-  const opts = await getOptions();
-  Object.assign(opts, patch);
-  await setOptions(opts);
-  return opts;
+let pendingUpdates = 0;
+let storageDirty = false;
+let storageOcrDirty = false;
+let syncSeq = 0;
+
+function syncFromStorage(ocrChanged) {
+  const seq = ++syncSeq;
+  getOptions().then((o) => {
+    if (seq !== syncSeq || pendingUpdates > 0) return;
+    fillFields(o);
+    applyUiProfile(o);
+    if (ocrChanged) renderLangList();
+  }).catch(() => {});
+}
+
+// update merges one change into the stored options through the shared write queue.
+// While local writes are in flight, storage change notifications wait until the queue
+// drains so intermediate snapshots do not snap editors back to prior values.
+function update(patch) {
+  pendingUpdates++;
+  return updateOptions(patch).finally(() => {
+    pendingUpdates--;
+    if (pendingUpdates === 0 && storageDirty) {
+      const ocrChanged = storageOcrDirty;
+      storageDirty = false;
+      storageOcrDirty = false;
+      syncFromStorage(ocrChanged);
+    }
+  });
 }
 
 function bindEditors() {
-  siteModeEl.addEventListener("change", () => update({ siteMode: siteModeEl.value }));
+  siteModeEl.addEventListener("change", () => {
+    updateSiteListStates(siteModeEl.value);
+    update({ siteMode: siteModeEl.value }).catch(() => {});
+  });
   ocrImagesEl.addEventListener("change", async () => {
-    await update({ ocrImages: ocrImagesEl.checked });
-    renderLangList();
+    try {
+      await update({ ocrImages: ocrImagesEl.checked });
+      renderLangList();
+    } catch { /* storage write failed */ }
   });
-  allowRemoteEl.addEventListener("change", () => update({ allowRemoteContent: allowRemoteEl.checked }));
-  enabledEl.addEventListener("change", () => update({ enabledByDefault: enabledEl.checked }));
+  allowRemoteEl.addEventListener("change", () => update({ allowRemoteContent: allowRemoteEl.checked }).catch(() => {}));
+  detailedLogEl.addEventListener("change", () => update({ detailedLog: detailedLogEl.checked }).catch(() => {}));
+  enabledEl.addEventListener("change", () => update({ enabledByDefault: enabledEl.checked }).catch(() => {}));
   themeEl.addEventListener("change", async () => {
-    await update({ theme: themeEl.value });
-    flash("saved-theme");
+    try {
+      await update({ theme: themeEl.value });
+      flash("saved-theme");
+    } catch { /* storage write failed */ }
   });
-  langEl.addEventListener("change", () => update({ sourceLang: langEl.value }));
+  langEl.addEventListener("change", () => update({ sourceLang: langEl.value }).catch(() => {}));
   // The interface settings apply at once, without a restart: the root's attributes change and
   // ui-sizing.css does the rest, so every open component takes the new size or theme together.
   for (const [id, key] of INTERFACE_EDITORS) {
     $(id).addEventListener("change", async () => {
-      applyUiProfile(await update({ [key]: $(id).value }));
-      if (id === "chrome-theme") flash("saved-chrome-theme");
+      try {
+        applyUiProfile(await update({ [key]: $(id).value }));
+        if (id === "chrome-theme") flash("saved-chrome-theme");
+      } catch { /* storage write failed */ }
     });
   }
 }
@@ -160,17 +229,19 @@ function followStorage() {
     if (area !== "local" || !changes.options) return;
     const next = { ...changes.options.newValue };
     const ocrChanged = next.ocrImages !== undefined && next.ocrImages !== ocrImagesEl.checked;
-    getOptions().then((o) => {
-      fillFields(o);
-      applyUiProfile(o);
-      if (ocrChanged) renderLangList();
-    });
+    if (pendingUpdates > 0) {
+      storageDirty = true;
+      storageOcrDirty = storageOcrDirty || ocrChanged;
+      return;
+    }
+    syncFromStorage(ocrChanged);
   });
 }
 
 // renderSettings redraws what applyI18n cannot reach - the editors' values, the site rows, the OCR rows, the
 // source-language hint, the About tables and the help labels - after a language change, an import or a reset.
 async function renderSettings() {
+  await flushOptionsWrites();
   const o = await getOptions();
   fillFields(o);
   applyUiProfile(o);
@@ -179,6 +250,7 @@ async function renderSettings() {
   renderSourceLangHint();
   renderAbout();
   refreshOptionHelp();
+  refreshSavedFlashes();
 }
 
 // initUiLanguage fills the interface-language selector and applies the stored choice. The first

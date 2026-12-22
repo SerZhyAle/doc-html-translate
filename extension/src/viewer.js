@@ -30,6 +30,7 @@ import { overlayImage, makeBadge, ocrLangToHtmlLang, releaseOverlays } from "./o
 import { langLabel } from "./ocr-lang.js";
 import { extractPageImages, NO_OCR_MARK, ocrWorthy, rasterizePage } from "./pdf-images.js";
 import { DEFAULT_OPTIONS } from "./defaults.js";
+import { setUiState } from "./options-store.js";
 import { recordRun } from "./diagnostics.js";
 import { buildExportHtml, exportImageEncoding, exportPlan, EXPORT_PREPARE_MAX_FILE_BYTES } from "./export-html.js";
 import { restoreRemote, REMOTE_MARK } from "./url-policy.js";
@@ -49,6 +50,9 @@ import {
   POSITIONS_KEY,
   SAVE_THROTTLE_MS,
 } from "./reading-position.js";
+import { initLog, logEvent } from "./log.js";
+
+initLog("viewer");
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL("vendor/pdf.worker.mjs");
 
@@ -194,14 +198,24 @@ function teardownCurrent() {
   pdfImageUrls = [];
 }
 
+function setDocumentChromeVisible(visible) {
+  if ($("grp-doc-tools")) $("grp-doc-tools").hidden = !visible;
+  if ($("grp-page")) $("grp-page").hidden = !visible;
+}
+
 // resetToolbar puts every per-document control back to its page-load state, so nothing the last
 // document decided - no TOC, OCR plates, a savable view, source bytes - carries over to the next
 // one. Each loader then shows what its own document has.
 function resetToolbar() {
-  $("toc-tree").replaceChildren();
-  $("btn-toc").classList.remove("hidden");
+  renderToc(null);
   $("grp-ocr").hidden = true;
+  $("btn-original").classList.add("hidden");
   $("btn-save-html").classList.add("hidden");
+  setDocumentChromeVisible(false);
+  $("page-jump").value = "1";
+  $("page-jump").removeAttribute("max");
+  $("page-total").textContent = "/ ?";
+  $("doc-title").textContent = t("viewerTitle", "Reflow viewer");
   setOriginalDownload(null, "");
 }
 
@@ -269,8 +283,18 @@ function applyPrefs() {
   $("btn-night").setAttribute("aria-pressed", NIGHT_THEMES.has(theme) ? "true" : "false");
   const ocrOn = prefs.ocrLayer !== false;
   document.documentElement.classList.toggle("ocr-layer-off", !ocrOn);
-  $("btn-ocr").setAttribute("aria-pressed", ocrOn ? "true" : "false");
-  const ocrSlot = $("btn-ocr").querySelector("[data-glyph]");
+  const ocrBtn = $("btn-ocr");
+  const hideText = t("pageOcrHide", "Hide text");
+  const showText = t("pageOcrShow", "Show text");
+  const ocrLabel = ocrOn ? hideText : showText;
+  ocrBtn.title = ocrLabel;
+  ocrBtn.setAttribute("aria-label", ocrLabel);
+  const ocrCap = $("btn-ocr-label");
+  if (ocrCap) {
+    ocrCap.textContent = ocrLabel;
+    ocrCap.dataset.reserve = ocrOn ? showText : hideText;
+  }
+  const ocrSlot = ocrBtn.querySelector("[data-glyph]");
   if (ocrSlot) {
     const gid = ocrOn ? "view.text-layer" : "view.text-layer--off";
     ocrSlot.dataset.glyph = gid;
@@ -288,7 +312,7 @@ function applyPrefs() {
 // Called after an overlay lands, because plates arrive lazily as images scroll into view -
 // checking once at load would hide the control on every book.
 function revealOcrToggle() {
-  if (document.querySelector(".ocr-overlay")) $("grp-ocr").hidden = false;
+  if (document.querySelector(".ocr-plate")) $("grp-ocr").hidden = false;
 }
 
 // ---- Reading position (resume) ---------------------------------------------
@@ -539,6 +563,8 @@ async function ocrProcessImage(img) {
       },
     });
     if (!isCurrent(gen)) { releaseOverlays(container); return; }
+    const displayW = Number(img.dataset.dhtDisplayWidth);
+    if (displayW > 0) container.style.width = `min(100%, ${displayW}px)`;
     wrapper.replaceWith(container);
     if (!container.classList.contains("ocr-empty")) ocrWithText += 1;
     revealOcrToggle();
@@ -701,13 +727,17 @@ async function appendPdfImages(page, section, pageChars, gen = docGen) {
     pdfImageUrls.push(url);
     appended += im.blob.size;
     const imgEl = el("img");
-    // Publish the intrinsic size so the browser reserves the box from the aspect ratio
-    // before the blob decodes. Without it a blob: image is zero-height until decoded, so
-    // the page would collapse and snap back the moment it loaded - which the reserved
-    // box above exists to prevent.
-    if (im.width > 0 && im.height > 0) {
-      imgEl.width = im.width;
-      imgEl.height = im.height;
+    // Publish the display size (PDF CTM box when present, else intrinsic pixels) so the
+    // browser reserves the box before the blob decodes and small high-DPI icons keep
+    // their PDF box instead of stretching to the full reading column.
+    const renderW = im.displayWidth > 0 ? im.displayWidth : im.width;
+    const renderH = im.displayHeight > 0 ? im.displayHeight : im.height;
+    if (renderW > 0 && renderH > 0) {
+      imgEl.width = renderW;
+      imgEl.height = renderH;
+    }
+    if (im.displayWidth > 0 && im.displayWidth < im.width) {
+      imgEl.dataset.dhtDisplayWidth = String(im.displayWidth);
     }
     if (!ocrWorthy(im)) imgEl.setAttribute(NO_OCR_MARK, "");
     imgEl.src = url;
@@ -720,14 +750,27 @@ async function appendPdfImages(page, section, pageChars, gen = docGen) {
 // ---- Notices / fallbacks ---------------------------------------------------
 // Every failure the viewer shows the user comes through here, so this is the one place the
 // last error has to be recorded for a diagnostics report.
-function showNotice(titleText, bodyNodes) {
+function showNotice(titleText, bodyNodes, { keepOriginal = false } = {}) {
   // A notice while a load was running is how a failed load ends: the badge says so until the
   // tab navigates or the reader picks another file. Notices without a load (the empty state)
   // are not failures.
   const wasFailure = loadInFlight;
   if (loadInFlight) { loadInFlight = false; reportJob({ t: "error" }); }
   recordRun({ error: titleText });
+  if (readerSearch) readerSearch.reset();
+  if (readerBookmarks) readerBookmarks.reset();
+  renderToc(null);
+  $("grp-ocr").hidden = true;
+  $("btn-original").classList.add("hidden");
+  setDocumentChromeVisible(false);
+  $("page-jump").value = "1";
+  $("page-jump").removeAttribute("max");
+  $("page-total").textContent = "/ ?";
   $("btn-save-html").classList.add("hidden"); // nothing valid to save as HTML
+  if (!keepOriginal) {
+    $("doc-title").textContent = t("viewerTitle", "Reflow viewer");
+    setOriginalDownload(null, "");
+  }
   const content = $("content");
   content.replaceChildren();
   const box = el("div", wasFailure ? "uk-notice uk-notice-error notice" : "uk-notice uk-notice-info notice");
@@ -738,14 +781,52 @@ function showNotice(titleText, bodyNodes) {
   for (const n of bodyNodes) if (n) box.append(n);
   arrangeNotice(box);
   content.append(box);
+  setStatus("");
+  setProgress(0);
   hideStatus();
 }
+
+const DESKTOP_APP_URL = "https://serzhyale.github.io/doc-html-translate/";
 
 function para(text) {
   const p = el("p");
   p.style.textIndent = "0";
   p.textContent = text;
   return p;
+}
+
+// paraWithLink turns an inline URL inside a localized notice sentence into a clickable external
+// link without altering the surrounding locale wording.
+function paraWithLink(text, url) {
+  const p = el("p");
+  p.style.textIndent = "0";
+  const idx = text.indexOf(url);
+  if (idx < 0) {
+    p.textContent = text;
+    return p;
+  }
+  const before = text.slice(0, idx);
+  const after = text.slice(idx + url.length);
+  if (before) p.append(document.createTextNode(before));
+  const a = el("a", "uk-link notice-link");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.append(document.createTextNode(url), glyph("nav.open-external"));
+  p.append(a);
+  if (after) p.append(document.createTextNode(after));
+  return p;
+}
+
+function settingsButton(page = "ocr", label = t("popupOptions", "Settings")) {
+  const b = answerButton(label, { glyphId: "app.settings" });
+  b.addEventListener("click", async () => {
+    if (page) {
+      try { await setUiState({ page }); } catch { /* best-effort: still open settings */ }
+    }
+    try { await chrome.runtime.openOptionsPage?.(); } catch { /* ignore */ }
+  });
+  return b;
 }
 
 // originalButton is null when the document came from the file picker: there is no original URL
@@ -1247,6 +1328,7 @@ function renderToc(entries) {
   tree.replaceChildren();
   const empty = !entries || entries.length === 0;
   $("btn-toc").classList.toggle("hidden", empty);
+  if ($("grp-toc")) $("grp-toc").hidden = empty;
   if (empty) {
     $("toc").classList.add("hidden"); // an open panel would be left showing nothing
     $("btn-toc").setAttribute("aria-expanded", "false");
@@ -1462,7 +1544,7 @@ async function main() {
 
   if (!fileUrl) {
     showNotice(t("vOpenDocTitle", "Open a document"), [
-      para(t("vOpenDocBody", "Pick a local document to read here (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - or an image (PNG, JPEG, GIF, BMP, WebP) to OCR into translatable text. Opening a document link loads it here too - the extension is helpful like that.")),
+      para(t("vOpenDocBody", "Pick a local document to read here (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), a comic archive (CBZ, CBT), or an image (PNG, JPEG, GIF, BMP, WebP, JXL) to OCR into translatable text. Opening a document link loads it here too - the extension is helpful like that.")),
       filePickerButton(),
     ]);
     return;
@@ -1536,6 +1618,7 @@ async function loadUrl(url) {
     if (!isCurrent(gen)) return;
     setOriginalDownload(blob, filenameFromUrl(url)); // keep a downloadable copy (browser-backed)
   } catch (err) {
+    logEvent("viewer", "load failed", err);
     if (!isCurrent(gen)) return;
     showNotice(t("vLoadFailTitle", "Couldn't load this document"), [
       para(t("vLoadFailBody", "The file could not be downloaded by the extension.")),
@@ -1557,7 +1640,10 @@ async function loadUrl(url) {
 // setPageTotal is the one place the page count reaches the chrome, so a reader added later
 // cannot quietly leave the diagnostics record without one.
 function setPageTotal(total) {
+  setDocumentChromeVisible(total > 0);
   $("page-total").textContent = `/ ${total}`;
+  $("page-jump").value = "1";
+  $("page-jump").max = String(Math.max(1, total));
   recordRun({ pages: total });
   // The resume identity binds here, the one moment every loader has set both the
   // document's title and its page count - the desktop binds the same four inputs once,
@@ -1629,6 +1715,7 @@ async function loadBook(data, title, parseFn, statusLabel) {
     book = await parseFn(data);
     await normalizeJxlImages(book);
   } catch (err) {
+    logEvent("viewer", "load failed", err);
     if (!isCurrent(gen)) return;
     showNotice(t("vOpenFileFailTitle", "Couldn't open this file"), [
       para(t("vCorruptBody", "The file may be corrupt or not a supported document.")),
@@ -1682,9 +1769,11 @@ async function loadImageData(data, title, mime) {
       container.append(makeBadge(t("ocrNoText", "No text found")));
       setStatus(t("ocrNoTextLang", "No text found using {1} - if this page is in another language, pick it in the extension popup.", langLabel(lang)));
     } else {
+      revealOcrToggle();
       setStatus(t("ocrDone", 'Done - use the browser\'s "Translate page"'));
     }
   } catch (err) {
+    logEvent("viewer", "load failed", err);
     if (!isCurrent(gen)) return;
     showNotice(t("vImageFailTitle", "Couldn't read this image"), [
       para(err && err.message ? t("vDetails", "Details: {1}", err.message) : t("vImageFailBody", "The image could not be processed.")),
@@ -1722,12 +1811,16 @@ async function loadComicData(data, title, name) {
   try {
     pages = await parseComic(data, name);
   } catch (err) {
+    logEvent("viewer", "load failed", err);
     if (!isCurrent(gen)) return;
     if (err instanceof InputLimitError) {
       showLimitNotice(err);
     } else if (err instanceof DesktopOnlyError) {
       showNotice(t("vComicAppTitle", "This comic needs the desktop app"), [
-        para(t("vComicAppBody", "Get the free doc-html-translate app at https://serzhyale.github.io/doc-html-translate/ - it opens CBR and CB7 (with 7-Zip installed).")),
+        paraWithLink(
+          t("vComicAppBody", "Get the free doc-html-translate app at https://serzhyale.github.io/doc-html-translate/ - it opens CBR and CB7 (with 7-Zip installed)."),
+          DESKTOP_APP_URL,
+        ),
         filePickerButton(),
       ]);
     } else {
@@ -1888,6 +1981,7 @@ function openFilePicker() {
       setOriginalDownload(f, f.name); // the picked File is itself a downloadable Blob
       await loadFromData(data, f.name.replace(/\.(pdf|epub|txt|rtf|html?|md|fb2|mobi|azw3|png|jpe?g|gif|bmp|webp|jxl)$/i, ""), f.name, gen);
     } catch (err) {
+      logEvent("viewer", "load failed", err);
       if (!isCurrent(gen)) return;
       showNotice(t("vReadFileFailTitle", "Couldn't read the file"), [
         para(t("vReadFileFailBody", "This file could not be read. Check that it is not damaged or locked by another program, then pick it again.")),
@@ -1906,6 +2000,7 @@ function filePickerButton(label = t("vOpenDocTitle", "Open a document")) {
 }
 
 function handleLoadError(err) {
+  logEvent("viewer", "load failed", err);
   const name = err && err.name;
   if (name === "PasswordException") {
     showNotice(t("vPwdTitle", "Password required"), [
@@ -1937,7 +2032,7 @@ function askPassword(updatePassword, reason) {
       : t("vPwdPrompt", "This PDF is protected. Enter its password to read it.")),
     row,
   ];
-  showNotice(t("vPwdTitle", "Password required"), body);
+  showNotice(t("vPwdTitle", "Password required"), body, { keepOriginal: true });
   $("status").classList.remove("done");
   const go = () => { if (input.value) updatePassword(input.value); setStatus(t("vStatusUnlocking", "Unlocking..")); };
   submit.addEventListener("click", go);
@@ -1978,6 +2073,7 @@ let docGen = 0;           // bumped per loaded document; strands chunks from the
 async function renderDocument(pdf, title, gen = docGen) {
   const total = pdf.numPages;
   setPageTotal(total);
+  $("btn-original").classList.toggle("hidden", !currentUrl);
   $("page-jump").max = String(total);
 
   // Sample early pages for language detection before rendering everything.
@@ -2202,10 +2298,15 @@ function offerRemoteContent(count) {
   applyI18n(bar);
   bar.setAttribute("role", "status");
   const text = el("span", "notice-text");
-  text.textContent = t("vRemoteBlocked", "This document wants to load {1} item(s) from the internet. They are blocked, so its author cannot see that you opened it.", count);
+  text.textContent = count === 1
+    ? t("vRemoteBlockedOne", "This document wants to load 1 item from the internet. It is blocked, so its author cannot see that you opened it.")
+    : t("vRemoteBlocked", "This document wants to load {1} items from the internet. They are blocked, so its author cannot see that you opened it.", count);
   // Neither answer is the recommended one - the blocked state is the safe default and ignoring the notice keeps
   // it - so the surface has no primary; the order runs from the narrower choice to the lasting one.
-  const once = answerButton(t("vRemoteLoad", "Load them"), { glyphId: "action.download" });
+  const once = answerButton(
+    count === 1 ? t("vRemoteLoadOne", "Load it") : t("vRemoteLoad", "Load them"),
+    { glyphId: "action.download" },
+  );
   once.addEventListener("click", loadRemoteContent);
   const always = answerButton(t("vRemoteAlways", "Always load remote content"), { glyphId: "action.download" });
   always.addEventListener("click", allowRemoteAlways);
@@ -2233,6 +2334,7 @@ async function loadEpubData(data, title) {
   try {
     book = await loadEpub(data);
   } catch (err) {
+    logEvent("viewer", "load failed", err);
     if (!isCurrent(gen)) return;
     if (err instanceof InputLimitError) {
       showLimitNotice(err);
@@ -2341,6 +2443,7 @@ function warnIfNoText() {
     if (!options.ocrImages) {
       banner.append(
         para(t("vLittleTextOcrHint", "To translate scanned pages, run them through OCR first (turn on \"Use OCR for images\", or use the doc-html-translate desktop app), then reopen the result.")),
+        settingsButton("ocr"),
       );
     }
     const orig = originalButton();

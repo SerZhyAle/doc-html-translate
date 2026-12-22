@@ -18,7 +18,10 @@
   font-size: var(--fs);
 }
 #status.uk-status-line > * + * { border-inline-start: 0; padding-inline-start: 0; }
-#status.done { display: none; }
+#status.done #progress-bar { display: none; }
+#ocr-lang[hidden], #btn-ocr-toggle[hidden] { display: none; }
+.ocr-lang-tag { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; flex: 0 0 auto; }
+#btn-ocr-toggle { flex: 0 0 auto; }
 #progress-bar {
   height: calc(4px * var(--s));
   width: 0;

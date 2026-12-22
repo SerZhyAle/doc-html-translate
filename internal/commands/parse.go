@@ -42,13 +42,14 @@ func usage(reason, key string, args ...any) *UsageError {
 
 // Sentences the front prints (each is an internal/i18n entry with 12 translations; i18n_commands.go).
 const (
-	msgUnknownCommand = `unknown command "%s": "commands" lists the commands`
-	msgUnknownOption  = `unknown option "%s" for "%s"`
-	msgNeedsValue     = `option "%s" needs a value`
-	msgUnexpected     = `unexpected value "%s" for "%s"`
-	msgRepeated       = `option "%s" was given more than once`
-	msgTooLarge       = `the command line is too large: at most 64 KiB in all and 32 KiB for one argument`
-	msgResultFailed   = `the result file could not be written`
+	msgUnknownCommand       = `unknown command "%s": "commands" lists the commands`
+	msgUnknownOption        = `unknown option "%s" for "%s"`
+	msgUnknownOptionSuggest = `unknown option "%s" for "%s": did you mean "%s"?`
+	msgNeedsValue           = `option "%s" needs a value`
+	msgUnexpected           = `unexpected value "%s" for "%s"`
+	msgRepeated             = `option "%s" was given more than once`
+	msgTooLarge             = `the command line is too large: at most 64 KiB in all and 32 KiB for one argument`
+	msgResultFailed         = `the result file could not be written`
 	// Added by ticket E0145 (the convert group).
 	msgMissing        = `missing required %s for "%s"`
 	msgGoogleNeedsCap = `"%s" needs "%s" with a positive amount in USD`
@@ -162,6 +163,10 @@ func Parse(c *Command, rest []string) (*Invocation, *UsageError) {
 		if !strings.HasPrefix(tok, "--") {
 			// A single-dash token is a legacy flag spelling, not an option of a verb; anything else is a word.
 			if strings.HasPrefix(tok, "-") && len(tok) > 1 {
+				name, _, _ := strings.Cut(tok[1:], "=")
+				if arg := c.suggestOption(name); arg != nil {
+					return nil, usage(ReasonBadArgument, msgUnknownOptionSuggest, tok, c.Name, "--"+arg.Name)
+				}
 				return nil, usage(ReasonBadArgument, msgUnknownOption, tok, c.Name)
 			}
 			if err := inv.word(pos, tok); err != nil {
@@ -242,6 +247,26 @@ func (c *Command) option(name string) *Arg {
 		}
 		if strings.EqualFold(a.Name, name) {
 			return a
+		}
+	}
+	return nil
+}
+
+// suggestOption finds a declared option of c that a mistyped single-dash flag matches, checking canonical names first
+// and legacy aliases second. Used only to add a "did you mean" hint to an exit-10 refusal.
+func (c *Command) suggestOption(name string) *Arg {
+	if a := c.option(name); a != nil {
+		return a
+	}
+	for i := range c.Args {
+		a := &c.Args[i]
+		if a.Positional {
+			continue
+		}
+		for _, alias := range a.Aliases {
+			if strings.EqualFold(alias, name) {
+				return a
+			}
 		}
 	}
 	return nil

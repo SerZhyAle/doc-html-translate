@@ -2510,3 +2510,12 @@ Browser JPEG XL wrapper - @jsquash/jxl 1.3.0
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+--------------------------------------------------------------------------------------------------
+FileDO - filedo.exe (64-bit Windows packages only)
+--------------------------------------------------------------------------------------------------
+
+Where: the 64-bit setup, the winget zip and the x64 Microsoft Store package carry the released,
+unmodified filedo.exe beside the program (MIT, same author, https://github.com/SerZhyAle/FileDO).
+The LICENSE and THIRD-PARTY-NOTICES.txt of that release are appended to the package's copy of this
+file when the package is built.

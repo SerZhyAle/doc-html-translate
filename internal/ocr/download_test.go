@@ -73,6 +73,12 @@ func TestEveryCataloguePackHasADigest(t *testing.T) {
 		if !ok || d.size <= 0 || len(d.sha256) != 64 {
 			t.Errorf("%s: no usable pinned digest (%+v)", l.Code, d)
 		}
+		if got := PackSize(l.Code); got != d.size {
+			t.Errorf("PackSize(%q) = %d, want %d", l.Code, got, d.size)
+		}
+	}
+	if got := PackSize("unknown_code"); got != 0 {
+		t.Errorf("PackSize(unknown_code) = %d, want 0", got)
 	}
 }
 
@@ -355,5 +361,96 @@ func TestEnsureInstalledRefusesAnUnknownCode(t *testing.T) {
 	fetched, err := EnsureInstalled(context.Background(), "../../x", nil)
 	if !errors.Is(err, ErrUnknownLang) || fetched || hits.Load() != 0 {
 		t.Errorf("fetched = %v, err = %v, requests = %d, want false, ErrUnknownLang, 0", fetched, err, hits.Load())
+	}
+}
+
+// Done criterion: Remove deletes a downloaded catalogue pack and only that - a bundled pack and the
+// copy of it DataDirFor stages into the per-user folder are refused and left in place.
+func TestRemoveDeletesDownloadedPack(t *testing.T) {
+	user, _ := dataDirs(t)
+	if err := os.MkdirAll(user, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(langFile(user, "rus"), []byte("rus"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !CanRemove("rus") {
+		t.Error("CanRemove(rus) = false with the pack in the per-user folder")
+	}
+	if err := Remove("rus"); err != nil {
+		t.Fatalf("Remove(rus) = %v", err)
+	}
+	if _, err := os.Stat(langFile(user, "rus")); !os.IsNotExist(err) {
+		t.Errorf("the removed pack's file is still there (%v)", err)
+	}
+	if CanRemove("rus") {
+		t.Error("CanRemove(rus) = true after removal")
+	}
+	if got := IsInstalled("rus"); got {
+		t.Errorf("IsInstalled(rus) = %v after removal", got)
+	}
+}
+
+// Done criterion: bundled eng and traversal/unknown codes are refused, and nothing is written.
+func TestRemoveRefusesBundledAndUnknown(t *testing.T) {
+	user, bundled := dataDirs(t)
+	for _, dir := range []string{user, bundled} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The bundled pack staged into the per-user folder by DataDirFor must survive a removal request.
+	if err := os.WriteFile(langFile(bundled, "eng"), []byte("eng"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(langFile(user, "eng"), []byte("staged eng"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if !IsBundled("eng") || IsBundled("rus") {
+		t.Errorf("IsBundled(eng) = %v, IsBundled(rus) = %v, want true, false", IsBundled("eng"), IsBundled("rus"))
+	}
+	err := Remove("eng")
+	if !errors.Is(err, ErrBundledLang) {
+		t.Errorf("Remove(eng) = %v, want ErrBundledLang", err)
+	}
+	if got := ErrorText(err, "en"); !strings.Contains(got, "cannot be removed") {
+		t.Errorf("ErrorText of a bundled refusal = %q", got)
+	}
+	for _, code := range []string{"../../x", "..\\..\\x", "x", "", "script/Cyrillic"} {
+		if err := Remove(code); !errors.Is(err, ErrUnknownLang) {
+			t.Errorf("Remove(%q) = %v, want ErrUnknownLang", code, err)
+		}
+	}
+	for _, p := range []string{langFile(user, "eng"), langFile(bundled, "eng")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s did not survive the refusals: %v", p, err)
+		}
+	}
+}
+
+// CanRemove answers for the per-user folder only: a pack beside the exe is installed but never
+// removable, and an unknown code never qualifies even with a file in place.
+func TestCanRemoveOnlyUserDirPacks(t *testing.T) {
+	user, bundled := dataDirs(t)
+	for _, dir := range []string{user, bundled} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(langFile(bundled, "rus"), []byte("rus"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if IsInstalled("rus") && CanRemove("rus") {
+		t.Error("CanRemove(rus) = true for a pack that lives only beside the exe")
+	}
+	if err := os.WriteFile(langFile(user, "rus"), []byte("rus"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !CanRemove("rus") {
+		t.Error("CanRemove(rus) = false with the pack in the per-user folder")
+	}
+	if CanRemove("../../x") || CanRemove("xyz") || CanRemove("") {
+		t.Error("CanRemove accepts a non-catalogue code")
 	}
 }

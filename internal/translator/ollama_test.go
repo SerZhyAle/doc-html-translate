@@ -1,15 +1,19 @@
 package translator
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+
+	"doc-html-translate/internal/logging"
 )
 
 // ollamaStub answers the numbered-batch prompt with "N. XX:<text>" lines; reply decides per
@@ -206,5 +210,50 @@ func TestOllamaRetryFailureIsReported(t *testing.T) {
 	}
 	if got[0] != "XX:first text" || len(partial.Missing) != 1 || partial.Missing[0] != 1 {
 		t.Fatalf("got = %q, missing = %v", got, partial.Missing)
+	}
+}
+
+func TestOllamaLogsModelReadyOnlyOnSuccess(t *testing.T) {
+	run := func(name string, client *OllamaClient, wantErr bool) string {
+		t.Helper()
+		var buf bytes.Buffer
+		logging.StartRunLog(&buf)
+		defer logging.StopRunLog()
+		_, err := client.Translate(context.Background(), []string{"bonjour"}, "fr", "en")
+		if (err != nil) != wantErr {
+			t.Fatalf("%s: err = %v, wantErr = %v", name, err, wantErr)
+		}
+		return buf.String()
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedAddr := ln.Addr().String()
+	_ = ln.Close()
+	offline := NewOllamaClient("test-model")
+	offline.baseURL = "http://" + closedAddr + "/api/generate"
+	if log := run("offline", offline, true); !strings.Contains(log, "Loading model") || strings.Contains(log, "Model ready") {
+		t.Fatalf("offline log = %q, want Loading model without Model ready", log)
+	}
+
+	httpErr := ollamaStub(t, func(string) (int, string, bool) {
+		return http.StatusInternalServerError, "boom", true
+	})
+	if log := run("http500", httpErr, true); strings.Contains(log, "Model ready") {
+		t.Fatalf("http500 log = %q, must not log Model ready", log)
+	}
+
+	modelErr := ollamaStub(t, func(string) (int, string, bool) {
+		return http.StatusOK, `{"error":"model not found"}`, true
+	})
+	if log := run("modelError", modelErr, true); strings.Contains(log, "Model ready") {
+		t.Fatalf("modelError log = %q, must not log Model ready", log)
+	}
+
+	okClient := ollamaStub(t, nil)
+	if log := run("ok", okClient, false); !strings.Contains(log, "Model ready in") {
+		t.Fatalf("ok log = %q, want Model ready in", log)
 	}
 }

@@ -18,7 +18,7 @@
     "message": "{1} पर पुनर्प्रवाह बंद है - दस्तावेज़ सामान्य रूप से खुलते हैं।"
   },
   "ocrDownloadFailed": {
-    "message": "{1} डाउनलोड नहीं हो सका"
+    "message": "{1} डाउनलोड नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से प्रयास करें।"
   },
   "ocrRetry": {
     "message": "पुनः प्रयास करें"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "पहचान की भाषा (अंग्रेज़ी पहले से शामिल है)।",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "चित्रों में पाठ पहचानने के लिए चालू करें - फिर कोई भाषा चुनें या डाउनलोड करें (अंग्रेज़ी पहले से शामिल है)।",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "पुनर्प्रवाह दृश्य",
@@ -320,7 +316,7 @@
     "message": "दस्तावेज़ खोलें"
   },
   "vOpenDocBody": {
-    "message": "पढ़ने के लिए स्थानीय दस्तावेज़ चुनें (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - या पाठ पहचानने के लिए कोई छवि (PNG, JPEG, GIF, BMP, WebP)। दस्तावेज़ का लिंक भी यहीं खुलता है - एक्सटेंशन यही करता है।"
+    "message": "पढ़ने के लिए स्थानीय दस्तावेज़ चुनें (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), कॉमिक संग्रह (CBZ, CBT), या पाठ पहचानने के लिए कोई छवि (PNG, JPEG, GIF, BMP, WebP, JXL)। दस्तावेज़ का लिंक भी यहीं खुलता है - एक्सटेंशन यही करता है।"
   },
   "vUnsupportedUrlTitle": {
     "message": "असमर्थित URL"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "एक छोटा तकनीकी सारांश कॉपी करता है - दस्तावेज़ का पाठ नहीं - ताकि आप उसे लेखक को भेजे मेल में चिपका सकें।",
+    "message": "संदेश में चिपकाने के लिए एक छोटा तकनीकी सारांश कॉपी करता है - दस्तावेज़ का पाठ नहीं - या संलग्न करने के लिए डायग्नोस्टिक्स ZIP संग्रह की समीक्षा करके डाउनलोड करने देता है।",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "इस पृष्ठ की सभी छवियों का पाठ पहचानें",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "समस्या रिपोर्ट के लिए विस्तृत लॉग रखें"
+  },
+  "optDetailedLogHint": {
+    "message": "डिफ़ॉल्ट रूप से बंद। चालू रहने पर एक्सटेंशन दर्ज करता है कि वह क्या करता है और क्या विफल होता है: वेब पते केवल साइट के नाम तक छोटे किए जाते हैं, दस्तावेज़ों के नाम या पाठ नहीं। लॉग इसी डिवाइस पर रहता है और डायग्नोस्टिक्स ZIP में जोड़ा जाता है। इसे बंद करने पर लॉग मिट जाता है।"
+  },
+  "helpOptDetailedLog": {
+    "message": "समस्या बताने के लिए: इसे चालू करें, जो गड़बड़ हुई उसे दोहराएँ, “रिपोर्ट की समीक्षा करें” दबाएँ और फ़ाइल भेजें। फिर इसे बंद कर दें।"
+  },
+  "reportPrivacyLog": {
+    "message": "इस फ़ाइल में ऐप सेटिंग, आपके पिछले रूपांतरण का सार और विस्तृत लॉग है, जिसमें आपकी इस्तेमाल की गई साइटों के नाम हैं। साझा करने से पहले इसे देख लें।"
   },
   "saveMediaMenu": {
     "message": "अनुवाद के लिए मीडिया फ़ाइल सहेजें",
@@ -598,6 +606,10 @@
   "pageOcrStop": {
     "message": "रद्द करें",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "जारी रखें",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "नई छवियाँ खोजें",
@@ -845,7 +857,7 @@
     "message": "केवल सूचीबद्ध साइटें"
   },
   "siteModeHint": {
-    "message": "स्वचालित रीफ़्लो डिफ़ॉल्ट रूप से बंद है। इसे ऊपर चालू करें और साइटें चुनें। मोड बदलने पर दोनों सूचियाँ बनी रहती हैं।"
+    "message": "स्वचालित रीफ़्लो डिफ़ॉल्ट रूप से बंद है। इसे “सामान्य” पृष्ठ पर चालू करें और साइटें चुनें। मोड बदलने पर दोनों सूचियाँ बनी रहती हैं।"
   },
   "popupInAllowlist": {
     "message": "अनुमति सूची में"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "टूलबार दिखाएँ"
+  },
+  "optSiteListActive": {
+    "message": "सक्रिय"
+  },
+  "optSiteListInactive": {
+    "message": "निष्क्रिय (सहेजा गया)"
+  },
+  "popupConvertNoteOn": {
+    "message": "समर्थित दस्तावेज़ लिंक के लिए चालू है। आप किसी भी दस्तावेज़ के लिंक पर राइट-क्लिक करके “{1}” भी चुन सकते हैं।"
+  },
+  "vRemoteBlockedOne": {
+    "message": "यह दस्तावेज़ इंटरनेट से 1 आइटम लोड करना चाहता है। यह ब्लॉक है, ताकि लेखक को पता न चले कि आपने इसे खोला।"
+  },
+  "vRemoteLoadOne": {
+    "message": "लोड करें"
+  },
+  "optOcrLang": {
+    "message": "पहचान की भाषा"
+  },
+  "helpOptShort": {
+    "message": "सहायता"
   }
 }

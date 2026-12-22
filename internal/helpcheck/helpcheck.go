@@ -98,6 +98,7 @@ type Surface struct {
 	Form   string    `json:"form"`
 	Help   string    `json:"help"`
 	Parent string    `json:"parent"`
+	Anchor string    `json:"anchor"`
 	Reason string    `json:"reason"`
 	Source string    `json:"source"`
 	Pages  []PageRow `json:"pages"`
@@ -382,6 +383,10 @@ func checkPages(r *Report, root string, m *Map) {
 	}
 	r.Pages = len(helpIDs)
 
+	rows := map[string]*Surface{}
+	for i := range m.Surfaces {
+		rows[m.Surfaces[i].ID] = &m.Surfaces[i]
+	}
 	sourceFiles := dirFiles(root, path.Join(HelpDir, m.SourceLocale))
 	for _, loc := range m.Locales {
 		// the locale holds exactly the files the source locale holds: no page and no screenshot missing or stray
@@ -398,6 +403,18 @@ func checkPages(r *Report, root string, m *Map) {
 			ps.checkDoc(p, loc, id == m.Index)
 		}
 		for _, s := range m.Surfaces {
+			if s.Form == "inherit" && s.Anchor != "" {
+				target := rows[s.Parent]
+				for depth := 0; target != nil && target.Form == "inherit" && depth < 4; depth++ {
+					target = rows[target.Parent]
+				}
+				if target != nil && (target.Form == "page" || target.Form == "both") {
+					if p := ps.load(pageFile(m, loc, target.Help)); p != nil && !p.ids[s.Anchor] {
+						r.fail("%s: the entry #%s (%s) is missing, so F1 in that inheriting surface would open the top of the page", p.rel, s.Anchor, s.ID)
+					}
+				}
+				continue
+			}
 			if s.Form != "page" && s.Form != "both" {
 				continue
 			}

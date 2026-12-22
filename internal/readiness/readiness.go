@@ -132,6 +132,13 @@ func Check(ctx context.Context, req Request) Result {
 			return out
 		}
 	}
+	// Reject known unsupported extensions (such as .docx, .xlsx, .pptx, .zip, .exe) and
+	// binary files under unknown extensions via the same rule the converter enforces, so
+	// pre-flight and conversion never disagree.
+	if detail, unsupported := pipeline.UnsupportedReason(req.Input); unsupported {
+		add("unsupportedFormat", "action", detail)
+		return out
+	}
 	if (ext == ".mobi" || ext == ".azw3") && !Probes.Calibre() {
 		add("calibre", "action", "")
 	}
@@ -157,8 +164,14 @@ func Check(ctx context.Context, req Request) Result {
 		if _, err := Probes.GoogleKey(); err != nil {
 			add("googleKey", "optional", "")
 		}
-		out.GoogleLimit = "0"
-		if f, err := strconv.ParseFloat(strings.TrimSpace(req.MaxCost), 64); err == nil && f > 0 && !math.IsInf(f, 0) {
+		rawCost := strings.TrimSpace(req.MaxCost)
+		if rawCost == "" {
+			out.GoogleLimit = "0"
+		} else if f, err := strconv.ParseFloat(rawCost, 64); err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 {
+			add("maxCost", "action", rawCost)
+		} else if f == 0 {
+			out.GoogleLimit = "0"
+		} else {
 			out.GoogleLimit = strconv.FormatFloat(f, 'f', -1, 64)
 		}
 	}

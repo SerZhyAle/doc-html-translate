@@ -95,7 +95,7 @@ func (r Runner) translate(ctx context.Context, book *epub.Book, outputDir string
 
 	switch {
 	case r.cfg.NoTranslate:
-		logging.Println("[3/4] Translation skipped (-notranslate)")
+		logging.Printf("[3/4] Translation skipped (%s)\n", r.flag("notranslate"))
 		return none
 	case r.cfg.UseGoogle:
 		apiKey, keyErr := r.engines.googleKey()
@@ -133,7 +133,7 @@ func (r Runner) translate(ctx context.Context, book *epub.Book, outputDir string
 		client := translator.NewCachingClient(worker)
 		return r.translateContent(ctx, book, client, outputDir)
 	default:
-		logging.Println("[3/4] Translation skipped (use -google or -ollama to enable)")
+		logging.Printf("[3/4] Translation skipped (use %s or %s to enable)\n", r.flag("google"), r.flag("ollama"))
 		return none
 	}
 }

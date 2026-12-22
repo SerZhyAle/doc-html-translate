@@ -18,7 +18,7 @@
     "message": "{1} پر بہاؤ بند ہے - دستاویزات ہمیشہ کی طرح کھلتی ہیں۔"
   },
   "ocrDownloadFailed": {
-    "message": "{1} ڈاؤن لوڈ نہیں ہو سکا"
+    "message": "{1} ڈاؤن لوڈ نہیں ہو سکا۔ اپنا انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔"
   },
   "ocrRetry": {
     "message": "دوبارہ کوشش کریں"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "پہچان کی زبان (انگریزی شامل ہے)۔",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "تصاویر میں متن پہچاننے کے لیے چالو کریں - پھر کوئی زبان منتخب یا ڈاؤن لوڈ کریں (انگریزی شامل ہے)۔",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "بہاؤ نما",
@@ -320,7 +316,7 @@
     "message": "دستاویز کھولیں"
   },
   "vOpenDocBody": {
-    "message": "پڑھنے کے لیے مقامی دستاویز منتخب کریں (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - یا متن پہچاننے کے لیے کوئی تصویر (PNG, JPEG, GIF, BMP, WebP)۔ دستاویز کا لنک بھی یہیں کھلتا ہے - ایکسٹینشن یہی کرتی ہے۔"
+    "message": "پڑھنے کے لیے مقامی دستاویز منتخب کریں (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML)، کامک آرکائیو (CBZ, CBT)، یا متن پہچاننے کے لیے کوئی تصویر (PNG, JPEG, GIF, BMP, WebP, JXL)۔ دستاویز کا لنک بھی یہیں کھلتا ہے - ایکسٹینشن یہی کرتی ہے۔"
   },
   "vUnsupportedUrlTitle": {
     "message": "غیر معاون یو آر ایل"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "ایک مختصر تکنیکی خلاصہ کاپی کرتا ہے - دستاویز کا متن نہیں - تاکہ آپ اسے مصنف کو بھیجے میل میں چسپاں کر سکیں۔",
+    "message": "پیغام میں چسپاں کرنے کے لیے ایک مختصر تکنیکی خلاصہ کاپی کرتا ہے - دستاویز کا متن نہیں - یا منسلک کرنے کے لیے تشخیصی ZIP آرکائیو کا جائزہ لینے اور ڈاؤن لوڈ کرنے دیتا ہے۔",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "اس صفحے کی تمام تصاویر کا متن پہچانیں",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "مسائل کی اطلاع کے لیے تفصیلی لاگ رکھیں"
+  },
+  "optDetailedLogHint": {
+    "message": "طے شدہ طور پر بند۔ چالو ہونے پر ایکسٹینشن لکھتی ہے کہ وہ کیا کرتی ہے اور کیا ناکام ہوتا ہے: ویب پتے صرف سائٹ کے نام تک مختصر کیے جاتے ہیں، دستاویزات کے نام یا متن نہیں۔ لاگ اسی آلے پر رہتا ہے اور تشخیصی ZIP میں شامل ہوتا ہے۔ بند کرنے پر لاگ مٹ جاتا ہے۔"
+  },
+  "helpOptDetailedLog": {
+    "message": "مسئلہ بتانے کے لیے: اسے چالو کریں، جو خراب ہوا تھا اسے دہرائیں، «تشخیصی رپورٹ دیکھیں» دبائیں اور فائل بھیجیں۔ پھر اسے بند کر دیں۔"
+  },
+  "reportPrivacyLog": {
+    "message": "اس فائل میں ایپ کی ترتیبات، آپ کی آخری تبدیلی کا خلاصہ اور تفصیلی لاگ ہے، جس میں آپ کی استعمال کردہ سائٹوں کے نام ہیں۔ شیئر کرنے سے پہلے اسے دیکھ لیں۔"
   },
   "saveMediaMenu": {
     "message": "ترجمے کے لیے میڈیا فائل محفوظ کریں",
@@ -598,6 +606,10 @@
   "pageOcrStop": {
     "message": "منسوخ کریں",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
+  },
+  "pageOcrResume": {
+    "message": "جاری رکھیں",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
   },
   "pageOcrRescan": {
     "message": "نئی تصاویر تلاش کریں",
@@ -845,7 +857,7 @@
     "message": "صرف فہرست میں شامل سائٹس"
   },
   "siteModeHint": {
-    "message": "خودکار ری فلو پہلے سے بند ہے۔ اسے اوپر فعال کریں اور سائٹس منتخب کریں۔ موڈ بدلنے سے دونوں فہرستیں محفوظ رہتی ہیں۔"
+    "message": "خودکار ری فلو پہلے سے بند ہے۔ اسے «عمومی» صفحے پر فعال کریں اور سائٹس منتخب کریں۔ موڈ بدلنے سے دونوں فہرستیں محفوظ رہتی ہیں۔"
   },
   "popupInAllowlist": {
     "message": "اجازت کی فہرست میں"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "ٹول بار دکھائیں"
+  },
+  "optSiteListActive": {
+    "message": "فعال"
+  },
+  "optSiteListInactive": {
+    "message": "غیر فعال (محفوظ)"
+  },
+  "popupConvertNoteOn": {
+    "message": "معاون دستاویز لنکس کے لیے فعال ہے۔ آپ کسی بھی دستاویز کے لنک پر دائیں کلک کر کے «{1}» بھی منتخب کر سکتے ہیں۔"
+  },
+  "vRemoteBlockedOne": {
+    "message": "یہ دستاویز انٹرنیٹ سے 1 آئٹم لوڈ کرنا چاہتی ہے۔ اسے بلاک کیا گیا ہے تاکہ مصنف کو پتا نہ چلے کہ آپ نے اسے کھولا۔"
+  },
+  "vRemoteLoadOne": {
+    "message": "لوڈ کریں"
+  },
+  "optOcrLang": {
+    "message": "پہچان کی زبان"
+  },
+  "helpOptShort": {
+    "message": "مدد"
   }
 }

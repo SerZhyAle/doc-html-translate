@@ -147,3 +147,12 @@ test("the popup and options pages carry no sliding switch", () => {
     assert.doesNotMatch(fs.readFileSync(path.join(srcDir, file), "utf8"), /\.slider|\.switch\b/, `${file}: sliding-switch rules`);
   }
 });
+
+test("empty viewer welcome card lists comic archives (CBZ, CBT) and JXL in every locale", () => {
+  for (const dir of LOCALES) {
+    const body = readLocale(dir).vOpenDocBody.message;
+    for (const fmt of ["CBZ", "CBT", "JXL"]) {
+      assert.ok(body.includes(fmt), `${dir}: vOpenDocBody must mention ${fmt}`);
+    }
+  }
+});

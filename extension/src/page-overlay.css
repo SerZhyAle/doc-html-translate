@@ -88,9 +88,10 @@ html.dht-ocr-selectable #dht-ocr-root .ocr-plate {
   display: flex !important;
   flex-wrap: wrap !important;
   /* Every button of one visual line takes the line's height; the status text centres itself. */
-  align-items: stretch !important;
+  align-items: center !important;
   gap: var(--dht-gap) !important;
-  max-width: min(92vw, calc(640px * var(--dht-s) * var(--dht-t))) !important;
+  box-sizing: border-box !important;
+  max-width: min(92vw, calc(1120px * var(--dht-s) * var(--dht-t))) !important;
   margin: 0 !important;
   padding: var(--dht-gap) var(--dht-pad) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
@@ -124,10 +125,32 @@ html.dht-ocr-selectable #dht-ocr-root .ocr-plate {
   text-decoration: none !important;
 }
 #dht-ocr-bar .dht-ocr-status {
-  flex: 1 1 calc(200px * var(--dht-s)) !important;
-  min-width: calc(140px * var(--dht-s)) !important;
+  flex: 1 0 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
   align-self: center !important;
   color: #f1f1f1 !important;
+}
+/* Command buttons stay grouped so a medium viewport wraps the whole action row under an intact
+   status line rather than stranding Remove alone on row two or wrapping one word off the status. */
+#dht-ocr-bar .dht-ocr-actions {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: stretch !important;
+  gap: var(--dht-gap) !important;
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font: inherit !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
 }
 
 /* One command button: a rectangle with the baseline corner, a neutral face, content width plus padding -

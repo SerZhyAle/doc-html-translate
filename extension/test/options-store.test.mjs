@@ -24,7 +24,7 @@ function stubStorage(initial = {}) {
   return { store, writes };
 }
 
-const { getOptions, setOptions, getUiState, setUiState, replaceUiState } = await import("../src/options-store.js");
+const { getOptions, setOptions, updateOptions, flushOptionsWrites, getUiState, setUiState, replaceUiState } = await import("../src/options-store.js");
 
 test("the options read merges the defaults, so a new key is never undefined for an old profile", async () => {
   stubStorage({ options: { enabledByDefault: true } });
@@ -122,4 +122,133 @@ test("replaceUiState replaces page and groups while keeping scroll anchors and s
     groups: { aboutRelated: true, popupOcrLangs: false },
     scroll: { about: { id: "grpX", off: 40 }, ocr: { id: "ocr-images", off: 12 } },
   });
+});
+
+test("updateOptions serializes concurrent patch calls without losing earlier edits", async () => {
+  const store = { options: { ...DEFAULT_OPTIONS } };
+  let releaseFirstGet;
+  const firstGetGate = new Promise((resolve) => { releaseFirstGet = resolve; });
+  let blockFirstGet = true;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (keys) => {
+          if (blockFirstGet) {
+            blockFirstGet = false;
+            await firstGetGate;
+          }
+          const out = {};
+          for (const k of [].concat(keys)) if (k in store) out[k] = structuredClone(store[k]);
+          return out;
+        },
+        set: async (obj) => {
+          await Promise.resolve();
+          Object.assign(store, structuredClone(obj));
+        },
+      },
+    },
+  };
+
+  const p1 = updateOptions({ uiSize: "large" });
+  const p2 = updateOptions({ textSize: "large" });
+  const p3 = updateOptions({ inputProfile: "touch" });
+  releaseFirstGet();
+  const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+  assert.equal(r1.uiSize, "large");
+  assert.equal(r2.textSize, "large");
+  assert.equal(r3.inputProfile, "touch");
+  assert.equal(store.options.uiSize, "large");
+  assert.equal(store.options.textSize, "large");
+  assert.equal(store.options.inputProfile, "touch");
+});
+
+test("updateOptions accepts functional updaters and serializes them with patch objects", async () => {
+  const { store } = stubStorage({ options: { ...DEFAULT_OPTIONS, disabledHosts: ["a.test", "b.test", "c.test"] } });
+  const p1 = updateOptions((opts) => {
+    opts.disabledHosts = opts.disabledHosts.filter((h) => h !== "a.test");
+  });
+  const p2 = updateOptions((opts) => {
+    opts.disabledHosts = opts.disabledHosts.filter((h) => h !== "c.test");
+  });
+  const p3 = updateOptions({ theme: "sepia" });
+  await Promise.all([p1, p2, p3]);
+  assert.deepEqual(store.options.disabledHosts, ["b.test"]);
+  assert.equal(store.options.theme, "sepia");
+});
+
+test("a rejected updateOptions call rejects only its caller and does not poison the queue", async () => {
+  const store = { options: { ...DEFAULT_OPTIONS } };
+  let failNextSet = true;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (keys) => {
+          const out = {};
+          for (const k of [].concat(keys)) if (k in store) out[k] = structuredClone(store[k]);
+          return out;
+        },
+        set: async (obj) => {
+          if (failNextSet) {
+            failNextSet = false;
+            throw new Error("quota exceeded");
+          }
+          Object.assign(store, structuredClone(obj));
+        },
+      },
+    },
+  };
+
+  const failing = updateOptions({ chromeTheme: "dark" });
+  const succeeding = updateOptions({ theme: "night" });
+  await assert.rejects(failing, /quota exceeded/);
+  const ok = await succeeding;
+  assert.equal(ok.theme, "night");
+  assert.equal(store.options.chromeTheme, DEFAULT_OPTIONS.chromeTheme);
+  assert.equal(store.options.theme, "night");
+});
+
+test("replaceUiState with extra.options barriers earlier and later updateOptions calls", async () => {
+  const store = {
+    options: { ...DEFAULT_OPTIONS, theme: "light", uiSize: "ordinary" },
+    uiState: { page: "data", groups: {} },
+  };
+  let releaseFirstGet;
+  const firstGetGate = new Promise((resolve) => { releaseFirstGet = resolve; });
+  let blockFirstGet = true;
+  const order = [];
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (keys) => {
+          const list = [].concat(keys);
+          if (blockFirstGet && list.includes("options")) {
+            blockFirstGet = false;
+            await firstGetGate;
+          }
+          const out = {};
+          for (const k of list) if (k in store) out[k] = structuredClone(store[k]);
+          return out;
+        },
+        set: async (obj) => {
+          if ("uiState" in obj && "options" in obj) order.push(`replace:${obj.options.theme}`);
+          else if ("options" in obj) order.push(`update:${obj.options.theme}:${obj.options.uiSize}`);
+          Object.assign(store, structuredClone(obj));
+        },
+      },
+    },
+  };
+
+  const earlier = updateOptions({ theme: "sepia" });
+  const replace = replaceUiState({ page: "general", groups: {} }, { options: { ...DEFAULT_OPTIONS, theme: "dark", uiSize: "ordinary" } });
+  const later = updateOptions({ uiSize: "huge" });
+  releaseFirstGet();
+  await Promise.all([earlier, replace, later, flushOptionsWrites()]);
+
+  assert.deepEqual(order, [
+    "update:sepia:ordinary",
+    "replace:dark",
+    "update:dark:huge",
+  ]);
+  assert.equal(store.options.theme, "dark");
+  assert.equal(store.options.uiSize, "huge");
 });

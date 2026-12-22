@@ -221,18 +221,41 @@ func TestCommandsReadableBeginsWithTheFrozenUsage(t *testing.T) {
 	if !strings.HasPrefix(got, golden(t)) {
 		t.Error("the readable list does not begin with the bytes -h prints")
 	}
-	for _, want := range []string{"Commands of doc-html-translate (command set 1.0):", "  commands  ", "aliases: -h -help --help", "aliases: -version --version"} {
+	for _, want := range []string{
+		"Verb commands (separate syntax from the legacy single-dash flags above):",
+		"Verbs use double dashes (for example: convert book.epub --multipage --force), not -multipage.",
+		"Commands of doc-html-translate (command set 1.0):",
+		"  commands  ",
+		"aliases: -h -help --help",
+		"aliases: -version --version",
+		"launcher-only (doc-html-ui.exe, desktop window program)",
+		"launcher-only (doc-html-ui.exe, desktop window program; forwarded by Store package CLI)",
+		"default for doc-html-ui.exe (desktop window program) when called with no verb word (a path)",
+		"default for doc-html-translate.exe (command-line program) when called with no verb word (a path and legacy flags)",
+	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the readable list lacks %q:\n%s", want, got)
 		}
+	}
+	if sepIdx, cmdIdx := strings.Index(got, "Verb commands ("), strings.Index(got, "Commands of doc-html-translate"); sepIdx < len(golden(t)) || sepIdx >= cmdIdx {
+		t.Errorf("separator must sit between the frozen usage block and the verb list (golden=%d sep=%d cmds=%d)", len(golden(t)), sepIdx, cmdIdx)
 	}
 	// The launcher has no flag usage: its list is the verbs alone.
 	var u capture
 	env := u.env()
 	env.Usage = nil
 	Front([]string{"commands"}, env)
-	if strings.Contains(u.out.String(), "Usage:") || !strings.HasPrefix(u.out.String(), "Commands of ") {
+	if strings.Contains(u.out.String(), "Usage:") || strings.Contains(u.out.String(), "legacy single-dash flags") || !strings.HasPrefix(u.out.String(), "Commands of ") {
 		t.Errorf("without a usage block the list should start at the commands:\n%s", u.out.String())
+	}
+	for _, want := range []string{
+		"launcher-only (doc-html-ui.exe, desktop window program)",
+		"default for doc-html-ui.exe (desktop window program)",
+		"default for doc-html-translate.exe (command-line program)",
+	} {
+		if !strings.Contains(u.out.String(), want) {
+			t.Errorf("launcher commands output lacks %q:\n%s", want, u.out.String())
+		}
 	}
 	// ABOUT-PAGE rule 6: both CLI and launcher readable help/commands output carry the author line once.
 	const wantAuthor = "Author: Serhii Zhyhunenko - https://sza.od.ua"
@@ -685,7 +708,7 @@ func TestEveryShippedSpellingIsInTheManifest(t *testing.T) {
 func TestEverySentenceIsTranslatedWithTheSameVerbs(t *testing.T) {
 	verbs := regexp.MustCompile(`%[a-z]`)
 	for _, key := range []string{
-		msgUnknownCommand, msgUnknownOption, msgNeedsValue, msgUnexpected, msgRepeated, msgTooLarge, msgResultFailed,
+		msgUnknownCommand, msgUnknownOption, msgUnknownOptionSuggest, msgNeedsValue, msgUnexpected, msgRepeated, msgTooLarge, msgResultFailed,
 		msgMissing, msgGoogleNeedsCap, msgSecretNeedsEnv, msgNotServed, msgNoSuchDocument,
 		msgPackaged, msgOutExists, msgOutFolderMissing, msgNoSpace, msgOpenWithFailed, msgMenuFailed, msgSetFailed,
 	} {

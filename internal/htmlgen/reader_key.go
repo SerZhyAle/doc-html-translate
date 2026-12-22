@@ -16,7 +16,7 @@ import (
 // (epub.Book.ReaderKey) right after extraction.
 func ReaderKey(sourceName string, sourceSize int64, title string, pages int) string {
 	h := fnv.New64a()
-	fmt.Fprintf(h, "%s\x00%d\x00%s\x00%d", sourceName, sourceSize, title, pages)
+	_, _ = fmt.Fprintf(h, "%s\x00%d\x00%s\x00%d", sourceName, sourceSize, title, pages)
 	return fmt.Sprintf("%016x", h.Sum64())
 }
 
@@ -38,7 +38,7 @@ func readerKey(book *epub.Book) string {
 // size, and pre-translation title using FNV-1a 64-bit, matching extension/src/bookmarks.js.
 func BookmarkKey(sourceName string, sourceSize int64, title string) string {
 	h := fnv.New64a()
-	fmt.Fprintf(h, "%s\x00%d\x00%s", sourceName, sourceSize, title)
+	_, _ = fmt.Fprintf(h, "%s\x00%d\x00%s", sourceName, sourceSize, title)
 	return fmt.Sprintf("%016x", h.Sum64())
 }
 

@@ -34,7 +34,7 @@ func BuildFallbackTOC(book *epub.Book, outputDir string, snippets map[string]str
 	for i, href := range spineHrefs {
 		pagePath := bookPath(outputDir, book.BasePath, href)
 
-		headings, opensWithHeading := scanAndAnchorHeadings(pagePath)
+		headings, opensWithHeading, isImagePage := scanAndAnchorHeadings(pagePath)
 		link := epub.URLPath(href)
 		nested := nestHeadings(headings, link)
 
@@ -46,12 +46,17 @@ func BuildFallbackTOC(book *epub.Book, outputDir string, snippets map[string]str
 			continue
 		}
 
-		label := snippets[href]
-		if label == "" {
-			label = extractSnippet(pagePath)
-		}
-		if label == "" {
-			label = chapterLabel(href, i+1)
+		var label string
+		if isImagePage && len(headings) == 0 {
+			label = pageLabel(i + 1)
+		} else {
+			label = snippets[href]
+			if label == "" {
+				label = extractSnippet(pagePath)
+			}
+			if label == "" {
+				label = chapterLabel(href, i+1)
+			}
 		}
 		top = append(top, epub.TOCEntry{Title: label, Href: link, Children: nested})
 	}
@@ -70,21 +75,22 @@ type flatHeading struct {
 // (skipping injected navbar/header chrome), ensures each has a stable id
 // (injecting one when missing), rewrites the file if anything changed, and
 // returns the headings in document order. opensWithHeading reports that no
-// content text precedes the first of them. Best-effort: returns nil on any I/O
-// or parse error.
-func scanAndAnchorHeadings(pagePath string) (headings []flatHeading, opensWithHeading bool) {
+// content text precedes the first of them; isImagePage reports whether the
+// page carries a comic or scanned PDF image wrapper. Best-effort: returns nil
+// on any I/O or parse error.
+func scanAndAnchorHeadings(pagePath string) (headings []flatHeading, opensWithHeading, isImagePage bool) {
 	data, err := os.ReadFile(pagePath)
 	if err != nil {
-		return nil, false
+		return nil, false, false
 	}
 	doc, err := gohtml.Parse(bytes.NewReader(data))
 	if err != nil {
-		return nil, false
+		return nil, false, false
 	}
 
 	body := findBodyNode(doc)
 	if body == nil {
-		return nil, false
+		return nil, false, false
 	}
 
 	// Pre-collect every existing id so injected ids never collide.
@@ -101,6 +107,9 @@ func scanAndAnchorHeadings(pagePath string) (headings []flatHeading, opensWithHe
 			textSeen = true
 		}
 		if n.Type == gohtml.ElementNode {
+			if isImagePageNode(n) {
+				isImagePage = true
+			}
 			if isStructuralSkip(n) {
 				return // do not descend into navbar / page-header / image chrome
 			}
@@ -134,7 +143,7 @@ func scanAndAnchorHeadings(pagePath string) (headings []flatHeading, opensWithHe
 		}
 	}
 
-	return headings, opensWithHeading
+	return headings, opensWithHeading, isImagePage
 }
 
 // nestHeadings turns a flat, in-order heading list into a tree by heading level,
@@ -191,6 +200,9 @@ func headingLevel(tag string) int {
 // page header, image wrapper) or a non-content container that should not be
 // descended into when scanning for headings. Mirrors ExtractSnippetFromDoc.
 func isStructuralSkip(n *gohtml.Node) bool {
+	if isOCROverlayNode(n) {
+		return true
+	}
 	switch n.Data {
 	case "script", "style", "head", "nav", "button":
 		return true

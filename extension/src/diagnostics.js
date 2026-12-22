@@ -13,6 +13,7 @@
 import { DEFAULT_OPTIONS } from "./defaults.js";
 import { uiLang } from "./i18n.js";
 import { strToU8, zipSync } from "../vendor/fflate.js";
+import { logEvent } from "./log.js";
 
 const KEY = "lastRun";
 
@@ -30,6 +31,7 @@ const MAX_ERROR = 200;
 let writeTail = Promise.resolve();
 
 export function recordRun(patch = {}) {
+  logEvent("viewer", "run", patch);
   const run = writeTail.then(() => writeRun(patch));
   writeTail = run;
   return run;
@@ -131,8 +133,13 @@ export async function reportEnvelope(manifestVersion, options) {
 }
 export const DIAGNOSTIC_ENTRY = "doc-html-translate-diagnostics.json";
 
-export function diagnosticArchive(text, now = new Date()) {
+export const LOG_ENTRY = "doc-html-translate-log.txt";
+
+// The detailed log, when the reader kept one, is its own entry beside the envelope.
+export function diagnosticArchive(text, now = new Date(), log = "") {
   const timestamp = now.toISOString().slice(0, 19).replaceAll("-", "").replaceAll(":", "").replace("T", "-");
-  return new File([zipSync({ [DIAGNOSTIC_ENTRY]: strToU8(text) })],
+  const entries = { [DIAGNOSTIC_ENTRY]: strToU8(text) };
+  if (log) entries[LOG_ENTRY] = strToU8(log);
+  return new File([zipSync(entries)],
     `doc-html-translate-logs-${timestamp}.zip`, { type: "application/zip" });
 }

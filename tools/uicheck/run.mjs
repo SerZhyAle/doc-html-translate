@@ -4,7 +4,7 @@
 //
 //   node tools/uicheck/run.mjs                 the whole matrix (a few minutes; the timings take most of it)
 //   node tools/uicheck/run.mjs --quick         the baseline set, no timing samples
-//   node tools/uicheck/run.mjs --only options  one scenario: buttons | dialogs | options | groups | nav | boot | timing | captures | site | reader | extension
+//   node tools/uicheck/run.mjs --only options  one scenario: buttons | dialogs | options | groups | nav | boot | timing | captures | advanced | site | reader | extension
 //                                              (site measures the official site from the working tree, no exe needed; reader converts fixtures with the CLI and measures the generated reader chrome and the extension viewer twin; --go-only skips the extension; extension measures the browser extension's own pages - options, popup, image-OCR page and the in-page OCR bar - on the real extension/ folder, no exe needed)
 //   node tools/uicheck/run.mjs --no-build      reuse temp/uicheck/bin
 //
@@ -124,6 +124,7 @@ try {
   if (want('nav')) await C.navigation(session, report);
   if (want('boot')) await C.boot(session, report);
   if (want('timing') && !quick) await C.timings(session, report, outDir);
+  if (want('advanced')) await C.advancedAndPreset(session, report);
   if (want('captures')) await captures(session);
   if (!only) await siteChecks(report);
 } finally {

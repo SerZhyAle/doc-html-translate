@@ -89,8 +89,19 @@ func TestSettingsRowsCarryAMutedHint(t *testing.T) {
 		}
 		rest := uiHTML[pos:]
 		next := strings.TrimSpace(rest[strings.Index(rest, "</div>")+len("</div>"):])
-		for strings.HasPrefix(next, "<!--") {
-			next = strings.TrimSpace(next[strings.Index(next, "-->")+3:])
+		for {
+			if strings.HasPrefix(next, "<!--") {
+				next = strings.TrimSpace(next[strings.Index(next, "-->")+3:])
+				continue
+			}
+			// Skip optional inline field-error element (e.g. #maxCostErr) placed before the muted hint.
+			if strings.HasPrefix(next, `<div class="uk-row-desc field-error"`) {
+				if end := strings.Index(next, "</div>"); end >= 0 {
+					next = strings.TrimSpace(next[end+len("</div>"):])
+					continue
+				}
+			}
+			break
 		}
 		if !strings.HasPrefix(next, `<div class="uk-row-desc hint" data-i18n`) {
 			t.Errorf("setting %s has no muted hint below its row: %.60q", id, next)
@@ -440,5 +451,321 @@ func TestInputParityNonHoverHintsAndQueueReason(t *testing.T) {
 	}
 	if strings.Contains(uiHTML, `st.title = readinessIssueText`) {
 		t.Error("ui.html still attaches hover-only st.title for blocked queue row reason")
+	}
+}
+
+// TestConvertPageLayoutFixes guards the four Convert-page CSS fixes from D2HTML-0326:
+// downward .uk-select caret (LTR + RTL), vertical gap above #readiness, wrapped .log lines,
+// and top-row alignment for .preset-row > .uk-row-caption.
+func TestConvertPageLayoutFixes(t *testing.T) {
+	sel := cssRule(t, ".uk-select")
+	for _, want := range []string{
+		"linear-gradient(45deg, transparent 49%, currentColor 50%)",
+		"linear-gradient(135deg, currentColor 50%, transparent 51%)",
+		"background-size: var(--uk-m-sp2) var(--uk-m-sp2), var(--uk-m-sp2) var(--uk-m-sp2);",
+		"right calc(var(--uk-m-control-height) / 2) center",
+		"right calc(var(--uk-m-control-height) / 2 - var(--uk-m-sp2)) center",
+	} {
+		if !strings.Contains(sel, want) {
+			t.Errorf(".uk-select rule missing %q", want)
+		}
+	}
+
+	selRTL := cssRule(t, `:root[dir="rtl"] .uk-select`)
+	for _, want := range []string{
+		"left calc(var(--uk-m-control-height) / 2 - var(--uk-m-sp2)) center",
+		"left calc(var(--uk-m-control-height) / 2) center",
+	} {
+		if !strings.Contains(selRTL, want) {
+			t.Errorf(`:root[dir="rtl"] .uk-select rule missing %q`, want)
+		}
+	}
+
+	readiness := cssRule(t, "#readiness.uk-notice")
+	if !strings.Contains(readiness, "margin-top: var(--gap);") {
+		t.Errorf("#readiness.uk-notice lacks margin-top: var(--gap); got %q", readiness)
+	}
+
+	logRule := cssRule(t, ".log")
+	for _, want := range []string{"white-space: pre-wrap;", "overflow-wrap: anywhere;"} {
+		if !strings.Contains(logRule, want) {
+			t.Errorf(".log rule missing %q", want)
+		}
+	}
+	if strings.Contains(logRule, "white-space: pre;") {
+		t.Error(".log still uses non-wrapping white-space: pre;")
+	}
+
+	presetCap := cssRule(t, ".preset-row > .uk-row-caption")
+	for _, want := range []string{"align-self: start;", "min-height: var(--tgt);", "display: flex;", "align-items: center;"} {
+		if !strings.Contains(presetCap, want) {
+			t.Errorf(".preset-row > .uk-row-caption missing %q", want)
+		}
+	}
+}
+
+// TestAdvancedPageAlignmentAndPresetSummaryScope guards Advanced-page subgrid column alignment,
+// preservation of uk-row-desc on status re-renders, and preset summary scoping to stored fields.
+func TestAdvancedPageAlignmentAndPresetSummaryScope(t *testing.T) {
+	advStart := strings.Index(uiHTML, `<section class="page" id="page-advanced"`)
+	advEnd := strings.Index(uiHTML, `<section class="page" id="page-about"`)
+	if advStart < 0 || advEnd <= advStart {
+		t.Fatal("Advanced page section not found")
+	}
+	adv := uiHTML[advStart:advEnd]
+	gridOpen := strings.Index(adv, `<div class="field-grid">`)
+	if gridOpen < 0 {
+		t.Fatal("#page-advanced missing .field-grid wrapper")
+	}
+	for _, id := range []string{`id="splitSize"`, `id="tocDepth"`, `id="maxCost"`, `id="openWith"`, `id="viewerPath"`} {
+		idx := strings.Index(adv, id)
+		if idx < gridOpen {
+			t.Errorf("#page-advanced control %s is not inside .field-grid", id)
+		}
+	}
+
+	fg := cssRule(t, ".field-grid")
+	if !strings.Contains(fg, "display: grid;") {
+		t.Errorf(".field-grid missing display: grid; got %q", fg)
+	}
+	fgRow := cssRule(t, ".field-grid > .uk-row.field")
+	for _, want := range []string{"grid-column: 1 / -1;", "grid-template-columns: subgrid;"} {
+		if !strings.Contains(fgRow, want) {
+			t.Errorf(".field-grid > .uk-row.field missing %q", want)
+		}
+	}
+	if !strings.Contains(uiHTML, ".field-grid, .field-grid > .uk-row.field, .uk-row.field, #page-convert .uk-row.field { grid-template-columns: minmax(0, 1fr); }") {
+		t.Error("@container pane narrow rule does not collapse .field-grid")
+	}
+
+	rsStart := strings.Index(uiHTML, "function renderStatus(elId) {")
+	rsEnd := strings.Index(uiHTML[rsStart:], "\n}\n")
+	if rsStart < 0 || rsEnd < 0 {
+		t.Fatal("renderStatus function not found")
+	}
+	rsBody := uiHTML[rsStart : rsStart+rsEnd]
+	if !strings.Contains(rsBody, "uk-row-desc") {
+		t.Error("renderStatus does not preserve uk-row-desc layout role")
+	}
+
+	psStart := strings.Index(uiHTML, "function presetSummaryText() {")
+	psEnd := strings.Index(uiHTML[psStart:], "function renderPresetSummary()")
+	if psStart < 0 || psEnd < 0 {
+		t.Fatal("presetSummaryText function not found")
+	}
+	psBody := uiHTML[psStart : psStart+psEnd]
+	for _, want := range []string{"presetSumSplit", "presetSumTocDepth"} {
+		if !strings.Contains(psBody, want) {
+			t.Errorf("presetSummaryText missing %q", want)
+		}
+	}
+	for _, bad := range []string{"outputFolder", "presetSumOutputDir", "presetSumOutputNext"} {
+		if strings.Contains(psBody, bad) {
+			t.Errorf("presetSummaryText must not reference %q", bad)
+		}
+	}
+	for _, dead := range []string{"presetSumOutputDir", "presetSumOutputNext"} {
+		if strings.Contains(uiI18nJS, dead) {
+			t.Errorf("i18n.js still contains dead key %q", dead)
+		}
+	}
+}
+
+// TestLargeTouchLayoutAndClippingFixes guards disabled checkbox hit-target paint suppression,
+// Interface-page subgrid alignment, and content-sized dropdowns (non-Convert and #presetSelect).
+func TestLargeTouchLayoutAndClippingFixes(t *testing.T) {
+	dis := cssRule(t, ".opt-box:disabled")
+	// No outline: none here - the focus ring is never switched off (TestFocusRingIsNeverSuppressed);
+	// a disabled box takes no focus, so it has no ring to suppress.
+	for _, want := range []string{"background: none;", "border: 0;", "cursor: not-allowed;"} {
+		if !strings.Contains(dis, want) {
+			t.Errorf(".opt-box:disabled missing %q; got %q", want, dis)
+		}
+	}
+
+	ifStart := strings.Index(uiHTML, `<section class="page" id="page-interface"`)
+	ifEnd := strings.Index(uiHTML, `<section class="page" id="page-advanced"`)
+	if ifStart < 0 || ifEnd <= ifStart {
+		t.Fatal("Interface page section not found")
+	}
+	iface := uiHTML[ifStart:ifEnd]
+	gridOpen := strings.Index(iface, `<div class="field-grid">`)
+	gridClose := strings.LastIndex(iface, `</div>`)
+	if gridOpen < 0 || gridClose <= gridOpen {
+		t.Fatal("#page-interface missing .field-grid wrapper")
+	}
+	for _, id := range []string{`id="themeSwitch"`, `id="langSwitch"`, `id="uiSize"`, `id="textSize"`, `id="inputProfile"`} {
+		idx := strings.Index(iface, id)
+		if idx < gridOpen || idx > gridClose {
+			t.Errorf("#page-interface control %s is not inside .field-grid", id)
+		}
+	}
+
+	nonConvertSel := cssRule(t, ".page:not(#page-convert) .uk-row-editor > .uk-select")
+	for _, want := range []string{"flex: 0 1 auto;", "min-width: min(var(--uk-m-editor-max-width), 100%);", "max-width: 100%;"} {
+		if !strings.Contains(nonConvertSel, want) {
+			t.Errorf(".page:not(#page-convert) .uk-row-editor > .uk-select missing %q; got %q", want, nonConvertSel)
+		}
+	}
+	if strings.Contains(nonConvertSel, "flex: 0 1 var(--uk-m-editor-max-width)") {
+		t.Errorf(".page:not(#page-convert) .uk-row-editor > .uk-select still caps flex-basis at --uk-m-editor-max-width: %q", nonConvertSel)
+	}
+
+	presetSel := cssRule(t, ".uk-row-editor.preset-editor > .uk-select")
+	for _, want := range []string{"flex: 1 1 auto;", "min-width: min(max(var(--uk-m-editor-max-width), 24em), 100%);", "max-width: 100%;"} {
+		if !strings.Contains(presetSel, want) {
+			t.Errorf(".uk-row-editor.preset-editor > .uk-select missing %q; got %q", want, presetSel)
+		}
+	}
+	if strings.Contains(uiHTML, ".preset-editor select {") {
+		t.Error("dead low-specificity .preset-editor select rule survived")
+	}
+}
+
+// TestInterfaceLabelsHeaderWrapAndRTLPolish guards the five GUI polish fixes:
+// Interface trailing colons across all 13 locales, high-contrast .uk-row-caption ink, collapsed
+// header .head-meta wrap without an orphan Help row, reserveStacks() minWidth reset, .cmdline
+// token-boundary wrapping, centered .drop.has-file with plaintext bidi filename, and RTL
+// .uk-path-row direction so Browse buttons keep their icon and dots on the reading ends.
+func TestInterfaceLabelsHeaderWrapAndRTLPolish(t *testing.T) {
+	// 1. All 13 locales end titleTheme and titleUiLang with a colon (ASCII ':' or fullwidth '：').
+	for _, key := range []string{"titleTheme", "titleUiLang"} {
+		re := regexp.MustCompile(`(?m)^ {8}` + key + `: "(.*)",\r?$`)
+		matches := re.FindAllStringSubmatch(uiI18nJS, -1)
+		if len(matches) != len(i18n.Codes) {
+			t.Fatalf("%s declared %d times, want %d", key, len(matches), len(i18n.Codes))
+		}
+		for _, m := range matches {
+			if !strings.HasSuffix(m[1], ":") && !strings.HasSuffix(m[1], "：") {
+				t.Errorf("%s value %q lacks a trailing colon", key, m[1])
+			}
+		}
+	}
+
+	// 2. Setting captions use primary ink (matching Sza.UiKit) and clear 4.5:1 in both themes.
+	capRule := cssRule(t, ".uk-row-caption")
+	for _, want := range []string{"font-size: var(--fs);", "color: var(--text-primary);"} {
+		if !strings.Contains(capRule, want) {
+			t.Errorf(".uk-row-caption missing %q; got %q", want, capRule)
+		}
+	}
+	capRole := roleOf(t, capRule, "color")
+	themes := paletteThemes(t)
+	for i, theme := range []string{"light", "dark"} {
+		if r := iconart.Contrast(themes[i][capRole], themes[i]["surface-window"]); r < 4.5 {
+			t.Errorf("%s: .uk-row-caption --%s on --surface-window is %.2f:1, want >= 4.5", theme, capRole, r)
+		}
+	}
+
+	// 3. Collapsed header keeps Pages, title, and Help on row 1 by moving .head-meta to row 2.
+	if !strings.Contains(uiHTML, `<span class="head-meta">`) {
+		t.Error(".head is missing .head-meta wrapper around version and byline")
+	}
+	if !strings.Contains(cssRule(t, ".head-meta"), "display: inline-flex;") {
+		t.Error(".head-meta lacks inline-flex layout for wide header")
+	}
+	if !strings.Contains(uiHTML, ".head .head-meta { order: 1; flex: 1 0 100%; }") {
+		t.Error("@container win collapsed rule does not move .head-meta onto its own compact row")
+	}
+
+	// 4. reserveStacks() resets stack.style.minWidth before measuring so Convert can shrink back.
+	rsStart := strings.Index(uiHTML, "function reserveStacks() {")
+	rsEnd := strings.Index(uiHTML[rsStart:], "\n}\n")
+	if rsStart < 0 || rsEnd < 0 {
+		t.Fatal("reserveStacks() not found in ui.html")
+	}
+	rsBody := uiHTML[rsStart : rsStart+rsEnd]
+	clearIdx := strings.Index(rsBody, "stack.style.minWidth = '';")
+	measIdx := strings.Index(rsBody, "k.getBoundingClientRect().width")
+	if clearIdx < 0 || measIdx < 0 || clearIdx >= measIdx {
+		t.Error("reserveStacks() must clear stack.style.minWidth before measuring child widths")
+	}
+
+	// 5. Command-line preview wraps at token boundaries before breaking long tokens.
+	cmdRule := cssRule(t, ".cmdline")
+	if !strings.Contains(cmdRule, "overflow-wrap: anywhere;") {
+		t.Errorf(".cmdline missing overflow-wrap: anywhere; got %q", cmdRule)
+	}
+	if strings.Contains(cmdRule, "word-break: break-all;") {
+		t.Errorf(".cmdline still uses word-break: break-all; got %q", cmdRule)
+	}
+
+	// 6. RTL drop box stays centered with plaintext filename bidi, and path rows mirror in RTL.
+	dropHasFile := cssRule(t, ".drop.has-file")
+	if strings.Contains(dropHasFile, "text-align: start;") {
+		t.Errorf(".drop.has-file still overrides centering with text-align: start: %q", dropHasFile)
+	}
+	dropFname := cssRule(t, ".drop .fname")
+	for _, want := range []string{"overflow-wrap: anywhere;", "unicode-bidi: plaintext;"} {
+		if !strings.Contains(dropFname, want) {
+			t.Errorf(".drop .fname missing %q; got %q", want, dropFname)
+		}
+	}
+	rtlPathRow := cssRule(t, `:root[dir="rtl"] .uk-path-row`)
+	if !strings.Contains(rtlPathRow, "direction: rtl;") {
+		t.Errorf(`:root[dir="rtl"] .uk-path-row missing direction: rtl; got %q`, rtlPathRow)
+	}
+}
+
+// TestTranslationControlsPolish guards translation-control clarity and layout: Google key section
+// placed directly under the translation engine toggle, normal placeholder/revealed letter-spacing
+// on .uk-password, non-wrapping "Saved in:" label, non-"quietly/silently" confirmNoKey copy across
+// 13 locales, and concise phGoogleKey placeholder wording.
+func TestTranslationControlsPolish(t *testing.T) {
+	// 1. #googleKeySection sits immediately after #engine and before #langsRow.
+	engIdx := strings.Index(uiHTML, `id="engine"`)
+	keyIdx := strings.Index(uiHTML, `id="googleKeySection"`)
+	langsIdx := strings.Index(uiHTML, `id="langsRow"`)
+	if engIdx < 0 || keyIdx <= engIdx || langsIdx <= keyIdx {
+		t.Errorf("Convert page order must be #engine < #googleKeySection < #langsRow (got %d, %d, %d)", engIdx, keyIdx, langsIdx)
+	}
+
+	// 2. .uk-password::placeholder and revealed .uk-password[type="text"] reset letter-spacing.
+	pwPh := cssRule(t, ".uk-password::placeholder")
+	if !strings.Contains(pwPh, "letter-spacing: normal;") {
+		t.Errorf(".uk-password::placeholder missing letter-spacing: normal; got %q", pwPh)
+	}
+	pwText := cssRule(t, `.uk-password[type="text"]`)
+	if !strings.Contains(pwText, "letter-spacing: normal;") {
+		t.Errorf(`.uk-password[type="text"] missing letter-spacing: normal; got %q`, pwText)
+	}
+
+	// 3. .prev-dir > span keeps the "Saved in:" label on one line.
+	prevLabel := cssRule(t, ".prev-dir > span")
+	for _, want := range []string{"flex: 0 0 auto;", "white-space: nowrap;"} {
+		if !strings.Contains(prevLabel, want) {
+			t.Errorf(".prev-dir > span missing %q; got %q", want, prevLabel)
+		}
+	}
+
+	// 4. confirmNoKey in all 13 locales drops "quietly/silently" wording.
+	confirmRe := regexp.MustCompile(`(?m)^ {8}confirmNoKey: "(.*)",\r?$`)
+	confirms := confirmRe.FindAllStringSubmatch(uiI18nJS, -1)
+	if len(confirms) != len(i18n.Codes) {
+		t.Fatalf("confirmNoKey declared %d times, want %d", len(confirms), len(i18n.Codes))
+	}
+	forbiddenSilent := []string{
+		"quietly", "silently", "тихо", "stillschweigend", "in silenzio", "en silencio",
+		"discrètement", "em silêncio", "चुपचाप", "নীরবে", "静默", "بصمت", "خاموشی",
+	}
+	for _, m := range confirms {
+		low := strings.ToLower(m[1])
+		for _, bad := range forbiddenSilent {
+			if strings.Contains(low, bad) {
+				t.Errorf("confirmNoKey %q still contains %q", m[1], bad)
+			}
+		}
+	}
+
+	// 5. phGoogleKey in all 13 locales is concise (omits verbose "Cloud Translation").
+	phRe := regexp.MustCompile(`(?m)^ {8}phGoogleKey: "(.*)",\r?$`)
+	phs := phRe.FindAllStringSubmatch(uiI18nJS, -1)
+	if len(phs) != len(i18n.Codes) {
+		t.Fatalf("phGoogleKey declared %d times, want %d", len(phs), len(i18n.Codes))
+	}
+	for _, m := range phs {
+		if strings.Contains(m[1], "Cloud Translation") {
+			t.Errorf("phGoogleKey %q still contains verbose Cloud Translation wording", m[1])
+		}
 	}
 }

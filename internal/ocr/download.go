@@ -46,6 +46,14 @@ var packDigests = map[string]packDigest{
 	"kor":      {1677415, "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2"},
 }
 
+// PackSize returns the pinned byte size of a catalogue language pack, or 0 if unknown.
+func PackSize(code string) int64 {
+	if d, ok := packDigests[code]; ok {
+		return d.size
+	}
+	return 0
+}
+
 // downloadBase and downloadClient are variables so a test can serve fixtures from httptest.
 var (
 	downloadBase   = cdnBase
@@ -61,11 +69,12 @@ const staleTmpAge = 24 * time.Hour
 // installed; another process racing us is handled by the rename and the re-check after it.
 var installLocks sync.Map
 
-// ErrUnknownLang and ErrPackMismatch classify a refused download for callers and tests; the
-// user-facing text is the localized message of the error that wraps them.
+// ErrUnknownLang, ErrPackMismatch and ErrBundledLang classify a refused download or removal for
+// callers and tests; the user-facing text is the localized message of the error that wraps them.
 var (
 	ErrUnknownLang  = errors.New("not a catalogue OCR language")
 	ErrPackMismatch = errors.New("downloaded OCR data does not match the pinned digest")
+	ErrBundledLang  = errors.New("OCR language data bundled with the app")
 )
 
 // downloadError carries its message as an i18n key plus arguments, so the CLI renders it in the
@@ -156,6 +165,29 @@ func EnsureInstalled(ctx context.Context, code string, progress Progress) (fetch
 		return false, err
 	}
 	return true, nil
+}
+
+// Remove deletes a downloaded catalogue pack from the per-user tessdata folder - the inverse of
+// Download, and only of Download: the bundled folder is never touched, and a bundled pack is refused
+// outright with ErrBundledLang, because deleting the staged copy in the per-user folder would break
+// the union folder DataDirFor hands Tesseract. The code is a file name, so CheckLang gates it before
+// anything touches the disk, and the same per-code lock a download takes serializes the two, so a
+// removal cannot interleave with installing the same pack.
+func Remove(code string) error {
+	code = strings.TrimSpace(code)
+	if err := CheckLang(code); err != nil {
+		return err
+	}
+	if IsBundled(code) {
+		return &downloadError{kind: ErrBundledLang,
+			format: "The %s language data ships with the app and cannot be removed.",
+			args:   []any{LangLabel(code)}}
+	}
+	lock, _ := installLocks.LoadOrStore(code, &sync.Mutex{})
+	mu := lock.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	return os.Remove(langFile(UserDataDir(), code))
 }
 
 // fetchPack downloads one pack into dir through a verified temp file.

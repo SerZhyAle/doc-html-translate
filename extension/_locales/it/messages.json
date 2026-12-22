@@ -18,7 +18,7 @@
     "message": "Su {1} il riflusso è spento - i documenti si aprono come al solito."
   },
   "ocrDownloadFailed": {
-    "message": "Impossibile scaricare {1}"
+    "message": "Impossibile scaricare {1}. Controlla la connessione Internet e riprova."
   },
   "ocrRetry": {
     "message": "Riprova"
@@ -106,10 +106,6 @@
   "ocrLangsHint": {
     "message": "Lingua di riconoscimento (l'inglese è incluso).",
     "description": "Hint above the OCR language list."
-  },
-  "ocrOffHint": {
-    "message": "Attiva per riconoscere il testo nelle immagini - poi scegli o scarica una lingua (l'inglese è incluso).",
-    "description": "Call-to-action shown in the popup and options when image OCR is off, so the disabled state doesn't look broken."
   },
   "viewerTitle": {
     "message": "Vista riflusso",
@@ -320,7 +316,7 @@
     "message": "Apri un documento"
   },
   "vOpenDocBody": {
-    "message": "Scegli un documento locale da leggere (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML) - oppure un'immagine (PNG, JPEG, GIF, BMP, WebP) di cui riconoscere il testo. Anche un link a un documento si apre qui - l'estensione serve a questo."
+    "message": "Scegli un documento locale da leggere (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), un archivio di fumetti (CBZ, CBT) oppure un'immagine (PNG, JPEG, GIF, BMP, WebP, JXL) di cui riconoscere il testo. Anche un link a un documento si apre qui - l'estensione serve a questo."
   },
   "vUnsupportedUrlTitle": {
     "message": "URL non supportato"
@@ -520,12 +516,24 @@
     "description": "Options page: About block."
   },
   "diagHint": {
-    "message": "Copia un breve riepilogo tecnico – senza testo del documento – da incollare in una mail all'autore.",
+    "message": "Copia un breve riepilogo tecnico – senza testo del documento – da incollare in un messaggio, oppure consente di esaminare e scaricare l'archivio ZIP di diagnostica da allegare.",
     "description": "Options page: About block."
   },
   "ocrPageMenu": {
     "message": "Riconosci il testo di tutte le immagini di questa pagina",
     "description": "Right-click context-menu item that recognizes every image on the current page."
+  },
+  "optDetailedLog": {
+    "message": "Tieni un registro dettagliato per le segnalazioni di problemi"
+  },
+  "optDetailedLogHint": {
+    "message": "Disattivato per impostazione predefinita. Quando è attivo, l'estensione annota cosa fa e cosa non riesce: indirizzi web ridotti al nome del sito, nessun nome o testo dei documenti. Il registro resta su questo dispositivo e viene aggiunto allo ZIP di diagnostica. Disattivandolo viene eliminato."
+  },
+  "helpOptDetailedLog": {
+    "message": "Per segnalare un problema: attivalo, ripeti ciò che non ha funzionato, premi «Controlla la diagnostica» e invia il file. Poi disattivalo."
+  },
+  "reportPrivacyLog": {
+    "message": "Il file contiene le impostazioni, un riepilogo dell'ultima conversione e il registro dettagliato, che nomina i siti che hai usato. Esaminalo prima di condividerlo."
   },
   "saveMediaMenu": {
     "message": "Salva file multimediale da tradurre",
@@ -599,6 +607,10 @@
     "message": "Annulla",
     "description": "Page-OCR control bar: ends the run. Same wording as dlgCancel, because the control draws action.cancel."
   },
+  "pageOcrResume": {
+    "message": "Riprendi",
+    "description": "Page-OCR control bar: continue recognizing unread pictures after the run was stopped."
+  },
   "pageOcrRescan": {
     "message": "Cerca nuove immagini",
     "description": "Page-OCR control bar: recognize pictures that appeared after the run started."
@@ -632,7 +644,7 @@
     "description": "Shown when the whole-page run could not be started at all."
   },
   "vRemoteBlocked": {
-    "message": "Questo documento vuole caricare {1} elemento/i da internet. Sono bloccati, così l'autore non può sapere che l'hai aperto.",
+    "message": "Questo documento vuole caricare {1} elementi da internet. Sono bloccati, così l'autore non può sapere che l'hai aperto.",
     "description": "Viewer notice when a document references remote images. {1} is the number of items."
   },
   "vRemoteLoad": {
@@ -845,7 +857,7 @@
     "message": "Solo i siti elencati"
   },
   "siteModeHint": {
-    "message": "La riformattazione automatica è disattivata per impostazione predefinita. Attivala sopra e scegli i siti. Il cambio di modalità conserva entrambi gli elenchi."
+    "message": "La riformattazione automatica è disattivata per impostazione predefinita. Attivala nella pagina Generali e scegli i siti. Il cambio di modalità conserva entrambi gli elenchi."
   },
   "popupInAllowlist": {
     "message": "Nell'elenco consentiti"
@@ -1191,5 +1203,26 @@
   },
   "vShowToolbar": {
     "message": "Mostra barra degli strumenti"
+  },
+  "optSiteListActive": {
+    "message": "Attivo"
+  },
+  "optSiteListInactive": {
+    "message": "Inattivo (salvato)"
+  },
+  "popupConvertNoteOn": {
+    "message": "Attivo per i link ai documenti supportati. Puoi anche fare clic con il tasto destro su un link a un documento e scegliere «{1}»."
+  },
+  "vRemoteBlockedOne": {
+    "message": "Questo documento vuole caricare 1 elemento da internet. È bloccato, così l'autore non può sapere che l'hai aperto."
+  },
+  "vRemoteLoadOne": {
+    "message": "Caricalo"
+  },
+  "optOcrLang": {
+    "message": "Lingua di riconoscimento"
+  },
+  "helpOptShort": {
+    "message": "Aiuto"
   }
 }

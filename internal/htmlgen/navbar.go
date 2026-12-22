@@ -63,8 +63,7 @@ const navBarCSS = `
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 40%;
-    padding-inline-end: 12px;
+    max-width: min(12ch, 10%);
   }
   .dht-navbar .nav-title {
     font-weight: 400;
@@ -72,8 +71,7 @@ const navBarCSS = `
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 30%;
-    padding-inline-end: 12px;
+    max-width: min(14ch, 12%);
   }
   /* INPUT-PARITY 0.9 rule 1: truncated file name and book title are focusable and expand in full
      on keyboard focus (and hover), so sighted keyboard users never rely on a pointer tooltip. */
@@ -87,7 +85,7 @@ const navBarCSS = `
   }
   .dht-navbar .nav-turn a.dht-next { font-weight: 600; }
   html.dht-bar-collapsed .dht-navbar { display: none; }
-  .dht-bar-expand {
+  .dht-btn.dht-bar-expand {
     display: none;
     position: fixed;
     top: 4px;
@@ -111,6 +109,13 @@ const navBarCSS = `
   .dht-bar-expand:hover { border-color: var(--dht-accent); }
   .dht-bar-expand:focus-visible { outline: 2px solid var(--dht-accent); outline-offset: 2px; }
   @media print { .dht-bar-expand { display: none !important; } }
+  /* Default comfortable reading column on multi-page chapter pages when the reader leaves
+     Column width on Default, matching single-page mode (46em) without affecting .dht-navbar,
+     image pages, or an explicit width choice (including Full width = none). */
+  html:not([data-dht-width]) body > :where(:not(.dht-navbar, .dht-bar-expand, .dht-contents, .dht-toolbar, .pdf-page-scan, main.dht-single, section.dht-page, script, style)) {
+    max-width: calc(46 * var(--dht-reader-scale, 1.75) * 1rem);
+    margin-inline: auto;
+  }
   img {
     max-height: 100vh;
     height: auto;
@@ -143,7 +148,16 @@ const navBarScript = `
 	// section.dht-page); a text book never sees a control that would do nothing.
 	function syncFitwWidth() {
 		if (!document.documentElement.classList.contains("dht-fitw")) return;
-		document.documentElement.style.setProperty("--dht-fitw", Math.round(window.innerWidth) + "px");
+		var w = document.documentElement.clientWidth || window.innerWidth || 0;
+		if (w > 0) document.documentElement.style.setProperty("--dht-fitw", Math.floor(w) + "px");
+	}
+
+	function onReady(fn) {
+		if (document.readyState === "loading") {
+			document.addEventListener("DOMContentLoaded", fn, { once: true });
+		} else {
+			fn();
+		}
 	}
 
 	function readFitw() {
@@ -162,6 +176,9 @@ const navBarScript = `
 		document.documentElement.classList.toggle("dht-fitw", on);
 		if (on) {
 			syncFitwWidth();
+			if (window.requestAnimationFrame) {
+				window.requestAnimationFrame(syncFitwWidth);
+			}
 		} else {
 			document.documentElement.style.removeProperty("--dht-fitw");
 		}
@@ -253,20 +270,25 @@ const navBarScript = `
 		return /\.xhtml?(?:[?#]|$)/i.test(href || "");
 	}
 
-	installImageAspectGuards();
-
 	var fitw = applyFitw(readFitw());
-	var fitwBtn = document.getElementById("dht-fitw-toggle");
-	if (fitwBtn && document.querySelector(".pdf-page-scan, section.dht-page")) {
-		fitwBtn.hidden = false;
-		fitwBtn.addEventListener("click", function () {
-			fitw = applyFitw(!fitw);
-		});
-	}
+	onReady(function () {
+		installImageAspectGuards();
+		syncFitwWidth();
+		var fitwBtn = document.getElementById("dht-fitw-toggle");
+		if (fitwBtn && document.querySelector(".pdf-page-scan, section.dht-page")) {
+			fitwBtn.hidden = false;
+			fitwBtn.addEventListener("click", function () {
+				fitw = applyFitw(!fitw);
+			});
+		}
+	});
 	// A fit-width page tracks the window, not one measured moment.
 	window.addEventListener("resize", function () {
 		syncFitwWidth();
 	});
+	if (window.ResizeObserver) {
+		new ResizeObserver(syncFitwWidth).observe(document.documentElement);
+	}
 
 	// Legacy guard: if a chapter .xhtml is opened directly, redirect to index.html.
 	if (isLegacyXHTMLHref(window.location.pathname)) {
@@ -411,26 +433,37 @@ var readerCSS = `
     html { scroll-behavior:auto !important; }
   }
   .dht-progress { position:absolute; inset-inline-start:0; bottom:0; height:3px; width:0; background:var(--dht-accent); transition:width .12s linear; }
+  /* Invisible hit band so the 3px visual bar is easy to hover without overlapping the navbar
+     buttons above (--dht-gap is 8px at scale 1, 7px at scale 0.875). */
+  .dht-progress::before { content:""; position:absolute; inset-inline:0; top:-4px; bottom:-6px; }
   /* The bar's readable companion (ticket 59): the same number as a tooltip on hover or on
-     keyboard focus - the bar is a focusable progressbar - so it stays a 3px line. The tip
-     anchors to the bar's inline start, so its place does not move with the width, and
-     mirrors with the interface's direction. */
-  .dht-progress-tip { display:none; position:absolute; bottom:8px; inset-inline-start:8px;
+     keyboard focus - the bar is a focusable progressbar - so it stays a 3px line. It drops
+     below the sticky bar so it never covers navbar buttons or the focus ring, anchors to the
+     bar's inline start so its place does not move with the width, and mirrors with the
+     interface's direction. */
+  .dht-progress-tip { display:none; position:absolute; top:calc(100% + 6px); inset-inline-start:8px;
     padding:2px 8px; border:1px solid var(--dht-border); border-radius:var(--dht-radius);
     background:var(--dht-bar-bg); color:var(--dht-bar-fg); font-size:var(--dht-fs-note); line-height:1.4;
-    white-space:nowrap; }
+    white-space:nowrap; pointer-events:none; }
   #dht-progress:hover .dht-progress-tip, #dht-progress:focus-visible .dht-progress-tip { display:block; }
   /* Reading comfort (ticket 59): line spacing and column width apply only once the reader
      picks one - the shipped measure differs by surface (46em single page, 1400px generated
      pages, a book's own styles), so no default is stamped on load. Both persist globally
-     with the other appearance settings. */
+     with the other appearance settings. Column width constrains and centres only the reading
+     content, never body or .dht-navbar, so the sticky bar stays full width. On multipage
+     chapters, --dht-width-col resolves em against body's scale (--dht-reader-scale * 1rem)
+     so headings and prose share one column width instead of scaling with each element's em. */
   html[data-dht-leading] body { line-height:var(--dht-leading); }
-  html[data-dht-width] body, html[data-dht-width] main.dht-single { max-width:var(--dht-width); }
-  html[data-dht-width] section.dht-page { max-width:var(--dht-width); }
+  html[data-dht-width] body { max-width:none; }
+  html[data-dht-width] main.dht-single,
+  html[data-dht-width] section.dht-page { max-width:var(--dht-width); margin-inline:auto; }
+  html[data-dht-width] body > :where(:not(.dht-navbar, .dht-bar-expand, .dht-contents, .dht-toolbar, .pdf-page-scan, main.dht-single, section.dht-page, script, style)) { max-width:var(--dht-width-col, var(--dht-width)); margin-inline:auto; }
   /* Fit width (ticket 59): an image-page book's pages span the window; --dht-fitw is the
      window width the resize listener keeps in sync. The overlay container
      fills whatever its section measures (width:100%), so plates stay pinned to the art. */
-  html.dht-fitw .pdf-page-scan, html.dht-fitw section.dht-page { max-width:none; width:var(--dht-fitw, 100vw); }
+  html.dht-fitw main.dht-single:has(section.dht-page) { width:100%; max-width:none; margin-inline:0; padding-inline:0; box-sizing:border-box; }
+  html.dht-fitw .pdf-page-scan { max-width:none; width:var(--dht-fitw, 100%) !important; box-sizing:border-box; }
+  html.dht-fitw section.dht-page { max-width:none; width:100%; margin-inline:0; box-sizing:border-box; }
   /* The chrome's focus ring draws in the reading theme's accent: the browser default can
      disappear on the dark and night bars, and a keyboard reader must see where they are.
      Scoped to the chrome - the book's own links keep the author's styling. Lives in
@@ -460,6 +493,7 @@ func readerScript(bookKey, self string, idx, total int) string {
 	var IDX = %d;
 	var TOTAL = %d;
 	var OCR_ON_D = %s, OCR_OFF_D = %s;
+	var OCR_HIDE = %s, OCR_SHOW = %s;
 
 	var THEME_KEY = "dht_theme", SIZE_KEY = "dht_fontsize", FAM_KEY = "dht_family";
 	var FAMILIES = {
@@ -517,6 +551,7 @@ func readerScript(bookKey, self string, idx, total int) string {
 	function applySize(n, persist){
 		if (n < MINSZ) n = MINSZ; if (n > MAXSZ) n = MAXSZ;
 		document.documentElement.style.setProperty("--dht-reader-size", n + "%%");
+		document.documentElement.style.setProperty("--dht-reader-scale", String(n / 100));
 		if (persist) { try { localStorage.setItem(SIZE_KEY, String(n)); } catch(e){} }
 		return n;
 	}
@@ -550,9 +585,12 @@ func readerScript(bookKey, self string, idx, total int) string {
 		if (v) {
 			root.setAttribute("data-dht-width", "");
 			root.style.setProperty("--dht-width", v);
+			var m = /^(\d+(?:\.\d+)?)em$/.exec(v);
+			root.style.setProperty("--dht-width-col", m ? ("calc(" + m[1] + " * var(--dht-reader-scale, 1.75) * 1rem)") : v);
 		} else {
 			root.removeAttribute("data-dht-width");
 			root.style.removeProperty("--dht-width");
+			root.style.removeProperty("--dht-width-col");
 		}
 		var s = document.getElementById("dht-width-sel");
 		if (s && s.value !== v) s.value = v;
@@ -605,54 +643,97 @@ func readerScript(bookKey, self string, idx, total int) string {
 	// so the layer can be hidden without losing it. The control is only revealed on a page
 	// that actually has plates. The choice is global (localStorage), like the theme: a
 	// reader who wants the artwork wants it for the whole book.
-	var OCR_KEY = "dht_ocr";
-	var ocrBtn = document.getElementById("dht-ocr-toggle");
-	if (ocrBtn && document.querySelector(".ocr-fig")) {
-		ocrBtn.hidden = false;
-		var getOCR = function(){ try { return localStorage.getItem(OCR_KEY) !== "off"; } catch(e){ return true; } };
-		var ocrPath = ocrBtn.querySelector("path");
-		var applyOCR = function(on){
-			document.documentElement.classList.toggle("dht-ocr-off", !on);
-			ocrBtn.setAttribute("aria-pressed", on ? "true" : "false");
-			if (ocrPath) ocrPath.setAttribute("d", on ? OCR_ON_D : OCR_OFF_D);
-		};
-		applyOCR(getOCR());
-		ocrBtn.addEventListener("click", function(){
-			var on = !getOCR();
-			try { localStorage.setItem(OCR_KEY, on ? "on" : "off"); } catch(e){}
-			applyOCR(on);
-		});
+	function onReady(fn){
+		if (document.readyState === "loading") {
+			document.addEventListener("DOMContentLoaded", fn, { once: true });
+		} else {
+			fn();
+		}
 	}
+	var OCR_KEY = "dht_ocr";
+	onReady(function(){
+		var ocrBtn = document.getElementById("dht-ocr-toggle");
+		if (ocrBtn && document.querySelector(".ocr-fig")) {
+			ocrBtn.hidden = false;
+			var getOCR = function(){ try { return localStorage.getItem(OCR_KEY) !== "off"; } catch(e){ return true; } };
+			var ocrOn = getOCR();
+			var ocrPath = ocrBtn.querySelector("path");
+			var ocrCap = document.getElementById("dht-ocr-label");
+			var applyOCR = function(on){
+				document.documentElement.classList.toggle("dht-ocr-off", !on);
+				var label = on ? OCR_HIDE : OCR_SHOW;
+				ocrBtn.setAttribute("title", label);
+				ocrBtn.setAttribute("aria-label", label);
+				if (ocrCap) {
+					ocrCap.textContent = label;
+					ocrCap.setAttribute("data-reserve", on ? OCR_SHOW : OCR_HIDE);
+				}
+				if (ocrPath) ocrPath.setAttribute("d", on ? OCR_ON_D : OCR_OFF_D);
+			};
+			applyOCR(ocrOn);
+			ocrBtn.addEventListener("click", function(){
+				ocrOn = !ocrOn;
+				try { localStorage.setItem(OCR_KEY, ocrOn ? "on" : "off"); } catch(e){}
+				applyOCR(ocrOn);
+			});
+		}
+	});
+
+	// Pure image-page books (comics, standalone images) carry only section.dht-page entries and
+	// OCR plates sized in cqw; prose typography controls (text size, font family, line spacing,
+	// column width) have no effect on them and would otherwise crowd the bar onto an orphan row.
+	onReady(function(){
+		if (!document.querySelector("section.dht-page")) return;
+		var root = document.querySelector("main.dht-single") || document.body;
+		for (var c = root.firstElementChild; c; c = c.nextElementSibling) {
+			if (c.matches("section.dht-page,hr.dht-page-sep,script,style,.dht-navbar,.dht-bar-expand,.dht-contents,.dht-toolbar")) continue;
+			if (c.classList && c.classList.contains("dht-chapter") && c.querySelector("section.dht-page")) continue;
+			return;
+		}
+		var dec = document.getElementById("dht-font-dec");
+		if (dec && dec.parentElement && dec.parentElement.classList.contains("dht-group")) dec.parentElement.hidden = true;
+		var fam = document.getElementById("dht-family-sel");
+		if (fam) fam.hidden = true;
+		["dht-leading-sel", "dht-width-sel"].forEach(function(id){
+			var el = document.getElementById(id);
+			if (el) {
+				var wrap = el.closest(".dht-sel");
+				if (wrap) wrap.hidden = true; else el.hidden = true;
+			}
+		});
+	});
 
 	// Page jump (image-page books only; the select is absent otherwise). Jumping is a plain
 	// anchor scroll, and the box tracks the scroll so it always names the page on screen.
-	var psel = document.getElementById("dht-page-sel");
-	if (psel) {
-		psel.addEventListener("change", function(){
-			var el = document.querySelector(psel.value);
-			if (el) el.scrollIntoView();
-		});
-		var pages = document.querySelectorAll(".dht-page");
-		if (pages.length) {
-			var syncing = false;
-			var syncSel = function(){
-				syncing = false;
-				// The page whose top is nearest above the viewport's is the one being read.
-				var best = 0;
-				for (var i = 0; i < pages.length; i++) {
-					if (pages[i].getBoundingClientRect().top <= 80) best = i; else break;
-				}
-				var want = "#" + pages[best].id;
-				if (pages[best].id && psel.value !== want) psel.value = want;
-			};
-			window.addEventListener("scroll", function(){
-				if (syncing) return;
-				syncing = true;
-				window.requestAnimationFrame(syncSel);
-			}, {passive: true});
-			syncSel();
+	onReady(function(){
+		var psel = document.getElementById("dht-page-sel");
+		if (psel) {
+			psel.addEventListener("change", function(){
+				var el = document.querySelector(psel.value);
+				if (el) el.scrollIntoView();
+			});
+			var pages = document.querySelectorAll(".dht-page");
+			if (pages.length) {
+				var syncing = false;
+				var syncSel = function(){
+					syncing = false;
+					// The page whose top is nearest above the viewport's is the one being read.
+					var best = 0;
+					for (var i = 0; i < pages.length; i++) {
+						if (pages[i].getBoundingClientRect().top <= 80) best = i; else break;
+					}
+					var want = "#" + pages[best].id;
+					if (pages[best].id && psel.value !== want) psel.value = want;
+				};
+				window.addEventListener("scroll", function(){
+					if (syncing) return;
+					syncing = true;
+					window.requestAnimationFrame(syncSel);
+				}, {passive: true});
+				syncSel();
+			}
 		}
-	}
+	});
 
 	// The search and contents panels hang under the sticky bar, and the bar's height is however the
 	// controls wrap: a narrow window or a long translation makes it two or three lines. The panels
@@ -721,7 +802,7 @@ func readerScript(bookKey, self string, idx, total int) string {
 	}
 })();
 //]]></script>
-`, jsString(bookKey), jsString(self), idx, total, jsString(glyphPath("view.text-layer")), jsString(glyphPath("view.text-layer--off")))
+`, jsString(bookKey), jsString(self), idx, total, jsString(glyphPath("view.text-layer")), jsString(glyphPath("view.text-layer--off")), jsString(i18n.S("Hide text")), jsString(i18n.S("Show text")))
 }
 
 // progressBarHTML is the reading-progress bar as both the chapter navbar and the single-page
@@ -732,8 +813,8 @@ func progressBarHTML() string {
 		html.EscapeString(i18n.S("Reading progress")))
 }
 
-// buildNavBarHTML generates the HTML for the navigation bar.
-func buildNavBarHTML(nav NavInfo) string {
+// buildNavBarHeaderHTML generates the navigation bar markup and reveal script (without trailing scripts).
+func buildNavBarHeaderHTML(nav NavInfo) string {
 	// Paging is media.previous / media.next - never nav.back / nav.forward, which leave a screen
 	// (ICON-SET rule 2, the vocabulary's founding example). Glyph and name travel together and
 	// are pinned by tests/iconography_test.go in all thirteen languages.
@@ -763,7 +844,7 @@ func buildNavBarHTML(nav NavInfo) string {
 	}
 
 	var titleEl string
-	if strings.TrimSpace(nav.Title) != "" {
+	if strings.TrimSpace(nav.Title) != "" && !navTitleRedundant(nav.SourceName, nav.Title) {
 		titleEl = fmt.Sprintf(`<span class="nav-title" tabindex="0">%s</span>`,
 			html.EscapeString(nav.Title))
 	}
@@ -775,25 +856,65 @@ func buildNavBarHTML(nav NavInfo) string {
 	// prev/next are one group that flows with the other controls from the reading start; it is not
 	// pinned to the far corner (BUTTONS 2.0 section 4 rule 2: spare space stays empty).
 	turn := fmt.Sprintf(`<span class="nav-turn">%s%s</span>`, prevLink, nextLink)
-	searchIndexHref := nav.IndexHref
-	if nav.Total == 1 {
-		searchIndexHref = ""
-	}
-
-	bmKey := nav.BookmarkKey
-	if bmKey == "" {
-		bmKey = nav.BookKey
-	}
 
 	// The bar declares its own language and direction. <html lang> carries the *document's*
 	// language - that is what makes Chrome offer "Translate page", the product's free flow - so
 	// interface words in a different language must be attributed to themselves here, or the
 	// detector can be pulled towards the chrome and the offer never appears.
-	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s%s%s%s</div>%s</div>%s%s%s%s%s%s`,
+	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s%s%s%s</div>%s</div>%s%s`,
 		i18n.Language(), chromeDirAttr(),
-		fileEl, titleEl, indexLink, jsOnlyHTML(readerControlsHTML()), versionLink, info, turn, jsOnlyHTML(barCollapseButtonHTML()), jsOnlyHTML(progressBarHTML()), jsOnlyHTML(barExpandButtonHTML()), jsRevealScript, navBarScript,
-		readerScript(nav.BookKey, nav.SelfHref, nav.Current, nav.Total), searchScript(nav.BookKey, nav.SelfHref, searchIndexHref),
-		bookmarksScript(bmKey, nav.SelfHref, nav.IndexHref, nav.Current, nav.Total, nav.PageHrefs))
+		fileEl, titleEl, indexLink, jsOnlyHTML(readerControlsHTML()), versionLink, info, turn, jsOnlyHTML(barCollapseButtonHTML()), jsOnlyHTML(progressBarHTML()), jsOnlyHTML(barExpandButtonHTML()), jsRevealScript)
+}
+
+func buildNavBarScriptsHTML(nav NavInfo) string {
+	searchIndexHref := nav.IndexHref
+	if nav.Total == 1 {
+		searchIndexHref = ""
+	}
+	bmKey := nav.BookmarkKey
+	if bmKey == "" {
+		bmKey = nav.BookKey
+	}
+	return navBarScript +
+		readerScript(nav.BookKey, nav.SelfHref, nav.Current, nav.Total) +
+		searchScript(nav.BookKey, nav.SelfHref, searchIndexHref) +
+		bookmarksScript(bmKey, nav.SelfHref, nav.IndexHref, nav.Current, nav.Total, nav.PageHrefs)
+}
+
+// navTitleRedundant reports whether title merely repeats sourceName or its file stem
+// (for example "nyoka-comic-3pages.cbz" paired with "nyoka-comic-3pages", or a FileDO
+// container "book.cbz.fd-sec" paired with "book"). Repeating it wastes navbar space.
+func navTitleRedundant(sourceName, title string) bool {
+	src := strings.TrimSpace(sourceName)
+	t := strings.TrimSpace(title)
+	if src == "" || t == "" {
+		return false
+	}
+	if strings.EqualFold(t, src) {
+		return true
+	}
+	ext := path.Ext(src)
+	if ext == "" {
+		return false
+	}
+	stem := strings.TrimSuffix(src, ext)
+	if stem != "" && strings.EqualFold(t, stem) {
+		return true
+	}
+	if strings.EqualFold(ext, ".fd-sec") && stem != "" {
+		if innerExt := path.Ext(stem); innerExt != "" {
+			innerStem := strings.TrimSuffix(stem, innerExt)
+			if innerStem != "" && strings.EqualFold(t, innerStem) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// buildNavBarHTML generates the complete navigation bar HTML including trailing scripts.
+func buildNavBarHTML(nav NavInfo) string {
+	return buildNavBarHeaderHTML(nav) + buildNavBarScriptsHTML(nav)
 }
 
 func barCollapseButtonHTML() string {
@@ -871,34 +992,37 @@ func readerControlsHTML() string {
 	tNarrow, tNormal := i18n.S("Narrow"), i18n.S("Normal")
 	tWide, tFull := i18n.S("Wide"), i18n.S("Full width")
 	titleFitw := i18n.S("Fit width")
+	hideText := html.EscapeString(i18n.S("Hide text"))
+	showText := html.EscapeString(i18n.S("Show text"))
 	// Each glyph-only button draws its vocabulary meaning (action.text-smaller / -larger,
-	// view.text-layer, app.night-mode, action.reset) and carries that meaning's localized
-	// name as its accessible name (ICON-RENDER rule 8). The text layer has one drawing for
-	// both states until the catalog draws its off form, so aria-pressed and the pressed look
-	// carry the state - as on the night toggle, where pressed means a night-family theme is
-	// on. The OCR toggle is rendered on every page but hides itself when the page carries no
-	// plates (see the reader script), so the chrome stays identical across editions and a
-	// text book never shows a control that would do nothing. The theme select shows app.theme
-	// once; its choices are words, never the sun or the moon of other meanings. Fit width draws
-	// no glyph: the vocabulary names no such meaning, and a private picture is not an option
-	// (ICON-SET rule 5), so it is a word-only button - text-only is permitted for a command
-	// without a recognisable meaning (BUTTONS 2.0 section 2 rule 1). Spacing steps and width steps
-	// are shared constants on both editions (docs/PARITY.md).
+	// app.night-mode, action.reset) and carries that meaning's localized name as its accessible
+	// name (ICON-RENDER rule 8). The OCR toggle carries a visible swapping caption ("Hide text"
+	// / "Show text") with matching title/aria-label, width reserve and glyph state
+	// (view.text-layer / view.text-layer--off), and no aria-pressed (matching the extension's
+	// in-page OCR bar and standalone OCR page). It is rendered on every page but hides itself
+	// when the page carries no plates (see the reader script), so the chrome stays identical
+	// across editions and a text book never shows a control that would do nothing. The theme
+	// select shows app.theme once; its choices are words, never the sun or the moon of other
+	// meanings. Fit width draws no glyph: the vocabulary names no such meaning, and a private
+	// picture is not an option (ICON-SET rule 5), so it is a word-only button - text-only is
+	// permitted for a command without a recognisable meaning (BUTTONS 2.0 section 2 rule 1).
+	// Spacing steps and width steps are shared constants on both editions (docs/PARITY.md).
 	textSize := chromeGroup(
 		iconButton("dht-font-dec", "action.text-smaller", i18n.S("Smaller text"), ""),
 		iconButton("dht-font-inc", "action.text-larger", i18n.S("Larger text"), ""),
 		iconButton("dht-size-reset", "action.reset", i18n.S("Reset text size"), ""))
 	toggles := chromeGroup(
 		iconButton("dht-night-toggle", "app.night-mode", i18n.S("Night mode"), ` aria-pressed="false"`),
-		iconButton("dht-ocr-toggle", "view.text-layer", i18n.S("Text layer"), ` hidden aria-pressed="true"`),
+		fmt.Sprintf(`<button id="dht-ocr-toggle" class="dht-btn" type="button" hidden title="%[1]s" aria-label="%[1]s">%[2]s <span id="dht-ocr-label" class="dht-cap" data-reserve="%[3]s">%[1]s</span></button>`,
+			hideText, glyphSVG("view.text-layer"), showText),
 		fmt.Sprintf(`<button id="dht-fitw-toggle" class="dht-btn" type="button" hidden aria-pressed="false" title="%[1]s" aria-label="%[1]s">%[1]s</button>`, titleFitw))
 	selects := chromeGroup(
 		fmt.Sprintf(`<select id="dht-family-sel" title="%[1]s" aria-label="%[1]s"><option value="serif">%[2]s</option><option value="sans">%[3]s</option><option value="mono">%[4]s</option></select>`,
 			titleFont, fSerif, fSans, fMono),
-		fmt.Sprintf(`<select id="dht-leading-sel" title="%[1]s" aria-label="%[1]s"><option value="">%[2]s</option><option>1.4</option><option>1.6</option><option>1.9</option><option>2.2</option></select>`,
-			titleLeading, tDefault),
-		fmt.Sprintf(`<select id="dht-width-sel" title="%[1]s" aria-label="%[1]s"><option value="">%[2]s</option><option value="36em">%[3]s</option><option value="46em">%[4]s</option><option value="64em">%[5]s</option><option value="none">%[6]s</option></select>`,
-			titleWidth, tDefault, tNarrow, tNormal, tWide, tFull),
+		fmt.Sprintf(`<span class="dht-sel"><label for="dht-leading-sel" class="dht-sel-label">%[1]s</label><select id="dht-leading-sel" title="%[1]s" aria-label="%[1]s"><option value="">%[2]s</option><option>1.4</option><option>1.6</option><option>1.9</option><option>2.2</option></select></span>`,
+			html.EscapeString(titleLeading), tDefault),
+		fmt.Sprintf(`<span class="dht-sel"><label for="dht-width-sel" class="dht-sel-label">%[1]s</label><select id="dht-width-sel" title="%[1]s" aria-label="%[1]s"><option value="">%[2]s</option><option value="36em">%[3]s</option><option value="46em">%[4]s</option><option value="64em">%[5]s</option><option value="none">%[6]s</option></select></span>`,
+			html.EscapeString(titleWidth), tDefault, tNarrow, tNormal, tWide, tFull),
 		fmt.Sprintf(`<span class="dht-sel">%[1]s<select id="dht-theme-sel" title="%[2]s" aria-label="%[2]s"><option value="light">%[3]s</option><option value="sepia">%[4]s</option><option value="dark">%[5]s</option><option value="night">%[6]s</option></select></span>`,
 			glyphSVG("app.theme"), titleTheme, tLight, tSepia, tDark, tNight))
 	return textSize + toggles + selects + chromeGroup(searchControlsHTML(), bookmarksControlsHTML())
@@ -993,7 +1117,10 @@ func injectNavIntoFile(filePath string, nav NavInfo) error {
 	if strings.Contains(content, readerMarker) {
 		return nil
 	}
-	navHTML := buildNavBarHTML(nav)
+	navHeader := buildNavBarHeaderHTML(nav)
+	navScripts := buildNavBarScriptsHTML(nav)
+
+	content = enrichChapterTitle(content, nav.Title)
 
 	// Inject the tab icon + CSS before </head>. The icon lives at the output root, so the
 	// link is relative to this page's own depth.
@@ -1005,13 +1132,77 @@ func injectNavIntoFile(filePath string, nav NavInfo) error {
 		content = content[:idx] + icon + navBarCSS + readerCSS + content[idx:]
 	}
 
-	// Inject navbar after <body> (or <body ...>)
+	// Inject navbar header after <body> (or <body ...>) and scripts before </body>.
 	bodyIdx := findBodyTagEnd(content)
 	if bodyIdx >= 0 {
-		content = content[:bodyIdx] + navHTML + content[bodyIdx:]
+		content = content[:bodyIdx] + navHeader + content[bodyIdx:]
+		afterHeader := bodyIdx + len(navHeader)
+		if closeBody := lastIndexASCIIFold(content, "</body>"); closeBody >= afterHeader {
+			content = content[:closeBody] + navScripts + content[closeBody:]
+		} else {
+			content = content[:afterHeader] + navScripts + content[afterHeader:]
+		}
 	}
 
 	return fsutil.WriteFile(filePath, []byte(content), 0o644)
+}
+
+// enrichChapterTitle appends the book title to a chapter page's <head><title> when it is
+// not already present (for example "II" -> "II - Le Fantôme de l'Opéra"), or sets it when
+// the <title> is empty or absent. Only inspects <head> so embedded <svg><title> is untouched.
+func enrichChapterTitle(content, bookTitle string) string {
+	bookTitle = strings.Join(strings.Fields(bookTitle), " ")
+	if bookTitle == "" {
+		return content
+	}
+	headEnd := indexASCIIFold(content, "</head>")
+	if headEnd < 0 {
+		return content
+	}
+	headStart := indexASCIIFold(content[:headEnd], "<head")
+	if headStart < 0 {
+		headStart = 0
+	}
+	head := content[headStart:headEnd]
+
+	// Locate <title> (or <title ...>) inside <head>.
+	searchFrom := 0
+	for {
+		rel := indexASCIIFold(head[searchFrom:], "<title")
+		if rel < 0 {
+			// No <title> in <head>; insert one before </head>.
+			return content[:headEnd] + "<title>" + html.EscapeString(bookTitle) + "</title>" + content[headEnd:]
+		}
+		tagStart := searchFrom + rel
+		afterName := tagStart + len("<title")
+		if afterName < len(head) && head[afterName] != '>' && head[afterName] != ' ' && head[afterName] != '\t' && head[afterName] != '\n' && head[afterName] != '\r' {
+			searchFrom = afterName
+			continue
+		}
+		gtRel := strings.IndexByte(head[afterName:], '>')
+		if gtRel < 0 {
+			return content
+		}
+		innerStart := afterName + gtRel + 1
+		closeRel := indexASCIIFold(head[innerStart:], "</title>")
+		if closeRel < 0 {
+			return content
+		}
+		innerEnd := innerStart + closeRel
+		existing := strings.Join(strings.Fields(html.UnescapeString(head[innerStart:innerEnd])), " ")
+		var nextTitle string
+		switch {
+		case existing == "":
+			nextTitle = bookTitle
+		case strings.Contains(strings.ToLower(existing), strings.ToLower(bookTitle)):
+			return content
+		default:
+			nextTitle = existing + " - " + bookTitle
+		}
+		absStart := headStart + innerStart
+		absEnd := headStart + innerEnd
+		return content[:absStart] + html.EscapeString(nextTitle) + content[absEnd:]
+	}
 }
 
 // findBodyTagEnd finds the position right after the <body...> tag.

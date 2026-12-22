@@ -20,6 +20,7 @@
 // The toolbar badge lives here in the worker too: a whole-page run is invisible once its tab
 // is in the background, and the badge is the one surface still showing its progress.
 import * as badge from "./badge.js";
+import { logEvent } from "./log.js";
 
 const NS = "page-ocr";
 
@@ -285,12 +286,14 @@ async function drain(run) {
       // the reader so a page that mostly failed does not read as a page that mostly had no text.
       run.failed++;
       console.warn("page OCR: picture failed", picture.src, res.error);
+      await toTab(run.tabId, { t: "failed", id: picture.id });
     }
     badge.tabJob(run.tabId, "ocr", "progress", run.done, run.total);
     await status(run);
   }
   run.running = false;
   badge.tabJob(run.tabId, "ocr", "end");
+  logEvent("page-ocr", "end", { done: run.done, failed: run.failed, total: run.total, stopped: run.stopped });
   await status(run);
   await releaseHost(run);
 }
@@ -310,8 +313,13 @@ async function startRun(tabId, { rescan = false } = {}) {
     if (!rescan) await injectAgent(tabId);
     const collected = await toTab(tabId, { t: "collect" });
     const images = (collected && collected.images) || [];
+    // The page agent outlives a service-worker idle restart and tracks every picture's outcome.
+    // Syncing prior counts from its collect reply preserves cumulative totals across worker restarts
+    // and avoids double-counting remaining pictures when resuming a stopped run.
+    if (collected && typeof collected.done === "number") run.done = collected.done;
+    if (collected && typeof collected.failed === "number") run.failed = collected.failed;
     run.queue = images;
-    run.total += images.length;
+    run.total = run.done + run.failed + images.length;
     if (!images.length) {
       run.running = false;
       await status(run);
@@ -320,6 +328,7 @@ async function startRun(tabId, { rescan = false } = {}) {
     badge.tabJob(tabId, "ocr", "begin", run.done, run.total);
     await status(run);
     await ensureHost(run);
+    logEvent("page-ocr", "start", { pictures: images.length, lang: run.lang, host: run.hostKind, page: collected?.url });
   } catch (e) {
     run.running = false;
     run.queue = [];

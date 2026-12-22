@@ -57,6 +57,13 @@ var chromeUICSS = `
     font: inherit; font-size: var(--dht-fs); line-height: 1.35; text-align: center;
     text-decoration: none; overflow-wrap: anywhere; cursor: pointer;
   }
+  /* Keep the multi-page navbar on one tidy row on wide desktop screens (1920px, including verbose
+     locales like Russian/German) within UI-SIZING 1.1 (--dht-gap horizontal padding and --dht-fs-note
+     for nav links and selects). */
+  .dht-navbar .dht-btn:not(.dht-ico), .dht-navbar a.dht-nav-link, .dht-navbar a.disabled {
+    padding: calc(4px * var(--dht-s)) var(--dht-gap);
+  }
+  .dht-navbar a.dht-nav-link, .dht-navbar a.disabled { font-size: var(--dht-fs-note); }
   /* A glyph-only button is the square target itself in pointer mode; under a coarse pointer it
      reveals its localized title beside the glyph without altering the accessible name (BUTTONS 2.3 section 9 D1). */
   .dht-ico { padding: 0; }
@@ -64,7 +71,18 @@ var chromeUICSS = `
     .dht-ico { padding: calc(4px * var(--dht-s)) var(--dht-pad); }
     .dht-ico::after { content: attr(title); content: attr(title) / ""; }
   }
-  .dht-btn[hidden], .dht-group[hidden], .dht-js-only { display: none !important; }
+  /* Stateful caption width reserve (BUTTONS 3 rule 3): holds an invisible copy of the alternate
+     label so Hide text / Show text share one width and neighbours never shift. */
+  .dht-cap { display: inline-grid; }
+  .dht-cap[data-reserve]::after {
+    content: attr(data-reserve);
+    content: attr(data-reserve) / "";
+    grid-area: 1 / 1;
+    visibility: hidden;
+    height: 0;
+    overflow: hidden;
+  }
+  .dht-btn[hidden], .dht-group[hidden], .dht-sel[hidden], .dht-navbar select[hidden], .dht-js-only { display: none !important; }
   /* APP-STYLE section 5: the hover tint stays outside the palette on purpose - a neutral grey that
      darkens a light face and lightens a dark one, so one value reads on all four reading themes while
      the ink keeps its themed colour. */
@@ -73,8 +91,9 @@ var chromeUICSS = `
   }
   /* Selected (a toggle that is on, a disclosure that is open): a distinct face, the accent border and
      an inset bar along the block end in the ink colour - a state a reader who cannot tell the hues
-     apart still sees (BUTTONS 3 rule 5). The bar is an inset shadow, so no state moves a neighbour. */
-  .dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"] {
+     apart still sees (BUTTONS 3 rule 5). The bar is an inset shadow, so no state moves a neighbour.
+     #dht-bar-collapse is excluded: the visible bar is the resting state, not an active popup. */
+  .dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"]:not(#dht-bar-collapse) {
     background: var(--dht-border); border-color: var(--dht-accent);
     box-shadow: inset 0 calc(-3px * var(--dht-s)) 0 currentColor;
   }
@@ -94,12 +113,14 @@ var chromeUICSS = `
     border: 1px solid var(--dht-border); border-radius: var(--dht-radius);
     font: inherit; font-size: var(--dht-fs); cursor: pointer;
   }
+  .dht-navbar select { font-size: var(--dht-fs-note); }
   .dht-navbar select:hover, .dht-toolbar select:hover, .dht-search-panel select:hover { border-color: var(--dht-accent); }
   /* The select's own face is transparent, so its popup list falls back to the system's face under the theme's ink -
      light text on white in the dark themes. The options carry the bar's face and ink instead. */
   .dht-navbar select option, .dht-toolbar select option, .dht-search-panel select option { background: var(--dht-bar-bg); color: var(--dht-bar-fg); }
-  .dht-sel { display: inline-flex; align-items: stretch; gap: var(--dht-gap); }
-  .dht-sel > .dht-glyph { align-self: center; }
+  .dht-sel { display: inline-flex; flex-wrap: wrap; align-items: stretch; gap: var(--dht-gap); max-width: 100%; }
+  .dht-sel > .dht-glyph, .dht-sel > .dht-sel-label { align-self: center; }
+  .dht-sel-label { color: var(--dht-bar-fg); font-size: var(--dht-fs-note); white-space: nowrap; }
 
   /* Command rows flow from the reading start (BUTTONS 4 rule 2): a group is a wrapping flex row, so a
      small group moves as one unit when it fits a line and wraps its own buttons when it is wider than
@@ -131,7 +152,7 @@ var chromeUICSS = `
      colour carried must survive in system colours - the selected face, the accent continue link, the
      progress fill and the markers drawn as masks (a mask is painted with the background colour). */
   @media (forced-colors: active) {
-    .dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+    .dht-btn[aria-pressed="true"], .dht-btn[aria-expanded="true"]:not(#dht-bar-collapse) { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     .dht-toolbar a.dht-continue { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
     .dht-navbar a.disabled { color: GrayText; }
     .dht-progress { forced-color-adjust: none; background: Highlight; }

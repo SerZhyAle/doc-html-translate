@@ -45,6 +45,7 @@ func SplitIfNeeded(book *epub.Book, outputDir string, maxChars int) (int, error)
 		}
 	}
 
+	origChapters := len(book.Spine)
 	var newSpine []epub.SpineItem
 	added := 0
 	index := anchorIndex{}
@@ -102,6 +103,9 @@ func SplitIfNeeded(book *epub.Book, outputDir string, maxChars int) (int, error)
 
 	book.Manifest = newManifest
 	book.Spine = newSpine
+	if added > 0 {
+		book.SplitFromChapters = origChapters
+	}
 
 	if len(index) > 0 {
 		rewriteTOC(book.TOC, index)

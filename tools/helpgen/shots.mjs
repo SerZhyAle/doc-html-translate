@@ -187,7 +187,7 @@ const union = (rects) => {
 };
 
 // The pin point of an element: the box's own corner, or a point just outside it, by the mode the copy asks for.
-function pinPoint(b, mode) {
+export function pinPoint(b, mode) {
   const cx = b.x + b.width / 2, cy = b.y + b.height / 2, off = 18;
   switch (mode || 'tl') {
     case 'tl': return { x: b.x, y: b.y };

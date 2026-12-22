@@ -196,6 +196,8 @@ jobs:
           Copy-Item LICENSE                      $stage/
           Copy-Item README.md                    $stage/
           Copy-Item THIRD-PARTY-NOTICES.txt $stage/
+          # The carried FileDO (not listed in the winget NestedInstallerFiles). Fails the release if it cannot be staged.
+          ./scripts/stage-filedo.ps1 -Dest $stage -Notices "$stage/THIRD-PARTY-NOTICES.txt"
           # Bundled English OCR data (tessdata/eng.traineddata beside the exes): pinned
           # tessdata_fast 4.0.0, digest verified, or the job fails - the winget listing says it ships.
           . ./scripts/lib/tessdata.ps1
@@ -204,6 +206,10 @@ jobs:
           $zip  = "dist/$name"
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Compress-Archive -Path "$stage/*" -DestinationPath $zip -CompressionLevel Optimal
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $packed = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
+          try { foreach ($f in "filedo.exe", "filedo.carried") { if (-not $packed.GetEntry($f)) { throw "$f is missing from $zip" } } }
+          finally { $packed.Dispose() }
           $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash
           "$hash  $name" | Set-Content -LiteralPath "dist/$name.sha256" -Encoding ascii
 

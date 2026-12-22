@@ -177,7 +177,8 @@ func TestS08ExpectationsMatchThePipeline(t *testing.T) {
 		t.Errorf("pipeline.ExitAPI is no longer 4; update exitAPI in scene_s08.go")
 	}
 	costGo := read("internal", "pipeline", "cost.go")
-	if !strings.Contains(costGo, "exceeds -max-cost") {
+	// The flag is spelled by the caller's mode, so the source holds a placeholder for it.
+	if !strings.Contains(costGo, "exceeds %s $%s limit") || !strings.Contains(costGo, `r.flag("max-cost")`) {
 		t.Errorf("cost.go no longer says \"exceeds -max-cost\"; update the google-cost-guard boundary")
 	}
 	translateGo := read("internal", "pipeline", "translate.go")

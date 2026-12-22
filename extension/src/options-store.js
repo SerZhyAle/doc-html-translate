@@ -19,6 +19,31 @@ export async function setOptions(opts) {
   await chrome.storage.local.set({ options: opts });
 }
 
+let optionsWriteTail = Promise.resolve();
+
+// updateOptions serializes read-modify-write updates to `options` so rapid consecutive edits
+// never clobber each other. A rejected write rejects its own caller without poisoning later writes.
+export function updateOptions(patchOrUpdater) {
+  const run = optionsWriteTail.then(async () => {
+    const opts = await getOptions();
+    if (typeof patchOrUpdater === "function") {
+      const result = patchOrUpdater(opts);
+      const next = result && typeof result === "object" ? result : opts;
+      await setOptions(next);
+      return next;
+    }
+    Object.assign(opts, patchOrUpdater);
+    await setOptions(opts);
+    return opts;
+  });
+  optionsWriteTail = run.catch(() => {});
+  return run;
+}
+
+export function flushOptionsWrites() {
+  return optionsWriteTail;
+}
+
 export async function getUiState() {
   try {
     return normalizeUiState((await chrome.storage.local.get("uiState")).uiState);
@@ -35,7 +60,7 @@ let writeTail = Promise.resolve();
 function queueUiWrite(buildPayload) {
   const run = writeTail.then(async () => {
     const state = await getUiState();
-    const { uiState, extra } = buildPayload(state);
+    const { uiState, extra } = await buildPayload(state);
     await chrome.storage.local.set({ ...(extra && typeof extra === "object" ? extra : {}), uiState: normalizeUiState(uiState) });
   });
   writeTail = run.catch(() => {});
@@ -53,9 +78,23 @@ export function setUiState(patch) {
 
 // replaceUiState replaces `page` and `groups` while keeping the device's `scroll` anchors,
 // serialized on `writeTail` so debounced setUiState writes cannot race with import or reset.
+// When `extra` carries `options`, it also barriers `optionsWriteTail` so queued option edits
+// cannot race with the replacement.
 export function replaceUiState(ui, extra = {}) {
-  return queueUiWrite((state) => ({
-    extra,
-    uiState: { ...state, page: ui?.page, groups: ui?.groups || {} },
-  }));
+  const hasOptions = Boolean(extra && typeof extra === "object" && "options" in extra);
+  let releaseOptions = null;
+  let prevOptionsTail = null;
+  if (hasOptions) {
+    prevOptionsTail = optionsWriteTail;
+    const optionsGate = new Promise((resolve) => { releaseOptions = resolve; });
+    optionsWriteTail = optionsWriteTail.then(() => optionsGate);
+  }
+  const run = queueUiWrite(async (state) => {
+    if (prevOptionsTail) await prevOptionsTail;
+    return {
+      extra,
+      uiState: { ...state, page: ui?.page, groups: ui?.groups || {} },
+    };
+  });
+  return releaseOptions ? run.finally(releaseOptions) : run;
 }

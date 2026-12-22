@@ -53,13 +53,15 @@ function bindHelp(wrap) {
     pop.hidden = true;
     btn.setAttribute("aria-expanded", "false");
   };
-  // The accessible name names its option ("Help: Reflow documents automatically"), and a language
-  // change rewrites it along with an open bubble's text.
+  // The accessible name names its option ("Help: Reflow documents automatically"), while the Touch-mode
+  // visible caption stays concise ("Help") so it does not duplicate the checkbox label beside it.
+  // A language change rewrites both along with an open bubble's text.
   h.label = () => {
     const name = t(wrap.dataset.optName, "");
     const label = t("helpOptLabel", "Help: {1}", name);
     btn.setAttribute("aria-label", label);
     btn.title = label;
+    btn.dataset.touchLabel = t("helpOptShort", "Help");
     if (h.mode) h.show(h.mode);
   };
   // Hover intent: leaving the button towards the bubble crosses a few pixels outside both, so closing waits

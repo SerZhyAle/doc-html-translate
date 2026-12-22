@@ -30,6 +30,8 @@ func main() {
 		// The maintenance verbs register this very executable and write its own files: only the console converter
 		// serves them (ticket E0147); doc-html-ui.exe answers with the sentence that this program does.
 		Maintain: true,
+		// Only the Store package gives other programs this one command name, so `open` is served here too.
+		QueueSpawn: commands.PackagedQueueSpawn(),
 	}); handled {
 		os.Exit(code)
 	}
@@ -61,6 +63,9 @@ func main() {
 // pause is whether a failure at a console waits for Enter: the bare call does, so a double-clicked
 // window can be read; the `convert` command never does (APP-COMMANDS rule 4).
 func run(cfg config.Config, pause bool) int {
+	if cfg.InputFile != "" || len(os.Args) == 1 {
+		commands.RecordSiblingInstall(Version)
+	}
 	logging.AppVersion = Version
 
 	// Keep this run's log on disk so a failure can still be reported an hour later. Every
@@ -102,7 +107,7 @@ func run(cfg config.Config, pause bool) int {
 		reportFailure(os.Stderr, exitCode, err)
 		// Whoever pressed Ctrl+C is at the console and wants it back, not a pause. The log is
 		// finished first: a console window closed at the prompt ends the process on the spot.
-		if exitCode != app.ExitInterrupted {
+		if exitCode != app.ExitInterrupted && exitCode != app.ExitStopped {
 			finishLog()
 			if pause {
 				waitOnError()

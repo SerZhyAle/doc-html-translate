@@ -5,12 +5,18 @@
 
 import { overlayImage, ocrLangToHtmlLang, makeBadge } from "./ocr-overlay.js";
 import { langLabel } from "./ocr-lang.js";
+import { glyph } from "./glyphs.js";
 import { getOptions } from "./options-store.js";
 import { applyUiProfile, revealPage } from "./ui-profile.js";
+import { initLog } from "./log.js";
+
+initLog("ocr-page");
 
 const statusEl = document.getElementById("status");
 const barEl = document.getElementById("progress-bar");
 const textEl = document.getElementById("status-text");
+const langEl = document.getElementById("ocr-lang");
+const toggleBtn = document.getElementById("btn-ocr-toggle");
 const mount = document.getElementById("ocr-mount");
 
 // Trailing arguments fill {1}, {2}, .. the same way i18n.js's t() does, so a message file
@@ -41,7 +47,29 @@ function isUncUrl(url) { return /^file:\/\/[^/]/i.test(url); }
 
 function setStatus(t) { textEl.textContent = t; }
 function setProgress(f) { barEl.style.width = `${Math.round(f * 100)}%`; }
-function hideStatus() { statusEl.classList.add("done"); }
+function finishProgress() { statusEl.classList.add("done"); }
+
+// initToggleButton wires the Hide text / Show text toggle on the status bar once plates are
+// mounted, matching the whole-page OCR bar (page-agent.js): toggling html.ocr-layer-off hides
+// or reveals the overlaid plates without re-running recognition.
+function initToggleButton() {
+  if (!toggleBtn) return;
+  const hideText = msg("pageOcrHide", "Hide text");
+  const showText = msg("pageOcrShow", "Show text");
+  const cap = document.createElement("span");
+  cap.className = "cap";
+  const renderToggle = (off) => {
+    cap.textContent = off ? showText : hideText;
+    cap.dataset.reserve = off ? hideText : showText;
+    toggleBtn.replaceChildren(glyph(off ? "view.text-layer--off" : "view.text-layer"), cap);
+  };
+  renderToggle(document.documentElement.classList.contains("ocr-layer-off"));
+  toggleBtn.hidden = false;
+  toggleBtn.addEventListener("click", () => {
+    const off = document.documentElement.classList.toggle("ocr-layer-off");
+    renderToggle(off);
+  });
+}
 
 // The right-click menu is offered on every image, including the ones on a file:// page, but an
 // extension may not read local files until the user turns on "Allow access to file URLs" - off
@@ -132,21 +160,25 @@ async function main() {
   // the framing page choose what gets fetched.
   if (window.top !== window.self) {
     mount.replaceChildren();
+    finishProgress();
     setStatus(msg("vFrameBody", "Open this document in a top-level tab."));
     return;
   }
   const src = parseSrc();
   if (!src || !isSafe(src)) {
     mount.replaceChildren();
+    finishProgress();
     setStatus(msg("ocrLoadError", "Cannot load this image."));
     return;
   }
   if (isUncUrl(src)) {
     showNotice([msg("ocrUncBlocked", "This image sits on a network path (\\\\server\\share), which extensions cannot read. Map the share to a drive letter and open the image from there.")]);
+    finishProgress();
     setStatus(msg("ocrLoadError", "Could not process this image."));
     return;
   }
   if (isFileUrl(src) && !(await fileAccessAllowed())) {
+    finishProgress();
     showFileBlocked();
     return;
   }
@@ -160,17 +192,21 @@ async function main() {
     document.head.append(contentLang);
   }
   contentLang.content = htmlLang;
+  if (langEl) {
+    langEl.textContent = langLabel(lang);
+    langEl.hidden = false;
+  }
   setStatus(msg("ocrProgress", "Recognizing text.."));
   try {
     const container = await overlayImage(src, {
       lang,
       onProgress: (m) => {
         if (m && typeof m.progress === "number") setProgress(m.progress);
-        if (m && m.status) setStatus(`${msg("ocrProgress", "Recognizing text..")} (${m.status})`);
       },
     });
     mount.replaceChildren(container);
     setProgress(1);
+    finishProgress();
     if (container.classList.contains("ocr-empty")) {
       // Short on the picture, the reason on the status line: what looks like a verdict on the
       // image is usually a verdict on the recognition language, which defaults to English.
@@ -178,10 +214,11 @@ async function main() {
       setStatus(msg("ocrNoTextLang", "No text found using {1} - if this page is in another language, pick it in the extension popup.", langLabel(lang)));
     } else {
       setStatus(msg("ocrDone", "Done - use the browser's \"Translate page\""));
+      initToggleButton();
     }
-    setTimeout(hideStatus, 1400);
   } catch (e) {
     console.error(e);
+    finishProgress();
     // The reason first, because a local file reaching this point may be missing rather than
     // blocked - the pre-check already ruled out the plain "no file access" case. The toggle is
     // still the likeliest cure on file://, so it follows as a hint instead of a verdict.

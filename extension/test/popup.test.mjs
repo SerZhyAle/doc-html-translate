@@ -252,3 +252,26 @@ test("the recognition-language group opens when OCR is turned on, and the choice
   assert.equal(group.open, true);
   assert.equal(store.options.ocrImages, true);
 });
+
+test("popup reflow note reflects whether automatic reflow is on or off (D2HTML-0321)", async () => {
+  const { document, window } = await openPopup("https://www.books.test/shelf/", { enabledByDefault: false });
+  const noteEl = document.getElementById("convert-note");
+  assert.match(noteEl.textContent, /^Off by default\./);
+
+  const global = document.getElementById("global");
+  global.checked = true;
+  global.dispatchEvent(new window.Event("change"));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.doesNotMatch(noteEl.textContent, /Off by default/i);
+  assert.match(noteEl.textContent, /Convert with doc-html-translate/);
+
+  const alreadyOn = await openPopup("https://www.books.test/shelf/", { enabledByDefault: true });
+  const onText = alreadyOn.document.getElementById("convert-note").textContent;
+  assert.doesNotMatch(onText, /Off by default/i);
+  assert.match(onText, /On for supported document links/);
+
+  global.checked = false;
+  global.dispatchEvent(new window.Event("change"));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.match(noteEl.textContent, /^Off by default\./);
+});

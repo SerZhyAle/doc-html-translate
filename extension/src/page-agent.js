@@ -77,6 +77,10 @@
     selectable: false,
     ping: 0,
     running: false,
+    stopped: false,
+    done: 0,
+    failed: 0,
+    total: 0,
   };
   window.__dhtPageOcr = state;
 
@@ -139,25 +143,36 @@
 
   function collect() {
     prune();
+    let done = 0;
+    let failed = 0;
+    for (const a of state.anchors.values()) {
+      if (a.outcome === "done") done++;
+      else if (a.outcome === "failed") failed++;
+    }
     const out = [];
     for (const img of document.images) {
       if (!img.isConnected) continue;
-      if (state.ids.has(img)) continue;
+      const existingId = state.ids.get(img);
+      const existing = existingId ? state.anchors.get(existingId) : null;
+      if (existing && (existing.outcome === "done" || existing.outcome === "failed")) continue;
       const src = pictureSrc(img);
       if (!src || !isLoaded(img)) continue;
       const rect = img.getBoundingClientRect();
       if (rect.width < MIN_PICTURE_PX || rect.height < MIN_PICTURE_PX) continue;
       if (img.naturalWidth < MIN_PICTURE_PX) continue;
-      const id = `p${state.nextId++}`;
-      state.ids.set(img, id);
-      state.anchors.set(id, { img, layer: null, stopFit: null, visible: true });
+      let id = existingId;
+      if (!existing) {
+        id = `p${state.nextId++}`;
+        state.ids.set(img, id);
+        state.anchors.set(id, { img, layer: null, stopFit: null, visible: true, outcome: "" });
+      }
       out.push({ id, src, top: rect.top, height: rect.height, bottom: rect.bottom });
     }
     // The reader's eye first: pictures at or below the top of the viewport in document order, then
     // the ones already scrolled past. A long archive page is useful long before it is finished.
     out.sort((a, b) => score(a) - score(b));
     observeAll();
-    return out.map(({ id, src }) => ({ id, src }));
+    return { images: out.map(({ id, src }) => ({ id, src })), done, failed };
   }
 
   function score(r) {
@@ -250,6 +265,11 @@
 
   function hasLayers() {
     for (const a of state.anchors.values()) if (a.layer || a.badgeLayer) return true;
+    return false;
+  }
+
+  function hasPlates() {
+    for (const a of state.anchors.values()) if (a.layer) return true;
     return false;
   }
 
@@ -461,13 +481,20 @@
     status.className = "dht-ocr-status";
     bar.append(status);
 
-    const stop = button(msg("pageOcrStop", "Cancel"), () => toBroker("stop"), "action.cancel");
-    const rescan = button(msg("pageOcrRescan", "Scan new pictures"), () => {
+    const actions = document.createElement("div");
+    actions.className = "dht-ocr-actions";
+
+    const startRescan = () => {
       state.pendingNew = 0;
       state.offered = new WeakSet();
       toBroker("rescan");
       render();
-    }, "action.extract-text");
+    };
+    const stop = button(msg("pageOcrStop", "Cancel"), () => toBroker("stop"), "action.cancel");
+    stop.hidden = true;
+    const resume = button(msg("pageOcrResume", "Resume"), startRescan, "action.extract-text");
+    resume.hidden = true;
+    const rescan = button(msg("pageOcrRescan", "Scan new pictures"), startRescan, "action.extract-text");
     rescan.hidden = true;
     const hideText = msg("pageOcrHide", "Hide text");
     const showText = msg("pageOcrShow", "Show text");
@@ -478,6 +505,7 @@
       // The action that changes (Hide becomes Show) says what it will do next, so it carries no pressed state.
       if (off) setCaption(hide, showText, hideText); else setCaption(hide, hideText, showText);
     }, "view.text-layer", showText);
+    hide.hidden = true;
     // A toggle with a stable name says whether it is on through aria-pressed and a pressed look, not through
     // a second caption; the tooltip tells what the next press does. There is no vocabulary meaning for it, so
     // it is text only (BUTTONS 2.0 section 2 rule 1).
@@ -488,12 +516,14 @@
       select.setAttribute("aria-pressed", String(state.selectable));
     });
     select.setAttribute("aria-pressed", "false");
+    select.hidden = true;
     const remove = button(msg("pageOcrRemove", "Remove"), () => toBroker("remove"), "action.remove");
 
-    bar.append(stop, rescan, hide, select, remove);
+    actions.append(stop, resume, rescan, hide, select, remove);
+    bar.append(actions);
     document.documentElement.append(bar);
     state.bar = bar;
-    state.els = { status, stop, rescan, hide, select, remove };
+    state.els = { status, actions, stop, resume, rescan, hide, select, remove };
     watchForNewPictures();
     return bar;
   }
@@ -501,8 +531,13 @@
   function render() {
     const e = state.els;
     if (!e.status) return;
-    e.rescan.hidden = state.pendingNew === 0 || state.running;
+    const canResume = !state.running && state.stopped && (state.done + state.failed < state.total);
+    const hasRead = state.done > 0 || hasPlates();
     e.stop.hidden = !state.running;
+    e.resume.hidden = !canResume;
+    e.rescan.hidden = state.running || canResume || state.pendingNew === 0;
+    e.hide.hidden = !hasRead;
+    e.select.hidden = !hasRead;
   }
 
   function setPing(on) {
@@ -519,6 +554,10 @@
     ensureBar();
     state.lastStatusAt = Date.now();
     state.running = !!s.running;
+    state.stopped = !!s.stopped;
+    state.done = Number(s.done) || 0;
+    state.failed = Number(s.failed) || 0;
+    state.total = Number(s.total) || 0;
     setPing(state.running);
     let text;
     if (s.error) text = s.error;
@@ -613,6 +652,10 @@
     document.documentElement.classList.remove(LAYER_OFF_CLASS, SELECTABLE_CLASS);
     state.selectable = false;
     state.running = false;
+    state.stopped = false;
+    state.done = 0;
+    state.failed = 0;
+    state.total = 0;
     state.pendingNew = 0;
     // A later Start injects a fresh agent; a listener left here would answer its messages first.
     if (state.onMessage) { chrome.runtime.onMessage.removeListener(state.onMessage); state.onMessage = null; }
@@ -624,7 +667,7 @@
     switch (m.t) {
       case "collect":
         ensureBar();
-        sendResponse({ ok: true, images: collect() });
+        sendResponse({ ok: true, ...collect() });
         return;
       case "pixels":
         sendResponse(readPixels(m.id));
@@ -640,11 +683,21 @@
         markBusy(m.id, m.on);
         sendResponse({ ok: true });
         return;
-      case "plates":
+      case "plates": {
+        const a = state.anchors.get(m.id);
+        if (a) a.outcome = "done";
         markBusy(m.id, false);
         drawPlates(m.id, m.specs, m.htmlLang);
         sendResponse({ ok: true });
         return;
+      }
+      case "failed": {
+        const a = state.anchors.get(m.id);
+        if (a) a.outcome = "failed";
+        markBusy(m.id, false);
+        sendResponse({ ok: true });
+        return;
+      }
       case "status":
         setStatus(m);
         sendResponse({ ok: true });

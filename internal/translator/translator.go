@@ -69,6 +69,10 @@ func GoogleAPIKeyPaths() []string {
 	return paths
 }
 
+// errPlainKeyNotFound marks the absence of any legacy plaintext key file so Windows can report
+// its protected DPAPI key location instead of a legacy plaintext path.
+var errPlainKeyNotFound = errors.New("key file not found")
+
 // loadPlainGoogleAPIKey reads a legacy key for migration (and for non-Windows).
 func loadPlainGoogleAPIKey() (string, string, error) {
 	candidates := GoogleAPIKeyPaths()
@@ -80,7 +84,9 @@ func loadPlainGoogleAPIKey() (string, string, error) {
 		data, err := os.ReadFile(keyPath)
 		if err != nil {
 			if os.IsNotExist(err) {
-				lastErr = fmt.Errorf("key file not found: %s", keyPath)
+				if lastErr == nil || errors.Is(lastErr, errPlainKeyNotFound) {
+					lastErr = fmt.Errorf("%w: %s", errPlainKeyNotFound, keyPath)
+				}
 				continue
 			}
 			return "", "", fmt.Errorf("read key file: %w", err)

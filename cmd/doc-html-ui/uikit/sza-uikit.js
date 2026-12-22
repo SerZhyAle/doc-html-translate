@@ -239,7 +239,14 @@
           }
         });
         host.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape') { host.close(); return; }
+          if (e.key === 'Escape') {
+            if (host.hasAttribute('data-open')) {
+              e.preventDefault();
+              e.stopPropagation();
+              host.close();
+            }
+            return;
+          }
           if (e.key === 'Tab') {
             var focusables = host.querySelectorAll('button, [href], input, select, textarea');
             if (!focusables.length) { return; }

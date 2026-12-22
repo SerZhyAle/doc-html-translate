@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 
 	"doc-html-translate/internal/fdsec"
-	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/logging"
 )
 
@@ -20,7 +19,7 @@ import (
 // returned as it is so the CLI prints that text; nothing here adds FileDO's output, the
 // password or the sealed name to it.
 func (r Runner) unwrapContainer(ctx context.Context, inputPath string) (*fdsec.Plain, int, error) {
-	logging.Println(i18n.S("  Opening FileDO secret file %s with FileDO..", filepath.Base(inputPath)))
+	logging.Printf("  Opening FileDO secret file %s with FileDO..\n", filepath.Base(inputPath))
 	plain, err := fdsec.Unwrap(ctx, inputPath, fdsec.NewAsker(r.cfg.FdsecPasswordEnv), Convertible)
 	if err == nil {
 		return plain, ExitOK, nil

@@ -155,3 +155,58 @@ func TestExtract_MarkdownNoInventedLang(t *testing.T) {
 		t.Errorf("page declares a language it does not know: %s", page)
 	}
 }
+
+// Markdown block elements carry dir="auto" so RTL prose aligns and orders punctuation properly
+// without putting dir or lang on <html>; code blocks stay dir="ltr".
+func TestExtract_RTLMarkdownBlockDirection(t *testing.T) {
+	dir := t.TempDir()
+	outDir := filepath.Join(dir, "out")
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mdPath := filepath.Join(dir, "rtl.md")
+	content := "# الفصل الأول. في جحر الأرنب\n\n" +
+		"بدأت أليس تشعر بملل شديد.\n\n" +
+		"> اقتباس عربي.\n\n" +
+		"- بند أول\n- بند ثان\n\n" +
+		"1. أولاً\n2. ثانياً\n\n" +
+		"English paragraph.\n\n" +
+		"```go\nfunc main() {}\n```\n"
+	if err := os.WriteFile(mdPath, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := md.Extract(mdPath, outDir); err != nil {
+		t.Fatalf("Extract: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(outDir, "page_001.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(raw)
+	if !strings.Contains(page, "\n<html>\n") {
+		t.Errorf("expected bare <html> without lang/dir:\n%s", page)
+	}
+	for _, want := range []string{
+		`<h1 dir="auto">الفصل الأول. في جحر الأرنب</h1>`,
+		`<p dir="auto">بدأت أليس تشعر بملل شديد.</p>`,
+		`<blockquote dir="auto">`,
+		`<p dir="auto">اقتباس عربي.</p>`,
+		`<ul dir="auto">`,
+		`<ol dir="auto">`,
+		`<li dir="auto">بند أول</li>`,
+		`<li dir="auto">أولاً</li>`,
+		`<p dir="auto">English paragraph.</p>`,
+		`<pre dir="ltr"><code`,
+		`border-inline-start: 4px solid #ddd;`,
+		`text-align: start;`,
+		`direction: ltr; text-align: left;`,
+		`unicode-bidi: isolate;`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %q in page:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, `<code dir="auto"`) {
+		t.Errorf("code element inside <pre> must not get dir=\"auto\":\n%s", page)
+	}
+}

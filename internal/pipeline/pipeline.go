@@ -13,6 +13,7 @@ import (
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/dialog"
 	"doc-html-translate/internal/epub"
+	"doc-html-translate/internal/events"
 	"doc-html-translate/internal/fb2"
 	"doc-html-translate/internal/fdsec"
 	"doc-html-translate/internal/htmlconv"
@@ -45,6 +46,9 @@ const (
 	// ExitInterrupted is the shell's code for a run stopped by Ctrl+C, which the Ollama path
 	// already returned before cancellation became cooperative.
 	ExitInterrupted = 130
+	// ExitStopped ends a run the caller stopped through -stop-file: the partial output is removed and no defect was
+	// proven (CLI-EVENT-STREAM rule 11 code 16). Returned only when -stop-file was given (D2HTML-0292).
+	ExitStopped = 16
 )
 
 var openResultFn = resultviewer.OpenResult
@@ -56,6 +60,15 @@ type Runner struct {
 
 func NewRunner(cfg config.Config) Runner {
 	return Runner{cfg: cfg, engines: defaultEngines()}
+}
+
+// flag formats a CLI option hint in the spelling the caller used: --name in verb mode (`convert`),
+// -name in legacy bare mode.
+func (r Runner) flag(name string) string {
+	if r.cfg.VerbMode {
+		return "--" + name
+	}
+	return "-" + name
 }
 
 // run executes the file-to-HTML pipeline; RunContext wraps it in the panic guard. Cancelling
@@ -116,7 +129,7 @@ func (r Runner) run(ctx context.Context) (int, error) {
 		}
 		reason, changed := outputpath.CheckReuse(outputDir, inputPath, outputpath.OptionsFor(r.cfg))
 		if reason != outputpath.ReuseOK {
-			logging.Println(rebuildMessage(reason, changed))
+			logging.Println(rebuildMessage(reason, changed, r.cfg.VerbMode))
 			return r.build(ctx, inputPath, target)
 		}
 		logging.Printf("Book already extracted: %s\n", outputDir)
@@ -134,7 +147,7 @@ func (r Runner) run(ctx context.Context) (int, error) {
 }
 
 // build converts inputPath into target.Dir from scratch.
-func (r Runner) build(ctx context.Context, inputPath string, target outputpath.Target) (int, error) {
+func (r Runner) build(ctx context.Context, inputPath string, target outputpath.Target) (code int, err error) {
 	dialog.Progress("extracting", 0, 0)
 	outputDir := target.Dir
 	ext := strings.ToLower(filepath.Ext(inputPath))
@@ -157,12 +170,19 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 	}
 
 	// Step 1: Extract (format-specific)
-	claim, err := claimOutputDir(target, inputPath)
-	if err != nil {
-		return ExitIOError, err
+	claim, cerr := claimOutputDir(target, inputPath)
+	if cerr != nil {
+		return ExitIOError, cerr
 	}
 	defer claim.release()
 	cleanup := claim.cleanup
+	// A stop the caller asked for through -stop-file leaves no partial output behind (CLI-EVENT-STREAM rule 15);
+	// Ctrl+C keeps it, unmarked, for the next run to rebuild. Deferred after release, so it runs under the lock.
+	defer func() {
+		if code == ExitInterrupted && events.Stopped(ctx) {
+			cleanup()
+		}
+	}()
 
 	var book *epub.Book
 	// A standalone image has no text to extract: wrap it in a one-page HTML doc and
@@ -251,10 +271,16 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 				return extractFailed(ctx, fmt.Errorf("extract mobi: %w", err))
 			}
 		default:
-			// Unknown extension: treat it as plain text - but only if it is text. A binary
-			// (a .docx, a .djvu, a comic archive) handed to the text extractor became a
-			// multi-megabyte document of raw bytes rendered as prose, reported as success. The
-			// browser extension routes on the byte signature and refuses these; this matches it.
+			// Unknown extension: refuse known unsupported binary/office/archive/executable
+			// formats unconditionally, and sniff any other unknown extension with LooksBinary
+			// before falling back to plain text. This keeps genuine text files under unknown
+			// extensions (e.g. .log, .dat) working while refusing .docx/.zip/.exe even if
+			// their bytes happen to look textual.
+			if KnownUnsupportedExtension(ext) {
+				cleanup()
+				return ExitParse, fmt.Errorf("unsupported format %q for %s - refusing to convert it as plain text",
+					ext, filepath.Base(inputPath))
+			}
 			if head, herr := readHead(srcPath, 4096); herr == nil {
 				if desc := txt.LooksBinary(head); desc != "" {
 					cleanup()
@@ -381,7 +407,7 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		dialog.Progress("warning", 0, 0)
 	} else if plain != nil {
 		// The result sits beside the user's documents in the clear: say so, once.
-		logging.Println(i18n.S("Note: the converted pages in %s are not encrypted.", outputDir))
+		logging.Printf("Note: the converted pages in %s are not encrypted.\n", outputDir)
 	}
 
 	// Step 4: Open result - a partial translation is still opened, it is the book the
@@ -402,7 +428,7 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 
 func (r Runner) openFinished(ctx context.Context, outputDir, indexPath string) error {
 	if r.cfg.NoOpen {
-		logging.Println("[4/4] Browser open skipped (-noopen)")
+		logging.Printf("[4/4] Browser open skipped (%s)\n", r.flag("noopen"))
 		return nil
 	}
 	if r.cfg.OpenWith == config.OpenWithViewer {
@@ -413,7 +439,7 @@ func (r Runner) openFinished(ctx context.Context, outputDir, indexPath string) e
 	outcome, err := openResultFn(ctx, outputDir, indexPath, resultviewer.OpenOptions{
 		OpenWith:   r.cfg.OpenWith,
 		ViewerPath: r.cfg.ViewerPath,
-		Lang:       i18n.Language(),
+		Lang:       "en",
 	})
 	if outcome.FallbackMessage != "" {
 		logging.Println(outcome.FallbackMessage)

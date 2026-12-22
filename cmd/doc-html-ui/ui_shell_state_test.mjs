@@ -12,11 +12,11 @@ function section(start, end) {
     return page.slice(a, b);
 }
 
-function makeStatusNode(id, initialText) {
+function makeStatusNode(id, initialText, initialClass = 'uk-check-desc opt-expl') {
     const node = {
         id,
         textContent: initialText,
-        className: 'uk-check-desc opt-expl',
+        className: initialClass,
         classList: {
             contains(cls) {
                 return node.className.split(/\s+/).includes(cls);
@@ -38,6 +38,7 @@ function makeHarness() {
         btnDefaultApps: {id: 'btnDefaultApps', style: {display: 'none'}},
         shellStatus: makeStatusNode('shellStatus', 'shellHint'),
         registerStatus: makeStatusNode('registerStatus', 'registerHint'),
+        viewerStatus: makeStatusNode('viewerStatus', '', 'uk-row-desc hint'),
     };
     const sandbox = {
         document: {
@@ -100,4 +101,14 @@ test('stale shellAdded text is replaced with shellRemoved when checkbox flips of
     assert.equal(elements.chkShellEntries.checked, false);
     assert.equal(elements.shellStatus.textContent, 'shellRemoved');
     assert.equal(elements.shellStatus.className, 'opt-expl ok');
+});
+
+test('setStatus preserves uk-row-desc hint layout class on viewerStatus across state changes', () => {
+    const {elements, sandbox} = makeHarness();
+    sandbox.setStatus('viewerStatus', 'viewerStatusTooOld', null, 'warn');
+    assert.equal(elements.viewerStatus.className, 'uk-row-desc hint warn');
+    sandbox.setStatus('viewerStatus', 'viewerStatusReady', null, 'ok');
+    assert.equal(elements.viewerStatus.className, 'uk-row-desc hint ok');
+    sandbox.setStatus('viewerStatus', 'viewerStatusNotFound', null, '');
+    assert.equal(elements.viewerStatus.className, 'uk-row-desc hint');
 });

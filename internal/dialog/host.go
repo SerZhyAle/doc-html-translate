@@ -96,7 +96,16 @@ var progressState struct {
 
 // Progress reports a stable stage and, when known, completed units to the GUI.
 // It is silent for console runs; their existing log remains the progress display.
+// progressHook receives every Progress call, hosted or not (the -events channel, D2HTML-0292).
+var progressHook func(stage string, done, total int)
+
+// SetProgressHook installs h as the receiver of every Progress call; nil removes it.
+func SetProgressHook(h func(stage string, done, total int)) { progressHook = h }
+
 func Progress(stage string, done, total int) {
+	if h := progressHook; h != nil {
+		h(stage, done, total)
+	}
 	if !HostedByGUI() {
 		return
 	}

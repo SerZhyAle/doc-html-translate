@@ -27,11 +27,11 @@ export const MODES = {
 
 // The profile of the generated reader: where its bar, controls, panels and state controls are.
 export const GO = {
-  name: 'go', root: '.dht-navbar, .dht-toolbar', bar: '.dht-navbar', controls: 'button, a, select', items: '.nav-file, .nav-title, .nav-info, .dht-sel > svg', panels: '.dht-search-panel',
+  name: 'go', root: '.dht-navbar, .dht-toolbar', bar: '.dht-navbar', controls: 'button, a, select', items: '.nav-file, .nav-title, .nav-info, .dht-sel > svg, .dht-sel-label', fileName: '.nav-file', panels: '.dht-search-panel',
   scaleVar: '--dht-ui', themeKey: 'dht_theme', version: '.nav-version', progress: '#dht-progress',
   search: { button: '#dht-search-button', panel: '.dht-search-panel', input: '#dht-search-input', close: '#dht-search-close', row: 'button, select, input', items: 'label' },
   contents: { button: '#dht-contents-button', panel: '.dht-contents', close: '#dht-contents-close', row: '.dht-contents-head button', items: 'strong' },
-  toggles: ['#dht-night-toggle', '#dht-ocr-toggle', '#dht-fitw-toggle'],
+  toggles: ['#dht-night-toggle', '#dht-fitw-toggle'],
 };
 
 // ---- fixtures ---------------------------------------------------------------------------------------------
@@ -81,14 +81,24 @@ export async function buildFixtures() {
     conv(['-ui-lang', lang, '-multipage', '-folder', out(lang + '-multi'), book]);
   }
   conv(['-ui-lang', 'en', '-folder', out('en-comic'), comic]);
+  conv(['-ui-lang', 'en', '-multipage', '-folder', out('en-comic-multi'), comic]);
   // The OCR toggle shows itself only on a page that carries plates; the converter finds no text in a synthetic picture,
   // so the plate container the reader script looks for is added to a copy.
   const src = fs.readFileSync(out('en-comic', 'comic', 'index.html'), 'utf8');
   fs.mkdirSync(out('en-comic-ocr', 'comic'), { recursive: true });
   fs.writeFileSync(out('en-comic-ocr', 'comic', 'index.html'), src.replace('<main class="dht-single">', '<main class="dht-single"><div class="ocr-fig" hidden></div>'));
+  const multiSrc = fs.readFileSync(out('en-comic-multi', 'comic', 'page_001.html'), 'utf8');
+  fs.mkdirSync(out('en-comic-multi-ocr', 'comic'), { recursive: true });
+  fs.writeFileSync(
+    out('en-comic-multi-ocr', 'comic', 'page_001.html'),
+    multiSrc.replace(/(<img\b[^>]*>)/i, '<div class="ocr-fig">$1<div class="ocr-box">SAMPLE PLATE</div></div>'),
+  );
   return {
     chapter: (l) => out(l + '-multi', 'book', 'page_002.html'), index: (l) => out(l + '-multi', 'book', 'index.html'),
-    first: () => out('en-multi', 'book', 'page_001.html'), single: (l) => out(l + '-single', 'book', 'index.html'), paged: () => out('en-comic', 'comic', 'index.html'), ocr: () => out('en-comic-ocr', 'comic', 'index.html'),
+    first: () => out('en-multi', 'book', 'page_001.html'), single: (l) => out(l + '-single', 'book', 'index.html'),
+    paged: () => out('en-comic', 'comic', 'index.html'), ocr: () => out('en-comic-ocr', 'comic', 'index.html'),
+    pagedMulti: () => out('en-comic-multi-ocr', 'comic', 'page_001.html'),
+    pagedMultiIndex: () => out('en-comic-multi', 'comic', 'index.html'),
   };
 }
 
@@ -218,7 +228,7 @@ export async function keyboard(report, page, P, c, m) {
   const weak = stops.filter((s) => s.style === 'none' || s.width < 2 || s.contrast === null || s.contrast < 3);
   report.check(`reader.focus-visible/${tag}`, stops.length >= m.controls.length - 2 && weak.length === 0, weak.length ? weak.map((s) => `${s.key} ${s.style} ${s.width}px ${s.contrast && f1(s.contrast)}:1`).join('; ') : `${stops.length} stops, ring >= 2 px at >= ${f1(Math.min(...stops.map((s) => s.contrast)))}:1 on the bar`);
   const want = m.controls.filter((x) => x.disabledAria !== 'true').map((x) => x.key);
-  const got = stops.filter((s) => s.key !== P.progress).map((s) => s.key);
+  const got = stops.filter((s) => s.key !== P.progress && s.key !== P.fileName).map((s) => s.key);
   report.check(`reader.tab-order-is-document-order/${tag}`, JSON.stringify(want) === JSON.stringify(got.slice(0, want.length)), want.join(' ') === got.slice(0, want.length).join(' ') ? `${want.length} controls in document order` : `want ${want.join(' ')} got ${got.join(' ')}`);
 }
 
@@ -346,6 +356,76 @@ async function negatives(report, browser, P, urls) {
   }
 }
 
+// Comic regressions (D2HTML-0335): multipage OCR/fit-width controls reveal after content,
+// fit-width produces zero horizontal overflow across resize, and multipage TOC labels stay clean.
+async function comicRegressions(report, browser, urls) {
+  const openPlain = async (filePath, viewport = { width: 1400, height: 960 }) => {
+    const ctx = await browser.newContext({ viewport });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on('pageerror', (e) => page.errors.push(e.message));
+    await page.goto(pathToFileURL(filePath).href);
+    await page.waitForTimeout(150);
+    return { ctx, page };
+  };
+
+  {
+    const { ctx, page } = await openPlain(urls.pagedMulti());
+    try {
+      const state = await page.evaluate(() => {
+        const ocr = document.getElementById('dht-ocr-toggle');
+        const fitw = document.getElementById('dht-fitw-toggle');
+        const vis = (el) => !!el && !el.hidden && el.getBoundingClientRect().width > 0;
+        return { ocrVisible: vis(ocr), fitwVisible: vis(fitw) };
+      });
+      report.check('reader.comic-multipage-toggles-visible/go', state.ocrVisible && state.fitwVisible, `ocr=${state.ocrVisible}, fitw=${state.fitwVisible}`);
+      await page.click('#dht-fitw-toggle');
+      await page.waitForTimeout(100);
+      const after = await page.evaluate(() => ({
+        pressed: document.getElementById('dht-fitw-toggle')?.getAttribute('aria-pressed'),
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      report.check('reader.comic-multipage-fitw-no-overflow/go', after.pressed === 'true' && after.scrollWidth <= after.clientWidth, `pressed=${after.pressed}, scrollWidth=${after.scrollWidth}, clientWidth=${after.clientWidth}`);
+    } finally { await ctx.close(); }
+  }
+
+  {
+    const { ctx, page } = await openPlain(urls.paged());
+    try {
+      await page.click('#dht-fitw-toggle');
+      await page.waitForTimeout(100);
+      const at1400 = await page.evaluate(() => ({
+        hasClass: document.documentElement.classList.contains('dht-fitw'),
+        pressed: document.getElementById('dht-fitw-toggle')?.getAttribute('aria-pressed'),
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      report.check('reader.comic-single-fitw-no-overflow/go', at1400.hasClass && at1400.pressed === 'true' && at1400.scrollWidth <= at1400.clientWidth, `1400x960 hasClass=${at1400.hasClass}, pressed=${at1400.pressed}, scrollWidth=${at1400.scrollWidth}, clientWidth=${at1400.clientWidth}`);
+      await page.setViewportSize({ width: 1000, height: 900 });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const at1000 = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      report.check('reader.comic-single-fitw-resize-no-overflow/go', at1000.scrollWidth <= at1000.clientWidth, `1000x900 scrollWidth=${at1000.scrollWidth}, clientWidth=${at1000.clientWidth}`);
+      await page.click('#dht-fitw-toggle');
+      await page.waitForTimeout(60);
+      const off = await page.evaluate(() => document.getElementById('dht-fitw-toggle')?.getAttribute('aria-pressed'));
+      report.check('reader.comic-single-fitw-toggle-off/go', off === 'false', `pressed=${off}`);
+    } finally { await ctx.close(); }
+  }
+
+  {
+    const { ctx, page } = await openPlain(urls.pagedMultiIndex());
+    try {
+      const labels = await page.evaluate(() => [...document.querySelectorAll('nav a')].map((a) => a.textContent.trim()));
+      const want = ['Page 1', 'Page 2', 'Page 3', 'Page 4'];
+      report.check('reader.comic-multipage-toc-labels/go', JSON.stringify(labels) === JSON.stringify(want), `labels=${JSON.stringify(labels)}`);
+    } finally { await ctx.close(); }
+  }
+}
+
 export async function readerChecks(report, { build = true, onlyGo = false, shotsDir = null } = {}) {
   SHOTS.dir = shotsDir;
   if (build) buildCli();
@@ -360,6 +440,7 @@ export async function readerChecks(report, { build = true, onlyGo = false, shots
     }
     await negatives(report, browser, GO, urls);
     await (await import('./reader-missing.mjs')).missingImageGo(report, browser, shotsDir);
+    await comicRegressions(report, browser, urls);
   } finally { await browser.close(); }
   if (!onlyGo) {
     const ext = await import('./reader-ext.mjs');

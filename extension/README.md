@@ -54,7 +54,7 @@ Reader text size, font, spacing, width and the last day/night choices stay in th
 Import checks the file format, version and every field before replacing options, then reports the
 changed fields. Reset and an import that would overwrite settings ask in the extension's own dialog (Cancel first)
 and restore or apply the documented defaults and browser language selection; the file (format version 2) also carries
-the interface size, text size, controls and interface theme and the remembered page and groups. Copy diagnostics preserves the summary as JSON. Review diagnostics shows the same summary before sharing or downloading a ZIP. Both actions are on the About page.
+the interface size, text size, controls and interface theme and the remembered page and groups. Copy diagnostics preserves the summary as JSON. Review diagnostics shows the same summary before sharing or downloading a ZIP. Both actions are on the About page. The same place has *Keep a detailed log for problem reports*, off by default: while on, warnings, errors and the main steps are kept on the device (no document names, addresses shortened to the site name) and go into the ZIP; switching it off deletes them.
 
 ## Layout
 
@@ -249,7 +249,7 @@ Two keyboard shortcuts are built in (change them in the browser's own
 - **Alt+Shift+O** - open the current document in the reader. On a document tab this is the popup's
   one-click open; on any other page it opens the viewer's empty state with its file picker. It never
   converts silently.
-- **Alt+Shift+R** - turn reflow on or off for the current site, the popup's "On this site" switch
+- **Alt+Shift+L** - turn reflow on or off for the current site, the popup's "On this site" switch
   without the popup. A no-op on browser pages (there is no site) and while interception is globally
   off (there is nothing to toggle per site).
 

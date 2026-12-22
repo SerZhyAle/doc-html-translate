@@ -45,6 +45,11 @@ type Book struct {
 	// contents never names a page by it (htmlgen.BuildFallbackTOC).
 	GuessedHeadings bool
 
+	// SplitFromChapters records the original spine chapter count when htmlsplit.SplitIfNeeded
+	// split at least one chapter into multiple pages, so index.html does not mislabel split
+	// pages as chapters. Zero when no split occurred.
+	SplitFromChapters int
+
 	// hrefRewrites maps an original content href to its final href after
 	// normalization (e.g. "chapter1.xhtml" -> "chapter1.html", or an
 	// index.* -> "_content_index.html" reserved-name rename). It lets TOC

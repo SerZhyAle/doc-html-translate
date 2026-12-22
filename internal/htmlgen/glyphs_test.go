@@ -89,7 +89,6 @@ func TestReaderControlsNameEveryGlyphOnlyControl(t *testing.T) {
 		{"dht-font-inc", "action.text-larger", "Larger text"},
 		{"dht-size-reset", "action.reset", "Reset text size"},
 		{"dht-night-toggle", "app.night-mode", "Night mode"},
-		{"dht-ocr-toggle", "view.text-layer", "Text layer"},
 		// The single page's contents button, in its header rather than the shared controls.
 		{"dht-contents-button", "nav.contents", "Table of contents"},
 	}
@@ -101,6 +100,28 @@ func TestReaderControlsNameEveryGlyphOnlyControl(t *testing.T) {
 			wantName := i18n.T(lang, c.name)
 			if !strings.Contains(m, `aria-label="`+wantName+`"`) || !strings.Contains(m, `title="`+wantName+`"`) || !strings.Contains(m, `d="`+Glyphs[c.glyph]+`"`) {
 				t.Errorf("%s: %s should draw %s named %q: %s", lang, c.id, c.glyph, wantName, m)
+			}
+		}
+		ocrBtn := regexp.MustCompile(`(?s)<button id="dht-ocr-toggle"[^>]*>.*?</button>`).FindString(html)
+		hideText, showText := htmlEscape(i18n.T(lang, "Hide text")), htmlEscape(i18n.T(lang, "Show text"))
+		for _, want := range []string{
+			`class="dht-btn"`,
+			`title="` + hideText + `"`,
+			`aria-label="` + hideText + `"`,
+			`d="` + Glyphs["view.text-layer"] + `"`,
+			`<span id="dht-ocr-label" class="dht-cap" data-reserve="` + showText + `">` + hideText + `</span>`,
+		} {
+			if !strings.Contains(ocrBtn, want) {
+				t.Errorf("%s: dht-ocr-toggle missing %q: %s", lang, want, ocrBtn)
+			}
+		}
+		if strings.Contains(ocrBtn, "dht-ico") || strings.Contains(ocrBtn, "aria-pressed") {
+			t.Errorf("%s: dht-ocr-toggle must not be icon-only or carry aria-pressed: %s", lang, ocrBtn)
+		}
+		rs := readerScript("k", "page_001.html", 1, 1)
+		for _, want := range []string{jsString(i18n.T(lang, "Hide text")), jsString(i18n.T(lang, "Show text"))} {
+			if !strings.Contains(rs, want) {
+				t.Errorf("%s: readerScript missing OCR toggle label %s", lang, want)
 			}
 		}
 		if !strings.Contains(html, `d="`+Glyphs["app.theme"]+`"`) {

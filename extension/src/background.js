@@ -18,6 +18,9 @@ import * as badge from "./badge.js";
 import { startRun as startPageOcr } from "./page-ocr.js";
 import { saveMedia } from "./media-save.js";
 import { setUiState } from "./options-store.js";
+import { initLog, logEvent, appendLine, clearLog, LOG_MESSAGE } from "./log.js";
+
+initLog("worker");
 
 const RULE_HTTPS = 1;
 const RULE_FILE = 2;
@@ -121,7 +124,7 @@ function syncRules() {
     });
   });
   syncTail = run.catch(() => {});
-  return run.then(() => ({ ok: true }), (e) => {
+  return run.then(() => { logEvent("worker", "interception rules updated"); return { ok: true }; }, (e) => {
     console.warn("interception rules not updated", e);
     return { ok: false, error: String((e && e.message) || e) };
   });
@@ -253,6 +256,7 @@ function openInViewer(url) {
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  logEvent("menu", info.menuItemId, { mediaType: info.mediaType, src: info.srcUrl, link: info.linkUrl, page: info.pageUrl });
   if (info.menuItemId === SAVE_MEDIA_MENU_ID) {
     saveMedia(info, tab).catch((e) => console.warn("save media failed", e));
     return;
@@ -288,6 +292,11 @@ chrome.runtime.onStartup.addListener(() => { syncRules(); setupContextMenu(); })
 // Rebuild rules whenever the options change (popup/options page write storage).
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.options) {
+    // Switching the log off deletes it; switching it on names what is running.
+    if (!changes.options.newValue?.detailedLog) clearLog().catch(() => {});
+    else if (!changes.options.oldValue?.detailedLog) {
+      logEvent("worker", "detailed log on", { version: chrome.runtime.getManifest?.().version, agent: globalThis.navigator?.userAgent });
+    }
     syncRules();
     chrome.tabs.query({}).then((tabs) => {
       const options = { ...DEFAULT_OPTIONS, ...(changes.options.newValue || {}) };
@@ -395,6 +404,11 @@ chrome.tabs.onRemoved.addListener((tabId) => badge.tabGone(tabId));
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg !== "object") return;
+  // A line from a context without storage (the offscreen recognizer host).
+  if (msg.type === LOG_MESSAGE) {
+    if (sender.id === chrome.runtime.id && typeof msg.line === "string") appendLine(msg.line.slice(0, 600)).catch(() => {});
+    return;
+  }
   // The viewer's job reports. The tab is the sender: a page cannot move another tab's badge.
   if (msg.dht === "badge" && sender.tab && sender.tab.id != null) {
     const tabId = sender.tab.id;

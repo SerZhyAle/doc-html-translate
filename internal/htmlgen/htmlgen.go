@@ -8,6 +8,7 @@ import (
 	"os"
 	"path" // hrefs are URLs, not OS paths
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -56,10 +57,12 @@ func GenerateIndexWithSnippetsDepth(book *epub.Book, outputDir string, snippets 
 	// otherwise the flat spine list (preserves behaviour for callers that do not
 	// populate book.TOC).
 	var navBody string
+	var isPaged bool
 	if len(book.TOC) > 0 {
 		navBody = renderTOCTree(book.TOC, book.BasePath, depth)
+		isPaged = isAllImagePages(book, outputDir, spineHrefs)
 	} else {
-		navBody = renderFlatSpineTOC(book, outputDir, snippets, spineHrefs)
+		navBody, isPaged = renderFlatSpineTOC(book, outputDir, snippets, spineHrefs)
 	}
 
 	title := book.Title
@@ -109,15 +112,24 @@ func GenerateIndexWithSnippetsDepth(book *epub.Book, outputDir string, snippets 
 	sb.WriteString(readerCSS)
 	sb.WriteString("</head>\n")
 	sb.WriteString("<body>\n")
-	fmt.Fprintf(&sb, "  <h1>%s</h1>\n", html.EscapeString(title))
-	fmt.Fprintf(&sb, "  <p class=\"meta\">%s</p>\n", html.EscapeString(i18n.S("Chapters: %d", len(spineHrefs))))
+	fmt.Fprintf(&sb, "  <h1 dir=\"auto\">%s</h1>\n", html.EscapeString(title))
+	var metaCount string
+	switch {
+	case isPaged || book.SplitFromChapters == 1:
+		metaCount = i18n.S("Pages: %d", len(spineHrefs))
+	case book.SplitFromChapters > 1:
+		metaCount = i18n.S("Chapters: %d", book.SplitFromChapters) + " - " + i18n.S("Pages: %d", len(spineHrefs))
+	default:
+		metaCount = i18n.S("Chapters: %d", len(spineHrefs))
+	}
+	fmt.Fprintf(&sb, "  <p class=\"meta\"%s>%s</p>\n", chromeDirAttr(), html.EscapeString(metaCount))
 	continueLabel := i18n.S("Continue reading")
 	fmt.Fprintf(&sb, "  <div class=\"dht-toolbar dht-js-only\" lang=\"%s\"%s hidden><template>", i18n.Language(), chromeDirAttr())
 	sb.WriteString(readerControlsHTML())
 	fmt.Fprintf(&sb, `<a id="dht-continue" class="dht-continue" href="#">%s %s</a>`, glyphSVG("feature.continue-reading"), continueLabel)
 	sb.WriteString("</template></div>\n")
 	sb.WriteString(jsRevealScript + "\n")
-	sb.WriteString("  <nav>\n")
+	sb.WriteString("  <nav dir=\"auto\">\n")
 	sb.WriteString(navBody)
 	sb.WriteString("  </nav>\n")
 	pageHrefs := make([]string, len(spineHrefs))
@@ -168,9 +180,10 @@ func pageRootLangDir(pagePath, bookLang string) (lang, dir string) {
 
 // renderFlatSpineTOC renders the legacy one-entry-per-spine-page list, with a
 // first-sentence snippet (translated when available) as each label. Returns the
-// <ul>…</ul> block for insertion into <nav>.
-func renderFlatSpineTOC(book *epub.Book, outputDir string, snippets map[string]string, spineHrefs []string) string {
+// <ul>…</ul> block for insertion into <nav> and whether every entry is an image page.
+func renderFlatSpineTOC(book *epub.Book, outputDir string, snippets map[string]string, spineHrefs []string) (string, bool) {
 	var tocEntries []string
+	allImage := len(spineHrefs) > 0
 	for i, href := range spineHrefs {
 		fullHref := href
 		if book.BasePath != "" && book.BasePath != "." {
@@ -179,13 +192,18 @@ func renderFlatSpineTOC(book *epub.Book, outputDir string, snippets map[string]s
 		fullHref = epub.URLPath(fullHref)
 		label := chapterLabel(href, i+1)
 
+		pagePath := bookPath(outputDir, book.BasePath, href)
 		snippet := ""
-		if snippets != nil {
-			snippet = snippets[href]
-		}
-		if snippet == "" {
-			pagePath := bookPath(outputDir, book.BasePath, href)
-			snippet = extractSnippet(pagePath)
+		if isImagePageFile(pagePath) {
+			label = pageLabel(i + 1)
+		} else {
+			allImage = false
+			if snippets != nil {
+				snippet = snippets[href]
+			}
+			if snippet == "" {
+				snippet = extractSnippet(pagePath)
+			}
 		}
 
 		if snippet != "" {
@@ -205,7 +223,20 @@ func renderFlatSpineTOC(book *epub.Book, outputDir string, snippets map[string]s
 		sb.WriteString(strings.Join(tocEntries, "\n") + "\n")
 	}
 	sb.WriteString("    </ul>\n")
-	return sb.String()
+	return sb.String(), allImage
+}
+
+// isAllImagePages reports whether every spine page file is a comic or scanned image page.
+func isAllImagePages(book *epub.Book, outputDir string, spineHrefs []string) bool {
+	if len(spineHrefs) == 0 {
+		return false
+	}
+	for _, href := range spineHrefs {
+		if !isImagePageFile(bookPath(outputDir, book.BasePath, href)) {
+			return false
+		}
+	}
+	return true
 }
 
 // renderTOCTree renders a nested TOC as collapsible <details> sections (for
@@ -293,12 +324,17 @@ func ExtractSnippetFromDoc(doc *gohtml.Node) string {
 	var walk func(*gohtml.Node)
 	walk = func(n *gohtml.Node) {
 		if n.Type == gohtml.ElementNode {
+			if isOCROverlayNode(n) {
+				return
+			}
 			switch n.Data {
 			case "script", "style", "template", "head", "nav", "button":
 				return // skip non-content nodes
 			case "div", "header", "footer":
-				// Skip our structural divs (page-header, dht-navbar, etc.)
-				if nodeHasClass(n, "page-header") || nodeHasClass(n, "dht-navbar") ||
+				// Skip our structural divs (page-header, pdf-page-header, dht-navbar, etc.)
+				if nodeHasClass(n, "page-header") || nodeHasClass(n, "pdf-page-header") ||
+					nodeHasClass(n, "dht-navbar") || nodeHasClass(n, "dht-toolbar") ||
+					nodeHasClass(n, "dht-search-panel") || nodeHasClass(n, "dht-bookmarks-panel") ||
 					nodeAttr(n, "id") == "dht-nav" || nodeAttr(n, "id") == "dht-zoom-sync" {
 					return
 				}
@@ -442,6 +478,60 @@ func redirectStubHTML(target, title string) string {
 </body>
 </html>
 `, escapedLabel, jsString(target), escapedTarget, escapedTarget, escapedLabel)
+}
+
+// isOCROverlayNode reports whether n is an OCR overlay container or plate element.
+func isOCROverlayNode(n *gohtml.Node) bool {
+	if n.Type != gohtml.ElementNode {
+		return false
+	}
+	return nodeHasClass(n, "ocr-fig") || nodeHasClass(n, "ocr-box") ||
+		nodeHasClass(n, "ocr-overlay") || nodeHasClass(n, "ocr-plate")
+}
+
+// isImagePageNode reports whether n marks a full-page comic or scanned PDF image page.
+func isImagePageNode(n *gohtml.Node) bool {
+	if n.Type != gohtml.ElementNode {
+		return false
+	}
+	return nodeHasClass(n, "pdf-page-scan") || (n.Data == "section" && nodeHasClass(n, "dht-page"))
+}
+
+// isImagePageFile reports whether the HTML file at pagePath contains a comic or scanned image page wrapper.
+func isImagePageFile(pagePath string) bool {
+	data, err := os.ReadFile(pagePath)
+	if err != nil {
+		return false
+	}
+	doc, err := gohtml.Parse(bytes.NewReader(data))
+	if err != nil {
+		return false
+	}
+	body := findBodyNode(doc)
+	if body == nil {
+		body = doc
+	}
+	found := false
+	var walk func(*gohtml.Node)
+	walk = func(n *gohtml.Node) {
+		if found {
+			return
+		}
+		if isImagePageNode(n) {
+			found = true
+			return
+		}
+		for c := n.FirstChild; c != nil; c = c.NextSibling {
+			walk(c)
+		}
+	}
+	walk(body)
+	return found
+}
+
+// pageLabel returns the localized "Page N" label for an image-page TOC entry.
+func pageLabel(index int) string {
+	return strings.ReplaceAll(i18n.S("Page {1}"), "{1}", strconv.Itoa(index))
 }
 
 // chapterLabel creates a human-readable label for a spine entry.

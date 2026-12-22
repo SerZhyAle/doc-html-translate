@@ -125,8 +125,8 @@ func TestUIKitVendoredMetadataAndCrossEditionIdentity(t *testing.T) {
 }
 
 func TestUIHTMLIntegratesUIKit(t *testing.T) {
-	if !strings.Contains(uiHTML, `<html lang="en" data-uk-profile="compact">`) {
-		t.Error("ui.html does not set data-uk-profile=\"compact\" on <html>")
+	if !strings.Contains(uiHTML, `<html lang="en" translate="no" data-uk-profile="compact">`) {
+		t.Error(`ui.html does not set translate="no" and data-uk-profile="compact" on <html>`)
 	}
 	tokIdx := strings.Index(uiHTML, `<link rel="stylesheet" href="/uikit/tokens.css">`)
 	glyIdx := strings.Index(uiHTML, `<link rel="stylesheet" href="/uikit/glyphs.css">`)

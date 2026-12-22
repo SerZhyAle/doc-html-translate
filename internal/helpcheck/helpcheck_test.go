@@ -228,6 +228,16 @@ func TestAnEntryTheMapPointsAtMustExist(t *testing.T) {
 	mustFail(t, run(t, root), "the entry #languages (main.languages) is missing")
 }
 
+func TestAnInheritAnchorMustExist(t *testing.T) {
+	root := scratch(t)
+	for _, rel := range []string{MapPath, MirrorDir + "/help-map.json"} {
+		edit(t, root, rel, func(s string) string {
+			return strings.Replace(s, "\"parent\": \"settings\",\n      \"anchor\": \"about\"", "\"parent\": \"settings\",\n      \"anchor\": \"about-missing\"", 1)
+		})
+	}
+	mustFail(t, run(t, root), "the entry #about-missing (dlg-report-review) is missing")
+}
+
 func TestTheTwoCopiesMustAgree(t *testing.T) {
 	root := scratch(t)
 	edit(t, root, MirrorDir+"/en/index.html", func(s string) string { return s + "\n<!-- drift -->\n" })

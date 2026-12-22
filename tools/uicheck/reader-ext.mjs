@@ -13,11 +13,11 @@ import { WORK, MODES, caseTag, geometry, capture, contrast, selectedState, keybo
 import { writePicturesHtml, missingImageExt } from './reader-missing.mjs';
 
 export const EXT = {
-  name: 'ext', root: '#toolbar', bar: '#toolbar', controls: 'button, a, select, input', items: '#toolbar .title, #toolbar .group > span', panels: '#search-panel',
+  name: 'ext', root: '#toolbar', bar: '#toolbar', controls: 'button, a, select, input', items: '#toolbar .title, #toolbar .group > span:not(.toolbar-field), #toolbar .toolbar-label', fileName: '#doc-title', panels: '#search-panel',
   scaleVar: '--ui', version: null, progress: null,
   search: { button: '#btn-search', panel: '#search-panel', input: '#search-input', close: '#search-close', row: 'button, select, input', items: 'label' },
   contents: { button: '#btn-toc', panel: '#toc', row: '.toc-toggle', items: ':not(*)' },
-  toggles: ['#btn-night', '#btn-ocr'],
+  toggles: ['#btn-night'],
 };
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
