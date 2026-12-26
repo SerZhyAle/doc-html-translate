@@ -10,10 +10,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
-	"syscall"
 	"time"
 
 	"doc-html-translate/internal/fsutil"
@@ -51,14 +49,7 @@ var (
 
 // IsNoSpace reports whether err is the system saying the disk is full: the command answers it as exit 13.
 func IsNoSpace(err error) bool {
-	var en syscall.Errno
-	if !errors.As(err, &en) {
-		return false
-	}
-	if runtime.GOOS == "windows" {
-		return en == 39 || en == 112 // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
-	}
-	return en == syscall.ENOSPC
+	return fsutil.IsNoSpace(err)
 }
 
 type archiveEntry struct {

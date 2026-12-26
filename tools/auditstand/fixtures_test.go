@@ -102,6 +102,23 @@ func TestCorruptFixtureIsCorrupt(t *testing.T) {
 	}
 }
 
+func TestMobiProbeFixtureTriggersInvalidPDBMagic(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := generateFixtures(dir, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "mobi-probe.mobi"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 4096 {
+		t.Fatalf("mobi-probe.mobi len = %d, want 4096", len(data))
+	}
+	if got := string(data[60:68]); got == "BOOKMOBI" {
+		t.Fatalf("mobi-probe.mobi offset 60..68 must not carry BOOKMOBI magic (got %q)", got)
+	}
+}
+
 func mustSHA(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)

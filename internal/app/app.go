@@ -13,6 +13,7 @@ import (
 	"doc-html-translate/internal/events"
 	"doc-html-translate/internal/fdsec"
 	"doc-html-translate/internal/i18n"
+	"doc-html-translate/internal/limits"
 	"doc-html-translate/internal/logging"
 	"doc-html-translate/internal/ocr"
 	"doc-html-translate/internal/pipeline"
@@ -162,8 +163,14 @@ func (a App) Run() (int, error) {
 		return 0, nil
 	}
 
+	// Keep Go's GC below any active OS job/process commit limit so it reclaims memory before
+	// VirtualAlloc fails with an unrecoverable runtime OOM.
+	limits.ApplyMemoryLimit()
+
 	// A plain copy a killed or crashed run left behind must not outlive it: sweep before any run.
 	fdsec.SweepStale()
+	// Remove stale Xpdf/pdftotext cache left behind by versions before built-in PDFium (D2HTML-0448).
+	CleanupStalePdftotext()
 
 	dialog.SetUnattended(unattendedRun(a.cfg.NoOpen, logging.StdoutIsTerminal()))
 

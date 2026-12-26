@@ -26,11 +26,12 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"doc-html-translate/internal/app"
 	"doc-html-translate/internal/browser"
-	"doc-html-translate/internal/carried"
 	"doc-html-translate/internal/commands"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/fdsec"
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/ocr"
 	"doc-html-translate/internal/outputpath"
@@ -91,6 +92,8 @@ func startFirstInstance(lock commands.InstanceLock, files []string, onReady func
 
 	// A plain copy a killed or crashed conversion left behind must not outlive it.
 	fdsec.SweepStale()
+	// Remove stale Xpdf/pdftotext cache left behind by versions before built-in PDFium (D2HTML-0448).
+	app.CleanupStalePdftotext()
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -178,6 +181,7 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/api/register", postAction(handleRegister))
 	mux.HandleFunc("/api/unregister", postAction(handleUnregister))
 	mux.HandleFunc("/api/open-default-apps", postAction(handleOpenDefaultApps))
+	mux.HandleFunc("/api/defender-exclude", postAction(handleDefenderExclude))
 	mux.HandleFunc("/api/report", postAction(handleReport))
 	mux.HandleFunc("/api/logs-clear", postAction(handleLogsClear))
 	mux.HandleFunc("/api/settings", getOrPostJSON(handleSettings))
@@ -473,12 +477,29 @@ func handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := writeSettings(data); err != nil {
 			logFailure("save settings", err)
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"error": err.Error(),
+				"path":  settingsPath(),
+				"cause": settingsSaveCause(err),
+			})
 			return
 		}
 		w.WriteHeader(http.StatusOK)
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func settingsSaveCause(err error) string {
+	switch {
+	case errors.Is(err, errStoreBusy):
+		return "busy"
+	case errors.Is(err, os.ErrPermission):
+		return "permission"
+	default:
+		return "io"
 	}
 }
 
@@ -664,8 +685,14 @@ func handleOutputStatus(w http.ResponseWriter, r *http.Request) {
 	resp["exists"] = true
 	resp["outputDir"] = outputDir
 	resp["paramsChanged"] = optionsChanged(req, outputDir)
-	// The delete dialog says where the folder goes: the Recycle Bin, with the carried FileDO.
-	_, resp["recycle"] = carried.Path()
+	// The delete dialog says where the folder goes: the Recycle Bin, with FileDO,
+	// and warns before deleting a whole pre-list folder that may contain user files.
+	resp["recycle"] = canRecycleResult(r.Context())
+	extra, manifestKnown, eerr := outputpath.ExtraFiles(outputDir)
+	if eerr == nil {
+		resp["extraFiles"] = extra
+		resp["manifestKnown"] = manifestKnown
+	}
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
@@ -716,12 +743,19 @@ func handleOpenOutput(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
+	openOutputErr := func(err error) {
+		logFailure("open result", err)
+		resp := map[string]any{"ok": false, "error": err.Error()}
+		if errors.Is(err, browser.ErrPathTooLong) {
+			resp["cause"] = "pathTooLong"
+		}
+		_ = json.NewEncoder(w).Encode(resp)
+	}
 	target := filepath.Join(outputDir, "index.html")
 	if req.Folder {
 		target = outputDir
 		if err := openTarget(target); err != nil {
-			logFailure("open result", err)
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			openOutputErr(err)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "used": config.OpenWithBrowser})
@@ -735,8 +769,7 @@ func handleOpenOutput(w http.ResponseWriter, r *http.Request) {
 			BrowserOpen: openTarget,
 		})
 		if err != nil {
-			logFailure("open result", err)
-			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			openOutputErr(err)
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -748,8 +781,7 @@ func handleOpenOutput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := openTarget(target); err != nil {
-		logFailure("open result", err)
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		openOutputErr(err)
 		return
 	}
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "used": config.OpenWithBrowser})
@@ -783,6 +815,12 @@ func handleDeleteOutput(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := removeResult(context.WithoutCancel(r.Context()), outputDir); err != nil {
+		var opErr *filedoengine.OperationalErr
+		if errors.As(err, &opErr) {
+			logFailure("delete result", errors.New(opErr.Summary))
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "cause": deleteCause(opErr), "error": opErr.Summary})
+			return
+		}
 		logFailure("delete result", err)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
@@ -790,21 +828,51 @@ func handleDeleteOutput(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
 
-// recycleResult is replaceable so a test does not need a carried FileDO.
-var recycleResult = carried.Recycle
+// canRecycleResult and recycleResult are replaceable so tests do not need a real FileDO.
+var (
+	canRecycleResult = filedoengine.CanRecycle
+	recycleResult    = filedoengine.Recycle
+)
 
-// removeResult deletes a finished output folder: to the Recycle Bin, with undo, through the
-// carried FileDO; itself, as before, when that copy is missing, blocked, too old or fails. The
-// caller has already checked that the folder is the converter's own.
+func deleteCause(opErr *filedoengine.OperationalErr) string {
+	switch opErr.Cause {
+	case filedoengine.CauseFileInUse:
+		return "busy"
+	case filedoengine.CauseCancelled:
+		return "cancelled"
+	case filedoengine.CauseAccessDenied, filedoengine.CauseProtectedTarget:
+		return "denied"
+	case filedoengine.CauseVolumeFull:
+		return "full"
+	case filedoengine.CauseTargetMissing:
+		return "missing"
+	default:
+		return "failed"
+	}
+}
+
+// removeResult deletes a finished output folder. When the output has a file list and holds
+// extra files the converter did not create, only the converter's own files and control records
+// are removed so user files survive. Otherwise the whole folder goes to the Recycle Bin, with
+// undo, through FileDO (filedo/engineclient). Per WINDOWS-FILE-ENGINE rule 16, it falls back
+// to os.RemoveAll ONLY on engine unavailability or transport/protocol defects (*FallbackErr),
+// never on structured operational failures or cancellation (*OperationalErr).
 func removeResult(ctx context.Context, dir string) error {
+	if extra, known, err := outputpath.ExtraFiles(dir); err == nil && known && extra > 0 {
+		return outputpath.RemoveOwnedContext(ctx, dir)
+	}
 	err := recycleResult(ctx, dir)
 	if err == nil {
 		return nil
 	}
-	if !errors.Is(err, carried.ErrNoCopy) {
-		logFailure("recycle result with FileDO, deleting it here instead", err)
+	var fb *filedoengine.FallbackErr
+	if errors.As(err, &fb) {
+		if fb.Kind != "MissingExecutable" {
+			logFailure("recycle result with FileDO, deleting it here instead", fb)
+		}
+		return os.RemoveAll(dir)
 	}
-	return os.RemoveAll(dir)
+	return err
 }
 
 // handleRegister sets this app as the default Windows handler for the supported
@@ -833,13 +901,14 @@ func handleRegister(w http.ResponseWriter, _ *http.Request) {
 }
 
 var (
-	findGUI            = defaultFindGUI
-	registerHandlerFor = windowsreg.RegisterHandlerFor
-	readHandlerStatus  = windowsreg.HandlerStatus
-	applyShellConfig   = windowsreg.ApplyShellConfig
-	readShellStatus    = windowsreg.ReadShellStatus
-	checkPackaged      = isPackaged
-	checkCLIAvail      = cliAvailable
+	findGUI               = defaultFindGUI
+	registerHandlerFor    = windowsreg.RegisterHandlerFor
+	readHandlerStatus     = windowsreg.HandlerStatus
+	applyShellConfig      = windowsreg.ApplyShellConfig
+	readShellStatus       = windowsreg.ReadShellStatus
+	checkPackaged         = isPackaged
+	checkCLIAvail         = cliAvailable
+	addDefenderExclusions = windowsreg.AddDefenderExclusions
 )
 
 func defaultFindGUI() string {
@@ -956,6 +1025,63 @@ func handleOpenDefaultApps(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
+func collectDefenderPaths() []string {
+	var paths []string
+	addWithCarried := func(exe string) {
+		exe = strings.TrimSpace(exe)
+		if exe == "" {
+			return
+		}
+		if !filepath.IsAbs(exe) {
+			if found, err := exec.LookPath(exe); err == nil {
+				exe = found
+			}
+		}
+		if !filepath.IsAbs(exe) {
+			return
+		}
+		paths = append(paths, exe)
+		carried := filepath.Join(filepath.Dir(exe), "filedo.exe")
+		if info, err := os.Stat(carried); err == nil && !info.IsDir() {
+			paths = append(paths, carried)
+		}
+	}
+	addWithCarried(findGUI())
+	if checkCLIAvail() {
+		addWithCarried(resolveCLI())
+	}
+	return paths
+}
+
+// handleDefenderExclude adds this program's executables to Windows Defender path exclusions
+// via an explicit UAC elevation prompt. Refused on packaged Microsoft Store builds.
+func handleDefenderExclude(w http.ResponseWriter, _ *http.Request) {
+	if checkPackaged() {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok":    false,
+			"error": "packaged edition does not modify Windows Defender exclusions",
+		})
+		return
+	}
+	paths := collectDefenderPaths()
+	excluded, err := addDefenderExclusions(paths)
+	cancelled := errors.Is(err, windowsreg.ErrDefenderCancelled)
+	if !cancelled {
+		logFailure("defender exclude", err)
+	}
+	resp := map[string]any{"ok": err == nil}
+	if len(excluded) > 0 {
+		resp["paths"] = excluded
+	}
+	if cancelled {
+		resp["cancelled"] = true
+	}
+	if err != nil {
+		resp["error"] = err.Error()
+	}
+	_ = json.NewEncoder(w).Encode(resp)
+}
+
 // handleAssocStatus reports which handler Windows actually uses for the supported types, so
 // the GUI can reflect the association toggle's state, tell "registered, not default" apart
 // from "default", and decide whether to show the one-time first-run opt-in prompt.
@@ -1008,16 +1134,19 @@ func nonNil(s []string) []string {
 //	logs     → how many run logs are held and how many bytes they take, for the About section;
 //	           null with logsReason "unreadable" when the store could not be read, because an
 //	           unknown count is not zero (WINDOWS-UI section 7).
-//	author   → the address a report is mailed to. It is served rather than written into the
-//	           page a second time, so the product has one place that defines it.
+//	author       → the address a report is mailed to. It is served rather than written into the
+//	               page a second time, so the product has one place that defines it.
+//	settingsPath → the per-user settings file path (UTF-8), so the page can name it even when
+//	               a save fails without a JSON error body.
 func handleEnv(w http.ResponseWriter, _ *http.Request) {
 	lang := i18n.Resolve("", "", syslocale.Lang())
 	env := map[string]any{
-		"packaged": isPackaged(),
-		"cli":      cliAvailable(),
-		"lang":     lang,
-		"font":     i18n.FontFamily(lang),
-		"author":   authorEmail,
+		"packaged":     isPackaged(),
+		"cli":          cliAvailable(),
+		"lang":         lang,
+		"font":         i18n.FontFamily(lang),
+		"author":       authorEmail,
+		"settingsPath": settingsPath(),
 	}
 	if logCount, logBytes, err := logStoreSize(); err != nil {
 		logFailure("measure log store", err)
@@ -1032,11 +1161,36 @@ func handleEnv(w http.ResponseWriter, _ *http.Request) {
 // authorEmail is where a report goes. Same address as the page's feedback link.
 const authorEmail = "sza@ukr.net"
 
+// dirSizes is replaceable by tests and measures the run-log store through FileDO.
+var dirSizes = filedoengine.DirSizes
+
 // logStoreSize measures the run-log store. A store that is not there yet is empty, not an
 // error - the About section says "0 logs" and the next conversion creates it. Any other
 // failure to read it is returned: the caller reports the count as unknown, never as zero.
+// Per WINDOWS-FILE-ENGINE rule 16, it falls back to os.ReadDir ONLY on *filedoengine.FallbackErr.
 func logStoreSize() (count int, bytes int64, err error) {
-	entries, err := os.ReadDir(report.LogsDir())
+	dir := report.LogsDir()
+	// Distinguish missing store from invalid path syntax or non-directory before calling
+	// FileDO (live FileDO reports exit 11 target-missing for both).
+	st, statErr := os.Stat(dir)
+	if statErr != nil {
+		if os.IsNotExist(statErr) {
+			return 0, 0, nil
+		}
+		return 0, 0, statErr
+	}
+	if !st.IsDir() {
+		return 0, 0, errors.New("log store is not a directory")
+	}
+	if sz, derr := dirSizes(context.Background(), dir); derr == nil {
+		return sz.Files, sz.Bytes, nil
+	} else {
+		var fb *filedoengine.FallbackErr
+		if !errors.As(derr, &fb) {
+			return 0, 0, filedoengine.LocalizeOpErr(derr)
+		}
+	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return 0, 0, nil
@@ -1098,10 +1252,11 @@ func handleOCRRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 
-	err := ocr.Remove(req.Lang)
+	err := ocr.RemoveContext(context.WithoutCancel(r.Context()), req.Lang)
 	resp := map[string]any{"ok": err == nil}
 	if err != nil {
 		cause := "error"
+		var opErr *filedoengine.OperationalErr
 		switch {
 		case errors.Is(err, ocr.ErrBundledLang):
 			cause = "bundled"
@@ -1109,10 +1264,18 @@ func handleOCRRemove(w http.ResponseWriter, r *http.Request) {
 			cause = "lang"
 		case errors.Is(err, os.ErrNotExist):
 			cause = "missing"
+		case errors.As(err, &opErr):
+			if mapped := deleteCause(opErr); mapped != "failed" {
+				cause = mapped
+			}
 		}
-		// A refused code is an answer, not a failure; only a real failure is logged.
-		if cause == "error" {
-			logFailure("ocr remove "+req.Lang, err)
+		// A refused code, missing pack or cancel is an answer, not a failure; only a real failure is logged.
+		if cause != "bundled" && cause != "lang" && cause != "missing" && cause != "cancelled" {
+			if opErr != nil {
+				logFailure("ocr remove "+req.Lang, errors.New(opErr.Summary))
+			} else {
+				logFailure("ocr remove "+req.Lang, err)
+			}
 		}
 		resp["cause"] = cause
 		resp["error"] = ocr.ErrorText(err, req.UILang)

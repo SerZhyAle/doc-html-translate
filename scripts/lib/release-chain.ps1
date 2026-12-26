@@ -18,6 +18,18 @@ if ((Test-Path -LiteralPath $script:ChainFileDoLib) -and -not (Get-Command Get-F
     . $script:ChainFileDoLib
 }
 
+function Read-ChainText {
+    param([Parameter(Mandatory)][string]$Path, [Text.Encoding]$Encoding = [Text.Encoding]::UTF8)
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { return (Read-FileDoText -Path $Path) }
+    return [IO.File]::ReadAllText($Path, $Encoding)
+}
+
+function Write-ChainText {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowEmptyString()][string]$Content, [Text.Encoding]$Encoding = ([System.Text.UTF8Encoding]::new($false)))
+    if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) { Write-FileDoText -Path $Path -Content $Content -Replace; return }
+    [IO.File]::WriteAllText($Path, $Content, $Encoding)
+}
+
 function Get-ReleaseChainStatePath {
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
@@ -31,7 +43,7 @@ function Get-ReleaseChainStatePath {
 function Read-ReleaseChainState {
     param([Parameter(Mandatory)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-    $raw = [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8)
+    $raw = Read-ChainText -Path $Path
     $obj = $raw | ConvertFrom-Json
     $ht = @{
         version       = [string]$obj.version
@@ -66,11 +78,12 @@ function Write-ReleaseChainState {
     )
     $dir = Split-Path -Parent $Path
     if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
-        [void][IO.Directory]::CreateDirectory($dir)
+        if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $dir }
+        else { [void][IO.Directory]::CreateDirectory($dir) }
     }
     $State.updatedAt = (Get-Date).ToUniversalTime().ToString('o')
     $json = ($State | ConvertTo-Json -Depth 10) -replace '\r\n', "`n"
-    [IO.File]::WriteAllText($Path, $json + "`n", [System.Text.UTF8Encoding]::new($false))
+    Write-ChainText -Path $Path -Content ($json + "`n")
 }
 
 function Find-LatestUnfinishedReleaseState {
@@ -80,7 +93,16 @@ function Find-LatestUnfinishedReleaseState {
     )
     $dir = if ($StateDir) { $StateDir } else { Join-Path $RepoRoot 'temp/release-chain' }
     if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
-    $files = @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending)
+    $useFileDoList = (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) -and
+        (Get-Command Test-FileDoCliOperation -ErrorAction SilentlyContinue) -and
+        (Get-Command Test-FileDoCliOption -ErrorAction SilentlyContinue) -and
+        (Test-FileDoCliOperation 'exists') -and
+        (Test-FileDoCliOption 'wait' '--for')
+    $files = if ($useFileDoList) {
+        @(Get-FileDoFiles -Path $dir -Name '*.json' -Depth 1 -Sort mtime -Descending | Sort-Object LastWriteTimeUtc -Descending)
+    } else {
+        @(Get-ChildItem -LiteralPath $dir -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTimeUtc -Descending)
+    }
     foreach ($f in $files) {
         try {
             $st = Read-ReleaseChainState $f.FullName
@@ -105,7 +127,7 @@ function Resolve-TargetReleaseVersion {
     $rnPath = Join-Path $RepoRoot 'docs/release-notes.json'
     if (Test-Path -LiteralPath $rnPath -PathType Leaf) {
         try {
-            $rn = [IO.File]::ReadAllText($rnPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $rn = Read-ChainText -Path $rnPath | ConvertFrom-Json
             if ($rn.releases -and $rn.releases.Count -gt 0) {
                 $cand = [string]$rn.releases[0].version
                 & git -C $RepoRoot rev-parse --verify --quiet "refs/tags/v$cand^{commit}" 2>$null | Out-Null
@@ -127,7 +149,11 @@ function Update-WingetManifests {
     )
 
     $wingetDir = Join-Path $RepoRoot 'publishing/winget'
-    $yamlFiles = @(Get-ChildItem -LiteralPath $wingetDir -Filter '*.yaml' -File | Sort-Object Name)
+    $yamlFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+        @(Get-FileDoFiles -Path $wingetDir -Name '*.yaml' -Depth 1 -Sort name)
+    } else {
+        @(Get-ChildItem -LiteralPath $wingetDir -Filter '*.yaml' -File | Sort-Object Name)
+    }
     if ($yamlFiles.Count -ne 15) {
         throw "Expected 15 flat YAML manifests in $wingetDir, found $($yamlFiles.Count)"
     }
@@ -141,7 +167,7 @@ function Update-WingetManifests {
     $prevVersion = ''
     $verFile = Join-Path $wingetDir 'SerZhyAle.DocHtmlTranslate.yaml'
     if (Test-Path -LiteralPath $verFile -PathType Leaf) {
-        $verContent = [IO.File]::ReadAllText($verFile, $utf8NoBom)
+        $verContent = Read-ChainText -Path $verFile -Encoding $utf8NoBom
         $vm = [regex]::Match($verContent, '(?m)^PackageVersion:\s*"?([^"\r\n]+)"?\s*$')
         if ($vm.Success) { $prevVersion = $vm.Groups[1].Value.Trim() }
     }
@@ -150,10 +176,11 @@ function Update-WingetManifests {
         if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) { Remove-FileDoItem -Path $StagingDir -Permanent -IgnoreErrors }
         else { Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
-    [void][IO.Directory]::CreateDirectory($StagingDir)
+    if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $StagingDir }
+    else { [void][IO.Directory]::CreateDirectory($StagingDir) }
 
     foreach ($yf in $yamlFiles) {
-        $text = [IO.File]::ReadAllText($yf.FullName, $utf8NoBom)
+        $text = Read-ChainText -Path $yf.FullName -Encoding $utf8NoBom
         $text = [regex]::Replace($text, '(?m)^PackageVersion:\s*.*$', "PackageVersion: `"$Version`"")
         if ($yf.Name -eq 'SerZhyAle.DocHtmlTranslate.installer.yaml') {
             $text = [regex]::Replace($text, '(?m)^(\s*InstallerUrl:\s*).*$', "`${1}$InstallerUrl")
@@ -163,12 +190,20 @@ function Update-WingetManifests {
             $text = [regex]::Replace($text, '(?m)^(\s*ReleaseNotesUrl:\s*).*$', "`${1}$releaseNotesUrl")
         }
         $crlf = [regex]::Replace($text, '\r\n|\n|\r', "`r`n")
-        [IO.File]::WriteAllText($yf.FullName, $crlf, $utf8NoBom)
-        [IO.File]::WriteAllText((Join-Path $StagingDir $yf.Name), $crlf, $utf8NoBom)
+        Write-ChainText -Path $yf.FullName -Content $crlf -Encoding $utf8NoBom
+        Write-ChainText -Path (Join-Path $StagingDir $yf.Name) -Content $crlf -Encoding $utf8NoBom
     }
 
-    $stagedNonYaml = @(Get-ChildItem -LiteralPath $StagingDir -File | Where-Object { $_.Extension -ne '.yaml' })
-    $stagedDirs = @(Get-ChildItem -LiteralPath $StagingDir -Directory)
+    $stagedNonYaml = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+        @(Get-FileDoFiles -Path $StagingDir -Depth 1 | Where-Object { [IO.Path]::GetExtension($_.Name) -ne '.yaml' })
+    } else {
+        @(Get-ChildItem -LiteralPath $StagingDir -File | Where-Object { $_.Extension -ne '.yaml' })
+    }
+    $stagedDirs = if (Get-Command Get-FileDoDirs -ErrorAction SilentlyContinue) {
+        @(Get-FileDoDirs -Path $StagingDir -Depth 1)
+    } else {
+        @(Get-ChildItem -LiteralPath $StagingDir -Directory)
+    }
     if ($stagedNonYaml.Count -gt 0 -or $stagedDirs.Count -gt 0) {
         throw "Winget staging folder $StagingDir must contain only flat .yaml files"
     }
@@ -193,7 +228,7 @@ function New-WingetPrBody {
     $rnPath = Join-Path $RepoRoot 'docs/release-notes.json'
     if (Test-Path -LiteralPath $rnPath -PathType Leaf) {
         try {
-            $rn = [IO.File]::ReadAllText($rnPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $rn = Read-ChainText -Path $rnPath | ConvertFrom-Json
             $rec = @($rn.releases | Where-Object { $_.version -eq $Version } | Select-Object -First 1)
             if ($rec -and $rec.notes -and $rec.notes.en) {
                 $bullets = @($rec.notes.en | ForEach-Object { "- $_" })
@@ -304,7 +339,7 @@ function Invoke-ChainLedger {
     if ($target -is [scriptblock]) {
         return (Invoke-AccessTool -ToolKey 'ReleaseLedgerScript' -DefaultExe 'pwsh' -Arguments $Arguments -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides)
     }
-    $pwshPath = (Get-Process -Id $PID).Path
+    $pwshPath = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) { Get-FileDoProcessPath -ProcessId $PID } else { (Get-Process -Id $PID).Path }
     if (-not $pwshPath) { $pwshPath = 'pwsh' }
     return (Invoke-AccessTool -ToolKey '_LedgerPwsh' -DefaultExe $pwshPath -Arguments (@('-NoProfile', '-File', [string]$target) + $Arguments) -WorkingDir $RepoRoot -ToolOverrides @{})
 }
@@ -338,7 +373,7 @@ function Test-StoreVerdictCommitted {
     $msixVer = ConvertTo-MsixVersionStamp $Version
     $vFile = Join-Path $VerdictsDir "$msixVer.store-submission.jsonl"
     if (-not (Test-Path -LiteralPath $vFile -PathType Leaf)) { return $false }
-    foreach ($line in (Get-Content -LiteralPath $vFile -Encoding utf8)) {
+    foreach ($line in ((Read-ChainText -Path $vFile) -split '\r?\n')) {
         if (-not $line.Trim()) { continue }
         try {
             $r = $line | ConvertFrom-Json
@@ -510,7 +545,10 @@ function Invoke-ReleasePublishChain {
     Write-ReleaseChainState -Path $statePath -State $existingState
 
     $workDir = Join-Path $RepoRoot "temp/release-$Version"
-    if (-not (Test-Path -LiteralPath $workDir -PathType Container)) { [void][IO.Directory]::CreateDirectory($workDir) }
+    if (-not (Test-Path -LiteralPath $workDir -PathType Container)) {
+        if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $workDir }
+        else { [void][IO.Directory]::CreateDirectory($workDir) }
+    }
     $verdictsDir = if ($ToolOverrides -and $ToolOverrides.ContainsKey('VerdictsDir')) { [string]$ToolOverrides['VerdictsDir'] } else { Join-Path $RepoRoot 'dev/release-verdicts' }
 
     function Fail-ChainStep([string]$StepName, [int]$Code, [string]$RawMessage) {
@@ -592,7 +630,10 @@ function Invoke-ReleasePublishChain {
                                 if ($match) { $runId = [string]$match.databaseId; break }
                             } catch { }
                         }
-                        if (-not ($ToolOverrides.ContainsKey('Gh'))) { Start-Sleep -Seconds 5 } else { break }
+                        if (-not ($ToolOverrides.ContainsKey('Gh'))) {
+                            if (Get-Command Wait-FileDoDuration -ErrorAction SilentlyContinue) { Wait-FileDoDuration -Duration '5s' }
+                            else { Start-Sleep -Seconds 5 }
+                        } else { break }
                     } while ((Get-Date) -lt $deadline)
 
                     if (-not $runId) {
@@ -631,7 +672,11 @@ function Invoke-ReleasePublishChain {
                 $dlZip = Invoke-AccessTool -ToolKey 'Gh' -DefaultExe 'gh' -Arguments @('release', 'download', $tag, '-p', $zipName, '-p', "$zipName.sha256", '-D', $workDir, '--clobber') -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
                 if ($dlZip.Code -ne 0) { return (Fail-ChainStep $step $dlZip.Code "gh release download zip failed: $($dlZip.Text)") }
 
-                $exePaths = @(Get-ChildItem -LiteralPath $workDir -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*setup*' } | Sort-Object Name | ForEach-Object { $_.FullName })
+                $exePaths = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+                    @(Get-FileDoFiles -Path $workDir -Name '*.exe' -Depth 1 -Sort name | Where-Object { $_.Name -notlike '*setup*' } | Sort-Object Name | ForEach-Object { $_.FullName })
+                } else {
+                    @(Get-ChildItem -LiteralPath $workDir -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*setup*' } | Sort-Object Name | ForEach-Object { $_.FullName })
+                }
                 if ($exePaths.Count -lt 2) {
                     return (Fail-ChainStep $step 1 "expected at least 2 downloaded executables in $workDir, found $($exePaths.Count)")
                 }
@@ -646,7 +691,7 @@ function Invoke-ReleasePublishChain {
                     return (Fail-ChainStep $step 1 "downloaded zip or .sha256 missing in $workDir")
                 }
                 $actualZipSha = if (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue) { Get-FileDoSha256 -Path $zipPath -Upper } else { (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToUpperInvariant() }
-                $sidecarText = ([IO.File]::ReadAllText($zipShaPath, [Text.Encoding]::ASCII)).Trim()
+                $sidecarText = (Read-ChainText -Path $zipShaPath -Encoding ([Text.Encoding]::ASCII)).Trim()
                 $expectedZipSha = ($sidecarText -split '\s+')[0].ToUpperInvariant()
                 if ($actualZipSha -ne $expectedZipSha) {
                     return (Fail-ChainStep $step 1 "zip SHA256 mismatch: computed $actualZipSha != sidecar $expectedZipSha")
@@ -683,7 +728,7 @@ function Invoke-ReleasePublishChain {
                     $setupSha = if (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue) { Get-FileDoSha256 -Path $setupExe -Upper } else { (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash.ToUpperInvariant() }
                     # Keep .sha256 in gitignored temp/release-<ver>/ so dist/ never leaves an untracked file before Store build-msix.ps1 -Tag
                     $setupShaPath = Join-Path $workDir $setupShaName
-                    [IO.File]::WriteAllText($setupShaPath, "$setupSha  $setupName`n", [Text.Encoding]::ASCII)
+                    Write-ChainText -Path $setupShaPath -Content "$setupSha  $setupName`n" -Encoding ([Text.Encoding]::ASCII)
 
                     $upRes = Invoke-AccessTool -ToolKey 'Gh' -DefaultExe 'gh' -Arguments @('release', 'upload', $tag, $setupExe, $setupShaPath, '--clobber') -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
                     if ($upRes.Code -ne 0) { return (Fail-ChainStep $step $upRes.Code "gh release upload installer failed: $($upRes.Text)") }
@@ -817,7 +862,7 @@ function Invoke-ReleasePublishChain {
                 # Populate PR body from live template and verify read-back
                 $prBody = New-WingetPrBody -RepoRoot $RepoRoot -Version $Version -PreviousVersion $prevVersion -UpstreamUrl $releaseUrl -ToolOverrides $ToolOverrides
                 $prBodyPath = Join-Path $workDir 'winget-pr-body.md'
-                [IO.File]::WriteAllText($prBodyPath, ($prBody -replace '\r\n', "`n"), [System.Text.UTF8Encoding]::new($false))
+                Write-ChainText -Path $prBodyPath -Content ($prBody -replace '\r\n', "`n")
                 $editRes = Invoke-AccessTool -ToolKey 'Gh' -DefaultExe 'gh' -Arguments @('pr', 'edit', $prNumber, '--repo', 'microsoft/winget-pkgs', '--body-file', $prBodyPath) -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
                 if ($editRes.Code -ne 0) { return (Fail-ChainStep $step $editRes.Code "gh pr edit #$prNumber failed: $($editRes.Text)") }
 

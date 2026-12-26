@@ -66,7 +66,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-. (Join-Path $PSScriptRoot 'scripts/lib/gobuildtags.ps1')
+. (Join-Path $PSScriptRoot 'scripts/lib/gobuildtags.ps1'); $script:SyncFileDoHelper = Join-Path $PSScriptRoot 'scripts/lib/filedo-cli.ps1'; if (Test-Path -LiteralPath $script:SyncFileDoHelper) { . $script:SyncFileDoHelper }
 
 function Invoke-Git {
     param([Parameter(ValueFromRemainingArguments)][string[]]$GitArgs)
@@ -90,9 +90,9 @@ function Resolve-UnionConflicts {
     $utf8 = [System.Text.UTF8Encoding]::new($false)
     foreach ($f in $unmerged) {
         $path = Join-Path $PSScriptRoot $f
-        $text = $hunk.Replace([IO.File]::ReadAllText($path), { param($m) $m.Groups[2].Value + $m.Groups[1].Value })
+        $rawUnion = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $path } else { [IO.File]::ReadAllText($path) }; $text = $hunk.Replace($rawUnion, { param($m) $m.Groups[2].Value + $m.Groups[1].Value })
         if ($text -match '(?m)^(<<<<<<<|>>>>>>>) ') { return $false }
-        [IO.File]::WriteAllText($path, $text, $utf8)
+        if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) { Write-FileDoText -Path $path -Content $text -Replace } else { [IO.File]::WriteAllText($path, $text, $utf8) }
         Invoke-Git add -- $f | Out-Null
     }
     Invoke-Git commit --no-edit | Out-Null

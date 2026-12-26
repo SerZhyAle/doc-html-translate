@@ -73,6 +73,9 @@
   "ocrFileBlockedStatus": {
     "message": "इस एक्सटेंशन के लिए स्थानीय फ़ाइलें अनुमत नहीं हैं"
   },
+  "ocrPageFileBlocked": {
+    "message": "यह पृष्ठ एक स्थानीय फ़ाइल है, और एक्सटेंशन को अभी स्थानीय फ़ाइलें पढ़ने की अनुमति नहीं है। एक्सटेंशन पृष्ठ खोलें, इस एक्सटेंशन के लिए \"Allow access to file URLs\" चालू करें, फिर पृष्ठ की पाठ पहचान दोबारा चलाएँ।"
+  },
   "ocrOpenExtensions": {
     "message": "एक्सटेंशन पृष्ठ खोलें"
   },
@@ -439,6 +442,14 @@
   },
   "vPwdTitle": {
     "message": "पासवर्ड आवश्यक"
+  },
+  "vProtectedTitle": {
+    "message": "यह फ़ाइल सुरक्षित है",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "यह DRM या पासवर्ड से बंद है, इसलिए इसे खोला नहीं जा सकता।",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "यह PDF पासवर्ड से सुरक्षित है और पासवर्ड नहीं दिया गया।"
@@ -1224,5 +1235,15 @@
   },
   "helpOptShort": {
     "message": "सहायता"
+  },
+  "vComicPageFail": {
+    "message": "पृष्ठ {1} लोड नहीं हो सका।"
+  },
+  "vComicPageAlt": {
+    "message": "{1} - पृष्ठ {2} / {3}"
+  },
+  "storageSaveFailed": {
+    "message": "सेटिंग और पढ़ने की स्थिति सहेजी नहीं जा सकी। ब्राउज़र स्टोरेज भरा हुआ है या उपलब्ध नहीं है।",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

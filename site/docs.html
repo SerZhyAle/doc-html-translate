@@ -179,7 +179,7 @@
 
       <details class="sec" id="external-tools">
         <summary><span class="secnum">03</span><h3>Optional External Tools</h3></summary>
-        <p>The app works out of the box for EPUB, TXT, FB2, RTF, HTML, Markdown. The tools below are strictly optional - install them only if you want full PDF image support and the extra formats.</p>
+        <p>The app works out of the box for EPUB, PDF (text and JPEG 2000 images via built-in PDFium/OpenJPEG WebAssembly), TXT, FB2, RTF, HTML, Markdown, DRM-free MOBI/AZW3, and CBZ/CBT/CBR/CB7 comics. The tools below are strictly optional fallbacks.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -187,33 +187,21 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>pdftotext</strong><br><span class="small">(Xpdf / Poppler)</span></td>
-                <td>High-quality PDF text extraction - handles complex fonts, ligatures, multi-column layout better than the built-in library</td>
-                <td>PDF files - optional, built-in fallback used when absent</td>
-                <td><a href="https://www.xpdfreader.com/download.html" target="_blank" rel="noopener">xpdfreader.com</a> → "Xpdf tools"<br>or already included in <a href="https://git-scm.com" target="_blank" rel="noopener">Git for Windows</a></td>
-              </tr>
-              <tr>
-                <td><strong>ffmpeg</strong></td>
-                <td>Converts JPEG 2000 images (.jpx) extracted from PDFs into JPEG - browsers still politely refuse to display JPEG 2000 in 2026</td>
-                <td>PDF files that contain JPEG2000-encoded images (common in commercial PDFs)</td>
-                <td><a href="https://www.gyan.dev/ffmpeg/builds/" target="_blank" rel="noopener">gyan.dev/ffmpeg</a> → "release essentials"<br>or <code>winget install ffmpeg</code></td>
-              </tr>
-              <tr>
                 <td><strong>Calibre</strong></td>
-                <td>Converts MOBI / AZW3 to EPUB before processing</td>
-                <td>Required for MOBI and AZW3 format support</td>
+                <td>Optional fallback for MOBI / AZW3 when the built-in parser cannot read a file</td>
+                <td>Optional fallback only (non-DRM files)</td>
                 <td><a href="https://calibre-ebook.com/download_windows" target="_blank" rel="noopener">calibre-ebook.com</a></td>
               </tr>
               <tr>
                 <td><strong>7-Zip</strong></td>
-                <td>Unpacks CBR (RAR) and CB7 (7z) comic archives into their page images</td>
-                <td>CBR and CB7 comics - CBZ and CBT need nothing extra</td>
+                <td>Optional fallback for unpacking CBR (RAR) and CB7 (7z) comic archives</td>
+                <td>Optional fallback only - built-in pure-Go readers handle CBR/CB7/CBZ/CBT</td>
                 <td><a href="https://www.7-zip.org" target="_blank" rel="noopener">7-zip.org</a></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p class="small">Without <strong>pdftotext</strong>: built-in Go PDF reader is used (slightly lower quality). Without <strong>ffmpeg</strong>: JPEG2000 images in PDFs will not be visible in the browser. Without <strong>Calibre</strong>: MOBI/AZW3 files cannot be opened. Without <strong>7-Zip</strong>: CBR/CB7 comics cannot be opened.</p>
+        <p class="small">Without <strong>Calibre</strong> or <strong>7-Zip</strong>: built-in parsers handle DRM-free MOBI/AZW3 and CBR/CB7 comics directly. PDF text and JPEG 2000 images are handled in-process by built-in PDFium and OpenJPEG WebAssembly.</p>
       </details>
 
       <details class="sec" id="flags">
@@ -255,6 +243,8 @@
               <tr><td><code>-fdsec-password-env</code></td><td>(empty)</td><td>For a FileDO secret file (<code>.fd-sec</code>): the <strong>name</strong> of an environment variable that holds its password, for unattended runs - never the password itself. The console and the app window ask for the password instead.</td></tr>
               <tr><td><code>-v</code></td><td>false</td><td>Verbose output</td></tr>
               <tr><td><code>-version</code></td><td>false</td><td>Print version and exit</td></tr>
+              <tr><td><code>-events</code></td><td>empty</td><td>Append progress events as JSON lines to this file (CLI-EVENT-STREAM; for scripts that follow a run)</td></tr>
+              <tr><td><code>-stop-file</code></td><td>empty</td><td>Stop the run cleanly, removing its partial output, once this file appears (exit 16)</td></tr>
             </tbody>
           </table>
         </div>
@@ -292,10 +282,10 @@
 
       <details class="sec" id="secret-files">
         <summary><span class="secnum">06</span><h3>Open a FileDO secret file (.fd-sec) and convert what is inside</h3></summary>
-        <p>A <code>.fd-sec</code> file is a <strong class="claim">FileDO secret file</strong>. The app asks for its password, decrypts it with the FileDO installed on your PC, and converts the document or picture inside as it would convert the original. You end up with an ordinary HTML book beside your documents.</p>
+        <p>A <code>.fd-sec</code> file is a <strong class="claim">FileDO secret file</strong>. The app asks for its password, decrypts it with FileDO (the 64-bit setup, winget and Store packages carry their own copy; else an installed FileDO is used), and converts the document or picture inside as it would convert the original. You end up with an ordinary HTML book beside your documents.</p>
         <dl class="req">
           <dt>Available in</dt><dd><span class="pills"><span class="pill">Desktop app</span><span class="pill">Microsoft Store app</span></span></dd>
-          <dt>You need</dt><dd>FileDO installed on your PC (<code>winget install SerZhyAle.FileDO</code>, the Microsoft Store, or the FileDO setup or portable build), and the file's password. The Browser extension does not open secret files.</dd>
+          <dt>You need</dt><dd>FileDO: the 64-bit setup, winget and Store packages carry their own copy. The 32-bit install and the standalone <code>.exe</code> files need FileDO installed on your PC (<code>winget install SerZhyAle.FileDO</code>, the Microsoft Store, or the FileDO setup or portable build). You also need the file's password. The Browser extension does not open secret files.</dd>
         </dl>
         <ol class="steps">
           <li>Open it like any other document: from the command line, by picking or dropping it in the window, from the queue or the recent list, or with the right-click <svg class="ico-inline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M22 18v-2H8V4h2L7 1 4 4h2v2H2v2h4v8c0 1.1.9 2 2 2h8v2h-2l3 3 3-3h-2v-2h4zM10 8h6v6h2V8c0-1.1-.9-2-2-2h-6v2z"/></svg><em>Convert to HTML</em> entry. Nothing in the bytes says what is inside, so the app only suspects a secret file. First, before asking anything, it decides whether the result is already finished (an unchanged file is reopened with no password at all), whether FileDO is installed and whether the file's size fits the format.</li>
@@ -303,7 +293,7 @@
             <figure class="shot"><img src="tools/store/docs-password-en-us.png" width="512" height="224" loading="lazy" alt="The password dialog of doc-html-ui for a FileDO secret file: a masked Password field, with the Open and Cancel buttons"><figcaption>The masked password question of a secret file.</figcaption></figure>
           </li>
         </ol>
-        <p>The app then decrypts the file with the <strong class="claim">FileDO installed on your PC</strong> into one private folder under your temp folder, converts the document or picture inside exactly as it would convert the original, and removes the decrypted copy as soon as it has been read. A copy left by a crash is swept at the next start.</p>
+        <p>The app then decrypts the file with <strong class="claim">FileDO on your PC</strong> (the carried copy, else an installed one) into one private folder under your temp folder, converts the document or picture inside exactly as it would convert the original, and removes the decrypted copy as soon as it has been read. A copy left by a crash is swept at the next start.</p>
         <p>For unattended runs name an environment variable that holds the password: <code>-fdsec-password-env NAME</code> - a variable name, never the password itself.</p>
         <p class="small">Refused, each with its own message: a secret file that holds a folder, one that holds another secret file, one that holds a type this app does not convert, a wrong password (the message offers all three readings: wrong password, not a secret file, or altered), a damaged file, and a FileDO too old for the kind of secret file (update it).</p>
         <div class="note"><span class="tag">Result</span><p>The result is named after the secret file and is <strong class="claim">not encrypted</strong> - it sits beside your documents like any other conversion. The password goes only to the local FileDO and is never stored, logged, sent anywhere or shown on a command line.</p></div>
@@ -337,8 +327,10 @@
             </thead>
             <tbody>
               <tr><td><code>DOCHT_TESSERACT</code></td><td>The full path to the Tesseract program for the OCR overlay. The app looks here first, then for a <code>tesseract\tesseract.exe</code> next to the app, then on <code>PATH</code>. If none is found, conversion still completes, without overlays, and logs a hint.</td></tr>
-              <tr><td><code>DOCHT_TOOL_TIMEOUT_SCALE</code></td><td>A multiplier for the deadlines of the external helpers (pdftotext, Tesseract, Calibre, 7-Zip, ffmpeg/ImageMagick), which grow with the input size. On a slow machine or an unusually heavy file, <code>set DOCHT_TOOL_TIMEOUT_SCALE=3</code> allows three times as long.</td></tr>
-              <tr><td><code>DOCHT_FILEDO</code></td><td>The full path to FileDO for secret files (<code>.fd-sec</code>). It is used as given, instead of looking on <code>PATH</code> and in the install folders.</td></tr>
+              <tr><td><code>DOCHT_TOOL_TIMEOUT_SCALE</code></td><td>A multiplier for the deadlines of the external helpers (Tesseract, optional Calibre and 7-Zip fallbacks, FileDO), which grow with the input size. On a slow machine or an unusually heavy file, <code>set DOCHT_TOOL_TIMEOUT_SCALE=3</code> allows three times as long.</td></tr>
+              <tr><td><code>DOCHT_FILEDO_EXE</code></td><td>Explicit full path to <code>filedo.exe</code> for secret files (<code>.fd-sec</code>) and Recycle Bin deletion. Checked before the legacy <code>DOCHT_FILEDO</code> alias, shared installs, and the carried copy.</td></tr>
+              <tr><td><code>DOCHT_FILEDO_DISABLE</code></td><td>Set to <code>1</code> or <code>true</code> to disable FileDO discovery and force in-process fallback for file operations and <code>.fd-sec</code> lookup.</td></tr>
+              <tr><td><code>DOCHT_FILEDO</code></td><td>Legacy alias for <code>DOCHT_FILEDO_EXE</code> (full path to FileDO for <code>.fd-sec</code> secret files), checked after <code>DOCHT_FILEDO_EXE</code> and before shared installs and the carried copy.</td></tr>
             </tbody>
           </table>
         </div>
@@ -346,7 +338,7 @@
         <ul>
           <li>The input must be a document file: a folder or a 0-byte file is refused before anything is written. A second conversion of the same output while one is running is refused rather than interleaved.</li>
           <li>An image is decoded only when its header declares at most 100 megapixels and at most 32768 pixels per side: a larger TIFF is refused with a message naming the limit, and a larger picture on a page is still shown as is, with Tesseract reading it without plate colours or the rescue passes.</li>
-          <li>An archive (EPUB, CBZ, CBT, CBR, CB7) is checked from its listing before anything is unpacked: at most 20000 entries and 4 GB unpacked in total, else it is refused; a single file over 100 MB in an EPUB, or a comic page over 200 MB, is skipped with a warning naming it. CBR/CB7 are listed with 7-Zip first and only the accepted pages are unpacked. Symlinks inside an archive are never followed.</li>
+          <li>An archive (EPUB, CBZ, CBT, CBR, CB7) is checked from its listing before anything is unpacked: at most 20000 entries and 4 GB unpacked in total, else it is refused; a single file over 100 MB in an EPUB, or a comic page over 200 MB, is skipped with a warning naming it. CBR/CB7 are read with built-in pure-Go readers (optional 7-Zip fallback) after checking their entry listing. Symlinks inside an archive are never followed.</li>
           <li>A TXT, Markdown, FB2, RTF or HTML document over 100 MB is refused before it is read, with a message naming the limit.</li>
           <li>The browser extension applies the same archive and document limits.</li>
         </ul>
@@ -371,7 +363,6 @@
         <li><a href="#cli-reference">Environment variables (DOCHT_)</a></li>
         <li><a href="#cli-reference">Exit codes</a></li>
         <li><a href="#external-tools">External tools</a></li>
-        <li><a href="#external-tools">ffmpeg</a></li>
         <li><a href="#secret-files">FileDO secret files (.fd-sec)</a></li>
         <li><a href="#flags">Flags</a></li>
         <li><a href="#glossary">Glossary</a></li>
@@ -384,7 +375,6 @@
         <li><a href="#flags">OCR (-ocr, -ocr-lang)</a></li>
         <li><a href="#flags">Ollama (-ollama)</a></li>
         <li><a href="#cli-reference">Output folder, ownership record</a></li>
-        <li><a href="#external-tools">pdftotext</a></li>
         <li><a href="#links">Project links and downloads</a></li>
         <li><a href="#quick-start">Quick start</a></li>
         <li><a href="#reading">Reading position</a></li>

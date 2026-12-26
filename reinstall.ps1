@@ -53,7 +53,7 @@ $CerPath = Join-Path $OutDir "doc-html-translate-test.cer"
 Write-Host "== [1/6] stop running app ==" -ForegroundColor Cyan
 foreach ($p in "doc-html-ui", "doc-html-translate") {
     foreach ($procId in (Get-FileDoProcessIds -Name $p)) {
-        Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+        try { [void](Stop-FileDoProcess -ProcessId $procId -Name $p -Force) } catch { }
     }
 }
 

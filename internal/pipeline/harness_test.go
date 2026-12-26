@@ -145,8 +145,8 @@ func (s *pipelineSandbox) reuse(cfg config.Config) outputpath.Reason {
 	return r
 }
 
-// plantSentinel drops a file no conversion writes into in's output. It survives a reuse and is
-// gone after a rebuild, which clears the folder - the proof of which of the two happened.
+// plantSentinel drops a file no conversion writes into in's output. It survives reuse and,
+// since D2HTML-0392, rebuilds too; tests that distinguish reuse from rebuild check index.html.
 func (s *pipelineSandbox) plantSentinel(in string) string {
 	s.t.Helper()
 	p := filepath.Join(s.outputDir(in), "sandbox-sentinel")

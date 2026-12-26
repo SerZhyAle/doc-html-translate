@@ -26,7 +26,6 @@ type Budget struct {
 // Per-tool policies (ticket bugfix-external-process-bounds, section 6.1). The per-megabyte
 // allowances are generous on purpose: a deadline exists to end a hang, not to race a slow disk.
 var (
-	PDFToText = Budget{Base: 2 * time.Minute, PerMB: time.Minute / 50, Max: 30 * time.Minute}
 	// Tesseract runs once per image, so its budget is per image.
 	Tesseract = Budget{Base: 2 * time.Minute, PerMB: 10 * time.Second, Max: 10 * time.Minute}
 	// TesseractProbe covers the short calls: --list-langs and the script-detection pass.
@@ -34,8 +33,7 @@ var (
 	Calibre        = Budget{Base: 10 * time.Minute, PerMB: 30 * time.Second, Max: 60 * time.Minute}
 	SevenZip       = Budget{Base: 2 * time.Minute, PerMB: 6 * time.Second, Max: 30 * time.Minute}
 	// FileDO decrypts a secret file (.fd-sec): a key derivation per attempt, then the container.
-	FileDO       = Budget{Base: 2 * time.Minute, PerMB: 6 * time.Second, Max: 30 * time.Minute}
-	ImageConvert = Budget{Base: 2 * time.Minute, Max: 2 * time.Minute}
+	FileDO = Budget{Base: 2 * time.Minute, PerMB: 6 * time.Second, Max: 30 * time.Minute}
 )
 
 // For returns the deadline for an input of inputBytes.

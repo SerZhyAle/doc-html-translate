@@ -389,7 +389,7 @@ Data:
 | `entryFile` | path | index.html inside outputDir |
 | `pageFile` | path | the first content page inside outputDir (follows complete.entry; index.html when not a redirect stub) |
 | `translation` | string | none, full or partial, as the record says |
-| `complete` | object | the complete member of .doc-html-translate.json (completed, toolVersion, options, ocrForced, translation, entry) |
+| `complete` | object | the complete member of .doc-html-translate.json (completed, toolVersion, options, ocrForced, ocr, translation, entry) |
 | `exitCode` | int | the process exit code, repeated for a reader of the file |
 
 Exit codes:
@@ -399,7 +399,7 @@ Exit codes:
 | 0 | done: converted, fully translated, translation skipped, or reused |
 | 1 | bad arguments or a missing input; nothing was written |
 | 2 | I/O error, the output is locked by another conversion, or the result file could not be written; incomplete |
-| 3 | the input could not be read or parsed, a missing Calibre or 7-Zip included; incomplete |
+| 3 | the input could not be read or parsed, a missing 7-Zip or DRM-protected file included; incomplete |
 | 4 | translation failed, stopped part-way or could not start; the book is still produced |
 | 10 | usage: unknown option, --google without a positive --max-cost, a .fd-sec input without --fdsec-password-env |
 | 16 | stopped through --stop-file; the partial output was removed |
@@ -471,7 +471,7 @@ Data:
 | `exists` | bool | a result that the converter owns exists for this input |
 | `complete` | bool | its record carries complete |
 | `stale` | bool | a run with the options asked for now would rebuild it |
-| `reason` | string | why it would rebuild: no-record, source-changed, options-changed, partial or untranslated; absent when current |
+| `reason` | string | why it would rebuild: no-record, source-changed, options-changed, partial, untranslated or ocr-incomplete; absent when current |
 | `outputDir` | path | the output folder when exists |
 | `entryFile` | path | index.html inside it |
 | `pageFile` | path | the first content page inside outputDir (follows complete.entry; index.html when absent) |
@@ -523,7 +523,7 @@ Data:
 | --- | --- | --- |
 | `version` | string | this build's version |
 | `packaged` | bool | running from an MSIX package |
-| `tools` | object | tesseract, pdftotext, calibre, sevenzip and filedo, each with found (bool) and version (string, empty when the tool reports none); never a path |
+| `tools` | object | tesseract, calibre, sevenzip and filedo (plus deprecated empty compatibility key pdftotext with found: false and version: ""; PDF text and JPEG 2000 extraction are built in), each with found (bool) and version (string, empty when the tool reports none); never a path |
 | `formats` | array | each input format: ext, tool (the helper it cannot be read without, empty for none), ready (that helper is found) and, when there is one, optionalTool (a helper that only improves the result) |
 | `ocrLangs` | array | the installed recognition language codes |
 | `googleKeyPresent` | bool | a Google API key is stored; the key itself is never returned |
@@ -543,7 +543,7 @@ Examples:
 (& .\doc-html-translate.exe doctor --json | ConvertFrom-Json).tools.calibre.found
 ```
 
-Expected: True or False; False means .mobi and .azw3 documents are not ready to convert here
+Expected: True or False; .mobi and .azw3 are ready with the built-in reader and use Calibre only as an optional fallback
 
 ```cmd
 doc-html-translate.exe doctor --ollama --json
@@ -551,7 +551,7 @@ doc-html-translate.exe doctor --ollama --json
 
 Expected: exit 0; the object also has an ollama member with reachable and modelPresent
 
-This is the machine-readable capabilities query that OCR-INVOCATION section H.1 left open. It reports booleans, version numbers, extensions and language codes only - never a path, a document name or the Google key - and writes nothing. Without --ollama nothing is requested from any service; with it, one request goes to the local Ollama server and to no other. A tool's version is the number its own version query prints; FileDO has no such query and the pdftotext carried inside this program is not unpacked to be asked, so those two report an empty version. Without --json the data is printed as key: value lines. Both doc-html-translate.exe and doc-html-ui.exe answer this verb.
+This is the machine-readable capabilities query that OCR-INVOCATION section H.1 left open. It reports booleans, version numbers, extensions and language codes only - never a path, a document name or the Google key - and writes nothing. Without --ollama nothing is requested from any service; with it, one request goes to the local Ollama server and to no other. PDF text and JPEG 2000 extraction are built in (no external helper); tools.pdftotext stays in JSON as a deprecated empty compatibility object (found: false, version: ""). DRM-free MOBI/AZW3 extraction is built in; Calibre is reported as an optional fallback. CBR/CB7 comic extraction is built in; 7-Zip is reported as an optional fallback. A tool's version is the number its own version query prints; FileDO has no such query so it reports an empty version. Without --json the data is printed as key: value lines (omitting pdftotext). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.
 
 ## `input check`
 
@@ -597,12 +597,12 @@ Exit codes:
 Examples:
 
 ```powershell
-(& .\doc-html-translate.exe input check --in C:\books\a.mobi --json | ConvertFrom-Json).state
+(& .\doc-html-translate.exe input check --in C:\books\comic.cbr --json | ConvertFrom-Json).state
 ```
 
-Expected: action when Calibre is not found, with an issue whose code is calibre
+Expected: ready when Tesseract and OCR data are found, or optional when OCR is missing (CBR/CB7 extraction is built in)
 
-The same check answers the app's window, so the two cannot disagree. A folder, an empty file or a file that cannot be read is state action with the issue input (exit 0); only a path that does not exist exits 11. The options are read by the converter's own parser, so the defaults are the converter's. Without --json the data is printed as key: value lines, with a plain-language explanation and next step indented under each issue line (empty file, folder, missing Calibre/7-Zip/FileDO/Tesseract/OCR data, and engine issues). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.
+The same check answers the app's window, so the two cannot disagree. A folder, an empty file or a file that cannot be read is state action with the issue input (exit 0); only a path that does not exist exits 11. The options are read by the converter's own parser, so the defaults are the converter's. Without --json the data is printed as key: value lines, with a plain-language explanation and next step indented under each issue line (empty file, folder, missing FileDO/Tesseract/OCR data, and engine issues). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.
 
 ## `ocr langs`
 

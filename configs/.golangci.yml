@@ -22,6 +22,8 @@ linters:
       - third_party$
       - builtin$
       - examples$
+      # Vendored upstream snapshot of filedo/engineclient (verified by engineclient.sha256).
+      - internal/engineclient
     presets:
       - comments
       - common-false-positives
@@ -38,3 +40,5 @@ formatters:
       - third_party$
       - builtin$
       - examples$
+      # Vendored upstream snapshot of filedo/engineclient (verified by engineclient.sha256).
+      - internal/engineclient

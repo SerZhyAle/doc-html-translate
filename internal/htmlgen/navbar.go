@@ -20,17 +20,18 @@ const projectURL = "https://serzhyale.github.io/doc-html-translate/"
 
 // NavInfo describes navigation links for a single chapter page.
 type NavInfo struct {
-	PrevHref    string // empty if first page
-	NextHref    string // empty if last page
-	IndexHref   string // relative path to index.html
-	Title       string
-	SourceName  string // original source file name, shown on the left of the bar
-	Current     int
-	Total       int
-	BookKey     string   // stable per-book id for localStorage (reading position)
-	BookmarkKey string   // split-independent per-book id for localStorage (local bookmarks)
-	SelfHref    string   // this page's href relative to the book root
-	PageHrefs   []string // book-root URL paths of all spine pages in reading order
+	PrevHref     string // empty if first page
+	NextHref     string // empty if last page
+	IndexHref    string // relative path to index.html
+	Title        string
+	SourceName   string // original source file name, shown on the left of the bar
+	Current      int
+	Total        int
+	BookKey      string   // stable per-book id for localStorage (reading position)
+	BookmarkKey  string   // split-independent per-book id for localStorage (local bookmarks)
+	SelfHref     string   // this page's href relative to the book root
+	PageHrefs    []string // book-root URL paths of all spine pages in reading order
+	SkippedPages []string // archive pages skipped on a single-surviving-page output (no separate TOC page)
 }
 
 // navBarCSS is the inline style for the sticky navigation bar. Colours come from the
@@ -472,7 +473,7 @@ var readerCSS = `
     outline: 2px solid var(--dht-accent);
     outline-offset: 2px;
   }
-` + chromeUICSS + missingImageCSS + `
+` + chromeUICSS + missingImageCSS + missingPagesNoticeCSS + `
 </style>
 ` + searchCSS + bookmarksCSS + missingImageScript
 
@@ -861,9 +862,9 @@ func buildNavBarHeaderHTML(nav NavInfo) string {
 	// language - that is what makes Chrome offer "Translate page", the product's free flow - so
 	// interface words in a different language must be attributed to themselves here, or the
 	// detector can be pulled towards the chrome and the offer never appears.
-	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s%s%s%s</div>%s</div>%s%s`,
+	return fmt.Sprintf(`<div class="dht-navbar" lang="%s"%s>%s%s<div class="nav-actions">%s%s%s%s%s%s</div>%s</div>%s%s%s`,
 		i18n.Language(), chromeDirAttr(),
-		fileEl, titleEl, indexLink, jsOnlyHTML(readerControlsHTML()), versionLink, info, turn, jsOnlyHTML(barCollapseButtonHTML()), jsOnlyHTML(progressBarHTML()), jsOnlyHTML(barExpandButtonHTML()), jsRevealScript)
+		fileEl, titleEl, indexLink, jsOnlyHTML(readerControlsHTML()), versionLink, info, turn, jsOnlyHTML(barCollapseButtonHTML()), jsOnlyHTML(progressBarHTML()), jsOnlyHTML(barExpandButtonHTML()), jsRevealScript, missingPagesNoticeHTML(nav.SkippedPages))
 }
 
 func buildNavBarScriptsHTML(nav NavInfo) string {
@@ -1028,6 +1029,50 @@ func readerControlsHTML() string {
 	return textSize + toggles + selects + chromeGroup(searchControlsHTML(), bookmarksControlsHTML())
 }
 
+// missingPagesNoticeCSS styles the localized notice shown when pages inside a
+// readable archive were skipped. Uses only reading-theme variables so all four
+// themes and RTL chrome work without hard-coded palette colours.
+const missingPagesNoticeCSS = `
+  .dht-missing-pages {
+    box-sizing: border-box;
+    width: 95%;
+    max-width: 1400px;
+    margin: 1em auto;
+    padding: 0.75em 1em;
+    border: 1px solid var(--dht-border);
+    border-inline-start: 4px solid var(--dht-accent);
+    border-radius: var(--dht-radius, 4px);
+    background: var(--dht-bar-bg);
+    color: var(--dht-bar-fg);
+    font-family: "Segoe UI", system-ui, Arial, sans-serif;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .dht-missing-pages p { margin: 0; }
+  .dht-missing-pages ul { margin: 0.4em 0 0; padding-inline-start: 1.4em; }
+  .dht-missing-pages li { margin: 0.15em 0; overflow-wrap: anywhere; }
+  html[data-dht-width] body > .dht-missing-pages,
+  html:not([data-dht-width]) body > .dht-missing-pages { max-width: 1400px; }
+`
+
+// missingPagesNoticeHTML renders a visible localized notice naming skipped pages
+// with the chrome's own lang/dir (keeping the document's <html lang> untouched).
+func missingPagesNoticeHTML(skipped []string) string {
+	if len(skipped) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, `<aside class="dht-missing-pages" role="note" lang="%s"%s>`,
+		html.EscapeString(i18n.Language()), chromeDirAttr())
+	fmt.Fprintf(&sb, `<p>%s</p><ul>`,
+		html.EscapeString(i18n.S("Missing pages (%d): these pages were unreadable, incomplete, or too large and were skipped.", len(skipped))))
+	for _, name := range skipped {
+		fmt.Fprintf(&sb, `<li><bdi dir="auto">%s</bdi></li>`, html.EscapeString(name))
+	}
+	sb.WriteString("</ul></aside>\n")
+	return sb.String()
+}
+
 // versionLabel formats the running app version for display in the navbar.
 // Numeric calendar versions are prefixed with "v"; "dev" and the like are shown as-is.
 func versionLabel() string {
@@ -1082,17 +1127,18 @@ func InjectNavBars(book *epub.Book, outputDir, sourceName string) error {
 		indexRel := relativePath(thisDir, "index.html")
 
 		nav := NavInfo{
-			PrevHref:    prevRel,
-			NextHref:    nextRel,
-			IndexHref:   indexRel,
-			Title:       book.Title,
-			SourceName:  sourceName,
-			Current:     i + 1,
-			Total:       total,
-			BookKey:     bookKey,
-			BookmarkKey: bmKey,
-			SelfHref:    urlFullHrefs[i],
-			PageHrefs:   urlFullHrefs,
+			PrevHref:     prevRel,
+			NextHref:     nextRel,
+			IndexHref:    indexRel,
+			Title:        book.Title,
+			SourceName:   sourceName,
+			Current:      i + 1,
+			Total:        total,
+			BookKey:      bookKey,
+			BookmarkKey:  bmKey,
+			SelfHref:     urlFullHrefs[i],
+			PageHrefs:    urlFullHrefs,
+			SkippedPages: singlePageSkipped(total, book.SkippedPages),
 		}
 
 		if err := injectNavIntoFile(filePath, nav); err != nil {
@@ -1101,6 +1147,13 @@ func InjectNavBars(book *epub.Book, outputDir, sourceName string) error {
 		}
 	}
 
+	return nil
+}
+
+func singlePageSkipped(total int, skipped []string) []string {
+	if total == 1 && len(skipped) > 0 {
+		return skipped
+	}
 	return nil
 }
 

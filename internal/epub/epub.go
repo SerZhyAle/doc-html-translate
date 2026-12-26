@@ -5,6 +5,7 @@ package epub
 import (
 	"archive/zip"
 	"encoding/xml"
+	"errors"
 	"fmt"
 
 	"os"
@@ -49,6 +50,11 @@ type Book struct {
 	// split at least one chapter into multiple pages, so index.html does not mislabel split
 	// pages as chapters. Zero when no split occurred.
 	SplitFromChapters int
+
+	// SkippedPages lists archive entry names that were skipped inside an otherwise
+	// readable archive (for example corrupt, truncated, or oversized comic pages),
+	// so the pipeline and generated HTML can report what is missing.
+	SkippedPages []string
 
 	// hrefRewrites maps an original content href to its final href after
 	// normalization (e.g. "chapter1.xhtml" -> "chapter1.html", or an
@@ -146,6 +152,12 @@ func Extract(epubPath, outputDir string) (*Book, error) {
 	if err := checkListing(r.File); err != nil {
 		return nil, err
 	}
+	if err := checkProtected(r.File); err != nil {
+		return nil, err
+	}
+	if !hasContainerXML(r.File) {
+		return nil, errNotEPUB
+	}
 
 	foldedNames := make(map[string]string, len(r.File))
 	for _, f := range r.File {
@@ -160,6 +172,9 @@ func Extract(epubPath, outputDir string) (*Book, error) {
 	// Parse container.xml to find content.opf path
 	opfPath, err := parseContainer(outputDir)
 	if err != nil {
+		if errors.Is(err, errNotEPUB) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("parse container.xml: %w", err)
 	}
 
@@ -330,11 +345,25 @@ func extractFile(f *zip.File, destDir string) error {
 	return out.Close()
 }
 
+var errNotEPUB = errors.New("not an EPUB (missing META-INF/container.xml)")
+
+func hasContainerXML(files []*zip.File) bool {
+	for _, f := range files {
+		if strings.EqualFold(path.Clean(strings.ReplaceAll(f.Name, `\`, "/")), "META-INF/container.xml") {
+			return true
+		}
+	}
+	return false
+}
+
 // parseContainer reads META-INF/container.xml and returns the full-path to the .opf file.
 func parseContainer(baseDir string) (string, error) {
 	containerPath := filepath.Join(baseDir, "META-INF", "container.xml")
 	data, err := os.ReadFile(containerPath)
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return "", errNotEPUB
+		}
 		return "", fmt.Errorf("read container.xml: %w", err)
 	}
 

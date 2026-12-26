@@ -73,6 +73,9 @@
   "ocrFileBlockedStatus": {
     "message": "本扩展不允许访问本地文件"
   },
+  "ocrPageFileBlocked": {
+    "message": "此页面是本地文件，而扩展尚未获准读取本地文件。请打开扩展页面，为本扩展开启“允许访问文件网址”，然后重新识别本页面的图片。"
+  },
   "ocrOpenExtensions": {
     "message": "打开扩展页面"
   },
@@ -439,6 +442,14 @@
   },
   "vPwdTitle": {
     "message": "需要密码"
+  },
+  "vProtectedTitle": {
+    "message": "此文件受保护",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "它受 DRM 或密码保护，因此无法打开。",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "此 PDF 受密码保护，且未提供密码。"
@@ -1224,5 +1235,15 @@
   },
   "helpOptShort": {
     "message": "帮助"
+  },
+  "vComicPageFail": {
+    "message": "无法加载第 {1} 页。"
+  },
+  "vComicPageAlt": {
+    "message": "{1} - 第 {2} 页，共 {3} 页"
+  },
+  "storageSaveFailed": {
+    "message": "无法保存设置和阅读位置。浏览器存储空间已满或不可用。",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

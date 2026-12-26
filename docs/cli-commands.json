@@ -260,7 +260,7 @@
         { "name": "entryFile", "kind": "path", "description": "index.html inside outputDir" },
         { "name": "pageFile", "kind": "path", "description": "the first content page inside outputDir (follows complete.entry; index.html when not a redirect stub)" },
         { "name": "translation", "kind": "string", "description": "none, full or partial, as the record says" },
-        { "name": "complete", "kind": "object", "description": "the complete member of .doc-html-translate.json (completed, toolVersion, options, ocrForced, translation, entry)" },
+        { "name": "complete", "kind": "object", "description": "the complete member of .doc-html-translate.json (completed, toolVersion, options, ocrForced, ocr, translation, entry)" },
         { "name": "exitCode", "kind": "int", "description": "the process exit code, repeated for a reader of the file" }
       ],
       "risk": "leaves-machine",
@@ -275,7 +275,7 @@
         { "code": 0, "meaning": "done: converted, fully translated, translation skipped, or reused" },
         { "code": 1, "meaning": "bad arguments or a missing input; nothing was written" },
         { "code": 2, "meaning": "I/O error, the output is locked by another conversion, or the result file could not be written; incomplete" },
-        { "code": 3, "meaning": "the input could not be read or parsed, a missing Calibre or 7-Zip included; incomplete" },
+        { "code": 3, "meaning": "the input could not be read or parsed, a missing 7-Zip or DRM-protected file included; incomplete" },
         { "code": 4, "meaning": "translation failed, stopped part-way or could not start; the book is still produced" },
         { "code": 10, "meaning": "usage: unknown option, --google without a positive --max-cost, a .fd-sec input without --fdsec-password-env" },
         { "code": 16, "meaning": "stopped through --stop-file; the partial output was removed" },
@@ -316,7 +316,7 @@
         { "name": "exists", "kind": "bool", "description": "a result that the converter owns exists for this input" },
         { "name": "complete", "kind": "bool", "description": "its record carries complete" },
         { "name": "stale", "kind": "bool", "description": "a run with the options asked for now would rebuild it" },
-        { "name": "reason", "kind": "string", "description": "why it would rebuild: no-record, source-changed, options-changed, partial or untranslated; absent when current" },
+        { "name": "reason", "kind": "string", "description": "why it would rebuild: no-record, source-changed, options-changed, partial, untranslated or ocr-incomplete; absent when current" },
         { "name": "outputDir", "kind": "path", "description": "the output folder when exists" },
         { "name": "entryFile", "kind": "path", "description": "index.html inside it" },
         { "name": "pageFile", "kind": "path", "description": "the first content page inside outputDir (follows complete.entry; index.html when absent)" },
@@ -356,7 +356,7 @@
       "returns": [
         { "name": "version", "kind": "string", "description": "this build's version" },
         { "name": "packaged", "kind": "bool", "description": "running from an MSIX package" },
-        { "name": "tools", "kind": "object", "description": "tesseract, pdftotext, calibre, sevenzip and filedo, each with found (bool) and version (string, empty when the tool reports none); never a path" },
+        { "name": "tools", "kind": "object", "description": "tesseract, calibre, sevenzip and filedo (plus deprecated empty compatibility key pdftotext with found: false and version: \"\"; PDF text and JPEG 2000 extraction are built in), each with found (bool) and version (string, empty when the tool reports none); never a path" },
         { "name": "formats", "kind": "array", "description": "each input format: ext, tool (the helper it cannot be read without, empty for none), ready (that helper is found) and, when there is one, optionalTool (a helper that only improves the result)" },
         { "name": "ocrLangs", "kind": "array", "description": "the installed recognition language codes" },
         { "name": "googleKeyPresent", "kind": "bool", "description": "a Google API key is stored; the key itself is never returned" },
@@ -375,10 +375,10 @@
         { "code": 10, "meaning": "unknown option, a value of the wrong kind, or a command line over the size bound" }
       ],
       "examples": [
-        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe doctor --json | ConvertFrom-Json).tools.calibre.found", "expect": "True or False; False means .mobi and .azw3 documents are not ready to convert here" },
+        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe doctor --json | ConvertFrom-Json).tools.calibre.found", "expect": "True or False; .mobi and .azw3 are ready with the built-in reader and use Calibre only as an optional fallback" },
         { "shell": "cmd", "line": "doc-html-translate.exe doctor --ollama --json", "expect": "exit 0; the object also has an ollama member with reachable and modelPresent" }
       ],
-      "notes": "This is the machine-readable capabilities query that OCR-INVOCATION section H.1 left open. It reports booleans, version numbers, extensions and language codes only - never a path, a document name or the Google key - and writes nothing. Without --ollama nothing is requested from any service; with it, one request goes to the local Ollama server and to no other. A tool's version is the number its own version query prints; FileDO has no such query and the pdftotext carried inside this program is not unpacked to be asked, so those two report an empty version. Without --json the data is printed as key: value lines. Both doc-html-translate.exe and doc-html-ui.exe answer this verb.",
+      "notes": "This is the machine-readable capabilities query that OCR-INVOCATION section H.1 left open. It reports booleans, version numbers, extensions and language codes only - never a path, a document name or the Google key - and writes nothing. Without --ollama nothing is requested from any service; with it, one request goes to the local Ollama server and to no other. PDF text and JPEG 2000 extraction are built in (no external helper); tools.pdftotext stays in JSON as a deprecated empty compatibility object (found: false, version: \"\"). DRM-free MOBI/AZW3 extraction is built in; Calibre is reported as an optional fallback. CBR/CB7 comic extraction is built in; 7-Zip is reported as an optional fallback. A tool's version is the number its own version query prints; FileDO has no such query so it reports an empty version. Without --json the data is printed as key: value lines (omitting pdftotext). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.",
       "since": "1.0"
     },
     {
@@ -415,9 +415,9 @@
         { "code": 11, "meaning": "the file does not exist (reason target-missing)" }
       ],
       "examples": [
-        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe input check --in C:\\books\\a.mobi --json | ConvertFrom-Json).state", "expect": "action when Calibre is not found, with an issue whose code is calibre" }
+        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe input check --in C:\\books\\comic.cbr --json | ConvertFrom-Json).state", "expect": "ready when Tesseract and OCR data are found, or optional when OCR is missing (CBR/CB7 extraction is built in)" }
       ],
-      "notes": "The same check answers the app's window, so the two cannot disagree. A folder, an empty file or a file that cannot be read is state action with the issue input (exit 0); only a path that does not exist exits 11. The options are read by the converter's own parser, so the defaults are the converter's. Without --json the data is printed as key: value lines, with a plain-language explanation and next step indented under each issue line (empty file, folder, missing Calibre/7-Zip/FileDO/Tesseract/OCR data, and engine issues). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.",
+      "notes": "The same check answers the app's window, so the two cannot disagree. A folder, an empty file or a file that cannot be read is state action with the issue input (exit 0); only a path that does not exist exits 11. The options are read by the converter's own parser, so the defaults are the converter's. Without --json the data is printed as key: value lines, with a plain-language explanation and next step indented under each issue line (empty file, folder, missing FileDO/Tesseract/OCR data, and engine issues). Both doc-html-translate.exe and doc-html-ui.exe answer this verb.",
       "since": "1.0"
     },
     {

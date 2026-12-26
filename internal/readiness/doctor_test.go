@@ -22,7 +22,6 @@ func fakeMachine(t *testing.T, found map[string]bool) {
 	Probes.Calibre = func() bool { return found[ToolCalibre] }
 	Probes.SevenZip = func() bool { return found[ToolSevenZip] }
 	Probes.FileDO = func() bool { return found[ToolFileDO] }
-	Probes.PDFToText = func() bool { return found[ToolPDFToText] }
 	Probes.OCRLocate = func() (string, error) {
 		if found[ToolTesseract] {
 			return `C:\Tools\Tesseract\tesseract.exe`, nil // a path the report must never carry
@@ -51,7 +50,7 @@ func formatOf(t *testing.T, rep Report, ext string) FormatInfo {
 }
 
 func TestDoctorReportsEveryMember(t *testing.T) {
-	fakeMachine(t, map[string]bool{ToolTesseract: true, ToolPDFToText: true, ToolCalibre: true, ToolSevenZip: true, ToolFileDO: true})
+	fakeMachine(t, map[string]bool{ToolTesseract: true, ToolCalibre: true, ToolSevenZip: true, ToolFileDO: true})
 	Probes.Packaged = func() bool { return true }
 	Probes.GoogleKey = func() (string, error) { return "k", nil }
 
@@ -60,11 +59,14 @@ func TestDoctorReportsEveryMember(t *testing.T) {
 		t.Errorf("version, packaged, googleKeyPresent: %+v", rep)
 	}
 	for name, got := range map[string]ToolInfo{
-		ToolTesseract: rep.Tools.Tesseract, ToolPDFToText: rep.Tools.PDFToText, ToolCalibre: rep.Tools.Calibre, ToolSevenZip: rep.Tools.SevenZip,
+		ToolTesseract: rep.Tools.Tesseract, ToolCalibre: rep.Tools.Calibre, ToolSevenZip: rep.Tools.SevenZip,
 	} {
 		if !got.Found || got.Version != name+"-1.2" {
 			t.Errorf("%s = %+v", name, got)
 		}
+	}
+	if rep.Tools.PDFToText != (ToolInfo{}) {
+		t.Errorf("deprecated pdftotext field should stay empty: %+v", rep.Tools.PDFToText)
 	}
 	if !rep.Tools.FileDO.Found || rep.Tools.FileDO.Version != "" {
 		t.Errorf("FileDO has no version query: %+v", rep.Tools.FileDO)
@@ -111,8 +113,8 @@ func TestDoctorWithoutCalibreNamesItForMobiAndAzw3(t *testing.T) {
 		t.Errorf("calibre = %+v", rep.Tools.Calibre)
 	}
 	for _, ext := range []string{".mobi", ".azw3"} {
-		if f := formatOf(t, rep, ext); f.Tool != ToolCalibre || f.Ready {
-			t.Errorf("%s = %+v, want the missing tool calibre and ready false", ext, f)
+		if f := formatOf(t, rep, ext); f.Tool != "" || f.OptionalTool != ToolCalibre || !f.Ready {
+			t.Errorf("%s = %+v, want ready with optional tool calibre", ext, f)
 		}
 	}
 	for _, ext := range []string{".epub", ".txt", ".pdf", ".png", ".cbz"} {
@@ -120,14 +122,16 @@ func TestDoctorWithoutCalibreNamesItForMobiAndAzw3(t *testing.T) {
 			t.Errorf("%s needs no helper: %+v", ext, f)
 		}
 	}
-	if f := formatOf(t, rep, ".cbr"); f.Tool != ToolSevenZip || f.Ready || f.OptionalTool != ToolTesseract {
-		t.Errorf(".cbr = %+v", f)
+	for _, ext := range []string{".cbr", ".cb7"} {
+		if f := formatOf(t, rep, ext); f.Tool != "" || !f.Ready || f.OptionalTool != ToolTesseract {
+			t.Errorf("%s = %+v, want ready with optional tool tesseract", ext, f)
+		}
 	}
 	if f := formatOf(t, rep, ".fd-sec"); f.Tool != ToolFileDO || f.Ready {
 		t.Errorf(".fd-sec = %+v", f)
 	}
-	if f := formatOf(t, rep, ".pdf"); f.OptionalTool != ToolPDFToText {
-		t.Errorf(".pdf = %+v", f)
+	if f := formatOf(t, rep, ".pdf"); f.Tool != "" || f.OptionalTool != "" || !f.Ready {
+		t.Errorf(".pdf = %+v, want built-in ready with no helper", f)
 	}
 }
 
@@ -135,7 +139,7 @@ func TestDoctorWithoutCalibreNamesItForMobiAndAzw3(t *testing.T) {
 // store holds a key, and neither text may appear in the JSON.
 func TestDoctorLeaksNoPathAndNoKey(t *testing.T) {
 	const key = "AIzaSy-FAKE-KEY-9f3b2c"
-	fakeMachine(t, map[string]bool{ToolTesseract: true, ToolCalibre: true, ToolSevenZip: true, ToolFileDO: true, ToolPDFToText: true})
+	fakeMachine(t, map[string]bool{ToolTesseract: true, ToolCalibre: true, ToolSevenZip: true, ToolFileDO: true})
 	Probes.GoogleKey = func() (string, error) { return key, nil }
 	Probes.Ollama = func(context.Context, string) (bool, error) { return true, nil }
 	Probes.Version = func(context.Context, string) string { return "5.3.3" }
@@ -223,7 +227,7 @@ func TestParseVersion(t *testing.T) {
 		"ebook-convert (calibre 7.5.1)":                                            "7.5.1",
 		"\n7-Zip 23.01 (x64) : Copyright (c) 1999-2023 Igor Pavlov : 2023-06-20\n": "23.01",
 		"p7zip Version 16.02 (locale=C.UTF-8)":                                     "16.02",
-		"pdftotext version 4.00\nCopyright 1996-2017 Glyph & Cog, LLC":             "4.00",
+		"sampletool version 4.00\nCopyright 2026":                                  "4.00",
 		"Usage: tool [options]":                                                    "",
 		"build 12":                                                                 "",
 		"":                                                                         "",

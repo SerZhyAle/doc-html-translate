@@ -12,9 +12,17 @@ import (
 	"strconv"
 	"strings"
 
+	"doc-html-translate/internal/fsutil"
 	"doc-html-translate/internal/limits"
 	"doc-html-translate/internal/logging"
 	"doc-html-translate/internal/procrun"
+)
+
+var (
+	lstatFn        = os.Lstat
+	openFn         = os.Open
+	find7ZipFn     = find7Zip
+	openSevenZipFn = openSevenZip
 )
 
 // find7Zip locates the 7-Zip binary. It follows the MOBI/Calibre precedent
@@ -62,14 +70,14 @@ type sevenZipItem struct {
 	link      bool
 }
 
-// openSevenZip lists a CBR (RAR) or CB7 (7z) archive with the 7-Zip CLI. Nothing
-// is unpacked until the listing has passed the budget: fetch then unpacks only
-// the chosen pages into a private temp directory. RAR and 7z have no pure-Go
-// decoder, so this is the one comic path with a runtime dependency; when 7-Zip is
-// absent it returns an actionable "install 7-Zip" notice (never a crash or a
-// garbage conversion), the same contract MOBI keeps for Calibre.
+// openSevenZip lists a CBR (RAR) or CB7 (7z) archive with the optional 7-Zip
+// CLI fallback. Nothing is unpacked until the listing has passed the budget:
+// fetch then unpacks only the chosen pages into a private temp directory.
+// CB7 and CBR use built-in pure-Go readers by default (readers_cb7.go,
+// readers_cbr.go); this path runs only when a built-in reader fails on a
+// non-protected, non-budget, non-I/O archive error and 7-Zip is installed.
 func openSevenZip(ctx context.Context, path, ext, kind string) (*archive, error) {
-	bin := find7Zip()
+	bin := find7ZipFn()
 	if bin == "" {
 		return nil, sevenZipMissing(path, ext, kind)
 	}
@@ -109,7 +117,7 @@ func openSevenZip(ctx context.Context, path, ext, kind string) (*archive, error)
 			return nil, err
 		}
 		arc.close = func() { _ = os.RemoveAll(dir) }
-		return openExtracted(dir, pages), nil
+		return openExtracted(dir, pages)
 	}
 	return arc, nil
 }
@@ -232,8 +240,9 @@ func extractSevenZip(ctx context.Context, bin, path string, pages []entry) (stri
 
 // openExtracted points each page at its unpacked file. Lstat, not Stat: a link that
 // 7-Zip recreated is skipped rather than followed out of the temp directory, and a
-// name that resolves outside it is skipped too.
-func openExtracted(dir string, pages []entry) []entry {
+// name that resolves outside it is skipped too. A device/volume I/O error from Lstat
+// or Open aborts extraction with a fatal *fsutil.IOError.
+func openExtracted(dir string, pages []entry) ([]entry, error) {
 	var out []entry
 	for _, pg := range pages {
 		p := filepath.Join(dir, filepath.FromSlash(pg.name))
@@ -241,15 +250,29 @@ func openExtracted(dir string, pages []entry) []entry {
 			logging.Printf("  WARNING: comic page %s is outside the archive, skipped\n", pg.name)
 			continue
 		}
-		info, err := os.Lstat(p)
-		if err != nil || !info.Mode().IsRegular() {
+		info, err := lstatFn(p)
+		if err != nil {
+			if fsutil.IsReadIOError(err) {
+				return nil, fsutil.NewReadIOError(p, err)
+			}
 			logging.Printf("  WARNING: comic page %s was not unpacked as a regular file, skipped\n", pg.name)
 			continue
 		}
-		pg.open = func() (io.ReadCloser, error) { return os.Open(p) }
+		if !info.Mode().IsRegular() {
+			logging.Printf("  WARNING: comic page %s was not unpacked as a regular file, skipped\n", pg.name)
+			continue
+		}
+		pagePath := p
+		pg.open = func() (io.ReadCloser, error) {
+			f, oerr := openFn(pagePath)
+			if oerr != nil && fsutil.IsReadIOError(oerr) {
+				return nil, fsutil.NewReadIOError(pagePath, oerr)
+			}
+			return f, oerr
+		}
 		out = append(out, pg)
 	}
-	return out
+	return out, nil
 }
 
 // sevenZipMissing is the "install 7-Zip" notice. When the extension promised a

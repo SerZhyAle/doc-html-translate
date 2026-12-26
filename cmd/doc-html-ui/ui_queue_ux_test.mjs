@@ -473,7 +473,7 @@ test('preview failure does not block selected-file or queue-wide inline readines
         'C:\\mix\\02-ocr.cbz': {state: 'optional', issues: [{code: 'tesseract', level: 'optional', detail: ''}]},
         'C:\\mix\\03-empty.epub': {state: 'action', issues: [{code: 'input', level: 'action', detail: ''}]},
         'C:\\mix\\04-bad.docx': {state: 'action', issues: [{code: 'unsupportedFormat', level: 'action', detail: '.docx'}]},
-        'C:\\mix\\05-mobi.mobi': {state: 'action', issues: [{code: 'calibre', level: 'action', detail: ''}]},
+        'C:\\mix\\05-comic.cbr': {state: 'action', issues: [{code: 'sevenzip', level: 'action', detail: ''}]},
     };
     const h = makeHarness({
         lang: 'en',
@@ -508,7 +508,7 @@ test('preview failure does not block selected-file or queue-wide inline readines
     assert.ok(rows[3].querySelector('.qnote').textContent.includes('.docx'));
 
     assert.equal(rows[4].classList.contains('is-precheck-action'), true);
-    assert.ok(rows[4].querySelector('.qnote a'), 'calibre issue should include guide link');
+    assert.ok(rows[4].querySelector('.qnote a'), 'sevenzip issue should include guide link');
 
     // Selecting another row with unchanged settings does not trigger redundant queue-wide fetches.
     const before = h.readinessCalls.length;
@@ -542,7 +542,7 @@ test('late readiness responses are ignored after removal, settings change, or ru
 
     // 2. Change settings while b.epub is in flight; stale response must be discarded.
     h.setCfg({google: true});
-    deferredByFile['C:\\late\\b.epub'].resolve({state: 'action', issues: [{code: 'calibre', level: 'action', detail: ''}]});
+    deferredByFile['C:\\late\\b.epub'].resolve({state: 'action', issues: [{code: 'sevenzip', level: 'action', detail: ''}]});
     await new Promise(r => setImmediate(r));
     const itemB = h.getQueue().find(it => it.input === 'C:\\late\\b.epub');
     assert.equal(itemB.readiness, null);

@@ -15,6 +15,14 @@ export const TEXT_MAX_INPUT_BYTES = 100 * 1024 * 1024;
 // InputLimitError is a refusal on size. It carries its message key and arguments so the
 // viewer can show it in the reader's language; message is the English text for logs and
 // tests.
+// ProtectedError is a refusal of a file locked by DRM or a password (docs/PARITY.md
+// "Protected files").
+export class ProtectedError extends Error {
+  constructor() {
+    super("this file is protected (DRM or a password), so it cannot be opened");
+  }
+}
+
 export class InputLimitError extends Error {
   constructor(key, fallback, ...args) {
     super(fill(fallback, args));

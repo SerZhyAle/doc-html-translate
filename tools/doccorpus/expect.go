@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -19,6 +18,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"doc-html-translate/internal/pdfium"
 	"golang.org/x/net/html"
 )
 
@@ -139,8 +139,8 @@ func Draft(root string, inv map[string]inventoryItem, c Case) (*Expectation, err
 		e.Snippets, err = epubSnippets(src)
 		e.DraftSource = "source XHTML of the EPUB spine"
 	case strings.HasSuffix(c.File, ".pdf") && e.TextLayer == "full":
-		e.Snippets, err = pdfSnippets(root, src)
-		e.DraftSource = "the PDF's own text layer (bundled pdftotext)"
+		e.Snippets, err = pdfSnippets(src)
+		e.DraftSource = "the PDF's own text layer (embedded PDFium)"
 	default:
 		e.DraftSource = "none"
 		e.Notes = "No independent transcription exists yet: a person transcribes representative lettering or text " +
@@ -157,17 +157,33 @@ func Draft(root string, inv map[string]inventoryItem, c Case) (*Expectation, err
 
 // ---- PDF --------------------------------------------------------------------
 
-func pdfSnippets(root, src string) ([]string, error) {
-	tool := filepath.Join(filepath.Dir(root), "internal", "bundledtools", "pdftotext", "pdftotext.exe")
+func pdfSnippets(src string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, tool, "-enc", "UTF-8", "-f", "1", "-l", "4", src, "-").Output()
+	doc, err := pdfium.OpenFile(ctx, src)
 	if err != nil {
-		return nil, fmt.Errorf("pdftotext: %w", err)
+		return nil, fmt.Errorf("pdfium: %w", err)
+	}
+	defer func() { _ = doc.Close() }()
+
+	n, err := doc.PageCount()
+	if err != nil {
+		return nil, fmt.Errorf("pdfium: %w", err)
+	}
+	if n > 4 {
+		n = 4
 	}
 	var lines []string
-	for _, l := range strings.Split(string(out), "\n") {
-		lines = append(lines, strings.TrimSpace(strings.Trim(l, "\f")))
+	for i := 0; i < n; i++ {
+		text, err := doc.PageText(i)
+		if err != nil {
+			return nil, fmt.Errorf("pdfium page %d: %w", i+1, err)
+		}
+		text = strings.ReplaceAll(text, "\r\n", "\n")
+		text = strings.ReplaceAll(text, "\r", "\n")
+		for _, l := range strings.Split(text, "\n") {
+			lines = append(lines, strings.TrimSpace(strings.Trim(l, "\f")))
+		}
 	}
 	return pickSnippets(lines, 4), nil
 }

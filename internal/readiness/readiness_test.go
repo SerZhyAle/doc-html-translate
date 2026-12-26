@@ -5,8 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"testing"
+
+	"doc-html-translate/internal/browser"
 )
 
 // swapProbes puts the whole probe set back when the test ends.
@@ -42,9 +46,11 @@ func TestReadinessUsesSelectedCapabilities(t *testing.T) {
 	}{
 		{"plain", Request{Input: file(".txt")}, nil, "ready"},
 		{"text with OCR selected", Request{Input: file(".txt"), OCR: true}, nil, "ready"},
-		{"mobi", Request{Input: file(".mobi")}, []string{"calibre"}, "action"},
+		{"mobi", Request{Input: file(".mobi")}, nil, "ready"},
+		{"azw3", Request{Input: file(".azw3")}, nil, "ready"},
 		{"cbz", Request{Input: file(".cbz")}, []string{"ocrData"}, "optional"},
-		{"cbr", Request{Input: file(".cbr")}, []string{"sevenzip", "ocrData"}, "action"},
+		{"cbr", Request{Input: file(".cbr")}, []string{"ocrData"}, "optional"},
+		{"cb7", Request{Input: file(".cb7")}, []string{"ocrData"}, "optional"},
 		{"ocr", Request{Input: file(".epub"), OCR: true}, []string{"ocrData"}, "optional"},
 		{"google", Request{Input: file(".pdf"), Google: true, MaxCost: "2"}, []string{"googleKey"}, "optional"},
 		{"ollama", Request{Input: file(".pdf"), Ollama: true}, []string{"ollamaModel"}, "optional"},
@@ -201,6 +207,39 @@ func TestReadinessRejectsUnsupportedAndBinaryFormats(t *testing.T) {
 	got := Check(context.Background(), Request{Input: write("notes.dat", []byte("Plain text notes.\n"))})
 	if got.State != "ready" || len(got.Issues) != 0 {
 		t.Fatalf("plain-text .dat = %+v, want ready with no issues", got)
+	}
+}
+
+func TestCheckFlagsLongOutputPathAndClearsWithShortFolder(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows browser path limit applies on Windows")
+	}
+	deep := t.TempDir()
+	for len([]rune(deep)) < 280 {
+		deep = filepath.Join(deep, "очень длинная папка с книгами")
+	}
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(deep, "LongPathBook.txt")
+	if err := os.WriteFile(src, []byte("Paragraph 1.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got := Check(context.Background(), Request{Input: src})
+	if got.State != "action" || len(got.Issues) != 1 || got.Issues[0].Code != "outputPathTooLong" || got.Issues[0].Level != "action" {
+		t.Fatalf("long output path = %+v, want action outputPathTooLong", got)
+	}
+	n, err := strconv.Atoi(got.Issues[0].Detail)
+	if err != nil || n <= browser.MaxPath {
+		t.Errorf("issue detail = %q, want integer > %d", got.Issues[0].Detail, browser.MaxPath)
+	}
+
+	// Choosing a short OutputFolder clears the issue.
+	shortOut := filepath.Join(t.TempDir(), "out")
+	gotShort := Check(context.Background(), Request{Input: src, OutputFolder: shortOut})
+	if gotShort.State != "ready" || len(gotShort.Issues) != 0 {
+		t.Fatalf("short output folder = %+v, want ready with no issues", gotShort)
 	}
 }
 

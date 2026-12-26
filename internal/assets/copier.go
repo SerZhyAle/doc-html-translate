@@ -5,6 +5,8 @@
 package assets
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -13,10 +15,14 @@ import (
 	"regexp"
 	"strings"
 
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/htmlgen"
 	"doc-html-translate/internal/logging"
 	"doc-html-translate/internal/outputpath"
 )
+
+// copyAssetFile is replaceable by tests and routes bulk asset copies through FileDO.
+var copyAssetFile = filedoengine.CopyFile
 
 // outcome says what became of one reference.
 type outcome int
@@ -275,6 +281,17 @@ func sanitizeName(base string) string {
 }
 
 func copyFile(src, dst string) error {
+	if st, err := os.Lstat(dst); err == nil && st.IsDir() {
+		return fmt.Errorf("destination %s is a directory", dst)
+	}
+	if err := copyAssetFile(context.Background(), src, dst); err == nil {
+		return nil
+	} else {
+		var fb *filedoengine.FallbackErr
+		if !errors.As(err, &fb) {
+			return filedoengine.LocalizeOpErr(err)
+		}
+	}
 	in, err := os.Open(src)
 	if err != nil {
 		return err

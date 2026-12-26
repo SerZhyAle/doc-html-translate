@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -21,7 +22,7 @@ func TestReadinessHandlerAnswersTheSharedCheck(t *testing.T) {
 	saved := readiness.Probes
 	t.Cleanup(func() { readiness.Probes = saved })
 	readiness.Probes.Calibre = func() bool { return false }
-	readiness.Probes.SevenZip = func() bool { return true }
+	readiness.Probes.SevenZip = func() bool { return false }
 	readiness.Probes.FileDO = func() bool { return true }
 	readiness.Probes.OCRLocate = func() (string, error) { return "tesseract", nil }
 	readiness.Probes.OCRMissing = func(_ context.Context, _, lang string) []string { return []string{"asked:" + lang} }
@@ -38,6 +39,9 @@ func TestReadinessHandlerAnswersTheSharedCheck(t *testing.T) {
 	}
 	for name, req := range map[string]runRequest{
 		"mobi":         {Input: file(".mobi")},
+		"azw3":         {Input: file(".azw3")},
+		"cbr":          {Input: file(".cbr")},
+		"cb7":          {Input: file(".cb7")},
 		"ocr language": {Input: file(".epub"), OCR: true, OCRLang: "deu+fra"},
 		"ocr from src": {Input: file(".epub"), OCR: true, SrcLang: "ru"},
 		"google":       {Input: file(".pdf"), Google: true, MaxCost: "2.5"},
@@ -56,6 +60,12 @@ func TestReadinessHandlerAnswersTheSharedCheck(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: the window answered %+v, the shared check answers %+v", name, got, want)
 		}
+		if (name == "mobi" || name == "azw3") && (got.State != "ready" || len(got.Issues) != 0) {
+			t.Errorf("%s with no Calibre: got %+v, want ready with no issues", name, got)
+		}
+		if (name == "cbr" || name == "cb7") && (got.State != "optional" || len(got.Issues) != 1 || got.Issues[0].Code != "ocrData") {
+			t.Errorf("%s with no 7-Zip: got %+v, want optional with only ocrData issue", name, got)
+		}
 	}
 
 	// A window request field reaches the check: the language of the OCR data it asks for is the one the window chose.
@@ -72,5 +82,44 @@ func TestReadinessHandlerAnswersTheSharedCheck(t *testing.T) {
 	handleReadiness(rec, httptest.NewRequest("POST", "/api/readiness", strings.NewReader("{")))
 	if rec.Code != 400 {
 		t.Errorf("a body that is not JSON answered %d, want 400", rec.Code)
+	}
+}
+
+func TestReadinessHandlerForwardsOutputFolderForLongPath(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows browser path limit applies on Windows")
+	}
+	deep := t.TempDir()
+	for len([]rune(deep)) < 280 {
+		deep = filepath.Join(deep, "очень длинная папка с книгами")
+	}
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(deep, "LongPathBook.txt")
+	if err := os.WriteFile(src, []byte("Paragraph 1.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	post := func(req runRequest) readiness.Result {
+		body, _ := json.Marshal(req)
+		rec := httptest.NewRecorder()
+		handleReadiness(rec, httptest.NewRequest("POST", "/api/readiness", strings.NewReader(string(body))))
+		var got readiness.Result
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		return got
+	}
+
+	got := post(runRequest{Input: src})
+	if got.State != "action" || len(got.Issues) != 1 || got.Issues[0].Code != "outputPathTooLong" {
+		t.Fatalf("without short Output: got %+v, want action outputPathTooLong", got)
+	}
+
+	shortOut := filepath.Join(t.TempDir(), "out")
+	gotShort := post(runRequest{Input: src, Output: shortOut})
+	if gotShort.State != "ready" || len(gotShort.Issues) != 0 {
+		t.Fatalf("with short Output: got %+v, want ready", gotShort)
 	}
 }

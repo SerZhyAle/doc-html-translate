@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -224,4 +225,75 @@ func TestLockLeftByDeadProcessIsCleared(t *testing.T) {
 		t.Fatalf("stale lock not cleared: %v", err)
 	}
 	l.Release()
+}
+
+func TestLockLeftByReusedPIDStartTimeIsCleared(t *testing.T) {
+	pid := os.Getpid()
+	start, ok := processStartTime(pid)
+	if !ok {
+		t.Skip("process start time unavailable on this platform")
+	}
+	dir := t.TempDir()
+	// Same live pid, different start time stands in for a recycled pid after a crash/reboot.
+	write(t, filepath.Join(dir, LockName), strconv.Itoa(pid)+" "+strconv.FormatUint(start+1, 10)+"\n")
+	if Locked(dir) {
+		t.Fatal("reused pid lock with mismatched start time reported as live")
+	}
+	l, err := AcquireLock(dir)
+	if err != nil {
+		t.Fatalf("stale reused-pid lock not cleared: %v", err)
+	}
+	defer l.Release()
+	if !Locked(dir) {
+		t.Fatal("re-acquired lock not reported as live")
+	}
+}
+
+func TestLockLegacyUnrelatedProcessIsCleared(t *testing.T) {
+	if isExpectedLockImage("explorer.exe") {
+		t.Fatal("explorer.exe must not be treated as a converter process")
+	}
+	if !isExpectedLockImage("doc-html-translate.exe") || !isExpectedLockImage("doc-html-ui.exe") {
+		t.Fatal("product binaries must be accepted as lock owners")
+	}
+	ppid := os.Getppid()
+	name, ok := processImageName(ppid)
+	if !ok || isExpectedLockImage(name) {
+		t.Skipf("parent process %d (%q) cannot stand in for an unrelated image", ppid, name)
+	}
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, LockName), strconv.Itoa(ppid)+"\n")
+	if Locked(dir) {
+		t.Fatalf("legacy lock owned by unrelated process %q (%d) reported as live", name, ppid)
+	}
+	l, err := AcquireLock(dir)
+	if err != nil {
+		t.Fatalf("stale legacy unrelated-process lock not cleared: %v", err)
+	}
+	l.Release()
+}
+
+func TestLockErrorNamesLockFile(t *testing.T) {
+	if !strings.Contains(ErrLocked.Error(), LockName) {
+		t.Fatalf("ErrLocked must tell users which lock file to remove, got %q", ErrLocked.Error())
+	}
+}
+
+func TestLockLegacyOwnProcessStaysLive(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, LockName), strconv.Itoa(os.Getpid())+"\n")
+	if !Locked(dir) {
+		t.Fatal("legacy lock owned by this process should stay live")
+	}
+	if _, err := AcquireLock(dir); err != ErrLocked {
+		t.Fatalf("expected ErrLocked, got %v", err)
+	}
+}
+
+func TestLockGarbageStaysLiveUntilAgeBackstop(t *testing.T) {
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, LockName), "not-a-pid\n")
+	if !Locked(dir) {
+		t.Fatal("fresh unreadable/garbage lock should stay live until age backstop")
+	}
 }

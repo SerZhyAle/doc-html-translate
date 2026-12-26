@@ -47,5 +47,19 @@
     "input": "latin1-fr.txt",
     "expected": "latin1-fr.expected.txt",
     "about": "French in Latin-1 (read as windows-1252, the Western fallback)"
+  },
+  {
+    "name": "cp437-nfo",
+    "format": "txt",
+    "input": "cp437-nfo.txt",
+    "expected": "cp437-nfo.expected.txt",
+    "about": "DOS CP437 .nfo art with double-line frames, shading blocks, guillemets and CP437 symbols"
+  },
+  {
+    "name": "cp866-framed",
+    "format": "txt",
+    "input": "cp866-framed.txt",
+    "expected": "cp866-framed.expected.txt",
+    "about": "Frame-heavy DOS CP866 menu with a few Russian words"
   }
 ]

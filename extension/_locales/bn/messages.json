@@ -73,6 +73,9 @@
   "ocrFileBlockedStatus": {
     "message": "এই এক্সটেনশনের জন্য স্থানীয় ফাইল অনুমোদিত নয়"
   },
+  "ocrPageFileBlocked": {
+    "message": "এই পৃষ্ঠাটি একটি স্থানীয় ফাইল, আর এক্সটেনশনটির এখনো স্থানীয় ফাইল পড়ার অনুমতি নেই। এক্সটেনশন পৃষ্ঠা খুলুন, এই এক্সটেনশনের জন্য \"Allow access to file URLs\" চালু করুন, তারপর পৃষ্ঠার লেখা আবার শনাক্ত করুন।"
+  },
   "ocrOpenExtensions": {
     "message": "এক্সটেনশন পৃষ্ঠা খুলুন"
   },
@@ -439,6 +442,14 @@
   },
   "vPwdTitle": {
     "message": "পাসওয়ার্ড প্রয়োজন"
+  },
+  "vProtectedTitle": {
+    "message": "এই ফাইলটি সুরক্ষিত",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "এটি DRM বা পাসওয়ার্ড দিয়ে বন্ধ, তাই এটি খোলা যাবে না।",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "এই PDF পাসওয়ার্ড দিয়ে সুরক্ষিত এবং পাসওয়ার্ড দেওয়া হয়নি।"
@@ -1224,5 +1235,15 @@
   },
   "helpOptShort": {
     "message": "সহায়তা"
+  },
+  "vComicPageFail": {
+    "message": "পৃষ্ঠা {1} লোড করা যায়নি।"
+  },
+  "vComicPageAlt": {
+    "message": "{1} - পৃষ্ঠা {2} / {3}"
+  },
+  "storageSaveFailed": {
+    "message": "সেটিংস ও পড়ার অবস্থান সংরক্ষণ করা যায়নি। ব্রাউজার স্টোরেজ পূর্ণ বা অনুপলব্ধ।",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

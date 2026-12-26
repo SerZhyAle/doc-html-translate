@@ -9,16 +9,13 @@ import (
 	"io"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"sort"
 	"strings"
 
-	"doc-html-translate/internal/dialog"
 	"doc-html-translate/internal/limits"
 	"doc-html-translate/internal/logging"
-	"doc-html-translate/internal/procrun"
 
 	hhtiff "github.com/hhrutter/tiff"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -313,17 +310,6 @@ func extractImages(ctx context.Context, pdfPath, outputDir string) pdfImages {
 
 	if err := normalizeExtractedPDFImages(ctx, imagesDir, byName); err != nil {
 		logging.Printf("  WARNING: could not normalize extracted PDF images: %v\n", err)
-		if strings.Contains(err.Error(), "no JPX converter found") {
-			dialog.ShowWarning(
-				"PDF Images Not Displayed",
-				"This PDF contains images in JPEG2000 format (.jpx).\n"+
-					"Browsers cannot display JPEG2000 - images will be missing in the result.\n\n"+
-					"To fix, install ffmpeg:\n"+
-					"  winget install ffmpeg\n\n"+
-					"Or download from: https://www.gyan.dev/ffmpeg/builds/\n"+
-					`(choose "release essentials" build)`,
-			)
-		}
 	}
 
 	pageImages := make(map[int][]string, len(byName))
@@ -353,7 +339,7 @@ func writePDFImagesSafe(runCtx context.Context, pdfPath, imagesDir string) (byPa
 }
 
 // normalizeExtractedPDFImages makes the written images displayable in a browser, updating
-// byPage in place where a conversion renames a file (.jpx becomes .jpg). A file that could
+// byPage in place where a conversion renames a file (.jpx becomes .jpg or .png). A file that could
 // not be converted keeps its entry, as it did before the page map was recorded at write time.
 func normalizeExtractedPDFImages(ctx context.Context, imagesDir string, byPage map[int][]string) error {
 	var firstErr error
@@ -361,60 +347,18 @@ func normalizeExtractedPDFImages(ctx context.Context, imagesDir string, byPage m
 		for i, name := range names {
 			path := filepath.Join(imagesDir, name)
 			if strings.EqualFold(filepath.Ext(name), ".jpx") {
-				jpgPath, err := convertJPXFile(ctx, path)
+				outPath, err := convertJPXFile(ctx, path)
 				if err != nil {
 					if firstErr == nil {
 						firstErr = fmt.Errorf("%s: %w", name, err)
 					}
 					continue
 				}
-				names[i] = filepath.Base(jpgPath)
+				names[i] = filepath.Base(outPath)
 			}
 		}
 	}
 	return firstErr
-}
-
-// findJPXConverter returns the path to a binary that can convert JPEG2000 (.jpx)
-// images to JPEG, along with a tag identifying the tool ("magick" or "ffmpeg").
-// Browsers do not support JPEG2000; pdfcpu extracts JPXDecode PDF streams as .jpx.
-func findJPXConverter() (bin, kind string) {
-	if p, err := exec.LookPath("magick"); err == nil {
-		return p, "magick"
-	}
-	for _, pattern := range []string{
-		`C:\Program Files\ImageMagick-*\magick.exe`,
-		`C:\Program Files (x86)\ImageMagick-*\magick.exe`,
-	} {
-		if matches, _ := filepath.Glob(pattern); len(matches) > 0 {
-			return matches[0], "magick"
-		}
-	}
-	if p, err := exec.LookPath("ffmpeg"); err == nil {
-		return p, "ffmpeg"
-	}
-	return "", ""
-}
-
-// convertJPXFile converts a JPEG 2000 (.jpx) file to JPEG using ImageMagick or
-// ffmpeg, removes the original, and returns the new .jpg path.
-func convertJPXFile(ctx context.Context, jpxPath string) (string, error) {
-	bin, kind := findJPXConverter()
-	if bin == "" {
-		return "", fmt.Errorf("no JPX converter found (install ImageMagick or ffmpeg)")
-	}
-	jpgPath := strings.TrimSuffix(jpxPath, filepath.Ext(jpxPath)) + ".jpg"
-	args := []string{jpxPath, jpgPath}
-	if kind == "ffmpeg" {
-		args = []string{"-y", "-i", jpxPath, "-update", "1", jpgPath}
-	}
-	if _, err := procrun.Run(ctx, procrun.Cmd{
-		Tool: kind, Path: bin, Args: args, Timeout: procrun.ImageConvert.ForFile(jpxPath),
-	}); err != nil {
-		return "", err
-	}
-	_ = os.Remove(jpxPath)
-	return jpgPath, nil
 }
 
 // tiffAsPNG re-encodes a raster pdfcpu rendered as TIFF - Flate DeviceCMYK and Indexed over

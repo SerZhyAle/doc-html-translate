@@ -20,7 +20,8 @@
 // against the input limits (limits.js, docs/PARITY.md "Input limits") before any
 // page is inflated, and each inflation counts its bytes.
 
-import { COMIC_MAX_PAGE_BYTES, checkArchive, entryTooLarge, inflateRawCapped, zipEntryIsRegular } from "./limits.js";
+import { COMIC_MAX_PAGE_BYTES, ProtectedError, checkArchive, entryTooLarge, inflateRawCapped, zipEntryIsRegular } from "./limits.js";
+import { isJxl } from "./jxl.js";
 
 // PAGE_EXTS are the image extensions that count as a comic page. TIFF is excluded
 // (browsers cannot display it and it is vanishingly rare in comics). This set must
@@ -220,6 +221,7 @@ function zipEntries(arrayBuffer) {
   let p = base + cdOffset;
   for (let i = 0; i < count; i++) {
     if (p + 46 > u8.length || dv.getUint32(p, true) !== SIG_CEN) break;
+    const encrypted = dv.getUint16(p + 8, true) & 1;
     const madeBy = dv.getUint16(p + 4, true);
     const method = dv.getUint16(p + 10, true);
     const compSize = dv.getUint32(p + 20, true);
@@ -232,6 +234,7 @@ function zipEntries(arrayBuffer) {
     const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
     p += 46 + nameLen + extraLen + commentLen;
     if (!zipEntryIsRegular(madeBy, extAttrs, name)) continue;
+    if (encrypted && isPageEntry(name)) throw new ProtectedError();
 
     const lhNameLen = dv.getUint16(localOff + 26, true);
     const lhExtraLen = dv.getUint16(localOff + 28, true);
@@ -349,6 +352,124 @@ export function tarEntries(u8) {
     }
   }
   return { entries: out, count };
+}
+
+// ---- Image completeness validation -----------------------------------------
+// Lightweight structural check mirroring internal/comic/validate.go: catches
+// truncated page images (such as a PNG cut off before IEND) without decoding
+// pixel rasters, so the viewer shows its damaged-page notice instead of a
+// half-drawn picture with no warning.
+
+const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+function bytesOf(data) {
+  return data instanceof Uint8Array ? data : new Uint8Array(data);
+}
+
+// validateComicImage throws an Error if bytes is structurally incomplete or has
+// an invalid signature for the extension of name (filename or extension).
+export function validateComicImage(data, name = "") {
+  const b = bytesOf(data);
+  const raw = String(name).toLowerCase();
+  const ext = raw.includes(".") ? extOf(raw) : raw;
+  switch (ext) {
+    case "png": return validatePng(b);
+    case "jpg":
+    case "jpeg": return validateJpeg(b);
+    case "gif": return validateGif(b);
+    case "webp": return validateWebp(b);
+    case "bmp": return validateBmp(b);
+    case "jxl": return validateJxl(b);
+    default: return undefined;
+  }
+}
+
+function isPngChunkType(b, off) {
+  for (let i = 0; i < 4; i++) {
+    const c = b[off + i];
+    if (!((c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a))) return false;
+  }
+  return true;
+}
+
+function validatePng(b) {
+  const size = b.length;
+  if (size < 8 + 12 + 13 + 12) throw new Error("truncated PNG (file too small)");
+  for (let i = 0; i < PNG_SIG.length; i++) {
+    if (b[i] !== PNG_SIG[i]) throw new Error("invalid PNG signature");
+  }
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let pos = 8;
+  for (let chunkIndex = 0; ; chunkIndex++) {
+    if (pos + 12 > size) throw new Error("truncated PNG (missing IEND chunk)");
+    const length = dv.getUint32(pos, false);
+    if (!isPngChunkType(b, pos + 4)) throw new Error("corrupt PNG chunk type");
+    const typ = String.fromCharCode(b[pos + 4], b[pos + 5], b[pos + 6], b[pos + 7]);
+    const next = pos + 8 + length + 4;
+    if (next > size) throw new Error(`truncated PNG chunk "${typ}"`);
+    if (chunkIndex === 0 && (typ !== "IHDR" || length !== 13)) {
+      throw new Error("invalid PNG IHDR chunk");
+    }
+    if (typ === "IEND") {
+      if (length !== 0) throw new Error("corrupt PNG IEND chunk");
+      return;
+    }
+    pos = next;
+  }
+}
+
+function validateJpeg(b) {
+  const size = b.length;
+  if (size < 4) throw new Error("truncated JPEG (file too small)");
+  if (b[0] !== 0xff || b[1] !== 0xd8) throw new Error("invalid JPEG signature");
+  const tailLen = Math.min(size - 2, 64);
+  const tailStart = size - tailLen;
+  let end = size;
+  while (end > tailStart && b[end - 1] === 0x00) end--;
+  if (end - tailStart < 2 || b[end - 2] !== 0xff || b[end - 1] !== 0xd9) {
+    throw new Error("truncated JPEG (missing EOI marker)");
+  }
+}
+
+function validateGif(b) {
+  const size = b.length;
+  if (size < 14) throw new Error("truncated GIF (file too small)");
+  const head = String.fromCharCode(b[0], b[1], b[2], b[3], b[4], b[5]);
+  if (head !== "GIF87a" && head !== "GIF89a") throw new Error("invalid GIF signature");
+  if (b[size - 1] !== 0x3b) throw new Error("truncated GIF (missing trailer)");
+}
+
+function validateWebp(b) {
+  const size = b.length;
+  if (size < 12) throw new Error("truncated WebP (file too small)");
+  const riff = String.fromCharCode(b[0], b[1], b[2], b[3]);
+  const webp = String.fromCharCode(b[8], b[9], b[10], b[11]);
+  if (riff !== "RIFF" || webp !== "WEBP") throw new Error("invalid WebP signature");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const riffSize = dv.getUint32(4, true);
+  if (riffSize < 4) throw new Error("corrupt WebP header length");
+  if (size < riffSize + 8) throw new Error("truncated WebP (shorter than RIFF length)");
+}
+
+function validateBmp(b) {
+  const size = b.length;
+  if (size < 18) throw new Error("truncated BMP (file too small)");
+  if (b[0] !== 0x42 || b[1] !== 0x4d) throw new Error("invalid BMP signature");
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const bfSize = dv.getUint32(2, true);
+  const bfOffBits = dv.getUint32(10, true);
+  const dibSize = dv.getUint32(14, true);
+  if (dibSize < 12) throw new Error("corrupt BMP DIB header size");
+  if (bfOffBits < 14 + dibSize) throw new Error("corrupt BMP pixel offset");
+  if (bfOffBits >= size) throw new Error("truncated BMP (missing pixel data)");
+  if (bfSize !== 0 && (bfSize < bfOffBits || bfSize > size)) {
+    throw new Error("truncated BMP (shorter than declared size)");
+  }
+}
+
+function validateJxl(b) {
+  if (b.length < 2) throw new Error("truncated JXL (file too small)");
+  if (!isJxl(b)) throw new Error("invalid JXL signature");
 }
 
 function parseOctal(bytes) {

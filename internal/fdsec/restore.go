@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"doc-html-translate/internal/carried"
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/procrun"
 )
 
@@ -46,31 +46,59 @@ func hasReasonLine(stderr []byte, want string) bool {
 	return false
 }
 
-// restore runs FileDO's restore verb into dir with the password in the child's environment.
-// --no-history is FileDO's global flag that keeps it from dropping a history.json (the
-// container's path, the work folder) into whatever folder this process runs in.
-// An empty password carries no secret, so it uses the visible empty form (FileDO refuses an
-// empty variable). The returned error is built here and never wraps the helper's own error,
-// whose text carries FileDO's stderr; FileDO's output is never copied anywhere, and the only
-// thing taken from its stderr is whether the closed destination-name line is there (exit 14 only).
-// secret is cleared before returning, best effort.
-func restore(ctx context.Context, filedo, container, dir string, secret []byte) (string, error) {
+func mapExitClass(exitCode int, hasDestName bool) Class {
+	// FDSEC-BEHAVIOUR 2.0 section 7.1 - unified FileDO exit-code vocabulary:
+	// 10 usage, 20 wrong credential / not a container / tampering, 21 damaged,
+	// 22 unsupported, 11-15 I/O split (14 also checks closed destination-name token).
+	// A stop (16) is unrequested here (Ctrl+C cancels ctx, answered by ctx.Err()).
+	switch exitCode {
+	case 10:
+		return RefusedCall
+	case 20:
+		return Credential
+	case 21:
+		return Damaged
+	case 22:
+		return Unsupported
+	case 11, 12, 13, 15:
+		return IO
+	case 14:
+		if hasDestName {
+			return DestinationName
+		}
+		return IO
+	default:
+		return Failed
+	}
+}
+
+// restore runs FileDO's restore verb into dir with the password in the child's environment
+// and FILEDO_STATE_DIR isolated to this product's data folder (shared + carried, rule 6).
+// Modern Windows builds with a non-empty password route through filedo/engineclient Tier A;
+// empty-password `p:` calls and pre-manifest legacy builds keep procrun.Run until engineclient
+// allows bare `p:`. FileDO's output is never forwarded beyond bannerBuild (legacy) and the
+// closed destination-name sentinel line beside exit 14. secret is cleared before returning.
+func restore(ctx context.Context, resolved resolvedFileDO, container, dir string, secret []byte) (string, error) {
 	name := filepath.Base(container)
 	cred := "p:"
+	if len(secret) > 0 {
+		cred = "pe:" + SecretEnv
+	}
+	if resolved.Modern && len(secret) > 0 {
+		return restoreModern(ctx, resolved, container, dir, cred, secret)
+	}
 	var env []string
 	var envEntry []byte
 	if len(secret) > 0 {
-		cred = "pe:" + SecretEnv
 		envEntry = append([]byte(SecretEnv+"="), secret...)
-		env = []string{string(envEntry)}
+		env = append(env, string(envEntry))
 	}
-	// The carried copy keeps its state in this product's folder; an installed one keeps its own.
-	if p, ok := carriedPath(); ok && p == filedo {
-		env = append(env, carried.Env()...)
-	}
+	// Isolate FILEDO_STATE_DIR on every call (both shared and carried, WINDOWS-FILE-ENGINE rule 6).
+	env = append(env, filedoengine.StateEnvEntry())
+
 	res, err := procrun.Run(ctx, procrun.Cmd{
 		Tool:      "FileDO",
-		Path:      filedo,
+		Path:      resolved.Exe,
 		Args:      []string{"--no-history", container, "unsecure", "to", dir, cred, "-y"},
 		Env:       env,
 		Timeout:   procrun.FileDO.ForFile(container),
@@ -90,34 +118,10 @@ func restore(ctx context.Context, filedo, container, dir string, secret []byte) 
 	if ctx.Err() != nil {
 		return build, ctx.Err()
 	}
-	// FDSEC-BEHAVIOUR 2.0 section 7.1 - the unified FileDO exit-code vocabulary (owner-approved
-	// 2026-12-14, section 24; no transition period: FileDO ships it ahead of every consumer, so
-	// the legacy digits 2-6 are read no more and a pre-2.0 FileDO is misread as the unexpected-stop
-	// class): 10 usage, 20 wrong credential / not a container / tampering, 21 damaged,
-	// 22 unsupported, 11-15 the I/O split - of which 14 also carries the closed destination-name
-	// line of sections 18-19. A stop (16) is a stop this app did not ask for: --stop-file is not in
-	// the hand-off and a Ctrl+C cancels the context, answered above by ctx.Err(), so 16 and every
-	// unknown code keep Failed.
 	class := Failed
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		switch exit.ExitCode() {
-		case 10:
-			class = RefusedCall
-		case 20:
-			class = Credential
-		case 21:
-			class = Damaged
-		case 22:
-			class = Unsupported
-		case 11, 12, 13, 15:
-			class = IO
-		case 14:
-			class = IO
-			if hasReasonLine(res.Stderr, reasonDestinationName) {
-				class = DestinationName
-			}
-		}
+		class = mapExitClass(exit.ExitCode(), exit.ExitCode() == 14 && hasReasonLine(res.Stderr, reasonDestinationName))
 	}
 	return build, &Error{Class: class, Name: name, Build: build}
 }

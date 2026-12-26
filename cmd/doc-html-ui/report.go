@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/report"
 )
 
@@ -244,7 +246,13 @@ func handleLogsClear(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "cleared": 0})
 		return
 	}
-	if err := report.ClearLogs(); err != nil {
+	if err := report.ClearLogsContext(context.WithoutCancel(r.Context())); err != nil {
+		var opErr *filedoengine.OperationalErr
+		if errors.As(err, &opErr) {
+			logFailure("clear logs", errors.New(opErr.Summary))
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "cause": deleteCause(opErr), "error": opErr.Summary})
+			return
+		}
 		logFailure("clear logs", err)
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return

@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -144,30 +143,24 @@ func TestExtract_Volume3ImagesOnTheirPages(t *testing.T) {
 	}
 }
 
-// Two scanned plates at the end have no text, so pdftotext's output ends before them and its
-// trimmed page list used to be the page count. A stub pdftotext stands in for the real one so
-// the test runs where Poppler is not installed.
-func TestExtractWithPDFToText_KeepsTrailingImageOnlyPages(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the stub pdftotext is a shell script")
-	}
+// Two scanned plates at the end have no text, so the text extractor's page list ends before them.
+// The document's page count from pdfcpu must extend the list to keep trailing image-only pages.
+func TestPagesFromText_KeepsTrailingImageOnlyPages(t *testing.T) {
 	tmp := t.TempDir()
 	pdfPath := filepath.Join(tmp, "plates.pdf")
 	buildFixturePDF(t, pdfPath, 5, pageSet(1, 2, 3), pageSet(4, 5))
-
-	stub := filepath.Join(tmp, "pdftotext")
-	script := "#!/bin/sh\nprintf '  Opening chapter paragraph\\n\\f  Second chapter paragraph\\n\\f  Closing chapter paragraph\\n\\f\\f\\f'\n"
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
 
 	out := filepath.Join(tmp, "out")
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	book, err := extractWithPDFToText(context.Background(), stub, pdfPath, out)
+	book, err := pagesFromText(context.Background(), pdfPath, out, []string{
+		"  Opening chapter paragraph",
+		"  Second chapter paragraph",
+		"  Closing chapter paragraph",
+	})
 	if err != nil {
-		t.Fatalf("extractWithPDFToText: %v", err)
+		t.Fatalf("pagesFromText: %v", err)
 	}
 	hrefs := book.SpineHrefs()
 	if len(hrefs) != 5 {
@@ -186,27 +179,19 @@ func TestExtractWithPDFToText_KeepsTrailingImageOnlyPages(t *testing.T) {
 
 // The page count from pdfcpu only extends the page list: a document it cannot read (count 0)
 // keeps every page the text extractor produced.
-func TestExtractWithPDFToText_UnreadableCountNeverShrinks(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the stub pdftotext is a shell script")
-	}
+func TestPagesFromText_UnreadableCountNeverShrinks(t *testing.T) {
 	tmp := t.TempDir()
 	pdfPath := filepath.Join(tmp, "not-really.pdf")
 	if err := os.WriteFile(pdfPath, []byte("not a pdf"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	stub := filepath.Join(tmp, "pdftotext")
-	script := "#!/bin/sh\nprintf '  One\\n\\f  Two\\n\\f  Three\\n'\n"
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	out := filepath.Join(tmp, "out")
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	book, err := extractWithPDFToText(context.Background(), stub, pdfPath, out)
+	book, err := pagesFromText(context.Background(), pdfPath, out, []string{"  One", "  Two", "  Three"})
 	if err != nil {
-		t.Fatalf("extractWithPDFToText: %v", err)
+		t.Fatalf("pagesFromText: %v", err)
 	}
 	if n := len(book.Spine); n != 3 {
 		t.Errorf("got %d pages, want 3", n)

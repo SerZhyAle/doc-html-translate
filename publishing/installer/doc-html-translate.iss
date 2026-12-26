@@ -139,6 +139,14 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; Release the default-handler association if the user had opted into it (harmless otherwise).
 Filename: "{app}\{#CliExe}"; Parameters: "-unregister"; Flags: runhidden; RunOnceId: "unregister"
 
+[InstallDelete]
+; Remove stale unpacked Xpdf/pdftotext cache left behind by versions before built-in PDFium (D2HTML-0448).
+Type: filesandordirs; Name: "{localappdata}\doc-html-translate\pdftotext-*"
+
+[UninstallDelete]
+; Ensure any leftover pdftotext-* cache folders are removed on uninstall too (D2HTML-0448).
+Type: filesandordirs; Name: "{localappdata}\doc-html-translate\pdftotext-*"
+
 [Registry]
 ; SIBLING-INVOCATION rule 1. The setup owns this per-user record and logs its removal.
 Root: HKCU; Subkey: "Software\SZA\Programs\SerZhyAle.DocHtmlTranslate"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"; Flags: uninsdeletekey

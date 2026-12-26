@@ -252,3 +252,22 @@ test("replaceUiState with extra.options barriers earlier and later updateOptions
   assert.equal(store.options.theme, "dark");
   assert.equal(store.options.uiSize, "huge");
 });
+
+test("a refused write rejects its caller and shows one storage-failure notice", async () => {
+  const { parseHTML } = await import("linkedom");
+  const { document } = parseHTML("<!DOCTYPE html><html><body></body></html>");
+  stubStorage();
+  chrome.storage.local.set = async () => { throw new Error("QUOTA_BYTES quota exceeded"); };
+  globalThis.document = document;
+  try {
+    await assert.rejects(setOptions({ theme: "dark" }), /QUOTA/);
+    await assert.rejects(updateOptions({ theme: "sepia" }), /QUOTA/);
+    await assert.rejects(setUiState({ page: "about" }), /QUOTA/);
+    const bars = document.querySelectorAll("#save-failed");
+    assert.equal(bars.length, 1);
+    assert.equal(bars[0].getAttribute("role"), "alert");
+    assert.match(bars[0].textContent, /could not be saved/);
+  } finally {
+    delete globalThis.document;
+  }
+});

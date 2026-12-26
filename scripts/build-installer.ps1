@@ -46,13 +46,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 Set-Location $RepoRoot
 
 # ── ISCC (Inno Setup compiler) discovery ─────────────────────
 function Get-Iscc {
     if ($env:DOCHT_ISCC -and (Test-Path $env:DOCHT_ISCC)) { return $env:DOCHT_ISCC }
-    $onPath = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-    if ($onPath) { return $onPath.Source }
+    $onPath = Get-FileDoCommandPath -Name 'ISCC.exe'
+    if ($onPath) { return $onPath }
     $candidates = @(
         "$env:LocalAppData\Programs\Inno Setup 6\ISCC.exe",
         "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
@@ -63,11 +64,10 @@ function Get-Iscc {
 }
 $Iscc = Get-Iscc
 
-if (-not (Get-Command go -ErrorAction SilentlyContinue))            { throw "go not on PATH." }
+if (-not (Get-FileDoCommandPath -Name 'go'))                        { throw "go not on PATH." }
 . (Join-Path $PSScriptRoot "lib/goversioninfo.ps1")
 . (Join-Path $PSScriptRoot "lib/gobuildtags.ps1")
 . (Join-Path $PSScriptRoot "lib/release-ledger.ps1")
-. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 
 # ── release tree (ticket 37) ─────────────────────────────────
 # -Tag: HEAD must be the tag's commit and nothing may be uncommitted, so the working tree the build
@@ -113,13 +113,13 @@ $icon = Join-Path $Staging "doc-html-translate.ico"
 
 # ── build one exe (icon + version embedded) for a given arch ─
 function New-VersionResourceFile([string]$TemplatePath, [string]$OutputPath, [string]$VersionString) {
-    $json = Get-Content -LiteralPath $TemplatePath -Raw | ConvertFrom-Json
+    $json = Read-FileDoText -Path $TemplatePath | ConvertFrom-Json
     foreach ($fi in @($json.FixedFileInfo.FileVersion, $json.FixedFileInfo.ProductVersion)) {
         $fi.Major = $vMajor; $fi.Minor = $vMinor; $fi.Patch = $vPatch; $fi.Build = $vBuild
     }
     $json.StringFileInfo.FileVersion = $VersionString
     $json.StringFileInfo.ProductVersion = $VersionString
-    $json | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $OutputPath -Encoding utf8
+    Write-FileDoText -Path $OutputPath -Content (($json | ConvertTo-Json -Depth 10) + [Environment]::NewLine) -Replace
 }
 
 function Build-Exe([string]$CmdDir, [string]$OutExe, [string]$Arch, [string]$ExtraLdflags) {
@@ -165,7 +165,7 @@ if ($FileDoArchive) { $stageArgs['Archive'] = $FileDoArchive }
 & (Join-Path $PSScriptRoot 'stage-filedo.ps1') @stageArgs
 
 # ── compile the installer ────────────────────────────────────
-$cliVersion = (Get-Content -Raw -LiteralPath (Join-Path $RepoRoot 'internal/commands/cli-commands.json') | ConvertFrom-Json).cliVersion
+$cliVersion = (Read-FileDoText -Path (Join-Path $RepoRoot 'internal/commands/cli-commands.json') | ConvertFrom-Json).cliVersion
 if ($cliVersion -notmatch '^\d+\.\d+$') { throw 'The embedded command manifest must have a MAJOR.MINOR cliVersion.' }
 
 Write-Host "== compile installer (ISCC) ==" -ForegroundColor Cyan

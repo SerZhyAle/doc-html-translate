@@ -114,3 +114,17 @@ test("OCR overlay images are never replaced so plate geometry holds", () => {
   assert.equal(host.querySelectorAll("img").length, 3);
   assert.equal(host.querySelector(".missing-img"), null);
 });
+
+test("comic page images (data-comic-page) are skipped by the document error listener", () => {
+  const host = el(`<div><img id="comic" data-comic-page="1" src="blob:x" alt="Issue - page 1 of 2"><img id="doc" src="gone.png" alt="Fig"></div>`, "div");
+  let handler;
+  installMissingImageFallback({ addEventListener: (_type, fn) => { handler = fn; } });
+
+  handler({ target: host.querySelector("#comic") });
+  assert.ok(host.querySelector("#comic"), "comic page image stays for viewer.js error handler");
+  assert.equal(host.querySelector(".missing-img"), null);
+
+  handler({ target: host.querySelector("#doc") });
+  assert.equal(host.querySelector("#doc"), null, "ordinary document image is replaced");
+  assert.equal(host.querySelector(".missing-img").textContent, "Fig");
+});

@@ -164,7 +164,6 @@ function environment(args, browserProduct) {
     env.tesseract = firstLine("tesseract", ["--version"]);
     env.tessdataDir = tessdataDir();
     env.installedOcrPacks = installedPacks();
-    env.pdftotext = existsSync(join(dirname(args.cli), "pdftotext.exe")) ? "next to the CLI" : "not next to the CLI";
   } else {
     const man = JSON.parse(readFileSync(join(EXT_DIR, "manifest.json"), "utf8"));
     const tjs = join(EXT_DIR, "node_modules", "tesseract.js", "package.json");

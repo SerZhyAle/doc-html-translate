@@ -46,7 +46,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
-. "$PSScriptRoot/lib/filedo-cli.ps1"
+. "$PSScriptRoot/lib/filedo-cli.ps1"; function Resolve-VerifyPath([string]$p) { $r = Resolve-FileDoPath -Path $p; if ($null -eq $r) { throw "Path not found: $p" }; return $r }
 
 # Exit codes follow CHECK-VERDICT: 0 every page OK, 1 a page failed an assertion, 2 nothing could be
 # checked (no headless browser, no such path, no .html under it). The last line is always
@@ -91,7 +91,7 @@ function Get-RedirectTarget([string]$file) {
     if (-not $target -or $target -match '^(https?:|data:)') { return $null }
     $target = [uri]::UnescapeDataString(($target -split '[?#]', 2)[0])
     $abs = Join-Path (Split-Path -Parent $file) $target
-    if (Test-Path -LiteralPath $abs -PathType Leaf) { return (Resolve-Path -LiteralPath $abs).Path }
+    if (Test-Path -LiteralPath $abs -PathType Leaf) { return (Resolve-VerifyPath $abs) }
     return $null
 }
 
@@ -110,9 +110,9 @@ function Resolve-EntryPage([string]$file) {
 # points into instead, so page_*.html of a multi-page EPUB is checked too.
 $rootIndex = Join-Path $Path "index.html"
 if ((Test-Path -LiteralPath $Path -PathType Container) -and (Test-Path -LiteralPath $rootIndex -PathType Leaf)) {
-    $entry = Resolve-EntryPage ((Resolve-Path -LiteralPath $rootIndex).Path)
+    $entry = Resolve-EntryPage ((Resolve-VerifyPath $rootIndex))
     $entryDir = Split-Path -Parent $entry
-    if ($entryDir -ne (Resolve-Path -LiteralPath $Path).Path) { $Path = $entryDir }
+    if ($entryDir -ne (Resolve-VerifyPath $Path)) { $Path = $entryDir }
 }
 
 $item = Get-Item -LiteralPath $Path
@@ -140,7 +140,7 @@ $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("verify-html-" + [System.IO.
 New-FileDoDirectory -Path $tmp
 $profileDir = Join-Path $tmp "profile"
 
-function ConvertTo-FileUrl([string]$p) { "file:///" + ((Resolve-Path -LiteralPath $p).Path -replace '\\', '/' -replace ' ', '%20') }
+function ConvertTo-FileUrl([string]$p) { "file:///" + ((Resolve-VerifyPath $p) -replace '\\', '/' -replace ' ', '%20') }
 
 $failures = 0
 Add-Type -AssemblyName System.Drawing

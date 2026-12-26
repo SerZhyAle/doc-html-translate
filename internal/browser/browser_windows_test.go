@@ -135,3 +135,83 @@ func writeFile(t *testing.T, p string) {
 		t.Fatal(err)
 	}
 }
+
+func makePathOfLen(n int) string {
+	prefix := `C:\`
+	suffix := `\index.html`
+	fill := n - len(prefix) - len(suffix)
+	return prefix + strings.Repeat("a", fill) + suffix
+}
+
+func TestPathTooLongBoundariesAndURIs(t *testing.T) {
+	exact259 := makePathOfLen(MaxPath)
+	if got := PathLen(exact259); got != MaxPath {
+		t.Fatalf("PathLen(exact259) = %d, want %d", got, MaxPath)
+	}
+	if PathTooLong(exact259) {
+		t.Errorf("PathTooLong(%d-char path) = true, want false", MaxPath)
+	}
+
+	over260 := makePathOfLen(MaxPath + 1)
+	if got := PathLen(over260); got != MaxPath+1 {
+		t.Fatalf("PathLen(over260) = %d, want %d", got, MaxPath+1)
+	}
+	if !PathTooLong(over260) {
+		t.Errorf("PathTooLong(%d-char path) = false, want true", MaxPath+1)
+	}
+
+	// Extended-length prefix \\?\ is stripped so long paths are still caught.
+	if !PathTooLong(`\\?\` + over260) {
+		t.Error("PathTooLong did not catch \\\\?\\ prefixed path over MaxPath")
+	}
+	if PathLen(`\\?\`+exact259) != MaxPath {
+		t.Errorf("PathLen(\\\\?\\259) = %d, want %d", PathLen(`\\?\`+exact259), MaxPath)
+	}
+
+	// Non-BMP emoji counts as 2 UTF-16 code units (Win32 WCHAR length).
+	emojiPath := makePathOfLen(MaxPath-1) + "😀"
+	if got := PathLen(emojiPath); got != MaxPath+1 {
+		t.Errorf("PathLen(emoji) = %d, want %d", got, MaxPath+1)
+	}
+	if !PathTooLong(emojiPath) {
+		t.Error("PathTooLong missed UTF-16 surrogate pair pushing path past MaxPath")
+	}
+
+	// URIs longer than MaxPath (e.g. mailto with body, https URL) are not local paths.
+	for _, uri := range []string{
+		"https://example.com/" + strings.Repeat("x", 350),
+		"http://127.0.0.1:8080/" + strings.Repeat("x", 350),
+		"mailto:user@example.com?subject=logs&body=" + strings.Repeat("a", 400),
+		"ms-settings:defaultapps",
+	} {
+		if PathTooLong(uri) {
+			t.Errorf("PathTooLong(%q) = true, want false for URI", uri)
+		}
+	}
+}
+
+func TestOpenRefusesLongPathWithoutCallingShell(t *testing.T) {
+	files := fakeShell(t, nil)
+
+	longPath := makePathOfLen(344)
+	err := Open(longPath)
+	if !errors.Is(err, ErrPathTooLong) {
+		t.Fatalf("Open(344-char path) = %v, want ErrPathTooLong", err)
+	}
+	if len(*files) != 0 {
+		t.Fatalf("shellExecute was called with %q", *files)
+	}
+
+	// Exact 259-char path and long mailto URI still reach ShellExecute.
+	okPath := makePathOfLen(MaxPath)
+	if err := Open(okPath); err != nil {
+		t.Fatalf("Open(259-char path): %v", err)
+	}
+	longMailto := "mailto:user@example.com?body=" + strings.Repeat("a", 350)
+	if err := Open(longMailto); err != nil {
+		t.Fatalf("Open(long mailto): %v", err)
+	}
+	if len(*files) != 2 || (*files)[0] != okPath || (*files)[1] != longMailto {
+		t.Errorf("shell got %q, want [%q %q]", *files, okPath, longMailto)
+	}
+}

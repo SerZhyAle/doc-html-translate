@@ -224,6 +224,14 @@ func TestStatusForTellsEveryReasonApart(t *testing.T) {
 			t.Fatalf("%+v, %v", st, err)
 		}
 	})
+	t.Run("an incomplete OCR run", func(t *testing.T) {
+		opts := plain()
+		_, src := finishedOutput(t, Completion{Options: opts, OCRForced: true, OCR: OCRSkipped, Translation: TranslationNone})
+		st, err := StatusFor(src, "", opts)
+		if err != nil || !st.Complete || !st.Stale || st.Reason != "ocr-incomplete" {
+			t.Fatalf("%+v, %v", st, err)
+		}
+	})
 	t.Run("a folder that is not the converter's", func(t *testing.T) {
 		root := t.TempDir()
 		src := filepath.Join(root, "book.epub")
@@ -238,7 +246,7 @@ func TestStatusForTellsEveryReasonApart(t *testing.T) {
 
 func TestReasonTokensAreOneWordEach(t *testing.T) {
 	seen := map[string]bool{}
-	for _, r := range []Reason{ReuseNoRecord, ReuseSourceChanged, ReuseOptionsChanged, ReusePartial, ReuseUntranslated} {
+	for _, r := range []Reason{ReuseNoRecord, ReuseSourceChanged, ReuseOptionsChanged, ReusePartial, ReuseUntranslated, ReuseOCRIncomplete} {
 		tok := r.Token()
 		if tok == "" || seen[tok] {
 			t.Errorf("reason %d has token %q (empty or repeated)", r, tok)

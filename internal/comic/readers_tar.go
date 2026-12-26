@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"doc-html-translate/internal/fsutil"
 	"doc-html-translate/internal/limits"
 )
 
@@ -17,6 +18,9 @@ import (
 func openCBT(path string) (*archive, error) {
 	f, err := os.Open(path)
 	if err != nil {
+		if fsutil.IsReadIOError(err) {
+			return nil, fsutil.NewReadIOError(path, err)
+		}
 		return nil, fmt.Errorf("open cbt: %w", err)
 	}
 	arc := &archive{close: func() { _ = f.Close() }}
@@ -28,6 +32,9 @@ func openCBT(path string) (*archive, error) {
 		}
 		if terr != nil {
 			arc.close()
+			if fsutil.IsReadIOError(terr) {
+				return nil, fsutil.NewReadIOError(path, terr)
+			}
 			return nil, fmt.Errorf("read cbt: %w", terr)
 		}
 		arc.count++
@@ -42,6 +49,9 @@ func openCBT(path string) (*archive, error) {
 		off, serr := f.Seek(0, io.SeekCurrent)
 		if serr != nil {
 			arc.close()
+			if fsutil.IsReadIOError(serr) {
+				return nil, fsutil.NewReadIOError(path, serr)
+			}
 			return nil, fmt.Errorf("read cbt: %w", serr)
 		}
 		size := hdr.Size

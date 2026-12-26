@@ -82,7 +82,6 @@ func ReadableDoctor(rep readiness.Report) string {
 	line("version", rep.Version)
 	line("packaged", rep.Packaged)
 	tool(readiness.ToolTesseract, rep.Tools.Tesseract)
-	tool(readiness.ToolPDFToText, rep.Tools.PDFToText)
 	tool(readiness.ToolCalibre, rep.Tools.Calibre)
 	tool(readiness.ToolSevenZip, rep.Tools.SevenZip)
 	tool(readiness.ToolFileDO, rep.Tools.FileDO)
@@ -223,10 +222,15 @@ func inputCheckIssueHint(i readiness.Issue, inputReason string) string {
 			return fmt.Sprintf(`Unsupported file format (%s). Choose a supported document, comic, or image file, or run "doctor" to list supported formats.`, i.Detail)
 		}
 		return `Unsupported file format. Choose a supported document, comic, or image file, or run "doctor" to list supported formats.`
+	case "outputPathTooLong":
+		if i.Detail != "" {
+			return fmt.Sprintf("Output path is too long for the browser (%s characters, limit 259). Choose a shorter output folder with --folder.", i.Detail)
+		}
+		return "Output path is too long for the browser (limit 259 characters). Choose a shorter output folder with --folder."
 	case "calibre":
-		return `Calibre (ebook-convert) is missing; it is needed to convert MOBI and AZW3 books. Install Calibre from https://calibre-ebook.com, then run "doctor" to verify.`
+		return `Calibre (ebook-convert) is missing. DRM-free MOBI and AZW3 books convert with the built-in reader; install Calibre from https://calibre-ebook.com only as an optional fallback, then run "doctor" to verify.`
 	case "sevenzip":
-		return `7-Zip is missing; it is needed to convert CBR and CB7 comic archives. Install 7-Zip from https://www.7-zip.org (or use CBZ/CBT), then run "doctor" to verify.`
+		return `7-Zip is missing. CBR and CB7 comics convert with the built-in readers; install 7-Zip from https://www.7-zip.org only as an optional fallback, then run "doctor" to verify.`
 	case "tesseract":
 		return `Tesseract OCR is missing; text inside images will not be recognized. Text documents still convert; install Tesseract and run "doctor" to verify.`
 	case "ocrData":

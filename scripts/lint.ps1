@@ -13,11 +13,11 @@ if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
 }
 
-if (-not (Get-Command golangci-lint -ErrorAction SilentlyContinue)) {
+if (-not $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name 'golangci-lint' } else { Get-Command golangci-lint -ErrorAction SilentlyContinue })) {
     Write-Host "golangci-lint not found on PATH. Run ./scripts/bootstrap-tools.ps1"
     Exit-Verdict 'lint' 2 'golangci-lint absent'
 }
-if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+if (-not $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name 'go' } else { Get-Command go -ErrorAction SilentlyContinue })) {
     Exit-Verdict 'lint' 2 'Go absent'
 }
 try {

@@ -97,3 +97,37 @@ func TestOfflineEditorBrowserWorkflow(t *testing.T) {
 		t.Fatal(result.Errors)
 	}
 }
+
+func TestReviewWorkspaceLayoutAndProvenanceInvariants(t *testing.T) {
+	dir := t.TempDir()
+	a := reviewed()
+	b := reviewed()
+	b.SceneID = "legacy-commons"
+	m := &corpus.Manifest{Scenes: []corpus.Scene{
+		{ID: a.SceneID, Width: 10, Height: 10, Split: corpus.SplitDev, LicenceVerifiedBy: "Alice"},
+		{ID: b.SceneID, Width: 10, Height: 10, Split: corpus.SplitDev, LicenceVerifiedBy: "commons-api"},
+	}}
+	page := filepath.Join(dir, "review.html")
+	if err := Write(page, dir, m, map[string]*truth.Annotation{a.SceneID: a, b.SceneID: b}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(raw)
+	for _, want := range []string{
+		".viewport{",
+		"overflow:auto",
+		"box-sizing:border-box",
+		"img{display:block",
+		"vector-effect:non-scaling-stroke",
+		"pending human review",
+		"removeAttribute('src')",
+		`id="zoomVal"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("generated review workspace missing %q", want)
+		}
+	}
+}

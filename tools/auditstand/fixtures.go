@@ -620,8 +620,9 @@ func genComicCorrupt(dir string) error {
 	return err
 }
 
-// genMobiProbe writes a PalmDB-shaped header with no real content behind it: enough for the
-// missing-Calibre member to meet the helper boundary before any real parsing matters.
+// genMobiProbe writes a synthetic non-DRM invalid MOBI probe: enough for S16's
+// missing-calibre member to hit the built-in MOBI parser error boundary (and optional
+// Calibre fallback when installed outside PATH) without real book content.
 func genMobiProbe(dir string) error {
 	buf := make([]byte, 4096)
 	copy(buf, "BOOKMOBI")

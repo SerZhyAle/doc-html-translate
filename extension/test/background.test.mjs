@@ -517,3 +517,24 @@ test("manifest and README use Alt+Shift+L for toggle-interception (D2HTML-0320)"
   assert.match(readme, /\*\*Alt\+Shift\+L\*\*/);
   assert.doesNotMatch(readme, /Alt\+Shift\+R/);
 });
+
+test("the whole-page OCR entry on a local page without file access explains itself", async () => {
+  let allowed = false;
+  chrome.extension = { isAllowedFileSchemeAccess: (cb) => cb(allowed) };
+  const before = calls.tabsCreated.length;
+  const cssBefore = calls.insertCSS.length;
+  const info = { menuItemId: "ocr-page", pageUrl: "file:///C:/pages/a.html" };
+
+  fire("menuClicked", info, { id: 71 });
+  await settle();
+  assert.deepEqual(calls.tabsCreated.slice(before), [{ url: "chrome-extension://test/src/ocr.html?blocked=page" }]);
+  assert.equal(calls.insertCSS.length, cssBefore, "no run is started");
+  assert.notEqual(badgeText(71), "!");
+
+  allowed = true;
+  fire("menuClicked", info, { id: 72 });
+  await settle();
+  assert.equal(calls.tabsCreated.length, before + 1);
+  assert.equal(calls.insertCSS.length, cssBefore + 1, "with access the run starts");
+});
+

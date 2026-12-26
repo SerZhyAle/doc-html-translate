@@ -109,10 +109,11 @@ func TestExtractCBZRefusesEntryCountBomb(t *testing.T) {
 // still convert.
 func TestExtractCBZSkipsOversizePage(t *testing.T) {
 	data, crc := zeroDeflate(t, maxPageBytes+1)
+	two := makeValidJPEG([]byte("TWO"))
 	path := writeZip(t, filepath.Join(t.TempDir(), "one-huge.cbz"), func(w *zip.Writer) {
 		addRaw(t, w, "page1.jpg", data, crc, maxPageBytes+1)
 		fw, _ := w.Create("page2.jpg")
-		_, _ = fw.Write([]byte("TWO"))
+		_, _ = fw.Write(two)
 	})
 	var logBuf bytes.Buffer
 	logging.StartRunLog(&logBuf)
@@ -126,7 +127,10 @@ func TestExtractCBZSkipsOversizePage(t *testing.T) {
 	if len(book.Spine) != 1 {
 		t.Fatalf("pages = %d, want 1", len(book.Spine))
 	}
-	if got, _ := os.ReadFile(filepath.Join(out, "page_001.jpg")); string(got) != "TWO" {
+	if len(book.SkippedPages) != 1 || book.SkippedPages[0] != "page1.jpg" {
+		t.Errorf("SkippedPages = %v, want [page1.jpg]", book.SkippedPages)
+	}
+	if got, _ := os.ReadFile(filepath.Join(out, "page_001.jpg")); !bytes.Equal(got, two) {
 		t.Errorf("page_001.jpg = %q, want the surviving page", got)
 	}
 	if !strings.Contains(logBuf.String(), "page1.jpg") || !strings.Contains(logBuf.String(), "200 MB") {
@@ -139,7 +143,7 @@ func TestExtractCBZSkipsOversizePage(t *testing.T) {
 // memory at once and allocated at least the whole archive.
 func TestExtractCBZStreamsPages(t *testing.T) {
 	const pages, pageSize = 64, 1 << 20
-	page := bytes.Repeat([]byte{0xAB}, pageSize)
+	page := makeValidPNGOfSize(t, pageSize)
 	path := writeZip(t, filepath.Join(t.TempDir(), "big.cbz"), func(w *zip.Writer) {
 		for i := range pages {
 			fw, err := w.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("p%03d.png", i), Method: zip.Store})
@@ -191,19 +195,22 @@ func TestSniffContainer(t *testing.T) {
 // A CBT is read through recorded offsets rather than sequentially; a page must still land
 // in its own file with its own bytes when the archive order is not the page order.
 func TestExtractCBTOffsets(t *testing.T) {
+	p1 := makeValidJPEG([]byte("1"))
+	p2 := makeValidJPEG(bytes.Repeat([]byte("2"), 700))
+	p3 := makeValidJPEG(bytes.Repeat([]byte("3"), 512))
 	path := makeCBT(t, map[string][]byte{
-		"b/page2.jpg": bytes.Repeat([]byte("2"), 700), // spans two TAR blocks
-		"a/page1.jpg": []byte("1"),
-		"page3.jpg":   bytes.Repeat([]byte("3"), 512),
+		"b/page2.jpg": p2, // spans two TAR blocks
+		"a/page1.jpg": p1,
+		"page3.jpg":   p3,
 	})
 	out := t.TempDir()
 	if _, err := Extract(context.Background(), path, out); err != nil {
 		t.Fatalf("Extract: %v", err)
 	}
-	for name, want := range map[string]string{
-		"page_001.jpg": "1", "page_002.jpg": strings.Repeat("2", 700), "page_003.jpg": strings.Repeat("3", 512),
+	for name, want := range map[string][]byte{
+		"page_001.jpg": p1, "page_002.jpg": p2, "page_003.jpg": p3,
 	} {
-		if got, _ := os.ReadFile(filepath.Join(out, name)); string(got) != want {
+		if got, _ := os.ReadFile(filepath.Join(out, name)); !bytes.Equal(got, want) {
 			t.Errorf("%s holds %d bytes, want %d", name, len(got), len(want))
 		}
 	}

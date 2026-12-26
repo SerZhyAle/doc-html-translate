@@ -19,7 +19,7 @@ function New-VersionResourceFile {
         [int]$Build
     )
 
-    $json = Get-Content -LiteralPath $TemplatePath -Raw | ConvertFrom-Json
+    $json = Read-FileDoText -Path $TemplatePath | ConvertFrom-Json
     $json.FixedFileInfo.FileVersion.Major = $Major
     $json.FixedFileInfo.FileVersion.Minor = $Minor
     $json.FixedFileInfo.FileVersion.Patch = $Patch
@@ -31,7 +31,7 @@ function New-VersionResourceFile {
     $json.StringFileInfo.FileVersion = $VersionString
     $json.StringFileInfo.ProductVersion = $VersionString
     $content = $json | ConvertTo-Json -Depth 10
-    [System.IO.File]::WriteAllText($OutputPath, $content, [System.Text.UTF8Encoding]::new($false))
+    Write-FileDoText -Path $OutputPath -Content $content -Replace
 }
 
 New-FileDoDirectory -Path @((Split-Path -Parent $Output), "temp/logs", "assets")

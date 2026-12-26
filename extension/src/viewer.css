@@ -426,6 +426,29 @@ html.bar-collapsed #btn-bar-expand { display: inline-flex; }
 /* Reserves a comic page's space (default portrait ratio) until its image is inflated
    on scroll, so the scrollbar reflects the whole book from the start. */
 #content .comic-page-pending { width: 100%; margin: 1em auto; background: rgba(127, 127, 127, 0.06); }
+/* Visible localized notice replacing a comic page placeholder when inflation or
+   image decoding fails. Uses reading-theme variables so all four themes and RTL work. */
+#content .comic-page-error {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 1em auto;
+  padding: 0.75em 1em;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bar-bg);
+  color: var(--bar-fg);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+#content .comic-page-error p { margin: 0; text-indent: 0; }
+#content .comic-page-error .comic-page-error-name {
+  margin-top: 0.25em;
+  font-size: 0.85em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 #content figure { margin: 1.2em 0; text-align: center; }
 #content figcaption { font-size: 0.85em; color: var(--muted); text-align: center; }
 #content h1 { font-size: 1.7em; text-align: center; margin: 1.6em 0 1em; }
@@ -614,3 +637,6 @@ html[data-uk-profile] {
   --uk-warning-tint: var(--bar-bg);
   --uk-hairline: var(--border);
 }
+
+/* The storage-failure notice stays in view however far the reader has scrolled. */
+.save-failed { position: sticky; inset-block-end: 0; z-index: 40; }

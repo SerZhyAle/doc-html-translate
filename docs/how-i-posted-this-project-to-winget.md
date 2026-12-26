@@ -37,6 +37,8 @@ That ruled out `InstallerType: portable` (single-exe only). Three options:
 
 I picked **option 2**. Each binary becomes a `PortableCommandAlias`, so users get both `doc-html-translate` and `doc-html-ui` from any shell.
 
+> **Historical note:** The description below dates from the initial winget release (2026-04-27). Current builds no longer embed `pdftotext.exe` (`internal/bundledtools` was replaced by in-process PDFium/OpenJPEG WebAssembly in `internal/pdfium`), and MOBI/AZW3 and CBR/CB7 also use built-in readers with optional Calibre/7-Zip fallbacks.
+
 One thing that makes this project simpler than a typical zip release: `pdftotext.exe` is **embedded inside the binary** via Go's `//go:embed` directive (`internal/bundledtools/pdftotext.go`). The release zip only needs to contain the two `.exe` files - no bundled tools folder, no extra DLLs.
 
 Calibre is an optional runtime dependency for MOBI/AZW3 conversion. It's noted in the locale manifest description but the user installs it separately; it doesn't ship with this package.

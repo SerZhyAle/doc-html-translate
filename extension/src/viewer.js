@@ -24,8 +24,8 @@ import { parseHtml } from "./html.js";
 import { parseMarkdown } from "./md.js";
 import { parseFb2 } from "./fb2.js";
 import { parseEbook, isMobiBytes } from "./ebook.js";
-import { parseComic, DesktopOnlyError } from "./comic.js";
-import { InputLimitError, checkTextInput, formatBytes } from "./limits.js";
+import { parseComic, validateComicImage, DesktopOnlyError } from "./comic.js";
+import { InputLimitError, ProtectedError, checkTextInput, formatBytes } from "./limits.js";
 import { overlayImage, makeBadge, ocrLangToHtmlLang, releaseOverlays } from "./ocr-overlay.js";
 import { langLabel } from "./ocr-lang.js";
 import { extractPageImages, NO_OCR_MARK, ocrWorthy, rasterizePage } from "./pdf-images.js";
@@ -50,6 +50,7 @@ import {
   POSITIONS_KEY,
   SAVE_THROTTLE_MS,
 } from "./reading-position.js";
+import { reportSaveFailure } from "./save-failure.js";
 import { initLog, logEvent } from "./log.js";
 
 initLog("viewer");
@@ -98,8 +99,11 @@ function fileTitle(url) {
 // one component of the resume identity (reading-position.js). The full URL never
 // enters storage: the key is a hash of the name, byte size, title and page count, and
 // a URL can carry a path or a token its source would rather not see kept anywhere.
-function sourceFileName(src) {
-  const clean = String(src || "").split(/[?#]/)[0];
+// Plain picked names are kept verbatim so literal "#", "?" or "%" stay intact.
+function sourceFileName(src, isUrl = false) {
+  const raw = String(src || "");
+  if (!isUrl) return raw;
+  const clean = raw.split(/[?#]/)[0];
   const at = clean.lastIndexOf("/");
   let name = at >= 0 ? clean.slice(at + 1) : clean;
   try { name = decodeURIComponent(name); } catch { /* a broken escape keeps its raw text */ }
@@ -111,8 +115,9 @@ function sourceFileName(src) {
 // signature exists.
 const FORMAT_EXT = { pdf: "pdf", epub: "epub", txt: "txt", rtf: "rtf", htm: "html", html: "html", md: "md", markdown: "md", fb2: "fb2", mobi: "mobi", azw3: "mobi", png: "image", jpg: "image", jpeg: "image", gif: "image", bmp: "image", webp: "image", jxl: "image", cbz: "comic", cbr: "comic", cb7: "comic", cbt: "comic" };
 
-function fileExt(name) {
-  const clean = String(name || "").split(/[?#]/)[0];
+function fileExt(name, isUrl = false) {
+  const raw = String(name || "");
+  const clean = isUrl ? raw.split(/[?#]/)[0] : raw;
   const dot = clean.lastIndexOf(".");
   return dot >= 0 ? clean.slice(dot + 1).toLowerCase() : "";
 }
@@ -120,25 +125,25 @@ function fileExt(name) {
 // detectFormat classifies bytes + source name into a format id. Byte signatures
 // are authoritative (a mislabelled file still routes correctly); the filename
 // extension is the fallback for formats without a reliable magic number.
-function detectFormat(data, name) {
+function detectFormat(data, name, isUrl = false) {
   const b = new Uint8Array(data, 0, Math.min(12, data.byteLength));
   if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return "pdf";   // %PDF
   // Both EPUB and CBZ are ZIP (PK..). The signature alone cannot tell them apart, so the
   // filename extension breaks the tie: a .cbz is a comic, anything else ZIP is an EPUB.
   // This keeps the EPUB hot path (a .epub, or a ZIP with no comic extension) unchanged.
   if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) {
-    return FORMAT_EXT[fileExt(name)] === "comic" ? "comic" : "epub"; // PK..
+    return FORMAT_EXT[fileExt(name, isUrl)] === "comic" ? "comic" : "epub"; // PK..
   }
   if (b[0] === 0x7b && b[1] === 0x5c && b[2] === 0x72 && b[3] === 0x74 && b[4] === 0x66) return "rtf"; // {\rtf
   if (isMobiBytes(data)) return "mobi"; // MOBI / AZW3 (PDB "BOOKMOBI" at offset 60)
   if (imageMime(data, "")) return "image"; // PNG / JPEG / GIF / BMP / WebP by signature
-  return FORMAT_EXT[fileExt(name)] || "unknown";
+  return FORMAT_EXT[fileExt(name, isUrl)] || "unknown";
 }
 
 // imageMime returns the MIME type for a raster image the user opened directly, by byte
 // signature first (authoritative) then the filename extension. Returns "" when the bytes
 // and name are not a recognized image, which is also how detectFormat tells images apart.
-function imageMime(data, name) {
+function imageMime(data, name, isUrl = false) {
   const b = new Uint8Array(data, 0, Math.min(12, data.byteLength));
   if (isJxl(b)) return "image/jxl";
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";  // .PNG
@@ -148,7 +153,7 @@ function imageMime(data, name) {
   if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
       b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp"; // RIFF..WEBP
   const byExt = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", bmp: "image/bmp", webp: "image/webp", jxl: "image/jxl" };
-  return byExt[fileExt(name)] || "";
+  return byExt[fileExt(name, isUrl)] || "";
 }
 
 // Release the previous document's resources before loading another file into the same tab: its
@@ -196,6 +201,7 @@ function teardownCurrent() {
   prepareBlocked = null;
   for (const url of pdfImageUrls) { try { URL.revokeObjectURL(url); } catch { /* ignore */ } }
   pdfImageUrls = [];
+  if (typeof window.scrollTo === "function") window.scrollTo(0, 0);
 }
 
 function setDocumentChromeVisible(visible) {
@@ -263,7 +269,7 @@ async function loadPrefs() {
   } catch { /* storage may be unavailable in odd contexts */ }
 }
 async function savePrefs() {
-  try { await chrome.storage.local.set({ viewerPrefs: prefs }); } catch { /* ignore */ }
+  try { await chrome.storage.local.set({ viewerPrefs: prefs }); } catch { reportSaveFailure(); }
 }
 function applyPrefs() {
   document.documentElement.style.setProperty("--reader-size", `${prefs.size}px`);
@@ -326,6 +332,7 @@ function revealOcrToggle() {
 let docKey = "";
 let docBookmarkKey = "";
 let docSourceName = "";
+let docSourceIsUrl = false;
 let docSourceSize = 0;
 let docPages = 0;
 let positions = {};
@@ -343,6 +350,7 @@ function resetReadingPosition() {
   docKey = "";
   docBookmarkKey = "";
   docSourceName = "";
+  docSourceIsUrl = false;
   docSourceSize = 0;
   docPages = 0;
 }
@@ -364,7 +372,7 @@ async function flushPositionSave() {
   const pos = currentPosition(document, window);
   if (!pos) return;
   positions = mergePosition(positions, docKey, pos, Date.now());
-  try { await chrome.storage.local.set({ [POSITIONS_KEY]: positions }); } catch { /* ignore */ }
+  try { await chrome.storage.local.set({ [POSITIONS_KEY]: positions }); } catch { reportSaveFailure(); }
 }
 
 // maybeOfferResume shows the bar when this exact document was read before. A URL
@@ -389,7 +397,7 @@ function maybeOfferResume() {
   reset.addEventListener("click", async () => {
     clearResumeBar();
     positions = removePosition(positions, docKey);
-    try { await chrome.storage.local.set({ [POSITIONS_KEY]: positions }); } catch { /* ignore */ }
+    try { await chrome.storage.local.set({ [POSITIONS_KEY]: positions }); } catch { reportSaveFailure(); }
     window.scrollTo(0, 0);
   });
   // BUTTONS 2.0 section 4 rule 4: the answers read in reading order - the dismissing one (neutral), then the
@@ -1542,6 +1550,8 @@ async function main() {
     return;
   }
 
+  wireFileDrop();
+
   if (!fileUrl) {
     showNotice(t("vOpenDocTitle", "Open a document"), [
       para(t("vOpenDocBody", "Pick a local document to read here (PDF, EPUB, MOBI, AZW3, FB2, RTF, TXT, Markdown, HTML), a comic archive (CBZ, CBT), or an image (PNG, JPEG, GIF, BMP, WebP, JXL) to OCR into translatable text. Opening a document link loads it here too - the extension is helpful like that.")),
@@ -1572,7 +1582,7 @@ function isHtmlReplyForDocument(resp, url) {
   if (isFileUrl(url)) return false;
   const type = (resp.headers.get("content-type") || "").toLowerCase();
   if (!/^\s*(text\/html|application\/xhtml\+xml)/.test(type)) return false;
-  const format = FORMAT_EXT[fileExt(url)];
+  const format = FORMAT_EXT[fileExt(url, true)];
   return !!format && format !== "html";
 }
 
@@ -1630,7 +1640,7 @@ async function loadUrl(url) {
     ]);
     return;
   }
-  await loadFromData(data, fileTitle(url), url, gen);
+  await loadFromData(data, fileTitle(url), url, gen, true);
 }
 
 // loadFromData routes already-fetched bytes (URL fetch or local file picker) to
@@ -1649,23 +1659,24 @@ function setPageTotal(total) {
   // document's title and its page count - the desktop binds the same four inputs once,
   // before translation, for the same reason (docs/PARITY.md "Reading position").
   docPages = total > 0 ? total : 0;
-  docKey = readerKey(sourceFileName(docSourceName), docSourceSize, document.title || "", docPages);
-  docBookmarkKey = bookmarkKey(sourceFileName(docSourceName), docSourceSize, document.title || "");
+  docKey = readerKey(sourceFileName(docSourceName, docSourceIsUrl), docSourceSize, document.title || "", docPages);
+  docBookmarkKey = bookmarkKey(sourceFileName(docSourceName, docSourceIsUrl), docSourceSize, document.title || "");
   if (readerBookmarks) readerBookmarks.refresh();
 }
 
 // The formats read whole, held against the text-input budget before parsing (limits.js).
 const TEXT_FORMATS = new Set(["txt", "rtf", "html", "md", "fb2"]);
 
-async function loadFromData(data, title, name, gen) {
+async function loadFromData(data, title, name, gen, isUrl = false) {
   if (!isCurrent(gen)) return;
   beginConvertBadge();
   docSourceName = name;
+  docSourceIsUrl = isUrl;
   docSourceSize = data.byteLength;
   // A FileDO secret file is decrypted by the desktop app with the FileDO installed on the PC;
   // the extension never reads the container (docs/PARITY.md). The name is the only signal the
   // format allows, so it is judged before any byte signature.
-  if (fileExt(name) === "fd-sec") {
+  if (fileExt(name, isUrl) === "fd-sec") {
     recordRun({ format: "fdsec" });
     showNotice(t("vFdsecTitle", "FileDO secret files open in the desktop app"), [
       para(t("vFdsecBody", "The browser extension cannot open FileDO secret files (.fd-sec). Use the doc-html-translate desktop app: it asks for the password, decrypts the file with the FileDO installed on your PC and converts it.")),
@@ -1673,7 +1684,7 @@ async function loadFromData(data, title, name, gen) {
     ]);
     return;
   }
-  const format = detectFormat(data, name);
+  const format = detectFormat(data, name, isUrl);
   // The format id only - never the document's name, bytes or URL. See diagnostics.js.
   recordRun({ format });
   if (TEXT_FORMATS.has(format)) {
@@ -1693,7 +1704,7 @@ async function loadFromData(data, title, name, gen) {
     case "md": await loadBook(data, title, parseMarkdown, t("vStatusReadingMd", "Reading Markdown..")); return;
     case "fb2": await loadBook(data, title, parseFb2, t("vStatusReadingFb2", "Reading FB2..")); return;
     case "mobi": await loadBook(data, title, parseEbook, t("vStatusReadingEbook", "Reading e-book..")); return;
-    case "image": await loadImageData(data, title, imageMime(data, name)); return;
+    case "image": await loadImageData(data, title, imageMime(data, name, isUrl)); return;
     case "comic": await loadComicData(data, title, name); return;
     default: await loadPdfData(data, title);
   }
@@ -1792,6 +1803,13 @@ async function loadImageData(data, title, mime) {
 // scrolls near view. A WeakMap so a section removed on teardown is collectable.
 const comicLoaders = new WeakMap();
 
+function showProtectedNotice() {
+  showNotice(t("vProtectedTitle", "This file is protected"), [
+    para(t("vProtectedBody", "It is locked by DRM or a password, so it cannot be opened.")),
+    filePickerButton(),
+  ]);
+}
+
 // loadComicData opens a comic archive (CBZ / CBT) and renders it page by page with
 // forced OCR: each page image is inflated and inserted only as it nears the viewport,
 // then OCR'd into translatable plates so the browser's "Translate page" reaches the
@@ -1815,6 +1833,8 @@ async function loadComicData(data, title, name) {
     if (!isCurrent(gen)) return;
     if (err instanceof InputLimitError) {
       showLimitNotice(err);
+    } else if (err instanceof ProtectedError) {
+      showProtectedNotice();
     } else if (err instanceof DesktopOnlyError) {
       showNotice(t("vComicAppTitle", "This comic needs the desktop app"), [
         paraWithLink(
@@ -1897,6 +1917,29 @@ function getComicImageObserver() {
   return comicImageObserver;
 }
 
+// showComicPageError replaces the reserved box (or a failed <img>) with a visible
+// localized notice naming the failed page number and archive entry name.
+function showComicPageError(section, pageNum, pageName) {
+  if (!section) return;
+  section.querySelector(".comic-page-pending")?.remove();
+  if (section.querySelector(".comic-page-error")) return;
+  const notice = el("div", "comic-page-error");
+  notice.setAttribute("role", "note");
+  applyI18n(notice);
+  const msg = el("p");
+  msg.textContent = t("vComicPageFail", "Page {1} could not be loaded.", pageNum);
+  notice.append(msg);
+  if (pageName) {
+    const nameEl = el("p", "comic-page-error-name");
+    const bdi = el("bdi");
+    bdi.setAttribute("dir", "auto");
+    bdi.textContent = String(pageName);
+    nameEl.append(bdi);
+    notice.append(nameEl);
+  }
+  section.append(notice);
+}
+
 // insertComicPage inflates one page's bytes, inserts it as an <img>, drops the reserved
 // box, and registers it for forced OCR. Guarded by docGen so a page still inflating from
 // a torn-down comic cannot insert itself into the next document.
@@ -1905,18 +1948,33 @@ async function insertComicPage(section) {
   if (!pg) return;
   comicLoaders.delete(section);
   const gen = docGen;
+  const pageNum = Number(section.dataset.page) || 0;
   let bytes;
   try {
     bytes = await pg.load();
+    validateComicImage(bytes, pg.name);
     bytes = await imageBlob(bytes, pg.mime);
   } catch (err) {
     console.warn("comic page load failed", err);
-    return; // leave the reserved box; a page that will not inflate just stays blank
+    if (gen === docGen) showComicPageError(section, pageNum, pg.name);
+    return;
   }
   if (gen !== docGen) return;
   const url = URL.createObjectURL(bytes);
   pdfImageUrls.push(url); // revoked on the next teardownCurrent()
   const img = el("img");
+  img.setAttribute("data-comic-page", "1");
+  const pageTitle = document.title || "";
+  img.alt = pageTitle
+    ? t("vComicPageAlt", "{1} - page {2} of {3}", pageTitle, pageNum, comicTotal)
+    : t("vPageN", "Page {1}", pageNum);
+  img.addEventListener("error", () => {
+    if (gen !== docGen) return;
+    const parent = img.parentElement;
+    if (parent && parent.classList?.contains("ocr-pending")) parent.remove();
+    else img.remove();
+    showComicPageError(section, pageNum, pg.name);
+  }, { once: true });
   img.src = url;
   section.append(img);
   section.querySelector(".comic-page-pending")?.remove();
@@ -1967,29 +2025,53 @@ async function loadPdfData(data, title) {
 function openFilePicker() {
   const input = $("file-input");
   input.value = "";
-  input.onchange = async () => {
-    const f = input.files && input.files[0];
-    if (!f) return;
-    const gen = beginLoad();
-    currentUrl = "";
-    $("content").replaceChildren();
-    $("status").classList.remove("done");
-    setStatus(t("vStatusReadingFile", "Reading file.."));
-    try {
-      const data = await f.arrayBuffer();
-      if (!isCurrent(gen)) return;
-      setOriginalDownload(f, f.name); // the picked File is itself a downloadable Blob
-      await loadFromData(data, f.name.replace(/\.(pdf|epub|txt|rtf|html?|md|fb2|mobi|azw3|png|jpe?g|gif|bmp|webp|jxl)$/i, ""), f.name, gen);
-    } catch (err) {
-      logEvent("viewer", "load failed", err);
-      if (!isCurrent(gen)) return;
-      showNotice(t("vReadFileFailTitle", "Couldn't read the file"), [
-        para(t("vReadFileFailBody", "This file could not be read. Check that it is not damaged or locked by another program, then pick it again.")),
-        filePickerButton(),
-      ]);
-    }
-  };
+  input.onchange = () => openLocalFile(input.files && input.files[0]);
   input.click();
+}
+
+// openLocalFile is the one intake of a local File, picked or dropped.
+async function openLocalFile(f) {
+  if (!f) return;
+  const gen = beginLoad();
+  currentUrl = "";
+  $("content").replaceChildren();
+  $("status").classList.remove("done");
+  setStatus(t("vStatusReadingFile", "Reading file.."));
+  try {
+    const data = await f.arrayBuffer();
+    if (!isCurrent(gen)) return;
+    setOriginalDownload(f, f.name); // the File is itself a downloadable Blob
+    await loadFromData(data, f.name.replace(/\.(pdf|epub|txt|rtf|html?|md|fb2|mobi|azw3|png|jpe?g|gif|bmp|webp|jxl)$/i, ""), f.name, gen, false);
+  } catch (err) {
+    logEvent("viewer", "load failed", err);
+    if (!isCurrent(gen)) return;
+    showNotice(t("vReadFileFailTitle", "Couldn't read the file"), [
+      para(t("vReadFileFailBody", "This file could not be read. Check that it is not damaged or locked by another program, then pick it again.")),
+      filePickerButton(),
+    ]);
+  }
+}
+
+// wireFileDrop opens a file dropped anywhere on the page. Without preventDefault the browser
+// takes the drop itself (its own PDF view in a new tab, or nothing at all). A drag that began
+// on this page is left alone: a dragged picture of the document also announces "Files".
+function wireFileDrop() {
+  let ownDrag = false;
+  const isFileDrag = (e) => !ownDrag && [...(e.dataTransfer?.types || [])].includes("Files");
+  document.addEventListener("dragstart", () => { ownDrag = true; });
+  document.addEventListener("dragend", () => { ownDrag = false; });
+  const accept = (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+  };
+  document.addEventListener("dragenter", accept);
+  document.addEventListener("dragover", accept);
+  document.addEventListener("drop", (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    openLocalFile(e.dataTransfer.files && e.dataTransfer.files[0]);
+  });
 }
 
 function filePickerButton(label = t("vOpenDocTitle", "Open a document")) {
@@ -2289,7 +2371,7 @@ async function allowRemoteAlways() {
   try {
     const got = await chrome.storage.local.get("options");
     await chrome.storage.local.set({ options: { ...DEFAULT_OPTIONS, ...(got.options || {}), allowRemoteContent: true } });
-  } catch { /* the choice still holds for this document */ }
+  } catch { reportSaveFailure(); /* the choice still holds for this document */ }
 }
 
 function offerRemoteContent(count) {
@@ -2338,6 +2420,10 @@ async function loadEpubData(data, title) {
     if (!isCurrent(gen)) return;
     if (err instanceof InputLimitError) {
       showLimitNotice(err);
+      return;
+    }
+    if (err instanceof ProtectedError) {
+      showProtectedNotice();
       return;
     }
     showNotice(t("vEpubFailTitle", "Couldn't open this EPUB"), [

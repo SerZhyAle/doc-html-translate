@@ -439,8 +439,21 @@
   function toBroker(t, extra) {
     try {
       const p = chrome.runtime.sendMessage({ dht: NS, t, ...extra });
-      if (p && typeof p.catch === "function") p.catch(() => {});
+      if (p && typeof p.then === "function") {
+        p.then((res) => { if (res && res.running === false) runLost(); }).catch(() => {});
+      }
     } catch { /* the broker is gone; the local controls still work */ }
+  }
+
+  // runLost ends on this side a run the broker no longer knows - the browser stopped its worker:
+  // the bar says it stopped and offers Resume. A run that ended normally reported so before the
+  // broker could answer "not running", so `running` is already false then.
+  function runLost() {
+    if (!state.running) return;
+    for (const an of state.anchors.values()) {
+      if (an.badgeLayer) { an.badgeLayer.remove(); an.badgeLayer = null; }
+    }
+    setStatus({ running: false, stopped: true, done: state.done, failed: state.failed, total: state.total });
   }
 
   // The bar is the extension's own chrome inside someone else's page. Its language and direction are the

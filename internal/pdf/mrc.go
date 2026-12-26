@@ -94,6 +94,19 @@ func maskForImage(ctx *model.Context, foreground model.Image) (*image.Gray, erro
 }
 
 func readMRCRaster(runCtx context.Context, img model.Image, dir string) (image.Image, error) {
+	if strings.EqualFold(img.FileType, "jpx") {
+		if err := limits.CheckPixels(int64(img.Width), int64(img.Height)); err != nil {
+			return nil, err
+		}
+		if img.Reader == nil {
+			return nil, fmt.Errorf("image obj#%d has no data", img.ObjNr)
+		}
+		data, err := readJPXStream(img.Reader)
+		if err != nil {
+			return nil, err
+		}
+		return decodeJPX(runCtx, data)
+	}
 	var err error
 	img, err = tiffAsPNG(img)
 	if err != nil {
@@ -108,13 +121,6 @@ func readMRCRaster(runCtx context.Context, img model.Image, dir string) (image.I
 	defer func() { _ = os.Remove(path) }()
 	if err := writeImageFile(runCtx, path, img); err != nil {
 		return nil, err
-	}
-	if strings.EqualFold(img.FileType, "jpx") {
-		path, err = convertJPXFile(runCtx, path)
-		if err != nil {
-			return nil, err
-		}
-		defer func() { _ = os.Remove(path) }()
 	}
 	f, err := os.Open(path)
 	if err != nil {

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"doc-html-translate/internal/browser"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/ocr"
@@ -575,6 +576,46 @@ func TestOpenOutputOpensExistingResult(t *testing.T) {
 	}
 }
 
+func TestOpenOutputReportsPathTooLongCause(t *testing.T) {
+	dir := t.TempDir()
+	outDir := filepath.Join(dir, "book")
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(outDir, "index.html"), []byte("<html></html>"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := outputpath.WriteMarker(outDir, filepath.Join(dir, "book.txt")); err != nil {
+		t.Fatalf("marker: %v", err)
+	}
+
+	prev := openTarget
+	openTarget = func(string) error { return browser.ErrPathTooLong }
+	t.Cleanup(func() { openTarget = prev })
+
+	for _, folder := range []bool{false, true} {
+		body, _ := json.Marshal(map[string]any{
+			"input":  filepath.Join(dir, "book.txt"),
+			"output": "",
+			"folder": folder,
+		})
+		rec := httptest.NewRecorder()
+		handleOpenOutput(rec, httptest.NewRequest(http.MethodPost, "/api/open-output", strings.NewReader(string(body))))
+
+		var resp struct {
+			OK    bool   `json:"ok"`
+			Cause string `json:"cause"`
+			Error string `json:"error"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("folder=%v decode: %v", folder, err)
+		}
+		if resp.OK || resp.Cause != "pathTooLong" {
+			t.Errorf("folder=%v resp = %+v, want ok=false cause=pathTooLong", folder, resp)
+		}
+	}
+}
+
 func TestDroppedFilesDirUsesLocalAppData(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("LOCALAPPDATA", tmp)
@@ -723,6 +764,74 @@ func TestSettingsRejectsInvalidJSON(t *testing.T) {
 	handleSettings(rec, httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader("not json")))
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("POST invalid = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestSettingsPostReadOnlyReturnsPathAndCause(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	p := settingsPath()
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(`{"lang":"en"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(p, 0o600) })
+
+	envRec := httptest.NewRecorder()
+	handleEnv(envRec, httptest.NewRequest(http.MethodGet, "/api/env", nil))
+	var envResp map[string]any
+	if err := json.Unmarshal(envRec.Body.Bytes(), &envResp); err != nil {
+		t.Fatalf("decode /api/env: %v", err)
+	}
+	if envResp["settingsPath"] != p {
+		t.Fatalf("/api/env settingsPath = %q, want %q", envResp["settingsPath"], p)
+	}
+
+	rec := httptest.NewRecorder()
+	handleSettings(rec, httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"lang":"ru"}`)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("POST read-only = %d, body %s, want %d", rec.Code, rec.Body.String(), http.StatusInternalServerError)
+	}
+	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+		t.Fatalf("POST read-only Content-Type = %q, want application/json", ct)
+	}
+	var errResp struct {
+		Error string `json:"error"`
+		Path  string `json:"path"`
+		Cause string `json:"cause"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
+		t.Fatalf("decode POST error body %q: %v", rec.Body.String(), err)
+	}
+	if errResp.Path != p {
+		t.Errorf("error path = %q, want %q", errResp.Path, p)
+	}
+	if errResp.Cause != "permission" {
+		t.Errorf("error cause = %q, want %q", errResp.Cause, "permission")
+	}
+	if errResp.Error == "" {
+		t.Error("error text is empty")
+	}
+	got, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"lang":"en"}` {
+		t.Fatalf("read-only file changed to %q", got)
+	}
+}
+
+func TestUISettingsSaveFailure(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Fatal("node is needed for the GUI settings save test")
+	}
+	cmd := exec.Command("node", "--test", "ui_settings_save_test.mjs")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("GUI settings save test: %v\n%s", err, output)
 	}
 }
 
@@ -951,6 +1060,97 @@ func TestHandleRegisterWritesOnlyHandlerAssociations(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &resp)
 	if resp.OK || resp.Error == "" || regCalls != 0 {
 		t.Fatalf("packaged refusal unexpected: resp=%+v regCalls=%d", resp, regCalls)
+	}
+}
+
+func TestHandleDefenderExclude(t *testing.T) {
+	origFindGUI := findGUI
+	origResolveCLI := resolveCLI
+	origPackaged := checkPackaged
+	origCLIAvail := checkCLIAvail
+	origAdd := addDefenderExclusions
+	defer func() {
+		findGUI = origFindGUI
+		resolveCLI = origResolveCLI
+		checkPackaged = origPackaged
+		checkCLIAvail = origCLIAvail
+		addDefenderExclusions = origAdd
+	}()
+
+	tmp := t.TempDir()
+	guiExe := filepath.Join(tmp, "doc-html-ui.exe")
+	cliExe := filepath.Join(tmp, "doc-html-translate.exe")
+	findGUI = func() string { return guiExe }
+	resolveCLI = func() string { return cliExe }
+	checkPackaged = func() bool { return false }
+	checkCLIAvail = func() bool { return true }
+
+	type excludeResp struct {
+		OK        bool     `json:"ok"`
+		Cancelled bool     `json:"cancelled"`
+		Paths     []string `json:"paths"`
+		Error     string   `json:"error"`
+	}
+
+	// 1. Success passes both executables and returns them.
+	var gotPaths []string
+	addDefenderExclusions = func(paths []string) ([]string, error) {
+		gotPaths = append([]string(nil), paths...)
+		return paths, nil
+	}
+	rec := httptest.NewRecorder()
+	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
+	var resp excludeResp
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.OK || resp.Cancelled || resp.Error != "" || len(gotPaths) != 2 || gotPaths[0] != guiExe || gotPaths[1] != cliExe {
+		t.Fatalf("success response unexpected: resp=%+v gotPaths=%#v", resp, gotPaths)
+	}
+
+	// 2. UAC cancellation reports cancelled=true and ok=false.
+	addDefenderExclusions = func([]string) ([]string, error) {
+		return nil, windowsreg.ErrDefenderCancelled
+	}
+	rec = httptest.NewRecorder()
+	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
+	resp = excludeResp{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.OK || !resp.Cancelled || resp.Error == "" {
+		t.Fatalf("cancel response unexpected: %+v", resp)
+	}
+
+	// 3. Execution error reports ok=false, cancelled=false.
+	addDefenderExclusions = func([]string) ([]string, error) {
+		return nil, errors.New("defender disabled")
+	}
+	rec = httptest.NewRecorder()
+	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
+	resp = excludeResp{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.OK || resp.Cancelled || resp.Error == "" {
+		t.Fatalf("error response unexpected: %+v", resp)
+	}
+
+	// 4. Packaged edition refuses without calling addDefenderExclusions.
+	calls := 0
+	addDefenderExclusions = func([]string) ([]string, error) {
+		calls++
+		return nil, nil
+	}
+	checkPackaged = func() bool { return true }
+	rec = httptest.NewRecorder()
+	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
+	resp = excludeResp{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.OK || resp.Error == "" || calls != 0 {
+		t.Fatalf("packaged refusal unexpected: resp=%+v calls=%d", resp, calls)
 	}
 }
 

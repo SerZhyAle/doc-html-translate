@@ -80,10 +80,10 @@ func TestS08LeakedKeyIsACanaryHit(t *testing.T) {
 	}
 }
 
-func TestS08EnglishMessageUnderRuFailsTheLocalePart(t *testing.T) {
-	oc := s08Run(t, "english-ru")["google-cost-guard-ru"]
+func TestS08LocalizedProgressUnderRuFailsTheLocalePart(t *testing.T) {
+	oc := s08Run(t, "localized-ru")["google-cost-guard-ru"]
 	if !oc.LocaleChecked || oc.MessageInLocale {
-		t.Fatalf("an English refusal under -ui-lang ru must fail H8's locale part: %+v", oc)
+		t.Fatalf("a Russian progress line under -ui-lang ru must fail the stdout-English locale part: %+v", oc)
 	}
 	if !oc.NamedOutcome || !oc.StateConsistent {
 		t.Errorf("only the locale part may fail here: %+v", oc)

@@ -89,6 +89,9 @@
   "ocrFileBlockedStatus": {
     "message": "Локальні файли цьому розширенню не дозволені"
   },
+  "ocrPageFileBlocked": {
+    "message": "Ця сторінка - локальний файл, а розширенню ще не дозволено читати локальні файли. Відкрийте сторінку розширень, увімкніть «Дозволити доступ до URL-адрес файлів» для цього розширення та знову запустіть розпізнавання всіх зображень на сторінці."
+  },
   "ocrOpenExtensions": {
     "message": "Відкрити сторінку розширень"
   },
@@ -455,6 +458,14 @@
   },
   "vPwdTitle": {
     "message": "Потрібен пароль"
+  },
+  "vProtectedTitle": {
+    "message": "Цей файл захищений",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "Його закрито DRM або паролем, тому відкрити його неможливо.",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "Цей PDF захищено паролем, а пароль не було вказано."
@@ -1240,5 +1251,15 @@
   },
   "helpOptShort": {
     "message": "Довідка"
+  },
+  "vComicPageFail": {
+    "message": "Не вдалося завантажити сторінку {1}."
+  },
+  "vComicPageAlt": {
+    "message": "{1} - сторінка {2} з {3}"
+  },
+  "storageSaveFailed": {
+    "message": "Не вдалося зберегти налаштування та місце читання. Сховище браузера заповнене або недоступне.",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

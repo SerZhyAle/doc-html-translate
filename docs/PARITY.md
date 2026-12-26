@@ -61,9 +61,9 @@ Each JS module re-implements the named Go code. A change to one side is a change
 | FB2 XML -> sections/TOC | [`internal/fb2/`](../internal/fb2/) | [`extension/src/fb2.js`](../extension/src/fb2.js) |
 | HTML `<body>` extract | [`internal/htmlconv/`](../internal/htmlconv/) | [`extension/src/html.js`](../extension/src/html.js) |
 | HTML input charset | [`internal/htmlconv/extract.go`](../internal/htmlconv/extract.go) (`parseDocument`) | [`extension/src/charset.js`](../extension/src/charset.js) (`decodeHtml`) |
-| MOBI / AZW3 (KF8) | [`internal/mobi/`](../internal/mobi/) (shells out to Calibre) | [`extension/src/ebook.js`](../extension/src/ebook.js) (vendored `foliate-js`) |
+| MOBI / AZW3 (KF8) | [`internal/mobi/`](../internal/mobi/) (built-in pure-Go MOBI6/KF8 parser; optional non-DRM Calibre fallback) | [`extension/src/ebook.js`](../extension/src/ebook.js) (vendored `foliate-js`) |
 | JPEG XL decode and PNG normalization | [`internal/jxl/`](../internal/jxl/), [`internal/img/`](../internal/img/) | [`extension/src/jxl.js`](../extension/src/jxl.js) |
-| Comic archive -> page book | [`internal/comic/`](../internal/comic/) (CBZ/CBT stdlib; CBR/CB7 shell out to 7-Zip) | [`extension/src/comic.js`](../extension/src/comic.js) (CBZ/CBT only; CBR/CB7 declined) |
+| Comic archive -> page book | [`internal/comic/`](../internal/comic/) (CBZ/CBT stdlib; CB7 via `bodgit/sevenzip` BSD-3-Clause; CBR via `nwaples/rardecode/v2` BSD-2-Clause; optional 7-Zip fallback) | [`extension/src/comic.js`](../extension/src/comic.js) (CBZ/CBT only; CBR/CB7 declined) |
 | Comic natural page order + entry filter | [`internal/comic/natural.go`](../internal/comic/natural.go), `extract.go` (`isPageEntry`) | [`extension/src/comic.js`](../extension/src/comic.js) (`naturalCompare`, `isPageEntry`) |
 | Comic forced-OCR decision | [`internal/pipeline/pipeline.go`](../internal/pipeline/pipeline.go) (`comic.IsComic` -> `forceOCR`) | [`extension/src/viewer.js`](../extension/src/viewer.js) (`loadComicData` -> `registerImagesForOcr(.., true)`) |
 | FileDO secret file (.fd-sec) unwrap | [`internal/fdsec/`](../internal/fdsec/) (decrypted by FileDO - the copy carried in the x64 packages, else an installed one; the run unwraps first and converts the inner type) | (none - desktop-only by design, see Intentional divergences) |
@@ -138,14 +138,18 @@ extensionless file still routes correctly and a binary is never fed to a text re
 - **Extension:** `extension/src/viewer.js` `detectFormat` tests `%PDF`, `PK..` (ZIP), `{\rtf`, MOBI's
   `BOOKMOBI`, and image magics, before falling back to the filename extension. Both EPUB and CBZ are ZIP,
   so the one case the signature cannot settle - `PK..` - is broken by the filename extension: a `.cbz`
-  routes to the comic reader, any other ZIP to the EPUB reader (the EPUB hot path is unchanged). Anything
-  unrecognized routes to the PDF reader, which reports an unreadable file clearly. So a `.docx` or DjVu
-  fails with a real error rather than rendering as garbage.
-- **Go:** the CLI still dispatches known extensions by name (its readers are extension-keyed), and the
-  `default:` "unknown extension" arm first refuses known unsupported binary, office, archive, media, and
-  executable extensions (`internal/pipeline` `KnownUnsupportedExtension`, such as `.docx`, `.xlsx`, `.pptx`,
-  `.zip`, `.exe`, `.djvu`) regardless of bytes, then sniffs any remaining unknown extension via
-  `internal/txt` `LooksBinary` before handing it to the text extractor. A recognized binary signature - ZIP,
+  routes to the comic reader, any other ZIP to the EPUB reader (the EPUB hot path is unchanged), where a
+  non-EPUB ZIP fails with `not an EPUB (missing META-INF/container.xml)`. For unsigned binaries (such as an
+  EXE renamed `.txt`), `extension/src/txt.js` `looksBinary` rejects NUL bytes while keeping UTF-8 BOM and
+  BOM/BOM-less UTF-16 working. Anything unrecognized routes to the PDF reader, which reports an unreadable
+  file clearly. So a `.docx` or DjVu fails with a real error rather than rendering as garbage.
+- **Go:** the CLI still dispatches known extensions by name (its readers are extension-keyed), and both
+  the `.txt` arm and the `default:` "unknown extension" arm sniff leading bytes via `internal/txt`
+  `LooksBinary` before handing a file to the text extractor. The `default:` arm also refuses known
+  unsupported binary, office, archive, media, and executable extensions (`internal/pipeline`
+  `KnownUnsupportedExtension`, such as `.docx`, `.xlsx`, `.pptx`, `.zip`, `.exe`, `.djvu`) regardless of
+  bytes, and `internal/epub` checks for `META-INF/container.xml` before unpacking so a `.docx` renamed
+  `.epub` fails with `not an EPUB (missing META-INF/container.xml)`. A recognized binary signature - ZIP,
   RAR, 7z, tar (`ustar` at offset 257), DjVu, and defensively PDF/MOBI/image - is refused and named;
   anything else with a NUL byte in the first 4 KB is refused as "binary data". A BOM is checked first, so
   UTF-16 text (which is full of NUL bytes) is not mistaken for binary, and BOM-less UTF-16 is recognized by
@@ -179,8 +183,9 @@ invariant**: the same file must not read correctly on one edition and as mojibak
 | 3 | `FE FF` | UTF-16BE |
 | 4 | BOM-less UTF-16: in the first 4096 bytes the NULs sit on one byte parity (below) | UTF-16LE (odd offsets) or UTF-16BE (even offsets) |
 | 5 | UTF-8 with damage below the threshold (below) | UTF-8; each invalid subpart becomes one U+FFFD |
-| 6 | a legacy Cyrillic code page is confidently detected (below) | that code page |
-| 7 | otherwise | windows-1252, the Western fallback |
+| 6 | DOS box-drawing / block-art runs (`0xB0`-`0xDF`, below) | `ibm866` when non-box high bytes form Russian words, else `cp437` |
+| 7 | a legacy Cyrillic code page is confidently detected (below) | that code page |
+| 8 | otherwise | windows-1252, the Western fallback |
 
 - **BOM-less UTF-16 (step 4).** The high byte of every Latin letter, digit, space and punctuation mark is
   zero, and 8-bit text has no NUL at all. The dominant parity must hold at least 2 NULs and cover 5% of
@@ -193,7 +198,7 @@ invariant**: the same file must not read correctly on one edition and as mojibak
   sequence cut off by the end of the data. One bad byte used to send a whole Russian book to step 6.
 - **Output.** Always valid UTF-8; damage is visible as U+FFFD, one per maximal invalid subpart (the
   WHATWG rule), never dropped. Go: `internal/textutil` `DecodeUTF8`, which the PDF line normalizer uses
-  too (`pdftotext` output).
+  too (extracted page text).
 
 Go: `internal/txt/extract.go` `decodeText`, `internal/txt/decode.go` (`sniffUTF16`, `acceptAsUTF8`),
 `internal/textutil` (`MeasureUTF8`, `DecodeUTF8`, `LookupCodec`).
@@ -203,12 +208,15 @@ JS: `extension/src/txt.js` (`decodeText`, `sniffUtf16`, `measureUtf8`, `acceptAs
 BOM by itself unless `ignoreBOM` is set, so the extension never had the UTF-8-BOM leak the Go side did.
 Both arrive at the same text; only Go has to say so out loud.
 
-**Code-page tables are the browser's.** Every legacy decode (TXT candidates, the Western fallback, RTF
-code pages, FB2 declarations) resolves a WHATWG Encoding Standard label: `TextDecoder(label)` in the
-extension, `internal/textutil` `LookupCodec` (`golang.org/x/text/encoding/htmlindex`) in Go. Where a
-single-byte code page leaves a byte in 0x80-0x9F undefined (0x81 in windows-1252, 0x98 in
-windows-1251), the WHATWG index maps it to the C1 control of the same value and `x/text` to U+FFFD;
-`LookupCodec` follows the browser, so both editions emit the same character.
+**Code-page tables are the browser's (with one explicit CP437 table).** Every WHATWG-labelled legacy
+decode (TXT Cyrillic candidates, the Western fallback, RTF code pages, FB2 declarations) resolves a
+WHATWG Encoding Standard label: `TextDecoder(label)` in the extension, `internal/textutil` `LookupCodec`
+(`golang.org/x/text/encoding/htmlindex`) in Go. Where a single-byte code page leaves a byte in
+0x80-0x9F undefined (0x81 in windows-1252, 0x98 in windows-1251), the WHATWG index maps it to the C1
+control of the same value and `x/text` to U+FFFD; `LookupCodec` follows the browser, so both editions
+emit the same character. Because the WHATWG Encoding Standard has no `ibm437` / `cp437` label, DOS
+CP437 uses an explicit 0x80-0xFF single-byte table on both sides (`charmap.CodePage437` in Go,
+`CP437_HIGH` in `extension/src/txt.js`), compared entry-by-entry by `TestParityLegacyTextTables`.
 
 Scope: `.txt`, RTF and FB2 (next section). HTML input and EPUB chapters follow their own declarations
 (see "EPUB and HTML content fidelity"); Markdown is read as UTF-8 by both editions.
@@ -227,27 +235,38 @@ split into four paragraphs there and two on the desktop (audit finding X34). Go:
 `internal/textutil` `NormalizeLineSeparators`, `internal/txt` `parseParagraphs`. JS: `txt.js`
 `splitParagraphs`.
 
-#### Step 5: legacy Cyrillic code-page detection
+#### Steps 6-7: DOS box-drawing and legacy Cyrillic code-page detection
 
-The candidate set, the letter-frequency table, and the confidence floor **must be identical** on both
-sides, or the same DOS-era `.txt` decodes to one code page here and another there.
+The DOS box-drawing thresholds, CP437 high-byte table, Cyrillic candidate set, letter-frequency table,
+and confidence floor **must be identical** on both sides, or the same DOS-era `.txt` / `.nfo` decodes
+to one code page here and another there.
 
-- **Candidates, most-likely-first:** Windows-1251, KOI8-R, CP866 (`ibm866` as a TextDecoder label),
+- **DOS box-drawing / block-art detection (step 6).** Checked before the Cyrillic prose sweep because
+  DOS box-drawing and block bytes (`0xB0`-`0xDF`) overlap Cyrillic letters in ISO-8859-5, KOI8-R, and
+  Windows-1251. Input triggers DOS mode when contiguous runs of at least **3** identical bytes in
+  `0xB0`-`0xDF` total at least **6** bytes and at least **10%** of all high bytes (`>= 0x80`). Once in
+  DOS mode, the decoder chooses `ibm866` over `cp437` only when the non-box high bytes decode under
+  `ibm866` to at least **3** Russian letters covering at least half of those non-box high bytes, with
+  average Russian letter frequency at least **1.5** and at least one contiguous run of **3+** Russian
+  letters containing at least **2** distinct lowercase letters (preventing repeated CP437 symbols such
+  as `»»»`, `«««`, or `≡≡≡` from being misread as Cyrillic); otherwise it decodes as `cp437`.
+- **Candidates, most-likely-first (step 7):** Windows-1251, KOI8-R, CP866 (`ibm866` as a TextDecoder label),
   ISO-8859-5. This is the RU/UA audience's set, not a general code-page sweep.
 - **Selection by frequency-weighted fit.** Each candidate's decoding is scored by the summed expected
   frequency of the Russian letters it contains; the highest wins. This is load-bearing: cp1251 and
   KOI8-R remap the *same* byte range, so both yield ~the same *number* of Cyrillic letters (fraction
   0.761 vs 0.760 on the corpus fixture) - only the frequency weighting separates them (16718 vs 10612).
 - **Confidence by Cyrillic fraction.** Russian letters over all characters must reach **0.30**, or the
-  bytes fall through to windows-1252 (step 7). Measured: the real cp1251 fixture is 0.76; French Latin-1
+  bytes fall through to windows-1252 (step 8). Measured: the real cp1251 fixture is 0.76; French Latin-1
   mis-read as KOI8-R (which tops the *weight* score) is 0.17, so the floor rejects it. Selection needs
   weight, confidence needs fraction - neither metric alone does both.
 - **Known limit, accepted:** a very short, accent-dense non-Russian string can exceed 0.30 and be
   mis-decoded. Short files carry too little signal; the floor is the agreed trade.
 
 Go: `internal/txt/legacy.go` (`legacyCandidates`, `ruLetterFreq`, `cyrillicFit`, `minCyrillicFraction`,
-`detectLegacy`). JS: `extension/src/txt.js` (`LEGACY_CANDIDATES`, `RU_LETTER_FREQ`, `cyrillicFit`,
-`MIN_CYRILLIC_FRACTION`, `detectLegacy`). RTF does not guess: its code page is declared (next section).
+`looksDOSBoxDrawing`, `detectDOSBoxDrawing`, `decodeCP437`, `detectLegacy`). JS: `extension/src/txt.js`
+(`LEGACY_CANDIDATES`, `RU_LETTER_FREQ`, `cyrillicFit`, `MIN_CYRILLIC_FRACTION`, `CP437_HIGH`,
+`looksDosBoxDrawing`, `detectDosBoxDrawing`, `decodeCp437`, `detectLegacy`). RTF does not guess: its code page is declared (next section).
 
 ### RTF and FB2 text decoding
 
@@ -836,7 +855,7 @@ each a short letters-only fragment, and mostly repeats - because each part alone
 earlier form (average word length under 3 letters over 4 or more words) dropped "Text of page 2", "Is it so?
 I do." and short verse or dialogue. A residue is accepted: a bare run of repeated one- or two-letter words
 with no punctuation ("no no no no") still reads as an artifact. The filter runs on every text path: per block
-on the desktop's pdftotext path, per row on the desktop's pure-Go path and in the extension. The shared case
+on the desktop's PDFium path, per row on the desktop's pure-Go path and in the extension. The shared case
 table [`tests/testdata/ligature_artifact_cases.json`](../tests/testdata/ligature_artifact_cases.json) drives
 both editions' unit tests, and `TestParityReflowConstants` fails if either stops reading it.
 
@@ -1075,9 +1094,58 @@ pages, or the same pages in a different order:
   field and the prefix, so long page names and PAX archives listed different pages than the desktop.
 
 Container support differs by capability, not drift (see [Intentional divergences](#intentional-divergences-do-not-fix)):
-the desktop app opens all four (CBR/CB7 by shelling out to 7-Zip, the MOBI/Calibre precedent), while the
+the desktop app opens all four (CB7 via pure-Go `bodgit/sevenzip` and CBR via pure-Go `nwaples/rardecode/v2`, with user-installed 7-Zip retained strictly as an optional fallback), while the
 extension opens **CBZ (ZIP) and CBT (TAR) only** - a browser has no RAR/7z decoder and cannot shell out,
 so it recognizes a CBR/CB7 by signature and shows a "use the desktop app" notice.
+
+- **Desktop fatal I/O abort (`D2HTML-0403`, 2026-12-24).** In Go comic extraction (`internal/comic`),
+  any output-write failure (`fsutil.Write`, `fsutil.WriteFile`) and any source-read OS/device I/O failure
+  (during archive open/read, `pg.open()`, `CopyCapped`, or 7-Zip `openExtracted` `Lstat`/`Open`) abort
+  extraction immediately with a wrapped `*fsutil.IOError`, route to `ExitIOError` (`2`, matching
+  `OCR-INVOCATION` section 1) with a plain localized message naming the target or source disk/folder,
+  run output cleanup, and write no completion record. Archive-format corruption inside a readable archive
+  (such as `zip.ErrChecksum`, `flate.CorruptInputError`, or `io.ErrUnexpectedEOF`) remains skippable.
+  The browser extension renders pages inside a live tab without local disk writes or raw device handles;
+  its per-page failure notice is documented below (`D2HTML-0404`).
+- **Desktop truncated-page validation and missing-pages notice (`D2HTML-0405`, 2026-12-24).** In Go comic
+  extraction (`internal/comic`), each extracted page undergoes lightweight zero-raster-allocation
+  completeness validation before entering the book: PNG (chunk framing from `IHDR` through `IEND`), JPEG
+  (`SOI` `FF D8` + `EOI` `FF D9`, ignoring trailing zero bytes), GIF (`GIF87a`/`GIF89a` header + `0x3B`
+  trailer), WebP (`RIFF` declared length), BMP (header, DIB, and pixel-offset bounds), and JXL
+  (codestream/container signature only; full decode stays in `jxl.NormalizeBook`). Truncated or invalid
+  pages are removed and skipped rather than kept as broken images. Every skipped page inside a readable
+  archive (corrupt, truncated, oversized, or dropped during 7-Zip unpack) is recorded on
+  `epub.Book.SkippedPages` in natural order, printed as a localized console summary naming the missing
+  entries, and rendered as a localized `.dht-missing-pages` notice (using reading-theme variables and
+  chrome `lang`/`dir`, preserving `<html lang>`) in multi-page `index.html`, single-page `index.html`,
+  and the single surviving page when only one page remains.
+- **Desktop TIFF fatal I/O and missing-frame reporting (`D2HTML-0406`, 2026-12-24).** In Go standalone image
+  and multi-frame TIFF extraction (`internal/img`), `encodePNG`, `copyFile`, and page HTML writes use
+  atomic `fsutil.Write`/`fsutil.WriteFile` and wrap write failures as `*fsutil.IOError` (`ExitIOError=2`
+  through `internal/pipeline`, with cleanup and no completion record). OS/device source read errors in
+  `copyFile`, `tiffFrameOffsets`, and `decodeTIFFFrame` (including `limits.TIFFFrameSize` probing and
+  errors swallowed or stringified by `tiff.Decode`) abort immediately with fatal read `*fsutil.IOError`
+  naming the source path. Genuine corrupt or oversized TIFF frames inside a readable file remain
+  skippable and are recorded on `epub.Book.SkippedPages` as `<filename> (frame <N>)` so the console
+  summary and generated `.dht-missing-pages` HTML notice name them. The browser extension has no
+  multi-frame TIFF decoder and no local disk writes.
+- **Extension comic failed-page notice, truncated-page validation, and image alt text (`D2HTML-0404`, `D2HTML-0415`, 2026-12-25).** In the browser
+  extension viewer (`extension/src/viewer.js` `insertComicPage`, `viewer.css` `#content .comic-page-error`),
+  each inflated page passes lightweight zero-raster-allocation structural validation (`validateComicImage` in
+  `extension/src/comic.js`, mirroring `internal/comic/validate.go` for PNG `IHDR`..`IEND`, JPEG `SOI`/`EOI`
+  with trailing zero padding, GIF `GIF87a`/`GIF89a` + `0x3B`, WebP `RIFF` length, BMP header/DIB/pixel-offset
+  bounds, and JXL signature via `isJxl`). When validation, inflation, or decoding fails (`pg.load()` /
+  `validateComicImage()` / `imageBlob()` rejection or `img` load `error`), the `.comic-page-pending` placeholder
+  (or failed `<img>` / `.ocr-pending` wrapper) is replaced in place by a localized `.comic-page-error` notice
+  (`role="note"`, chrome `lang`/`dir`, preserving `<html lang>`) styled with reader theme tokens and naming
+  the 1-based page number (`vComicPageFail`) plus the archive entry name wrapped in `<bdi dir="auto">`.
+  Truncated pages are therefore not rendered half-drawn or sent to OCR, and partial HTML export counts only
+  surviving pages. Loaded comic page images receive `data-comic-page="1"` (so `missing-image.js`'s
+  document-level capture listener leaves them to the comic error handler) and a localized `img.alt` matching
+  desktop page numbering (`vComicPageAlt`: `{title} - page {n} of {total}`).
+  Divergence from desktop: the extension skips raw OS/device I/O fatal aborts because it reads archives from
+  in-memory tab buffers with no local disk writes, and reports each failed page inline where its placeholder
+  sat rather than in an upfront summary list because inflation is lazy on scroll.
 
 ### Input limits
 
@@ -1125,15 +1193,15 @@ The rules that go with the numbers:
   `archive/zip` reads the mode (the host that wrote the entry decides: Unix and macOS keep `st_mode`,
   FAT, NTFS and VFAT only a directory bit). A comic's symlink is never a page; an EPUB's is never
   unpacked, and a chapter the spine named through it is dropped. The entry still counts toward the entry
-  budget, and in an EPUB toward the unpacked total, as it does on the desktop. On the desktop, files 7-Zip
-  unpacked are `Lstat`-checked. The extension used to keep a symlink as a file holding its target's name
+  budget, and in an EPUB toward the unpacked total, as it does on the desktop. On the desktop, files unpacked
+  via the optional 7-Zip fallback are `Lstat`-checked. The extension used to keep a symlink as a file holding its target's name
   (audit findings B30, E39). Go: `archive/zip` `FileHeader.Mode`. JS: `limits.js` `zipEntryIsRegular`.
 - **Container by signature.** `PK\x03\x04` ZIP, `Rar!\x1a\x07` RAR, `7z\xBC\xAF\x27\x1C` 7z, `ustar` at
   offset 257 TAR; with no signature the file's extension decides (`.cbz` ZIP, `.cbt` TAR, `.cbr` RAR,
   `.cb7` 7z) in both editions, and a ZIP behind a stub is read from where it starts, as `archive/zip`
   finds it (the extension used to fall back to TAR, audit finding B32). Go: `internal/comic`
   `sniffContainer` / `containerKind`; JS: `comic.js` `detectContainer` / `zipBaseOffset`. A RAR saved as
-  `.cbz` converts on the desktop through 7-Zip and is declined in the extension with the "use the desktop
+  `.cbz` converts on the desktop via the built-in pure-Go RAR reader (with optional 7-Zip fallback) and is declined in the extension with the "use the desktop
   app" notice.
 
 Desktop-only, by capability: a TIFF frame whose header is over the pixel budget is refused, and a PDF raster
@@ -1930,6 +1998,14 @@ free workflow. Guarded by [`TestConvertedChromeLanguage`](../tests/smoke_test.go
 in [`make-screenshot.ps1`](../scripts/store/make-screenshot.ps1), and the extension's
 [`viewer.test.mjs`](../extension/test/viewer.test.mjs) language-attribution test.
 
+### Protected files
+
+A file locked by DRM or a password is refused in plain words in both editions, and no result is
+produced: an EPUB whose `META-INF/encryption.xml` encrypts anything with an algorithm other than font
+obfuscation (`http://www.idpf.org/2008/embedding`, `http://ns.adobe.com/pdf/enc#RC`), an EPUB with a
+password-encrypted ZIP entry, and a CBZ with a password-encrypted page. Desktop:
+`internal/epub/protected.go`; extension: `ProtectedError` (`extension/src/limits.js`).
+
 ## Intentional divergences (do NOT "fix")
 
 - **Close after conversion:** the desktop GUI can remember a choice to close its launcher after a successful conversion or queue. The extension converts inside its reader tab, which is the result, so it does not close that tab.
@@ -1959,8 +2035,8 @@ in [`make-screenshot.ps1`](../scripts/store/make-screenshot.ps1), and the extens
   its updates, and the browser extension relies on its browser store. No update checker is ported
   between the Go and JavaScript editions (ticket 64).
 
-Desktop conversion readiness (ticket 54) checks the installed Calibre, 7-Zip and Tesseract
-helpers, OCR language data, the saved Google key, and the local Ollama service/model before a
+Desktop conversion readiness (ticket 54) checks the optional installed Calibre and 7-Zip fallback
+helpers, Tesseract, OCR language data, the saved Google key, and the local Ollama service/model before a
 desktop run. The browser extension uses its own parsers and OCR engine and has no desktop helper
 or local model dependency, so this readiness surface is intentionally desktop-only.
 
@@ -1996,14 +2072,18 @@ These are by design. Do not "sync" them without a decision - document changes he
   behind; the desktop output's own `javascript:` question is ticket `bugfix-reader-layer-and-single-page`.
 - **New-format parsing stacks differ by design.** The extension reimplements the pure-Go extractors
   in JS feeding a shared renderer: TXT/RTF/FB2/HTML are hand ports, but Markdown uses the vendored
-  **`marked`** (Go uses `goldmark`) and MOBI/AZW3 use the vendored **`foliate-js`** (Go shells out to
-  **Calibre**, which the browser can't). New formats build their fragment via [`sanitize.js`](../extension/src/sanitize.js);
-  EPUB keeps its own `renderChapter`. Behavioural parity ("opens and reads correctly") is the bar, not
-  byte-identical HTML. MOBI/KF8 book-internal links (`filepos:`, `kindle:pos:`) are resolved by
-  `ebook.js` onto a `data-dht-target` marker that survives the sanitizer; a marker the document itself
-  carries is stripped from every section before that, whether or not the section has a book link of its
-  own (audit finding B33), so a document can never plant an in-page link. Calibre does the desktop's
-  conversion, so there is no marker and no counterpart there.
+  **`marked`** (Go uses `goldmark`) and MOBI/AZW3 use the vendored **`foliate-js`** (Go uses its
+  built-in pure-Go MOBI6/KF8 parser in [`internal/mobi/`](../internal/mobi/), ported from `foliate-js`,
+  by default and keeps user-installed **Calibre** only as an optional fallback for non-DRM edge-case
+  failures; DRM fails immediately with `epub.ErrProtected`). New formats build their fragment via
+  [`sanitize.js`](../extension/src/sanitize.js); EPUB keeps its own `renderChapter`. Behavioural parity
+  ("opens and reads correctly") is the bar, not byte-identical HTML. MOBI/KF8 book-internal links
+  (`filepos:`, `kindle:pos:`) are resolved by `ebook.js` onto a `data-dht-target` marker that survives
+  the sanitizer; a marker the document itself carries is stripped from every section before that,
+  whether or not the section has a book link of its own (audit finding B33), so a document can never
+  plant an in-page link. On the desktop side, the built-in MOBI6/KF8 extractor rewrites `filepos:` and
+  `kindle:pos:` links directly onto chapter hrefs and element anchors, so there is no `data-dht-target`
+  marker there.
 - **How images reach the page differs by edition, but both show them.** FB2's embedded `<binary>` images:
   Go decodes each referenced binary to a **sibling file** ([`internal/fb2`](../internal/fb2/extract.go),
   `imageFileName`), the extension inlines it as a **`data:` URL** by id
@@ -2107,19 +2187,24 @@ These are by design. Do not "sync" them without a decision - document changes he
   There is deliberately **no** file-type association (DNR redirect) for image URLs on either side - unlike
   PDF/EPUB, image links are never intercepted; only the explicit picker / right-click / CLI paths OCR images.
 - **Comic archives CBR/CB7: desktop-only, by capability.** All four comic containers open on the desktop
-  app; the extension implements **CBZ (ZIP) and CBT (TAR) only**. CBR is RAR and CB7 is 7z, neither of
-  which has a pure-Go/JS decoder at acceptable weight, so the desktop app shells out to **7-Zip** (detected
-  on PATH plus known install paths, the MOBI/Calibre precedent) while the browser - which cannot shell out
-  or vendor a RAR/7z decoder - recognizes the RAR/7z signature and shows a "use the desktop app" notice
-  instead of a parse error ([`comic.js`](../extension/src/comic.js) `DesktopOnlyError`). This is an
-  intentional divergence, not a gap: the desktop side can do what the browser cannot. The desktop app is
-  therefore the second runtime-dependency format (after MOBI/Calibre): CBR/CB7 without 7-Zip fail with an
-  actionable "install 7-Zip" notice, never a crash or garbage.
+  app; the extension implements **CBZ (ZIP) and CBT (TAR) only**. On the desktop, CB7 (7z) uses pure-Go
+  `github.com/bodgit/sevenzip` (BSD-3-Clause) and CBR (RAR) uses pure-Go `github.com/nwaples/rardecode/v2`
+  (BSD-2-Clause, no unRAR restriction), keeping user-installed **7-Zip** (detected on PATH plus known install
+  paths) strictly as an optional fallback for rare non-protected, non-budget, non-I/O failures. The browser -
+  which cannot shell out or vendor a RAR/7z decoder at acceptable weight - recognizes the RAR/7z signature and
+  shows a "use the desktop app" notice instead of a parse error ([`comic.js`](../extension/src/comic.js)
+  `DesktopOnlyError`). This is an intentional divergence, not a gap: the desktop side can do what the browser
+  cannot. Encrypted CBR/CB7 archives fail fast with `epub.ErrProtected` without invoking 7-Zip.
 - **Carried FileDO: Windows desktop only, by capability.** The x64 packages ship `filedo.exe` beside the
-  program and use it for `.fd-sec` files and for moving a deleted result to the Recycle Bin. An extension
-  cannot ship or start an executable and keeps no output folder. Declined for that edition (D2HTML-0290).
+  program and use it for `.fd-sec` files and for moving a deleted result to the Recycle Bin. Windows desktop
+  bulk file operations (converter-owned manifest cleanup, run-log listing/sizing/trimming/clearing, OCR pack
+  removal, on-disk SHA-256 verification and staging copy, and local HTML/Markdown asset copying) also route
+  through `internal/filedoengine` over `filedo/engineclient` (`WINDOWS-FILE-ENGINE` v0.1) with isolated
+  `FILEDO_STATE_DIR`, `nohist` when advertised, rule 16 non-fallback on operational errors, localized feedback,
+  and in-process fallback when disabled or unavailable. An extension cannot ship or start an executable and
+  keeps no output folder or local log store. Declined for that edition (D2HTML-0290, D2HTML-0444).
 - **FileDO secret file (.fd-sec): desktop-only, by capability.** The desktop app opens a `.fd-sec` by calling
-  FileDO on the machine (`internal/fdsec`: the carried copy of `internal/carried`, else an installed one): it asks for the password, hands it to FileDO in the
+  FileDO on the machine (`internal/fdsec` via `internal/filedoengine`: hybrid shared and carried discovery per `WINDOWS-FILE-ENGINE` v0.1): it asks for the password, hands it to FileDO in the
   child's environment, converts the document or picture that comes out and removes the decrypted copy. The
   extension cannot start a local program (it has no `nativeMessaging`) and deliberately carries no reader of
   the format (one credential mechanism per product, `FDSEC-BEHAVIOUR`), so it **declines**: a `.fd-sec` is not a
@@ -2135,7 +2220,7 @@ These are by design. Do not "sync" them without a decision - document changes he
   the way in - a multi-page TIFF becomes one PNG page per frame - and honestly supports the format. This is
   an intentional divergence, not drift: the Go side can do what the browser cannot. Keep TIFF out of the
   extension's accepted-image set unless a browser-side TIFF decoder is ever vendored.
-- **PDF paths not ported:** Go's pdftotext `-layout` path, its double-spaced/ZWSP paragraph merge, and
+- **PDF paths not ported:** Go's PDFium path (`-layout` shaped page text), its double-spaced/ZWSP paragraph merge, and
   its blank-page skip + `hrefForPDFPage` TOC remap have **no JS counterpart**. Conversely the JS reflow
   adds a **font-size dimension** (`FONT_BREAK_RATIO=0.25`, `big`/`veryBig` heading triggers) and
   geometric centering that Go does not have. (ALL-CAPS heading detection is now **aligned**: both sides

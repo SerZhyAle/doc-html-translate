@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -179,10 +180,11 @@ func TestReleaseNotesOutcomes(t *testing.T) {
 	expectRun(t, pwsh, outside, "release-notes.ps1", "not a git checkout", 2, "release-notes: COULD NOT VERIFY", "")
 }
 
-// The page this repository serves is the render of the source it carries, and its source keeps the
-// shape the page and the release flow rely on. The tag half of the check needs the clone's tags, so
-// that half runs in scripts/check.ps1, not here.
-func TestReleaseNotesPageMatchesSource(t *testing.T) {
+// publishedReleaseVersions returns the versions in docs/release-notes.json that are rendered to the
+// site pages. Mirrors scripts/release-notes.ps1: when the newest record has no v<version> tag yet it
+// is a release in preparation and is not rendered until its tag exists.
+func publishedReleaseVersions(t *testing.T) []string {
+	t.Helper()
 	var src struct {
 		Releases []struct {
 			Version string `json:"version"`
@@ -194,15 +196,35 @@ func TestReleaseNotesPageMatchesSource(t *testing.T) {
 	if len(src.Releases) == 0 {
 		t.Fatal("docs/release-notes.json holds no release record")
 	}
+	versions := make([]string, len(src.Releases))
+	for i, r := range src.Releases {
+		versions[i] = r.Version
+	}
+	if len(versions) > 1 {
+		cmd := exec.Command("git", "tag", "--list", "v"+versions[0])
+		cmd.Dir = ".."
+		if out, err := cmd.Output(); err == nil && strings.TrimSpace(string(out)) == "" {
+			t.Logf("docs/release-notes.json %s has no tag v%s yet: treating as release in preparation", versions[0], versions[0])
+			return versions[1:]
+		}
+	}
+	return versions
+}
+
+// The page this repository serves is the render of the source it carries, and its source keeps the
+// shape the page and the release flow rely on. The tag half of the check needs the clone's tags, so
+// that half runs in scripts/check.ps1, not here.
+func TestReleaseNotesPageMatchesSource(t *testing.T) {
+	versions := publishedReleaseVersions(t)
 	page := readSiteFile(t, "release-notes.html")
-	for _, r := range src.Releases {
-		id := `id="v` + strings.ReplaceAll(r.Version, ".", "-") + `"`
+	for _, v := range versions {
+		id := `id="v` + strings.ReplaceAll(v, ".", "-") + `"`
 		if !strings.Contains(page, id) {
 			t.Errorf("release-notes.html lacks the section %s of docs/release-notes.json; run scripts/release-notes.ps1 -Render", id)
 		}
 	}
-	if got := strings.Count(page, `<section class="release"`); got != len(src.Releases) {
-		t.Errorf("release-notes.html has %d release sections, the source has %d records; run scripts/release-notes.ps1 -Render", got, len(src.Releases))
+	if got := strings.Count(page, `<section class="release"`); got != len(versions) {
+		t.Errorf("release-notes.html has %d release sections, the source has %d published records; run scripts/release-notes.ps1 -Render", got, len(versions))
 	}
 }
 

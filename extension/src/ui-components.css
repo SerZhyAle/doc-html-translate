@@ -167,7 +167,7 @@ select:disabled, .uk-select:disabled { opacity: 0.6; cursor: not-allowed; }
   border-radius: var(--radius);
   background: var(--control);
 }
-.opt-box:checked::before, .uk-checkbox.opt-box:checked::before { background: var(--accent); border-color: var(--accent); width: auto; height: auto; transform: none; }
+.opt-box:checked::before, .uk-checkbox.opt-box:checked::before { background: var(--accent); border-color: var(--accent); border-width: calc(2px * var(--s)); width: auto; height: auto; transform: none; }
 .opt-box:checked::after {
   content: "";
   position: absolute;
@@ -264,6 +264,8 @@ html[data-input="touch"] .dlg-close::after { content: attr(title); content: attr
 /* Notices (.uk-notice, UI-30). */
 .uk-notice { border-radius: var(--radius); font-size: var(--fs-note); line-height: 1.45; gap: var(--gap); padding: var(--gap) var(--pad); color: var(--text-primary); }
 .uk-notice[hidden] { display: none; }
+/* The storage-failure notice stays in view however far the reader has scrolled. */
+.save-failed { position: sticky; inset-block-end: 0; z-index: 40; }
 
 /* The product dialog (<sza-dialog>, UI-37..UI-40, BUTTONS 4 rules 4 and 5): modal, centred, sized by its text.
    The answers read Cancel first, then the acting one; the safe answer holds the focus; the acting button of an

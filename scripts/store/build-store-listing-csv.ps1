@@ -114,7 +114,7 @@ if (-not $ListingDir) { $ListingDir = Join-Path $RepoRoot "publishing/store/list
 $ListingDir = Resolve-FullPath $ListingDir
 if (-not $Csv) { $Csv = Join-Path $RepoRoot "publishing/store/listingData.csv" }
 if (-not (Test-Path $Csv)) { throw "listing export not found: $Csv" }
-$Csv = (Resolve-Path $Csv).Path
+$resolvedCsv = Resolve-FileDoPath -Path $Csv; if (-not $resolvedCsv) { throw "listing export not found: $Csv" }; $Csv = $resolvedCsv
 if ($Out) { $Out = Resolve-FullPath $Out }
 elseif ($FillNothing) { $Out = Resolve-FullPath (Join-Path $RepoRoot "temp/store-roundtrip.csv") }
 else { $Out = $Csv }

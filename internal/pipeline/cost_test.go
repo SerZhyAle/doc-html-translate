@@ -151,7 +151,7 @@ func TestRebuildMessageEnglishAndVerbFlags(t *testing.T) {
 		t.Errorf("verb rebuildMessage = %q", verb)
 	}
 	for _, r := range []outputpath.Reason{
-		outputpath.ReuseSourceChanged, outputpath.ReusePartial, outputpath.ReuseUntranslated, outputpath.ReuseNoRecord,
+		outputpath.ReuseSourceChanged, outputpath.ReusePartial, outputpath.ReuseUntranslated, outputpath.ReuseOCRIncomplete, outputpath.ReuseNoRecord,
 	} {
 		msg := rebuildMessage(r, nil, true)
 		if strings.Contains(msg, "Готовый") || strings.Contains(msg, "Документ") {

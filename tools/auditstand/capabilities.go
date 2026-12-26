@@ -163,10 +163,10 @@ var capabilityInventory = []capabilityRow{
 	},
 	{
 		id:     "cap-bundled",
-		text:   "Bundled pdftotext unpacked into a content-hash cache, nothing installed",
+		text:   "Built-in PDFium and OpenJPEG for PDF text and JPEG 2000, nothing installed",
 		scenes: []string{"S04", "S15"},
-		pins:   []pin{{claudemd, "internal/bundledtools"}},
-		covers: []string{"internal/bundledtools"},
+		pins:   []pin{{claudemd, "internal/pdfium"}},
+		covers: []string{"internal/pdfium"},
 	},
 }
 
@@ -180,7 +180,7 @@ var outOfScopeBullets = map[string]string{
 	"internal/helpcheck":                     "the help gate (scripts/help-check.ps1) is developer tooling, not behaviour of the shipped program",
 	"Platform-specific code is split":        "an editing constraint on the source layout, not a runtime capability",
 	"House text style binds":                 "an editing constraint held by tests/typography_test.go, not a runtime capability",
-	"A user-visible change in the GUI":       "an editing constraint (help changes with the launcher), not a runtime capability",
+	"A user-visible change writes":           "an editing constraint (release note and docs timing), not a runtime capability",
 	"Site":                                   "the product site (GitHub Pages) is not a runtime capability of the shipped program; site gates cover it separately",
 }
 

@@ -3,6 +3,7 @@ package ocr
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -14,7 +15,15 @@ import (
 	"sync"
 	"time"
 
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/i18n"
+)
+
+// deletePackFile and verifyPackHash are replaceable by tests and route pack
+// deletion and on-disk SHA-256 verification through FileDO.
+var (
+	deletePackFile = filedoengine.DeleteFiles
+	verifyPackHash = filedoengine.VerifySHA256
 )
 
 // packDigest pins one catalogue pack: its exact size and SHA-256. The download URL is pinned to the
@@ -89,13 +98,32 @@ func (e *downloadError) Error() string { return i18n.S(e.format, e.args...) }
 func (e *downloadError) Unwrap() error { return e.kind }
 
 // ErrorText renders err in the interface language lang when it came from this package's
-// download path, and falls back to its plain message otherwise.
+// download path or from a FileDO operational error, and falls back to its plain message otherwise.
 func ErrorText(err error, lang string) string {
 	var de *downloadError
 	if errors.As(err, &de) {
 		return i18n.T(lang, de.format, de.args...)
 	}
+	var opErr *filedoengine.OperationalErr
+	if errors.As(err, &opErr) {
+		return opErr.Localized(lang)
+	}
 	return err.Error()
+}
+
+func removeOpFormat(cause filedoengine.OpCause) string {
+	switch cause {
+	case filedoengine.CauseFileInUse:
+		return "Could not remove the %s language data because the file is in use by another program. Close that program, then try again."
+	case filedoengine.CauseCancelled:
+		return "Removing the %s language data was cancelled."
+	case filedoengine.CauseAccessDenied, filedoengine.CauseProtectedTarget:
+		return "Could not remove the %s language data because access was denied. Check folder permissions, then try again."
+	case filedoengine.CauseVolumeFull:
+		return "Could not remove the %s language data because the disk or Recycle Bin is full. Free some space, then try again."
+	default:
+		return "Could not remove the %s language data."
+	}
 }
 
 // CheckLang refuses a code outside the fixed catalogue. The code becomes both a URL path and a
@@ -157,8 +185,13 @@ func EnsureInstalled(ctx context.Context, code string, progress Progress) (fetch
 	defer mu.Unlock()
 
 	final := langFile(dir, code)
-	if verifyPack(final, want) == nil {
+	if verr := verifyPack(final, want); verr == nil {
 		return false, nil
+	} else {
+		var opErr *filedoengine.OperationalErr
+		if errors.As(verr, &opErr) && opErr.Cause != filedoengine.CauseTargetMissing {
+			return false, verr
+		}
 	}
 	removeStaleTemps(dir)
 	if err := fetchPack(ctx, code, dir, want, progress); err != nil {
@@ -174,6 +207,13 @@ func EnsureInstalled(ctx context.Context, code string, progress Progress) (fetch
 // anything touches the disk, and the same per-code lock a download takes serializes the two, so a
 // removal cannot interleave with installing the same pack.
 func Remove(code string) error {
+	return RemoveContext(context.Background(), code)
+}
+
+// RemoveContext is Remove with cancellation context for FileDO engine calls.
+// Per WINDOWS-FILE-ENGINE rule 16, it falls back to os.Remove ONLY on *filedoengine.FallbackErr,
+// never on structured operational failures or cancellation.
+func RemoveContext(ctx context.Context, code string) error {
 	code = strings.TrimSpace(code)
 	if err := CheckLang(code); err != nil {
 		return err
@@ -187,13 +227,37 @@ func Remove(code string) error {
 	mu := lock.(*sync.Mutex)
 	mu.Lock()
 	defer mu.Unlock()
-	return os.Remove(langFile(UserDataDir(), code))
+	target := langFile(UserDataDir(), code)
+	err := deletePackFile(ctx, []string{target})
+	if err == nil {
+		return nil
+	}
+	var fb *filedoengine.FallbackErr
+	if errors.As(err, &fb) {
+		return os.Remove(target)
+	}
+	var opErr *filedoengine.OperationalErr
+	if errors.As(err, &opErr) {
+		if opErr.Cause == filedoengine.CauseTargetMissing {
+			return errors.Join(os.ErrNotExist, opErr)
+		}
+		return &downloadError{kind: opErr, format: removeOpFormat(opErr.Cause), args: []any{LangLabel(code)}}
+	}
+	return err
 }
 
 // fetchPack downloads one pack into dir through a verified temp file.
 func fetchPack(ctx context.Context, code, dir string, want packDigest, progress Progress) error {
 	label := LangLabel(code)
 	failed := func(err error) error {
+		var certErr x509.CertificateInvalidError
+		if errors.As(err, &certErr) && certErr.Reason == x509.Expired {
+			return &downloadError{
+				kind:   err,
+				format: "Could not download the %s language data because the security certificate is not valid yet or has expired. Check the computer's date and time, then try again. (%v)",
+				args:   []any{label, err},
+			}
+		}
 		return &downloadError{kind: err, format: "Could not download the %s language data: %v", args: []any{label, err}}
 	}
 	mismatch := &downloadError{kind: ErrPackMismatch,
@@ -267,20 +331,37 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// verifyPack reports whether path holds exactly the pinned pack.
+// verifyPack reports whether path holds exactly the pinned pack. On-disk SHA-256
+// verification routes through FileDO first, falling back to crypto/sha256 only on
+// *filedoengine.FallbackErr (WINDOWS-FILE-ENGINE rule 16).
 func verifyPack(path string, want packDigest) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	st, err := f.Stat()
+	st, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
 	if st.Size() != want.size {
 		return ErrPackMismatch
 	}
+	herr := verifyPackHash(context.Background(), path, want.sha256)
+	if herr == nil {
+		return nil
+	}
+	if errors.Is(herr, filedoengine.ErrChecksumMismatch) {
+		return ErrPackMismatch
+	}
+	var fb *filedoengine.FallbackErr
+	if !errors.As(herr, &fb) {
+		var opErr *filedoengine.OperationalErr
+		if errors.As(herr, &opErr) && opErr.Cause == filedoengine.CauseTargetMissing {
+			return errors.Join(os.ErrNotExist, opErr)
+		}
+		return filedoengine.LocalizeOpErr(herr)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return err

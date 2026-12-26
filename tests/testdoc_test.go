@@ -24,6 +24,8 @@ import (
 	"doc-html-translate/internal/comic"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/pipeline"
+
+	"github.com/nwaples/rardecode/v2"
 )
 
 // sampleMaxBytes caps the size of a single sample the corpus test will convert.
@@ -358,15 +360,66 @@ func writeStoredRar(dst string, entries []rarEntry) error {
 	return os.WriteFile(dst, buf.Bytes(), 0o644)
 }
 
+func extractFirstRARPages(src string, pages int) (string, []string, error) {
+	rc, err := rardecode.OpenReader(src, rardecode.MaxDictionarySize(128<<20))
+	if err != nil {
+		return "", nil, err
+	}
+	defer func() { _ = rc.Close() }()
+
+	tmpDir, err := os.MkdirTemp("", "doc-html-shortrar-*")
+	if err != nil {
+		return "", nil, err
+	}
+	var unpacked []string
+	for len(unpacked) < pages {
+		hdr, err := rc.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			_ = os.RemoveAll(tmpDir)
+			return "", nil, err
+		}
+		if hdr.IsDir || hdr.LinkType != rardecode.LinkTypeNone || !isSamplePage(hdr.Name) {
+			continue
+		}
+		relName := fmt.Sprintf("page_%03d%s", len(unpacked)+1, strings.ToLower(filepath.Ext(hdr.Name)))
+		dst := filepath.Join(tmpDir, relName)
+		out, err := os.Create(dst)
+		if err != nil {
+			_ = os.RemoveAll(tmpDir)
+			return "", nil, err
+		}
+		_, cerr := io.Copy(out, rc)
+		cerr = errors.Join(cerr, out.Close())
+		if cerr != nil {
+			_ = os.RemoveAll(tmpDir)
+			return "", nil, cerr
+		}
+		unpacked = append(unpacked, relName)
+	}
+	if len(unpacked) == 0 {
+		_ = os.RemoveAll(tmpDir)
+		return "", nil, errors.New("no page entries found in RAR archive")
+	}
+	return tmpDir, unpacked, nil
+}
+
 func shortRar(src, dst string, pages int) (int, error) {
 	if !hasMagic(src, []byte("Rar!\x1a\x07")) {
 		return 0, errors.New("not a RAR archive")
 	}
-	bin := comic.SevenZipPath()
-	if bin == "" {
-		return 0, errors.New("7-Zip not found")
+	var (
+		tmpDir string
+		names  []string
+		err    error
+	)
+	if bin := comic.SevenZipPath(); bin != "" {
+		tmpDir, names, err = extractFirstSevenZipPages(bin, src, pages)
+	} else {
+		tmpDir, names, err = extractFirstRARPages(src, pages)
 	}
-	tmpDir, names, err := extractFirstSevenZipPages(bin, src, pages)
 	if err != nil {
 		return 0, err
 	}
@@ -463,20 +516,6 @@ func TestConvertTestDoc(t *testing.T) {
 					t.Skipf("skipping %s (%d MB > %d MB cap; raise with DOC_HTML_TEST_MAX_MB)", name, fi.Size()/(1024*1024), maxB/(1024*1024))
 				}
 			}
-			// MOBI/AZW3 extraction shells out to Calibre's ebook-convert.
-			if ext == ".mobi" || ext == ".azw3" {
-				if _, err := exec.LookPath("ebook-convert"); err != nil {
-					t.Skipf("ebook-convert (Calibre) not on PATH - skipping %s", name)
-				}
-			}
-			// CBR/CB7 comics shell out to 7-Zip (RAR/7z have no pure-Go decoder).
-			// Reuse the product's own lookup so a 7-Zip installed outside PATH is found.
-			if ext == ".cbr" || ext == ".cb7" {
-				if !comic.SevenZipAvailable() {
-					t.Skipf("7-Zip not found - skipping %s", name)
-				}
-			}
-
 			// Output goes to a throwaway temp dir so the sample folder stays
 			// clean. On success it is deleted; on failure it is kept (and its
 			// path logged) so the broken output can be inspected.

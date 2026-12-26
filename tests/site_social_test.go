@@ -85,15 +85,8 @@ var jsonLDRe = regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)
 var jsonLDForbidden = []string{"aggregateRating", "review", "FAQPage", "HowTo"}
 
 func TestSiteJSONLDIsTruthful(t *testing.T) {
-	var notes struct {
-		Releases []struct {
-			Version string `json:"version"`
-		} `json:"releases"`
-	}
-	if err := json.Unmarshal([]byte(readRepoFile(t, "docs", "release-notes.json")), &notes); err != nil || len(notes.Releases) == 0 {
-		t.Fatalf("docs/release-notes.json: no newest record to hold softwareVersion against (%v)", err)
-	}
-	newest := notes.Releases[0].Version
+	versions := publishedReleaseVersions(t)
+	newest := versions[0]
 	for _, p := range sitePages() {
 		blocks := jsonLDRe.FindAllStringSubmatch(readSiteFile(t, p), -1)
 		if len(blocks) != 1 {

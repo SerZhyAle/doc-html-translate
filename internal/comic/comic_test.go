@@ -125,9 +125,9 @@ func makeCBT(t *testing.T, entries map[string][]byte) string {
 // cruft that must be filtered.
 func sampleEntries() map[string][]byte {
 	return map[string][]byte{
-		"page10.jpg":     []byte("TEN"),
-		"page2.jpg":      []byte("TWO"),
-		"page1.jpg":      []byte("ONE"),
+		"page10.jpg":     makeValidJPEG([]byte("TEN")),
+		"page2.jpg":      makeValidJPEG([]byte("TWO")),
+		"page1.jpg":      makeValidJPEG([]byte("ONE")),
 		"ComicInfo.xml":  []byte("<meta/>"),
 		"Thumbs.db":      []byte("junk"),
 		"__MACOSX/x.jpg": []byte("resource"),
@@ -146,17 +146,17 @@ func assertExtracted(t *testing.T, comicPath string) {
 		t.Fatalf("expected 3 pages, got %d", len(book.Spine))
 	}
 	// Natural order: page1 -> page_001, page2 -> page_002, page10 -> page_003.
-	wantData := map[string]string{
-		"page_001.jpg": "ONE",
-		"page_002.jpg": "TWO",
-		"page_003.jpg": "TEN",
+	wantData := map[string][]byte{
+		"page_001.jpg": makeValidJPEG([]byte("ONE")),
+		"page_002.jpg": makeValidJPEG([]byte("TWO")),
+		"page_003.jpg": makeValidJPEG([]byte("TEN")),
 	}
 	for name, want := range wantData {
 		got, rerr := os.ReadFile(filepath.Join(out, name))
 		if rerr != nil {
 			t.Fatalf("read %s: %v", name, rerr)
 		}
-		if !bytes.Equal(got, []byte(want)) {
+		if !bytes.Equal(got, want) {
 			t.Errorf("%s = %q, want %q (page ordering wrong)", name, got, want)
 		}
 	}

@@ -178,8 +178,16 @@ func runMissingTesseract(env *runEnv, rec *record, runDir string) (*injectionRes
 	}, nil
 }
 
-// runMissingHelperMobi feeds the fake .mobi under a stripped PATH: with Calibre unfindable the
-// run must end in the helper boundary's named error (one error type naming the tool).
+const (
+	mobiInvalidBoundary     = "invalid MOBI container"
+	mobiCalibreFallbackNote = "falling back to Calibre"
+)
+
+// runMissingHelperMobi feeds the synthetic invalid .mobi under a stripped PATH. After the
+// built-in pure-Go MOBI/KF8 parser cutover, Calibre is strictly an optional fallback on
+// non-DRM parse failures: when Calibre is absent the run must fail with the native parser
+// error without mentioning Calibre; if Calibre is installed outside PATH, it may only appear
+// as part of the optional fallback warning/error alongside the native error.
 func runMissingHelperMobi(env *runEnv, rec *record, runDir string) (*injectionResult, error) {
 	profile := filepath.Join(runDir, "profile-missing-calibre")
 	out := filepath.Join(runDir, "out-missing-calibre")
@@ -193,11 +201,25 @@ func runMissingHelperMobi(env *runEnv, rec *record, runDir string) (*injectionRe
 		res:          res,
 		profile:      profile,
 		outDir:       out,
-		wantBoundary: "calibre",
+		wantBoundary: mobiInvalidBoundary,
+		extra: func(output string) (bool, string) {
+			hasCalibre := containsAny(output, "calibre")
+			hasFallback := containsAny(output, mobiCalibreFallbackNote)
+			if hasCalibre && !hasFallback {
+				return false, "error mentioned Calibre outside optional fallback"
+			}
+			if hasFallback {
+				return true, "native MOBI error reported; optional Calibre fallback also attempted"
+			}
+			return true, "native MOBI error reported without demanding Calibre"
+		},
 	}, nil
 }
 
-// runMissingHelperCbr does the same for 7-Zip through a .cbr input.
+// runMissingHelperCbr feeds a synthetic .cbr under a stripped PATH. After the built-in
+// pure-Go RAR reader cutover (D2HTML-0424), 7-Zip is strictly an optional fallback: when
+// 7-Zip is absent the run reports the native RAR/comic error (or succeeds if valid) without
+// demanding 7-Zip.
 func runMissingHelperCbr(env *runEnv, rec *record, runDir string) (*injectionResult, error) {
 	profile := filepath.Join(runDir, "profile-missing-7zip")
 	out := filepath.Join(runDir, "out-missing-7zip")
@@ -211,8 +233,16 @@ func runMissingHelperCbr(env *runEnv, rec *record, runDir string) (*injectionRes
 		res:           res,
 		profile:       profile,
 		outDir:        out,
-		wantBoundary:  "7-zip",
-		wantBoundary2: "7z",
+		wantBoundary:  "rar",
+		wantBoundary2: "archive",
+		extra: func(output string) (bool, string) {
+			has7z := containsAny(output, "7-zip", "7z")
+			hasFallback := containsAny(output, "falling back to 7-zip", "7-zip fallback")
+			if has7z && !hasFallback {
+				return false, "error mentioned 7-Zip outside optional fallback"
+			}
+			return true, "native RAR error reported without demanding 7-Zip"
+		},
 	}, nil
 }
 

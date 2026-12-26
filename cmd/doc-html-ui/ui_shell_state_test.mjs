@@ -89,6 +89,56 @@ test('stale shellRemoved text is replaced with shellAdded when checkbox flips on
     assert.equal(elements.shellStatus.className, 'opt-expl ok');
 });
 
+function makeDefenderHarness(apiImpl) {
+    const attrs = {};
+    const btn = {
+        id: 'btnDefenderExclude',
+        disabled: false,
+        setAttribute(k, v) { attrs[k] = v; },
+        removeAttribute(k) { delete attrs[k]; },
+        attrs,
+    };
+    const status = makeStatusNode('defenderStatus', 'hintDefenderExclude', 'uk-row-desc hint');
+    const elements = {btnDefenderExclude: btn, defenderStatus: status};
+    const sandbox = {
+        document: {
+            getElementById(id) { return elements[id] || null; },
+        },
+        el(id) { return elements[id] || null; },
+        t(key) { return key; },
+        api: apiImpl,
+        serviceGone() {},
+    };
+    const statusSrc = section('const liveStatus = {};', '// ── guide links');
+    const defenderSrc = section('async function addDefenderExclusion() {', '// One-time first-run question:');
+    vm.runInNewContext(`${statusSrc}\n${defenderSrc}`, sandbox);
+    return {btn, status, sandbox};
+}
+
+test('addDefenderExclusion handles success, cancel, and failure and restores button state', async () => {
+    // 1. Success
+    let h = makeDefenderHarness(async () => ({json: async () => ({ok: true})}));
+    await h.sandbox.addDefenderExclusion();
+    assert.equal(h.status.textContent, 'defenderAdded');
+    assert.equal(h.status.className, 'uk-row-desc hint ok');
+    assert.equal(h.btn.disabled, false);
+    assert.equal(h.btn.attrs['aria-busy'], undefined);
+
+    // 2. UAC cancelled
+    h = makeDefenderHarness(async () => ({json: async () => ({ok: false, cancelled: true})}));
+    await h.sandbox.addDefenderExclusion();
+    assert.equal(h.status.textContent, 'defenderCancelled');
+    assert.equal(h.status.className, 'uk-row-desc hint');
+    assert.equal(h.btn.disabled, false);
+
+    // 3. Failure
+    h = makeDefenderHarness(async () => ({json: async () => ({ok: false, error: 'denied'})}));
+    await h.sandbox.addDefenderExclusion();
+    assert.equal(h.status.textContent, 'defenderFail');
+    assert.equal(h.status.className, 'uk-row-desc hint fail');
+    assert.equal(h.btn.disabled, false);
+});
+
 test('stale shellAdded text is replaced with shellRemoved when checkbox flips off', () => {
     const {elements, sandbox} = makeHarness();
     elements.chkShellEntries.checked = true;

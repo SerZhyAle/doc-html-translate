@@ -143,6 +143,56 @@ func TestExtractDecodesWesternLegacy(t *testing.T) {
 	}
 }
 
+// DOS box-drawing files (.nfo art in CP437 and frame-heavy CP866 menus with a few Russian words)
+// have high-byte runs in 0xB0..0xDF that overlap Cyrillic letter ranges in ISO-8859-5, KOI8-R and
+// Windows-1251, and used to lose every frame/block character or fall back to windows-1252.
+func TestExtractDecodesDOSBoxDrawing(t *testing.T) {
+	t.Run("cp437 nfo art with guillemets and symbols", func(t *testing.T) {
+		lines := []string{
+			"╔════════════════════════════╗",
+			"║  ░░▒▒▓▓█  DEMO  █▓▓▒▒░░    ║",
+			"║  »»» Release v1.0 «««      ║",
+			"╠════════════════════════════╣",
+			"║  Notes: Café ≡ 100° ■      ║",
+			"╚════════════════════════════╝",
+		}
+		raw, err := charmap.CodePage437.NewEncoder().Bytes([]byte(strings.Join(lines, "\r\n") + "\r\n"))
+		if err != nil {
+			t.Fatalf("encode cp437: %v", err)
+		}
+		page := extractToPage(t, raw)
+		for _, want := range lines {
+			if !strings.Contains(page, html.EscapeString(want)) {
+				t.Errorf("cp437 line missing from page.\nwant: %q\npage: %s", want, page)
+			}
+		}
+		if strings.ContainsAny(page, "абвгдежзийклмнопрстуфхцчшщъыьэюяАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁё") {
+			t.Errorf("cp437 art was wrongly decoded into Cyrillic:\n%s", page)
+		}
+	})
+
+	t.Run("frame-heavy cp866 with a few Russian words", func(t *testing.T) {
+		lines := []string{
+			"╔════════════════════════════╗",
+			"║  Меню программы            ║",
+			"╠════════════════════════════╣",
+			"║  1. Открыть файл           ║",
+			"║  2. Выход                  ║",
+			"╚════════════════════════════╝",
+		}
+		raw, err := charmap.CodePage866.NewEncoder().Bytes([]byte(strings.Join(lines, "\r\n") + "\r\n"))
+		if err != nil {
+			t.Fatalf("encode cp866: %v", err)
+		}
+		page := extractToPage(t, raw)
+		for _, want := range lines {
+			if !strings.Contains(page, html.EscapeString(want)) {
+				t.Errorf("cp866 line missing from page.\nwant: %q\npage: %s", want, page)
+			}
+		}
+	})
+}
+
 // firstParagraph pulls the first <p> body out of a page, for readable failure messages.
 func firstParagraph(page string) string {
 	i := strings.Index(page, "<p>")

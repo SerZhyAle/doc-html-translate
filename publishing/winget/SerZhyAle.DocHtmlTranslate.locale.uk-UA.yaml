@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.12.0.schema.json
 
 PackageIdentifier: SerZhyAle.DocHtmlTranslate
-PackageVersion: "26.1212.0218"
+PackageVersion: "26.1223.1600"
 PackageLocale: uk-UA
 Publisher: SZA
 PublisherUrl: https://github.com/SerZhyAle
@@ -21,9 +21,7 @@ Description: |-
   (OCR через окремо встановлений Tesseract - дані для англійської в комплекті, інші мови на вимогу) і за бажанням перекладати все через Google Cloud
   Translation API або локальну модель Ollama. Інтерфейс доступний 13 мовами. Можна отримати одну довгу
   сторінку або розділи зі змістом. Повторне відкриття вже сконвертованої книжки миттєве. У пакеті є і
-  CLI (doc-html-translate), і невеликий GUI (doc-html-ui). pdftotext вбудований у бінарник; для MOBI
-  та AZW3 додатково потрібен встановлений Calibre (лише файли без DRM).
-  Також відкриває архіви коміксів (CBZ/CBR/CB7/CBT) і окремі зображення (PNG, JPG, WebP, GIF, BMP, TIFF, JPEG XL) та накладає розпізнаний текст на кожну сторінку, щоб перекладати його на місці; для CBR і CB7 потрібен 7-Zip.
+  CLI (doc-html-translate), і невеликий GUI (doc-html-ui). Текст PDF і картинки JPEG 2000, книжки MOBI/AZW3 без DRM, архіви коміксів (CBZ/CBR/CB7/CBT) і окремі зображення (PNG, JPG, WebP, GIF, BMP, TIFF, JPEG XL) відкриваються вбудованими читачами (Calibre і 7-Zip - необов'язкові запасні варіанти); розпізнаний текст накладається на кожну сторінку для перекладу на місці.
 Tags:
 - azw3
 - cbz

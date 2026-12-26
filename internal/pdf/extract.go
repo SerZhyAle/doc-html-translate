@@ -23,8 +23,6 @@ import (
 	"doc-html-translate/internal/epub"
 	"doc-html-translate/internal/fsutil"
 	"doc-html-translate/internal/logging"
-	"doc-html-translate/internal/procrun"
-	"doc-html-translate/internal/textutil"
 
 	pdflib "github.com/ledongthuc/pdf"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -33,41 +31,33 @@ import (
 // maxPageSize is the safety limit per page text (10 MB).
 const maxPageSize = 10 * 1024 * 1024
 
-// maxPDFToTextOutput caps what is kept of pdftotext's output. Text runs to a few megabytes
+// maxPDFTextOutput caps total extracted PDF text kept across pages. Text runs to a few megabytes
 // even for a very long book, so reaching the cap means something is wrong with the file.
-const maxPDFToTextOutput = 256 << 20
+const maxPDFTextOutput = 256 << 20
 
 // Extract reads a PDF file, generates per-page HTML files in outputDir,
 // and returns an *epub.Book adapter for pipeline compatibility.
-// Tries pdftotext (Xpdf/Poppler) first for best quality; falls back to the pure-Go reader.
+// Uses the embedded PDFium WebAssembly extractor first; falls back to the pure-Go
+// reader, pdfcpu repair, and image-only fallback when needed.
 func Extract(ctx context.Context, pdfPath, outputDir string) (*epub.Book, error) {
-	// pdftotext handles complex font encodings, ligatures, and text ordering
-	// far better than the pure-Go reader.
-	// textless: pdftotext read the file and found no text on any page - a scan. Such a file is
+	// PDFium handles complex font encodings, ligatures, CJK spacing, multi-column
+	// reading order, and empty-password encrypted PDFs better than the pure-Go reader.
+	// textless: PDFium opened the file and found no text on any page - a scan. Such a file is
 	// still read by the pure-Go reader below, as it always has been; only when that reader cannot
 	// open it at all is the book built from the page images alone (imageOnlyFallback).
 	textless := false
-	if pdftotext := findPDFToText(); pdftotext != "" {
-		book, err := extractWithPDFToText(ctx, pdftotext, pdfPath, outputDir)
-		if err == nil {
-			return book, nil
-		}
-		textless = errors.Is(err, errPDFToTextNoContent)
-		// A cancelled run stops here: the fallback reader would read the whole book again.
-		if ctx.Err() != nil {
-			return nil, err
-		}
-		logging.Printf("  WARNING: pdftotext failed, falling back to pdflib: %v\n", err)
-		if isExecFileNotFound(err) {
-			if book := retryBlockedPDFToText(ctx, pdfPath, outputDir); book != nil {
-				return book, nil
-			}
-		}
-	} else if advice := pdftotextMissingAdvice(); advice != "" {
-		logging.Printf("  %s\n", advice)
+	book, err := extractWithPDFium(ctx, pdfPath, outputDir)
+	if err == nil {
+		return book, nil
 	}
+	textless = errors.Is(err, errPDFNoTextContent)
+	// A cancelled run stops here: the fallback reader would read the whole book again.
+	if ctx.Err() != nil {
+		return nil, err
+	}
+	logging.Printf("  WARNING: pdfium failed, falling back to pdflib: %v\n", err)
 
-	book, err := extractWithPDFLib(ctx, pdfPath, outputDir)
+	book, err = extractWithPDFLib(ctx, pdfPath, outputDir)
 	if err == nil {
 		return book, nil
 	}
@@ -97,58 +87,14 @@ type pageItem struct {
 	tag  string // "p", "h2", "h3"
 }
 
-// extractWithPDFToText uses pdftotext -layout (Xpdf/Poppler) for extraction.
-// The -layout flag preserves indentation so we can detect headings by centering.
-func extractWithPDFToText(ctx context.Context, pdftotextBin, pdfPath, outputDir string) (*epub.Book, error) {
-	pdfPathForTool := pdfPath
-	cleanup := func() {}
-	if needsPDFToTextPathStaging(pdfPath) {
-		stagedPath, cleanupFn, err := stagePDFForPDFToText(pdfPath)
-		if err != nil {
-			return nil, fmt.Errorf("stage pdf for pdftotext: %w", err)
-		}
-		pdfPathForTool = stagedPath
-		cleanup = cleanupFn
-	}
-	defer cleanup()
-
-	res, err := procrun.Run(ctx, procrun.Cmd{
-		Tool:      "pdftotext",
-		Path:      pdftotextBin,
-		Args:      []string{"-layout", "-enc", "UTF-8", pdfPathForTool, "-"},
-		Timeout:   procrun.PDFToText.ForFile(pdfPath),
-		MaxStdout: maxPDFToTextOutput,
-	})
-	if err != nil {
-		return nil, err
-	}
-	// A cut-off text would silently lose the book's last pages; the pure-Go reader is slower
-	// but reads them all.
-	if res.StdoutTruncated {
-		return nil, fmt.Errorf("pdftotext: output larger than %d MB", maxPDFToTextOutput>>20)
-	}
-
-	text := textutil.NormalizeLineSeparatorsPreserveFormFeed(string(res.Stdout))
-
-	// Pages are separated by form-feed \f
-	pageTexts := strings.Split(text, "\f")
-	for len(pageTexts) > 0 && strings.TrimSpace(pageTexts[len(pageTexts)-1]) == "" {
-		pageTexts = pageTexts[:len(pageTexts)-1]
-	}
-	if len(pageTexts) == 0 {
-		return nil, errPDFToTextNoContent
-	}
-	return pagesFromText(ctx, pdfPath, outputDir, pageTexts)
-}
-
-// errPDFToTextNoContent is pdftotext reading a PDF and finding no text on any page.
-var errPDFToTextNoContent = errors.New("pdftotext extracted no content")
+// errPDFNoTextContent is PDFium reading a PDF and finding no text on any page.
+var errPDFNoTextContent = errors.New("pdfium extracted no text content")
 
 // imageOnlyFallback is the last resort for a scan the pure-Go reader cannot open - an AES-256
 // encrypted PDF is the measured case (ledongthuc/pdf: "256-bit encryption key", corpus case
-// ja-scanpdf-senryu-manga, ticket 72), while pdftotext and pdfcpu read it fine. When pdftotext
+// ja-scanpdf-senryu-manga, ticket 72), while PDFium and pdfcpu read it fine. When PDFium
 // found the file textless, the book is built from the page images pdfcpu extracts, exactly as the
-// pdftotext path builds a page with no text. Otherwise the reader's own error stands.
+// layout path builds a page with no text. Otherwise the reader's own error stands.
 func imageOnlyFallback(ctx context.Context, textless bool, pdfPath, outputDir string, cause error) (*epub.Book, error) {
 	if !textless {
 		return nil, cause
@@ -161,9 +107,9 @@ func imageOnlyFallback(ctx context.Context, textless bool, pdfPath, outputDir st
 	return book, nil
 }
 
-// pagesFromText writes one HTML page per PDF page from pdftotext's per-page text and the page
-// images, and returns the book. A page with neither is skipped; pageTexts may be empty when every
-// page is a picture.
+// pagesFromText writes one HTML page per PDF page from layout-reconstructed per-page text and the
+// page images, and returns the book. A page with neither is skipped; pageTexts may be empty when
+// every page is a picture.
 func pagesFromText(ctx context.Context, pdfPath, outputDir string, pageTexts []string) (*epub.Book, error) {
 	title := pdfTitle(pdfPath)
 	book := &epub.Book{Title: title, GuessedHeadings: true}
@@ -216,7 +162,7 @@ func pagesFromText(ctx context.Context, pdfPath, outputDir string, pageTexts []s
 	}
 
 	if generated == 0 {
-		return nil, fmt.Errorf("pdftotext: no text content found (scanned/image-only PDF?)")
+		return nil, fmt.Errorf("pdf: no text content found (scanned/image-only PDF?)")
 	}
 	dialog.Progress("extracting", totalPages, totalPages)
 
@@ -1053,33 +999,6 @@ func buildFallbackPDFHTML(title, pdfFileName string) string {
 	sb.WriteString("</body>\n")
 	sb.WriteString("</html>\n")
 	return sb.String()
-}
-
-func needsPDFToTextPathStaging(path string) bool {
-	for _, r := range path {
-		if r > 127 {
-			return true
-		}
-	}
-	return false
-}
-
-func stagePDFForPDFToText(srcPath string) (string, func(), error) {
-	tempDir, err := os.MkdirTemp("", "doc-html-translate-pdftotext-")
-	if err != nil {
-		return "", nil, err
-	}
-
-	stagedPath := filepath.Join(tempDir, "input.pdf")
-	if err := copyFile(srcPath, stagedPath); err != nil {
-		_ = os.RemoveAll(tempDir)
-		return "", nil, err
-	}
-
-	cleanup := func() {
-		_ = os.RemoveAll(tempDir)
-	}
-	return stagedPath, cleanup, nil
 }
 
 func copyFile(srcPath, dstPath string) error {

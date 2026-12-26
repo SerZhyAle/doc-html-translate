@@ -58,7 +58,7 @@ param(
 $ErrorActionPreference = "Stop"
 $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Staging = Join-Path $PSScriptRoot "staging"
-$OutDir  = Join-Path $PSScriptRoot "out"
+$OutDir  = Join-Path $PSScriptRoot "out"; . (Join-Path $script:RepoRoot "scripts/lib/filedo-cli.ps1")
 
 # ── store identity (publishing/msix/identity.json) ───────────
 # The one machine-readable record of this product's Store identity. A value the caller passes wins
@@ -67,7 +67,7 @@ function Read-StoreIdentity([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) {
         throw "Store identity file not found: $Path (it holds IdentityName, Publisher, PublisherDisplayName)"
     }
-    $id = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
+    $id = Read-FileDoText -Path $Path | ConvertFrom-Json
     foreach ($key in 'IdentityName', 'Publisher', 'PublisherDisplayName') {
         if (-not $id.$key) { throw "Store identity file $Path has no $key" }
     }
@@ -90,11 +90,11 @@ function Get-SdkTool([string]$Name) {
     if (-not $hit) { throw "$Name not found. Install the Windows SDK: winget install Microsoft.WindowsSDK.10.0.26100" }
     return $hit
 }
-if (-not (Get-Command go -ErrorAction SilentlyContinue))            { throw "go not on PATH." }
+if (-not (Get-FileDoCommandPath -Name 'go'))                        { throw "go not on PATH." }
 . (Join-Path $RepoRoot "scripts/lib/goversioninfo.ps1")
 . (Join-Path $RepoRoot "scripts/lib/gobuildtags.ps1")
 . (Join-Path $RepoRoot "scripts/lib/release-ledger.ps1")
-. (Join-Path $RepoRoot "scripts/lib/filedo-cli.ps1")
+# filedo-cli.ps1 is loaded above before Read-StoreIdentity and Get-SdkTool
 . (Join-Path $PSScriptRoot "package-readback.ps1")
 $MakeAppx = Get-SdkTool "makeappx.exe"
 $MakePri  = Get-SdkTool "makepri.exe"
@@ -146,14 +146,14 @@ New-FileDoDirectory -Path @($Staging, (Join-Path $Staging "Assets"), $OutDir)
 
 # ── build one exe with embedded icon + version resource ──────
 function New-VersionResourceFile([string]$TemplatePath, [string]$OutputPath, [string]$VersionString) {
-    $json = Get-Content -LiteralPath $TemplatePath -Raw | ConvertFrom-Json
+    $json = Read-FileDoText -Path $TemplatePath | ConvertFrom-Json
     foreach ($fi in @($json.FixedFileInfo.FileVersion, $json.FixedFileInfo.ProductVersion)) {
         $fi.Major = $vMajor; $fi.Minor = $vMinor; $fi.Patch = $vPatch; $fi.Build = $vBuild
     }
     $json.StringFileInfo.FileVersion = $VersionString
     $json.StringFileInfo.ProductVersion = $VersionString
     $content = $json | ConvertTo-Json -Depth 10
-    [System.IO.File]::WriteAllText($OutputPath, $content, [System.Text.UTF8Encoding]::new($false))
+    Write-FileDoText -Path $OutputPath -Content $content -Replace
 }
 
 function Build-Exe([string]$CmdDir, [string]$OutExe, [string]$ExtraLdflags) {
@@ -210,12 +210,12 @@ try {
 } finally { Pop-Location }
 
 # ── fill manifest ────────────────────────────────────────────
-(Get-Content (Join-Path $PSScriptRoot "AppxManifest.xml") -Raw) `
+$manifestText = (Read-FileDoText -Path (Join-Path $PSScriptRoot "AppxManifest.xml")) `
     -replace '\{\{IDENTITY_NAME\}\}',          $IdentityName `
     -replace '\{\{PUBLISHER\}\}',              $Publisher `
     -replace '\{\{PUBLISHER_DISPLAY_NAME\}\}', $PublisherDisplayName `
-    -replace '\{\{VERSION\}\}',                $MsixVersion |
-    Set-Content (Join-Path $Staging "AppxManifest.xml") -Encoding utf8
+    -replace '\{\{VERSION\}\}',                $MsixVersion; Write-FileDoText -Path (Join-Path $Staging "AppxManifest.xml") -Content ($manifestText + [Environment]::NewLine) -Replace
+# AppxManifest.xml written above via Write-FileDoText (UTF-8 without BOM, trailing newline)
 
 # ── resources.pri ────────────────────────────────────────────
 # The index Windows resolves the qualified asset names through (scale-*, targetsize-*,
@@ -227,7 +227,7 @@ $PriConfig = Join-Path $OutDir "priconfig.xml"
 if ($LASTEXITCODE -ne 0) { throw "makepri createconfig failed" }
 # The default config splits scale and language candidates into resources.<qualifier>.pri files
 # meant for resource packs of a bundle; this is a single package, so everything stays in one.
-[xml]$pri = Get-Content -LiteralPath $PriConfig -Raw
+[xml]$pri = Read-FileDoText -Path $PriConfig
 $pack = $pri.SelectSingleNode("/resources/packaging")
 if ($pack) { [void]$pri.resources.RemoveChild($pack) }
 $pri.Save($PriConfig)

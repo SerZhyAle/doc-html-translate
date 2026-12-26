@@ -10,36 +10,59 @@ import (
 	"doc-html-translate/internal/epub"
 	"doc-html-translate/internal/logging"
 	"doc-html-translate/internal/ocr"
+	"doc-html-translate/internal/outputpath"
 )
+
+func (r Runner) ocrLang() string {
+	if r.cfg.OCRLang != "" {
+		return r.cfg.OCRLang
+	}
+	return ocr.TessLang(r.cfg.SourceLang)
+}
+
+// canRetryOCR reports whether an output whose OCR was skipped or failed has a chance to
+// succeed now. While Tesseract itself or a requested language pack is still missing, rebuilding
+// would only produce the same un-overlaid result (and throw away any paid translation).
+func (r Runner) canRetryOCR(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return true
+	}
+	bin, err := ocrLocateFn()
+	if err != nil {
+		return false
+	}
+	if missing := ocrMissingLangsFn(ctx, bin, r.ocrLang()); len(missing) > 0 {
+		return false
+	}
+	return true
+}
 
 // overlayImages OCRs the images in every content page and rewrites each image into a
 // positioned container with translatable text plates. Best-effort: a missing tesseract or
-// a failed page is logged and skipped, never aborting the conversion.
-func (r Runner) overlayImages(ctx context.Context, book *epub.Book, outputDir string) {
+// a failed page is logged and skipped, never aborting the conversion. Returns an
+// outputpath.OCR* state when recognition could not finish cleanly, or "" otherwise.
+func (r Runner) overlayImages(ctx context.Context, book *epub.Book, outputDir string) string {
 	dialog.Progress("recognizing", 0, 0)
-	bin, err := ocr.Locate()
+	bin, err := ocrLocateFn()
 	if err != nil {
 		logging.Printf("  OCR skipped: %v\n", err)
 		dialog.Progress("warning", 0, 0)
-		return
+		return outputpath.OCRSkipped
 	}
 	// Which language is read is decided here and nowhere else: -ocr-lang when given, else the
 	// translation source language, which itself defaults to English. That default is easy not
 	// to notice, so the line below names it rather than leaving the reader to infer it from a
 	// page that came back empty.
-	lang := r.cfg.OCRLang
-	if lang == "" {
-		lang = ocr.TessLang(r.cfg.SourceLang)
-	}
+	lang := r.ocrLang()
 	logging.Printf("  OCR overlay: engine %s, language %s\n", bin, ocr.LangLabel(lang))
 
 	// Without its data file the engine fails on every image with the same sentence, so a book
 	// of scans produced hundreds of identical errors that never named the fix. Ask once instead.
-	if missing := ocr.MissingLangs(ctx, bin, lang); len(missing) > 0 {
+	if missing := ocrMissingLangsFn(ctx, bin, lang); len(missing) > 0 {
 		logging.Printf("  OCR skipped: no language data for %s. %s\n",
 			strings.Join(missing, ", "), ocr.MissingAdvice(missing))
 		dialog.Progress("warning", 0, 0)
-		return
+		return outputpath.OCRSkipped
 	}
 	// The same holds for data that exists but cannot reach the engine: a bundled pack that could not
 	// be staged beside a downloaded one, or a folder whose path the engine cannot open.
@@ -50,7 +73,7 @@ func (r Runner) overlayImages(ctx context.Context, book *epub.Book, outputDir st
 	if err != nil {
 		logging.Printf("  OCR skipped: %v\n", err)
 		dialog.Progress("warning", 0, 0)
-		return
+		return outputpath.OCRSkipped
 	}
 
 	// Recognition batches across the whole book, not per content file: the Tesseract pool
@@ -69,12 +92,19 @@ func (r Runner) overlayImages(ctx context.Context, book *epub.Book, outputDir st
 		dialog.Progress("recognizing", done, total)
 	})
 	if stats.Cancelled {
-		return
+		return ""
 	}
 	if len(stats.Failed) > 0 {
 		dialog.Progress("warning", 0, 0)
 	}
 	reportOverlay(stats, lang, r.cfg.VerbMode)
+	if stats.Language.Check == ocr.ScriptCheckStopped {
+		return outputpath.OCRSkipped
+	}
+	if len(stats.Failed) > 0 {
+		return outputpath.OCRFailed
+	}
+	return ""
 }
 
 // reportOverlay says what happened to every image, not just how many worked. The count alone

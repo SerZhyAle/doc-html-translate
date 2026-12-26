@@ -484,3 +484,12 @@ test("resuming a stopped run re-reads only unread pictures without double-counti
   assert.equal(finished.failed, 0);
   assert.equal(finished.total, 3);
 });
+
+test("a ping or a Cancel for a run this worker does not know says it is not running", () => {
+  // After a service worker restart the page agent still counts a run that no longer exists.
+  for (const t of ["ping", "stop"]) {
+    const replies = [];
+    for (const fn of listeners.message) fn({ dht: "page-ocr", t }, { tab: { id: 990 } }, (r) => replies.push(r));
+    assert.deepEqual(replies, [{ running: false }], t);
+  }
+});

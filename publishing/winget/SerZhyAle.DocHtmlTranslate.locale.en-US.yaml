@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
 
 PackageIdentifier: SerZhyAle.DocHtmlTranslate
-PackageVersion: "26.1212.0218"
+PackageVersion: "26.1223.1600"
 PackageLocale: en-US
 Publisher: SZA
 PublisherUrl: https://github.com/SerZhyAle
@@ -23,9 +23,7 @@ Description: |-
   languages. Convert to one long single page
   or keep chapters with a table of contents. Re-opening an already-converted book is instant.
   The package ships both the CLI (doc-html-translate) and a small GUI launcher (doc-html-ui).
-  pdftotext is bundled inside the binary; MOBI and AZW3 conversion additionally requires
-  Calibre to be installed (non-DRM files only).
-  It also opens CBZ/CBR/CB7/CBT comic archives and standalone images (PNG, JPG, WebP, GIF, BMP, TIFF, JPEG XL) and lays the recognized text over each page so it can be translated in place; CBR and CB7 need 7-Zip.
+  PDF text and JPEG 2000 images, DRM-free MOBI/AZW3 books, CBZ/CBR/CB7/CBT comic archives and standalone images (PNG, JPG, WebP, GIF, BMP, TIFF, JPEG XL) open directly with built-in readers (Calibre and 7-Zip are optional fallbacks), laying recognized text over each page so it can be translated in place.
 Moniker: doc-html-translate
 Tags:
 - azw3
@@ -44,7 +42,7 @@ Tags:
 - reader
 - translation
 - windows
-ReleaseNotesUrl: https://github.com/SerZhyAle/doc-html-translate/releases/tag/v26.1212.0218
+ReleaseNotesUrl: https://github.com/SerZhyAle/doc-html-translate/releases/tag/v26.1223.1600
 Documentations:
 - DocumentLabel: Wiki
   DocumentUrl: https://github.com/SerZhyAle/doc-html-translate/wiki

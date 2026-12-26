@@ -13,7 +13,7 @@ if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
 }
 $log = Join-Path (Get-Location) "temp/logs/test-extension.log"
 
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+if (-not $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name 'node' } else { Get-Command node -ErrorAction SilentlyContinue })) {
     Write-Host "node not found on PATH - the extension edition cannot be tested here."
     Exit-Verdict 'test-extension' 2 'node absent'
 }

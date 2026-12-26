@@ -94,24 +94,6 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Both executables embed internal/bundledtools/pdftotext/ as the checkout holds it. A set
-      # without pdftotext.exe still builds and silently ships the DLLs alone (ticket 35), so
-      # every file of the hash table in PROVENANCE.txt must be present with that hash.
-      - name: Verify the bundled pdftotext set
-        run: |
-          $dir  = 'internal/bundledtools/pdftotext'
-          $rows = Get-Content -LiteralPath 'internal/bundledtools/PROVENANCE.txt' |
-            ForEach-Object { ,($_ -split '\s+') } |
-            Where-Object { $_.Count -eq 3 -and $_[0] -match '^[0-9a-f]{64}$' }
-          if (-not ($rows | Where-Object { $_[2] -eq 'pdftotext.exe' })) { throw "PROVENANCE.txt has no pdftotext.exe row" }
-          foreach ($r in $rows) {
-            $path = Join-Path $dir $r[2]
-            if (-not (Test-Path -LiteralPath $path)) { throw "Bundled set lacks $($r[2]) - the release would ship without it" }
-            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
-            if ($hash -ne $r[0]) { throw "$($r[2]) sha256 $hash does not match PROVENANCE.txt $($r[0])" }
-          }
-          Write-Host "Bundled pdftotext set verified: $($rows.Count) files"
-
       - name: Install goversioninfo
         # Пин версии вместо @latest: воспроизводимая сборка, без внезапных апдейтов.
         run: go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.7.0
@@ -197,7 +179,9 @@ jobs:
           Copy-Item README.md                    $stage/
           Copy-Item THIRD-PARTY-NOTICES.txt $stage/
           # The carried FileDO (not listed in the winget NestedInstallerFiles). Fails the release if it cannot be staged.
-          ./scripts/stage-filedo.ps1 -Dest $stage -Notices "$stage/THIRD-PARTY-NOTICES.txt"
+          # -SkipProbe: this job cross-compiles on ubuntu-latest so it verifies version, SHA-256, zip entries and PE header;
+          # Windows builds (build-installer.ps1, build-msix.ps1) run the live commands --json and behavioural probes.
+          ./scripts/stage-filedo.ps1 -Dest $stage -Notices "$stage/THIRD-PARTY-NOTICES.txt" -SkipProbe
           # Bundled English OCR data (tessdata/eng.traineddata beside the exes): pinned
           # tessdata_fast 4.0.0, digest verified, or the job fails - the winget listing says it ships.
           . ./scripts/lib/tessdata.ps1
@@ -219,8 +203,8 @@ jobs:
           $uiName  = "doc-html-ui-$version-windows-x64.exe"
           Copy-Item build/doc-html-translate.exe "dist/$cliName"
           Copy-Item build/doc-html-ui.exe        "dist/$uiName"
-          # Both executables embed the bundled pdftotext runtime (GPL / MIT); its licences travel
-          # beside the standalone .exe assets as well as inside the zip.
+          # Both executables embed third-party material (Material Icons, PDFium/OpenJPEG/go-pdfium/wazero, libjxl);
+          # its notices travel beside the standalone .exe assets as well as inside the zip.
           Copy-Item THIRD-PARTY-NOTICES.txt dist/THIRD-PARTY-NOTICES.txt
           $cliHash     = (Get-FileHash -Algorithm SHA256 -LiteralPath "dist/$cliName").Hash
           $uiHash      = (Get-FileHash -Algorithm SHA256 -LiteralPath "dist/$uiName").Hash

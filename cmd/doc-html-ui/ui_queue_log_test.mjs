@@ -124,6 +124,25 @@ test('unsupportedFormat readiness key and CLI failure classifier resolve in en a
     }
 });
 
+test('outputPathTooLong readiness key, action, and CLI failure classifier resolve in en and ru', () => {
+    for (const [lang, wantReadiness, sampleErr] of [
+        ['en', '344 characters', 'Error: output path is too long for the browser (344 characters, limit 259) - choose a shorter folder in Output folder or with --folder'],
+        ['ru', '344 символов', 'Error: путь вывода слишком длинный для браузера (344 символов, лимит 259) - выберите более короткую папку в поле «Папка вывода» или через -folder'],
+    ]) {
+        const {sandbox} = makeQueueHarness({lang});
+        assert.equal(sandbox.READINESS_ISSUE_KEYS.outputPathTooLong, 'readinessOutputPathTooLong');
+        const msg = sandbox.readinessIssueText({code: 'outputPathTooLong', level: 'action', detail: '344'});
+        assert.ok(msg.includes(wantReadiness), `lang=${lang} got ${msg}`);
+        const act = sandbox.readinessIssueAction({code: 'outputPathTooLong', level: 'action', detail: '344'});
+        assert.ok(Array.isArray(act) && act[0] === 'readinessChooseOutput', `lang=${lang} missing action`);
+
+        const cls = sandbox.classifyQueueFailure([sampleErr]);
+        assert.equal(cls.code, 'outputPathTooLong');
+        assert.equal(cls.textKey, 'queueFailOutputPathTooLong');
+        assert.equal(cls.action, 'output');
+    }
+});
+
 test('initial queue run and Retry failed log pre-flight-blocked items with header and reason', async () => {
     const readinessByInput = {
         'C:\\mix\\04-empty.epub': {state: 'action', issues: [{code: 'input', level: 'action', detail: ''}]},

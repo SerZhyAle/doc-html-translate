@@ -18,16 +18,20 @@
       (`go run ./tools/helpcheck -accept-baseline "<reason>"`);
     - site/help/ is the same bytes as the embedded set;
     - freshness: the set records the digests of its inputs, and an input that changed after the last generation is
-      named. Between releases that is an advisory (exit 3) - the screenshot half of the fix builds the GUI, which the
-      5 s line does not allow, so CONTEXT-HELP rule 18 carries a dated exception for it (ticket E0125); the wording
-      half is `node tools/helpgen/repage.mjs`. With -Release it is a failure (exit 1).
+      named.
 
-  Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS, 1 FAIL, 2 COULD NOT VERIFY (no Go toolchain, no
-  git checkout, no help set), 3 PASS WITH ADVISORIES.
+  Two modes (D2HTML-0381). Documentation is written at release preparation, so between releases a finding is
+  documentation debt: the check prints "documentation debt: <n>" and passes. The debt is the number of FAIL lines,
+  a stale set included; advisories and the accepted baseline locales are not debt. In release mode (-Release) the
+  check fails while the debt is not zero.
+
+  Exit codes follow CHECK-VERDICT (scripts/lib/verdict.ps1): 0 PASS, 1 FAIL (release mode, or a tool that did not
+  get as far as a finding), 2 COULD NOT VERIFY (no Go toolchain, no git checkout, no help set), 3 PASS WITH
+  ADVISORIES.
 
 .PARAMETER Release
-  The full gate and the release pre-flight: a help set older than its inputs fails instead of advising. scripts/check.ps1
-  passes it to this child when it runs without -Fast; the fast tier keeps the advisory.
+  Release mode: the full gate and the release pre-flight fail on any documentation debt. scripts/check.ps1 passes it
+  to this child when it runs without -Fast; the fast tier counts the debt and passes.
 #>
 param(
     [switch]$Release
@@ -49,8 +53,7 @@ if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
 
 # The tool prints its own banner and findings and ends in its verdict line; its exit code is the verdict's.
 $verdictLine = '^help-check: (PASS|FAIL|COULD NOT VERIFY)'
-$toolArgs = @()
-if ($Release) { $toolArgs += '-strict-freshness' }
+$toolArgs = @('-strict-freshness') # a stale set counts as debt in both modes
 $lines = @(& go run ./tools/helpcheck @toolArgs *>&1 | ForEach-Object { if ("$_" -notmatch $verdictLine) { Write-Host $_ }; "$_" })
 $code = $LASTEXITCODE
 if ($code -notin 0, 1, 2, 3) {
@@ -63,4 +66,13 @@ $last = @($lines | Where-Object { $_ -match $verdictLine }) | Select-Object -Las
 $byWord = @{ 'PASS WITH ADVISORIES' = 3; 'COULD NOT VERIFY' = 2; 'FAIL' = 1; 'PASS' = 0 }
 if ($last -and $last -match '^help-check: (PASS WITH ADVISORIES|COULD NOT VERIFY|FAIL|PASS)\b') { $code = $byWord[$Matches[1]] }
 $detail = if ($last -and $last -match '\((.*)\)\s*$') { $Matches[1] } else { '' }
+# A verdict of 0, 1 or 3 means the set was judged, so the debt is countable; a FAIL with no FAIL line is not debt.
+$debt = @($lines | Where-Object { $_ -cmatch '^FAIL: ' }).Count
+if ($last -and $code -in 0, 1, 3) {
+    Write-Host "documentation debt: $debt"
+    if ($debt -gt 0) {
+        $detail = "documentation debt: $debt"
+        if (-not $Release) { $code = 0 }
+    }
+}
 Exit-Verdict 'help-check' $code $detail

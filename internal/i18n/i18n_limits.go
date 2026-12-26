@@ -89,19 +89,19 @@ func init() {
 		"%s اپنی ایکسٹینشن کے باوجود %s آرکائیو ہے، اور اسی طرح کھولا جاتا ہے",
 		"%s 虽然扩展名不同，实际是 %s 归档，将按此打开")
 
-	Add("7-Zip did not report the unpacked size of %s, so the archive cannot be checked against the size limits",
-		"7-Zip не сообщил распакованный размер %s, поэтому архив нельзя проверить на пределы размера",
-		"7-Zip не повідомив розпакований розмір %s, тому архів не можна перевірити на межі розміру",
-		"7-Zip hat die entpackte Größe von %s nicht gemeldet, daher kann das Archiv nicht gegen die Größengrenzen geprüft werden",
-		"7-Zip non ha indicato la dimensione decompressa di %s, quindi l'archivio non può essere verificato rispetto ai limiti",
-		"7-Zip no indicó el tamaño descomprimido de %s, así que el archivo no puede comprobarse contra los límites",
-		"7-Zip n'a pas indiqué la taille décompressée de %s, l'archive ne peut donc pas être vérifiée par rapport aux limites",
-		"O 7-Zip não informou o tamanho descompactado de %s, então o arquivo não pode ser verificado quanto aos limites",
-		"لم يذكر 7-Zip الحجم بعد فك الضغط لـ %s، لذا لا يمكن التحقق من الأرشيف مقابل حدود الحجم",
-		"7-Zip ने %s का खुला आकार नहीं बताया, इसलिए संग्रह को आकार सीमाओं से जाँचा नहीं जा सकता",
-		"7-Zip %s-এর খোলা আকার জানায়নি, তাই আর্কাইভটি আকারের সীমার সাথে যাচাই করা যায় না",
-		"7-Zip نے %s کا کھلا سائز نہیں بتایا، اس لیے آرکائیو کو سائز کی حدود سے جانچا نہیں جا سکتا",
-		"7-Zip 未报告 %s 的解压大小，因此无法按大小上限检查该归档")
+	Add("The archive did not report the unpacked size of %s, so it cannot be checked against the size limits",
+		"Архив не сообщил распакованный размер %s, поэтому его нельзя проверить на пределы размера",
+		"Архів не повідомив розпакований розмір %s, тому його не можна перевірити на межі розміру",
+		"Das Archiv hat die entpackte Größe von %s nicht gemeldet, daher kann es nicht gegen die Größengrenzen geprüft werden",
+		"L'archivio non ha indicato la dimensione decompressa di %s, quindi non può essere verificato rispetto ai limiti",
+		"El archivo no indicó el tamaño descomprimido de %s, así que no puede comprobarse contra los límites",
+		"L'archive n'a pas indiqué la taille décompressée de %s, elle ne peut donc pas être vérifiée par rapport aux limites",
+		"O arquivo não informou o tamanho descompactado de %s, então não pode ser verificado quanto aos limites",
+		"لم يذكر الأرشيف الحجم بعد فك الضغط لـ %s، لذا لا يمكن التحقق منه مقابل حدود الحجم",
+		"संग्रह ने %s का खुला आकार नहीं बताया, इसलिए इसे आकार सीमाओं से जाँचा नहीं जा सकता",
+		"আর্কাইভটি %s-এর খোলা আকার জানায়নি, তাই এটি আকারের সীমার সাথে যাচাই করা যায় না",
+		"آرکائیو نے %s کا کھلا سائز نہیں بتایا، اس لیے اسے سائز کی حدود سے جانچا نہیں جا سکتا",
+		"归档未报告 %s 的解压大小，因此无法按大小上限检查")
 
 	Add("The document is %s, above the limit of %s for a text document",
 		"Документ занимает %s, это больше предела в %s для текстового документа",
@@ -116,6 +116,20 @@ func init() {
 		"নথিটি %s, যা পাঠ্য নথির জন্য %s-এর সীমার বেশি",
 		"دستاویز %s کی ہے، جو متنی دستاویز کے لیے %s کی حد سے زیادہ ہے",
 		"文档大小为 %s，超过了文本文档 %s 的上限")
+
+	Add("Not enough memory to convert this %s document (about %s free) - close other programs or split the file into smaller parts",
+		"Недостаточно памяти для преобразования документа размером %s (свободно около %s) - закройте другие программы или разделите файл на части",
+		"Недостатньо пам'яті для перетворення документа розміром %s (вільно близько %s) - закрийте інші програми або поділіть файл на частини",
+		"Nicht genügend Arbeitsspeicher für dieses %s-Dokument (etwa %s frei) - schließen Sie andere Programme oder teilen Sie die Datei in kleinere Teile",
+		"Memoria insufficiente per convertire questo documento da %s (circa %s liberi) - chiudi altri programmi o dividi il file in parti più piccole",
+		"No hay suficiente memoria para convertir este documento de %s (unos %s libres) - cierra otros programas o divide el archivo en partes más pequeñas",
+		"Mémoire insuffisante pour convertir ce document de %s (environ %s libres) - fermez d'autres programmes ou divisez le fichier en plus petites parties",
+		"Memória insuficiente para converter este documento de %s (cerca de %s livres) - feche outros programas ou divida o arquivo em partes menores",
+		"لا توجد ذاكرة كافية لتحويل هذا المستند بحجم %s (المتاح نحو %s) - أغلق البرامج الأخرى أو قسّم الملف إلى أجزاء أصغر",
+		"इस %s दस्तावेज़ को बदलने के लिए पर्याप्त मेमोरी नहीं है (लगभग %s उपलब्ध) - अन्य प्रोग्राम बंद करें या फ़ाइल को छोटे हिस्सों में बाँटें",
+		"এই %s নথি রূপান্তর করার জন্য পর্যাপ্ত মেমরি নেই (প্রায় %s খালি) - অন্য প্রোগ্রাম বন্ধ করুন বা ফাইলটি ছোট অংশে ভাগ করুন",
+		"اس %s دستاویز کو تبدیل کرنے کے لیے کافی میموری نہیں ہے (تقریباً %s دستیاب) - دیگر پروگرام بند کریں یا فائل کو چھوٹے حصوں میں تقسیم کریں",
+		"内存不足，无法转换这个 %s 的文档（约剩 %s 可用） - 请关闭其他程序或将文件拆分成更小的部分")
 
 	Add("The archive listing is too long to check against the size limits",
 		"Список содержимого архива слишком длинный, чтобы проверить его на пределы размера",

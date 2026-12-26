@@ -33,6 +33,9 @@ func runS16MemberAgainstStub(t *testing.T, mode string, run func(*runEnv, *recor
 	if err := os.WriteFile(filepath.Join(env.fixturesDir, "epub-ocr-halfimage.epub"), []byte("not read by the stub"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := genMobiProbe(env.fixturesDir); err != nil {
+		t.Fatal(err)
+	}
 	app, err := env.resolveApp()
 	if err != nil {
 		t.Fatal(err)
@@ -244,5 +247,62 @@ func TestDiskpartScriptsKeepSingleBackslashes(t *testing.T) {
 	detach := diskpartDetachScript(vhd)
 	if !strings.Contains(detach, `file="C:\ExchangeLab\run\diskfull.vhd"`) || strings.Contains(detach, `\\`) {
 		t.Fatalf("detach script invalid: %s", detach)
+	}
+}
+
+func TestS16MissingCalibreReportsNativeMobiError(t *testing.T) {
+	oc := runS16MemberAgainstStub(t, "", runMissingHelperMobi)
+	if !oc.NamedOutcome || !oc.BoundaryLogFound || !oc.StateConsistent || oc.CanaryHits != 0 {
+		t.Fatalf("native MOBI error without Calibre must pass S16: %+v", oc)
+	}
+	if oc.ExitCode == 0 {
+		t.Errorf("exit code 0 for invalid mobi-probe reads as success")
+	}
+	if !strings.Contains(oc.Detail, "without demanding Calibre") {
+		t.Errorf("expected detail noting native error without demanding Calibre, got %q", oc.Detail)
+	}
+}
+
+func TestS16MissingCalibreAcceptsOptionalFallbackWhenInstalled(t *testing.T) {
+	oc := runS16MemberAgainstStub(t, "mobi-calibre-fallback", runMissingHelperMobi)
+	if !oc.NamedOutcome || !oc.BoundaryLogFound || !oc.StateConsistent || oc.CanaryHits != 0 {
+		t.Fatalf("native MOBI error with optional Calibre fallback must pass S16: %+v", oc)
+	}
+	if !strings.Contains(oc.Detail, "optional Calibre fallback") {
+		t.Errorf("expected detail noting optional Calibre fallback, got %q", oc.Detail)
+	}
+}
+
+func TestS16MissingCalibreRejectsOldHelperDemandAndExit0(t *testing.T) {
+	ocDemand := runS16MemberAgainstStub(t, "mobi-demands-calibre", runMissingHelperMobi)
+	if ocDemand.BoundaryLogFound {
+		t.Fatalf("old missing-Calibre error must fail S16 boundary: %+v", ocDemand)
+	}
+
+	ocMention := runS16MemberAgainstStub(t, "mobi-native-mentions-calibre", runMissingHelperMobi)
+	if ocMention.BoundaryLogFound || !strings.Contains(ocMention.Detail, "outside optional fallback") {
+		t.Fatalf("native error mentioning Calibre outside optional fallback must fail S16 boundary: %+v", ocMention)
+	}
+
+	ocExit0 := runS16MemberAgainstStub(t, "mobi-exit0", runMissingHelperMobi)
+	if ocExit0.NamedOutcome {
+		t.Fatalf("exit 0 for invalid mobi-probe must fail NamedOutcome: %+v", ocExit0)
+	}
+}
+
+func TestS16MobiBoundaryPhrasesMatchInternalMobi(t *testing.T) {
+	pdbBytes, err := os.ReadFile(filepath.Join("..", "..", "internal", "mobi", "pdb.go"))
+	if err != nil {
+		t.Skip("input absent:", err)
+	}
+	if !strings.Contains(string(pdbBytes), mobiInvalidBoundary) {
+		t.Errorf("internal/mobi/pdb.go no longer contains %q; update scene_s16.go's mobiInvalidBoundary", mobiInvalidBoundary)
+	}
+	extractBytes, err := os.ReadFile(filepath.Join("..", "..", "internal", "mobi", "extract.go"))
+	if err != nil {
+		t.Skip("input absent:", err)
+	}
+	if !strings.Contains(string(extractBytes), mobiCalibreFallbackNote) {
+		t.Errorf("internal/mobi/extract.go no longer contains %q; update scene_s16.go's mobiCalibreFallbackNote", mobiCalibreFallbackNote)
 	}
 }

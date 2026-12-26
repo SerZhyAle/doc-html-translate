@@ -66,13 +66,19 @@ func TestGuideFlagTables(t *testing.T) {
 // The guides' #cli-reference (ticket E0111, site audit F22). A DOCHT_ variable in the product's code is either on those
 // pages or named here as not a user's, so a new one cannot stay undocumented by accident.
 var dochtNotForUsers = map[string]string{
-	"DOCHT_CANCEL_EVENT":      "the GUI passes a Windows named event to its converter child for cancellation",
-	"DOCHT_DIALOG_HOST":       "the GUI tells its converter child to ask over its pipes",
-	"DOCHT_FAKE_FILEDO":       "a test double (internal/fdsec/fdsectest)",
-	"DOCHT_FAKE_FILEDO_BUILD": "a test double (internal/fdsec/fdsectest)",
-	"DOCHT_FDSEC_SECRET":      "the password, in the FileDO child's environment only",
-	"DOCHT_GUI_NO_WINDOW":     "the help screenshot generator and UI automation",
-	"DOCHT_OCR_DIAG":          "the OCR lab's corpus runner",
+	"DOCHT_CANCEL_EVENT":                    "the GUI passes a Windows named event to its converter child for cancellation",
+	"DOCHT_DIALOG_HOST":                     "the GUI tells its converter child to ask over its pipes",
+	"DOCHT_FAKE_FILEDO":                     "a test double (internal/fdsec/fdsectest)",
+	"DOCHT_FAKE_FILEDO_BUILD":               "a test double (internal/fdsec/fdsectest)",
+	"DOCHT_FAKE_FILEDO_CARRIED_CLI_VERSION": "a test double (internal/fdsec/fdsectest)",
+	"DOCHT_FAKE_FILEDO_CLI_VERSION":         "a test double (internal/fdsec/fdsectest)",
+	"DOCHT_FAKE_FILEDO_ENGINE":              "a test double (internal/filedoengine/filedoenginetest)",
+	"DOCHT_FAKE_FILEDO_LOG":                 "a test double (internal/filedoengine/filedoenginetest)",
+	"DOCHT_FAKE_FILEDO_NOHIST":              "a test double (internal/filedoengine/filedoenginetest)",
+	"DOCHT_FAKE_FILEDO_TIERB":               "a test double (internal/filedoengine/filedoenginetest)",
+	"DOCHT_FDSEC_SECRET":                    "the password, in the FileDO child's environment only",
+	"DOCHT_GUI_NO_WINDOW":                   "the help screenshot generator and UI automation",
+	"DOCHT_OCR_DIAG":                        "the OCR lab's corpus runner",
 }
 
 func TestGuideCLIReference(t *testing.T) {

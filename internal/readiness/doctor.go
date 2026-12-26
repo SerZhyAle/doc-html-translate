@@ -9,6 +9,7 @@ import (
 // The names of the helper tools in a Report; Format.Tool and Format.OptionalTool use the same words.
 const (
 	ToolTesseract = "tesseract"
+	// ToolPDFToText is kept for doctor --json backward compatibility; PDF extraction is built in via PDFium.
 	ToolPDFToText = "pdftotext"
 	ToolCalibre   = "calibre"
 	ToolSevenZip  = "sevenzip"
@@ -24,6 +25,7 @@ type ToolInfo struct {
 // Tools is the helper tools the converter can use.
 type Tools struct {
 	Tesseract ToolInfo `json:"tesseract"`
+	// PDFToText is a deprecated compatibility field (always found: false, version: ""); PDF extraction is built in via PDFium.
 	PDFToText ToolInfo `json:"pdftotext"`
 	Calibre   ToolInfo `json:"calibre"`
 	SevenZip  ToolInfo `json:"sevenzip"`
@@ -31,8 +33,8 @@ type Tools struct {
 }
 
 // FormatInfo is one input format. Tool is the helper the format cannot be read without ("" when it needs none) and Ready
-// says whether that helper is found; OptionalTool is the helper that only improves the result (the text of a scanned
-// page, a PDF's text).
+// says whether that helper is found; OptionalTool is the helper that only improves the result (for example, OCR text on
+// a scanned page or an optional fallback).
 type FormatInfo struct {
 	Ext          string `json:"ext"`
 	Tool         string `json:"tool"`
@@ -71,11 +73,11 @@ type DoctorOptions struct {
 var formatTable = func() []formatRow {
 	rows := []formatRow{
 		{".epub", "", ""},
-		{".pdf", "", ToolPDFToText},
+		{".pdf", "", ""},
 		{".txt", "", ""}, {".md", "", ""}, {".fb2", "", ""}, {".rtf", "", ""}, {".html", "", ""}, {".htm", "", ""},
-		{".mobi", ToolCalibre, ""}, {".azw3", ToolCalibre, ""},
+		{".mobi", "", ToolCalibre}, {".azw3", "", ToolCalibre},
 		{".cbz", "", ToolTesseract}, {".cbt", "", ToolTesseract},
-		{".cbr", ToolSevenZip, ToolTesseract}, {".cb7", ToolSevenZip, ToolTesseract},
+		{".cbr", "", ToolTesseract}, {".cb7", "", ToolTesseract},
 	}
 	// A standalone image is always read through OCR: it reads without Tesseract and then carries no text.
 	for _, e := range []string{".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".jxl"} {
@@ -87,27 +89,26 @@ var formatTable = func() []formatRow {
 type formatRow struct{ ext, tool, optional string }
 
 // Diagnose answers what this machine can do. version is the build's version. It reads only: a tool is looked up, never
-// started except to read its own version number (at most 3 seconds each, all at once); the bundled pdftotext is not
-// unpacked; nothing is written. Only opt.Ollama makes a request, and only to the local server.
+// started except to read its own version number (at most 3 seconds each, all at once); nothing is written.
+// Only opt.Ollama makes a request, and only to the local server.
 func Diagnose(ctx context.Context, version string, opt DoctorOptions) Report {
 	rep := Report{Version: version, Packaged: Probes.Packaged()}
 
 	_, ocrErr := Probes.OCRLocate()
 	rep.Tools = Tools{
 		Tesseract: ToolInfo{Found: ocrErr == nil},
-		PDFToText: ToolInfo{Found: Probes.PDFToText()},
 		Calibre:   ToolInfo{Found: Probes.Calibre()},
 		SevenZip:  ToolInfo{Found: Probes.SevenZip()},
 		FileDO:    ToolInfo{Found: Probes.FileDO()},
 	}
-	// FileDO has no version query, and the bundled pdftotext would have to be unpacked to be asked: both stay "". The
-	// others answer through Probes.Version, in parallel, each bounded by its own deadline.
+	// FileDO has no version query, so it stays "". The others answer through Probes.Version, in parallel,
+	// each bounded by its own deadline.
 	var wg sync.WaitGroup
 	for _, t := range []struct {
 		name string
 		info *ToolInfo
 	}{
-		{ToolTesseract, &rep.Tools.Tesseract}, {ToolPDFToText, &rep.Tools.PDFToText},
+		{ToolTesseract, &rep.Tools.Tesseract},
 		{ToolCalibre, &rep.Tools.Calibre}, {ToolSevenZip, &rep.Tools.SevenZip},
 	} {
 		if !t.info.Found {

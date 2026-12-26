@@ -1,7 +1,10 @@
 package txt
 
 import (
+	"strings"
 	"unicode"
+
+	"golang.org/x/text/encoding/charmap"
 
 	"doc-html-translate/internal/textutil"
 )
@@ -63,12 +66,137 @@ func cyrillicFit(s string) (freqWeight, fraction float64, letters, runes int) {
 // the Western code page rather than being forced into a wrong alphabet.
 const minCyrillicFraction = 0.30
 
-// detectLegacy decodes bytes that carry no BOM and are not valid UTF-8 - a text file in a
-// pre-Unicode Cyrillic code page. It tries each candidate, keeps the most Russian-looking
-// result by freqWeight, and commits only when that result is confidently Cyrillic by fraction;
-// otherwise it returns ok=false so the caller falls back to the Western code page. The chosen
-// encoding's name lets the caller say which it used.
+// DOS box-drawing and block-character detection thresholds. Mirrors extension/src/txt.js
+// (docs/PARITY.md):
+//   - dosBoxMinRun: identical-byte run length in 0xB0..0xDF (3 rejects common 2-letter Russian
+//     doubles in KOI8-R/CP1251 while matching horizontal borders and block banners).
+//   - dosBoxMinRunBytes: minimum total bytes in qualifying runs.
+//   - dosBoxMinRunPercent: qualifying run bytes as a percentage of all high bytes (>= 0x80).
+//   - dosCyrMinLetters / dosCyrMinRun / dosCyrMinDistinct / dosCyrMinAvgFreq: when DOS
+//     box-drawing is detected, choose ibm866 over cp437 only when the non-box high bytes form
+//     real Russian text (at least one run of >= 3 Cyrillic letters with >= 2 distinct letters,
+//     rejecting repeated CP437 symbols such as "»»»", "«««", or "≡≡≡").
+const (
+	dosBoxMinRun        = 3
+	dosBoxMinRunBytes   = 6
+	dosBoxMinRunPercent = 10
+	dosCyrMinLetters    = 3
+	dosCyrMinRun        = 3
+	dosCyrMinDistinct   = 2
+	dosCyrMinAvgFreq    = 1.5
+)
+
+func isDOSBoxByte(b byte) bool {
+	return b >= 0xB0 && b <= 0xDF
+}
+
+// decodeCP437 decodes DOS CP437 bytes using x/text/encoding/charmap.CodePage437 (ASCII 0x00..0x7F
+// unchanged, 0x80..0xFF mapped to their Unicode code points). WHATWG Encoding Standard has no
+// ibm437 label; extension/src/txt.js carries the identical 0x80..0xFF table (CP437_HIGH), pinned
+// byte-for-byte by TestParityLegacyTextTables.
+func decodeCP437(raw []byte) string {
+	var sb strings.Builder
+	sb.Grow(len(raw) * 2)
+	for _, b := range raw {
+		if b < 0x80 {
+			sb.WriteByte(b)
+		} else {
+			sb.WriteRune(charmap.CodePage437.DecodeByte(b))
+		}
+	}
+	return sb.String()
+}
+
+// looksDOSBoxDrawing reports whether non-UTF-8 bytes carry DOS box-drawing or block-element runs
+// (0xB0..0xDF), separating CP437/CP866 art and framed tables from Cyrillic/Western prose.
+// Mirrors looksDosBoxDrawing in extension/src/txt.js.
+func looksDOSBoxDrawing(raw []byte) bool {
+	highBytes := 0
+	runBytes := 0
+	for i := 0; i < len(raw); {
+		b := raw[i]
+		if b < 0x80 {
+			i++
+			continue
+		}
+		if !isDOSBoxByte(b) {
+			highBytes++
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(raw) && raw[j] == b {
+			j++
+		}
+		runLen := j - i
+		highBytes += runLen
+		if runLen >= dosBoxMinRun {
+			runBytes += runLen
+		}
+		i = j
+	}
+	return runBytes >= dosBoxMinRunBytes && runBytes*100 >= highBytes*dosBoxMinRunPercent
+}
+
+// hasCyrillicWordRun reports whether s contains at least one contiguous run of Russian letters
+// with length >= dosCyrMinRun and at least dosCyrMinDistinct distinct lowercase letters.
+// Mirrors hasCyrillicWordRun in extension/src/txt.js.
+func hasCyrillicWordRun(s string) bool {
+	runLen := 0
+	seen := make(map[rune]struct{}, dosCyrMinDistinct)
+	for _, r := range s {
+		low := unicode.ToLower(r)
+		if _, ok := ruLetterFreq[low]; ok {
+			runLen++
+			seen[low] = struct{}{}
+			if runLen >= dosCyrMinRun && len(seen) >= dosCyrMinDistinct {
+				return true
+			}
+		} else if runLen > 0 {
+			runLen = 0
+			clear(seen)
+		}
+	}
+	return false
+}
+
+// detectDOSBoxDrawing chooses ibm866 or cp437 for bytes that carry DOS box-drawing runs.
+// Mirrors detectDosBoxDrawing in extension/src/txt.js.
+func detectDOSBoxDrawing(raw []byte) (text, encName string, ok bool) {
+	if !looksDOSBoxDrawing(raw) {
+		return "", "", false
+	}
+	nonBoxHighBytes := 0
+	for _, b := range raw {
+		if b >= 0x80 && !isDOSBoxByte(b) {
+			nonBoxHighBytes++
+		}
+	}
+	if nonBoxHighBytes >= dosCyrMinLetters {
+		if codec, found := textutil.LookupCodec("ibm866"); found {
+			decoded := codec.Decode(raw)
+			weight, _, letters, _ := cyrillicFit(decoded)
+			if letters >= dosCyrMinLetters &&
+				letters*2 >= nonBoxHighBytes &&
+				weight >= float64(letters)*dosCyrMinAvgFreq &&
+				hasCyrillicWordRun(decoded) {
+				return decoded, codec.Name(), true
+			}
+		}
+	}
+	return decodeCP437(raw), "cp437", true
+}
+
+// detectLegacy decodes bytes that carry no BOM and are not valid UTF-8 - a DOS box-drawing file
+// (CP866 or CP437) or a text file in a pre-Unicode Cyrillic code page. DOS box-drawing runs are
+// checked first because 0xB0..0xDF overlap Cyrillic letter ranges in ISO-8859-5, KOI8-R, and
+// Windows-1251; otherwise it tries each Cyrillic candidate, keeps the most Russian-looking result
+// by freqWeight, and commits only when that result is confidently Cyrillic by fraction. Returns
+// ok=false so the caller falls back to the Western code page.
 func detectLegacy(raw []byte) (text, encName string, ok bool) {
+	if text, encName, ok := detectDOSBoxDrawing(raw); ok {
+		return text, encName, true
+	}
 	bestWeight := -1.0
 	var bestText, bestName string
 	var bestFraction float64

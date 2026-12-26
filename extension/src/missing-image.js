@@ -34,6 +34,10 @@ function isOcrOverlayImage(img) {
   return Boolean(img.classList?.contains("ocr-overlay-img") || img.closest?.(".ocr-overlay"));
 }
 
+function isComicPageImage(img) {
+  return Boolean(img.hasAttribute?.("data-comic-page"));
+}
+
 // showMissingImage swaps a picture that cannot be shown for its placeholder, in place. The picture's
 // src is never touched, so nothing is requested again. Returns the placeholder, or null when the
 // picture is not in a tree or sits inside an OCR plate overlay.
@@ -52,10 +56,11 @@ export function missingImageFor(img) {
 
 // installMissingImageFallback listens for a picture's load error. An error event does not bubble, so
 // only a capture-phase listener on the document sees every picture, including those inserted later.
-// Pictures inside an OCR plate overlay keep their element so plate geometry does not break.
+// Pictures inside an OCR plate overlay keep their element so plate geometry does not break, and
+// comic page images (data-comic-page) handle their own localized failure notice in viewer.js.
 export function installMissingImageFallback(doc = document) {
   doc.addEventListener("error", (event) => {
     const img = event.target;
-    if (img && img.localName === "img" && !isOcrOverlayImage(img)) showMissingImage(img);
+    if (img && img.localName === "img" && !isOcrOverlayImage(img) && !isComicPageImage(img)) showMissingImage(img);
   }, true);
 }

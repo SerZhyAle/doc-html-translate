@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"doc-html-translate/internal/filedoengine"
+	"doc-html-translate/internal/filedoengine/filedoenginetest"
 	"doc-html-translate/internal/report"
 )
 
@@ -239,4 +242,107 @@ func TestLogConsentActionNamesItsSetting(t *testing.T) {
 func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+func TestLogStoreSizeFileDOAndDisableParity(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("engineclient is Windows only")
+	}
+	for _, disable := range []bool{false, true} {
+		name := "fake-filedo"
+		if disable {
+			name = "disabled-fallback"
+		}
+		t.Run(name, func(t *testing.T) {
+			filedoengine.ResetCache()
+			t.Cleanup(filedoengine.ResetCache)
+			tmp := t.TempDir()
+			logPath := filepath.Join(tmp, "filedo.log")
+			t.Setenv("LOCALAPPDATA", tmp)
+			t.Setenv(filedoengine.ExeOverrideEnv, os.Args[0])
+			if disable {
+				t.Setenv(filedoengine.DisableEnv, "1")
+			} else {
+				t.Setenv(filedoengine.DisableEnv, "")
+				t.Setenv(filedoenginetest.ModeEnv, "ok")
+				t.Setenv(filedoenginetest.LogEnv, logPath)
+				t.Setenv(filedoenginetest.NoHistEnv, "1")
+			}
+			seedLog(t)
+			count, total, err := logStoreSize()
+			if err != nil || count != 1 || total <= 0 {
+				t.Fatalf("logStoreSize = (%d, %d, %v), want (1, >0, nil)", count, total, err)
+			}
+			if !disable {
+				data, rerr := os.ReadFile(logPath)
+				if rerr != nil {
+					t.Fatalf("fake FileDO was not invoked: %v", rerr)
+				}
+				if !strings.Contains(string(data), "sizes ") || !strings.Contains(string(data), "nohist") {
+					t.Errorf("expected sizes + nohist in %s", data)
+				}
+			}
+		})
+	}
+}
+
+func TestHandleLogsClearOperationalCauses(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("engineclient is Windows only")
+	}
+	for _, tc := range []struct {
+		mode      string
+		wantCause string
+	}{
+		{"file-in-use", "busy"},
+		{"cancelled", "cancelled"},
+		{"access-denied", "denied"},
+		{"volume-full", "full"},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			filedoengine.ResetCache()
+			t.Cleanup(filedoengine.ResetCache)
+			tmp := t.TempDir()
+			t.Setenv("LOCALAPPDATA", tmp)
+			t.Setenv(filedoengine.DisableEnv, "")
+			t.Setenv(filedoengine.ExeOverrideEnv, os.Args[0])
+			t.Setenv(filedoenginetest.ModeEnv, "ok")
+			seedLog(t)
+			t.Setenv(filedoenginetest.ModeEnv, tc.mode)
+
+			oldSizes := dirSizes
+			dirSizes = func(_ context.Context, _ string) (filedoengine.DirSize, error) {
+				return filedoengine.DirSize{Files: 1, Bytes: 32}, nil
+			}
+			t.Cleanup(func() { dirSizes = oldSizes })
+
+			rec := httptest.NewRecorder()
+			handleLogsClear(rec, httptest.NewRequest(http.MethodPost, "/api/logs-clear", nil))
+			got := decodeResp(t, rec)
+			if got["ok"] == true {
+				t.Fatalf("expected ok=false for %s, got %v", tc.mode, got)
+			}
+			if got["cause"] != tc.wantCause {
+				t.Errorf("cause = %v, want %q", got["cause"], tc.wantCause)
+			}
+			if errStr, _ := got["error"].(string); strings.Contains(errStr, filedoenginetest.RawProse) {
+				t.Errorf("raw FileDO prose leaked: %q", errStr)
+			}
+			seedPath := filepath.Join(report.LogsDir(), "run-20260811-140000-1.log")
+			if _, statErr := os.Stat(seedPath); statErr != nil {
+				t.Fatalf("seeded log must NOT be deleted by fallback on %s: %v", tc.mode, statErr)
+			}
+			left, err := os.ReadDir(report.LogsDir())
+			if err != nil {
+				t.Fatalf("ReadDir after %s: %v", tc.mode, err)
+			}
+			for _, e := range left {
+				if data, rerr := os.ReadFile(filepath.Join(report.LogsDir(), e.Name())); rerr == nil {
+					if strings.Contains(string(data), filedoenginetest.RawProse) {
+						t.Errorf("raw FileDO prose leaked into log %s: %q", e.Name(), string(data))
+					}
+				}
+			}
+		})
+	}
 }

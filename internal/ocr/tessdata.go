@@ -1,6 +1,7 @@
 package ocr
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,8 +11,12 @@ import (
 	"sort"
 	"strings"
 
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/logging"
 )
+
+// copyPackFile is replaceable by tests and routes pack staging copies through FileDO.
+var copyPackFile = filedoengine.CopyFile
 
 // LangInfo describes a supported OCR language.
 type LangInfo struct {
@@ -170,9 +175,22 @@ func packsIn(dir string) []string {
 	return out
 }
 
-// copyInto copies src into dir under its own name through a unique temp file and a rename, so a
-// reader - or a second process staging the same file - never sees half of it.
+// copyInto copies src into dir under its own name, routing through FileDO first and
+// falling back to a unique temp file and rename only on *filedoengine.FallbackErr
+// (WINDOWS-FILE-ENGINE rule 16).
 func copyInto(dir, src string) error {
+	dst := filepath.Join(dir, filepath.Base(src))
+	if st, err := os.Lstat(dst); err == nil && st.IsDir() {
+		return fmt.Errorf("destination %s is a directory", dst)
+	}
+	if err := copyPackFile(context.Background(), src, dst); err == nil {
+		return nil
+	} else {
+		var fb *filedoengine.FallbackErr
+		if !errors.As(err, &fb) {
+			return filedoengine.LocalizeOpErr(err)
+		}
+	}
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -187,7 +205,7 @@ func copyInto(dir, src string) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(tmp.Name(), filepath.Join(dir, filepath.Base(src)))
+		err = os.Rename(tmp.Name(), dst)
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())

@@ -27,6 +27,7 @@ const fakeCLIEnv = "DHT_FAKE_CLI"
 const longLineLen = 1 << 20
 
 func TestMain(m *testing.M) {
+	runFakeFileDOIfAsked()
 	runFakeViewerIfAsked()
 	switch os.Getenv(fakeCLIEnv) {
 	case "":

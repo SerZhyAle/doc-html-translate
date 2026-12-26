@@ -3,41 +3,77 @@
 package fdsec
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
-	"unsafe"
 
-	"golang.org/x/sys/windows"
+	"doc-html-translate/internal/engineclient"
+	"doc-html-translate/internal/filedoengine"
 )
 
-// isFileDO confirms by the version resource's product name. A file with no resource at all (the
-// Store package's execution alias is a zero-byte link) is accepted: nothing contradicts it.
-func isFileDO(path string) bool {
-	size, err := windows.GetFileVersionInfoSize(path, nil)
-	if err != nil || size == 0 {
-		return true
-	}
-	buf := make([]byte, size)
-	if err := windows.GetFileVersionInfo(path, 0, size, unsafe.Pointer(&buf[0])); err != nil {
-		return true
-	}
-	langs := []string{"040904B0", "040904E4", "000004B0"}
-	var tr *[2]uint16
-	var n uint32
-	if err := windows.VerQueryValue(unsafe.Pointer(&buf[0]), `\VarFileInfo\Translation`, unsafe.Pointer(&tr), &n); err == nil && n >= 4 && tr != nil {
-		langs = append([]string{hex4(tr[0]) + hex4(tr[1])}, langs...)
-	}
-	for _, l := range langs {
-		var p *uint16
-		var plen uint32
-		if err := windows.VerQueryValue(unsafe.Pointer(&buf[0]), `\StringFileInfo\`+l+`\ProductName`, unsafe.Pointer(&p), &plen); err != nil || p == nil {
-			continue
-		}
-		return strings.EqualFold(strings.TrimSpace(windows.UTF16PtrToString(p)), "FileDO")
-	}
-	return true
+type resolvedFileDO struct {
+	Exe     string
+	Carried bool
+	Modern  bool
+	Copy    engineclient.ResolvedCopy
 }
 
-func hex4(v uint16) string {
-	const digits = "0123456789ABCDEF"
-	return string([]byte{digits[v>>12&0xF], digits[v>>8&0xF], digits[v>>4&0xF], digits[v&0xF]})
+func explicitOverridePath() string {
+	for _, key := range []string{filedoengine.ExeOverrideEnv, OverrideEnv} {
+		if v := strings.TrimSpace(strings.Trim(os.Getenv(key), `"`)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func locateResolved(ctx context.Context) (resolvedFileDO, error) {
+	if filedoengine.IsDisabled() {
+		return resolvedFileDO{}, &Error{Class: NotFound}
+	}
+	rc := filedoengine.ResolveFor(ctx, "unsecure", "to", "-y", "pe:")
+	if rc.Available() {
+		return resolvedFileDO{
+			Exe:     rc.Exe,
+			Carried: rc.Carried,
+			Modern:  true,
+			Copy:    rc,
+		}, nil
+	}
+	// Backward compatibility: allow an explicit DOCHT_FILEDO_EXE / DOCHT_FILEDO
+	// override pointing at a pre-manifest FileDO binary (no `commands --json`)
+	// so legacy builds still run and report their banner build.
+	if ov := explicitOverridePath(); ov != "" {
+		if rc.Fallback == engineclient.FallbackInvalidOutput || rc.Fallback == engineclient.FallbackUnsupportedVerbOrOption {
+			if abs, err := filepath.Abs(ov); err == nil {
+				if st, serr := os.Stat(abs); serr == nil && !st.IsDir() {
+					return resolvedFileDO{
+						Exe:    abs,
+						Modern: false,
+					}, nil
+				}
+			}
+		}
+	}
+	return resolvedFileDO{}, &Error{Class: NotFound}
+}
+
+func resolveAlternateShared(ctx context.Context, excludeExe string) (resolvedFileDO, bool) {
+	if filedoengine.IsDisabled() {
+		return resolvedFileDO{}, false
+	}
+	rc := filedoengine.ResolveSharedFor(ctx, "unsecure", "to", "-y", "pe:")
+	if !rc.Available() {
+		return resolvedFileDO{}, false
+	}
+	if excludeExe != "" && strings.EqualFold(filepath.Clean(rc.Exe), filepath.Clean(excludeExe)) {
+		return resolvedFileDO{}, false
+	}
+	return resolvedFileDO{
+		Exe:     rc.Exe,
+		Carried: false,
+		Modern:  true,
+		Copy:    rc,
+	}, true
 }

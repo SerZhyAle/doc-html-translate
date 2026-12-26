@@ -66,10 +66,29 @@ func namedBinarySignature(head []byte) string {
 		return "a MOBI ebook"
 	case isImageSignature(head):
 		return "an image"
+	case isExecutableSignature(head):
+		return "an executable"
 	case isTarSignature(head):
 		return "a TAR archive (CBT comic)"
 	}
 	return ""
+}
+
+// isExecutableSignature reports Windows PE (MZ) and ELF executables so one arriving under a
+// text extension is named rather than falling through to the NUL catch-all (or a stub being
+// mistaken for BOM-less UTF-16). Requiring either the PE header at e_lfanew or the standard
+// MZ 0x90 0x00 DOS stub keeps plain text opening with "MZ" from being refused.
+func isExecutableSignature(head []byte) bool {
+	if bytes.HasPrefix(head, []byte{0x7F, 'E', 'L', 'F'}) {
+		return true
+	}
+	if len(head) >= 64 && head[0] == 'M' && head[1] == 'Z' {
+		off := int(head[60]) | int(head[61])<<8 | int(head[62])<<16 | int(head[63])<<24
+		if off >= 64 && off+4 <= len(head) && bytes.Equal(head[off:off+4], []byte{'P', 'E', 0, 0}) {
+			return true
+		}
+	}
+	return bytes.HasPrefix(head, []byte{'M', 'Z', 0x90, 0x00})
 }
 
 // isTarSignature reports the POSIX "ustar" magic, which sits at offset 257 - a tar has no magic

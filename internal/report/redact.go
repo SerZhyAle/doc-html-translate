@@ -452,11 +452,8 @@ func safePathLeaf(leaf string) bool {
 	low := strings.ToLower(leaf)
 	switch low {
 	case "tesseract.exe", "tesseract",
-		"pdftotext.exe", "pdftotext",
 		"ebook-convert.exe", "ebook-convert",
 		"7z.exe", "7z",
-		"ffmpeg.exe", "ffmpeg",
-		"magick.exe", "magick",
 		"filedo.exe", "filedo",
 		"index.html", "toc.html", "tessdata", "search-index.js", "style.css":
 		return true

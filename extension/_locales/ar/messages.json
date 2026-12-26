@@ -73,6 +73,9 @@
   "ocrFileBlockedStatus": {
     "message": "الملفات المحلية غير مسموح بها لهذه الإضافة"
   },
+  "ocrPageFileBlocked": {
+    "message": "هذه الصفحة ملف محلي، والإضافة غير مسموح لها بعد بقراءة الملفات المحلية. افتح صفحة الإضافات، وفعّل \"السماح بالوصول إلى عناوين URL للملفات\" لهذه الإضافة، ثم أعد تشغيل التعرف على النص في الصفحة."
+  },
   "ocrOpenExtensions": {
     "message": "فتح صفحة الإضافات"
   },
@@ -439,6 +442,14 @@
   },
   "vPwdTitle": {
     "message": "كلمة المرور مطلوبة"
+  },
+  "vProtectedTitle": {
+    "message": "هذا الملف محمي",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "إنه مقفل بنظام DRM أو بكلمة مرور، لذا لا يمكن فتحه.",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "ملف PDF هذا محمي بكلمة مرور ولم تُدخل كلمة المرور."
@@ -1224,5 +1235,15 @@
   },
   "helpOptShort": {
     "message": "مساعدة"
+  },
+  "vComicPageFail": {
+    "message": "تعذر تحميل الصفحة {1}."
+  },
+  "vComicPageAlt": {
+    "message": "{1} - صفحة {2} من {3}"
+  },
+  "storageSaveFailed": {
+    "message": "تعذر حفظ الإعدادات وموضع القراءة. مساحة تخزين المتصفح ممتلئة أو غير متاحة.",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

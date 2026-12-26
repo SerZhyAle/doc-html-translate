@@ -108,6 +108,7 @@ func GenerateIndexWithSnippetsDepth(book *epub.Book, outputDir string, snippets 
 	sb.WriteString("    .toc-snippet { font-size: 0.9em; color: var(--dht-fg); font-style: italic; }\n")
 	sb.WriteString("    .toc-section { color: var(--dht-fg); }\n")
 	sb.WriteString("    .meta { color: var(--dht-muted); font-size: 0.9em; margin-bottom: 2em; }\n")
+	sb.WriteString("    body > .dht-missing-pages { width: auto; margin: 0 0 1.2em; }\n")
 	sb.WriteString("  </style>\n")
 	sb.WriteString(readerCSS)
 	sb.WriteString("</head>\n")
@@ -123,6 +124,7 @@ func GenerateIndexWithSnippetsDepth(book *epub.Book, outputDir string, snippets 
 		metaCount = i18n.S("Chapters: %d", len(spineHrefs))
 	}
 	fmt.Fprintf(&sb, "  <p class=\"meta\"%s>%s</p>\n", chromeDirAttr(), html.EscapeString(metaCount))
+	sb.WriteString(missingPagesNoticeHTML(book.SkippedPages))
 	continueLabel := i18n.S("Continue reading")
 	fmt.Fprintf(&sb, "  <div class=\"dht-toolbar dht-js-only\" lang=\"%s\"%s hidden><template>", i18n.Language(), chromeDirAttr())
 	sb.WriteString(readerControlsHTML())
@@ -324,7 +326,7 @@ func ExtractSnippetFromDoc(doc *gohtml.Node) string {
 	var walk func(*gohtml.Node)
 	walk = func(n *gohtml.Node) {
 		if n.Type == gohtml.ElementNode {
-			if isOCROverlayNode(n) {
+			if isOCROverlayNode(n) || nodeHasClass(n, "dht-missing-pages") {
 				return
 			}
 			switch n.Data {

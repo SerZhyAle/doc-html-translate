@@ -91,6 +91,14 @@ func KnownUnsupportedExtension(ext string) bool {
 // conversion pipeline share this rule so pre-flight and conversion never disagree.
 func UnsupportedReason(path string) (string, bool) {
 	ext := strings.ToLower(filepath.Ext(path))
+	if ext == ".txt" {
+		if head, err := readHead(path, 4096); err == nil {
+			if desc := txt.LooksBinary(head); desc != "" {
+				return desc, true
+			}
+		}
+		return "", false
+	}
 	if Convertible(ext) || fdsec.IsContainer(ext) {
 		return "", false
 	}

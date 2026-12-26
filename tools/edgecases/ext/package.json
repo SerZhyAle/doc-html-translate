@@ -1,0 +1,8 @@
+{
+  "name": "doc-html-translate-extension-edgecases",
+  "private": true,
+  "type": "module",
+  "description": "Edge-case release run of the packaged extension (ticket D2HTML-0390); dev tooling, not shipped",
+  "scripts": { "run": "node run.mjs" },
+  "dependencies": { "playwright-core": "1.58.2" }
+}

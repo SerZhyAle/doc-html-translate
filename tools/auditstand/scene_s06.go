@@ -91,8 +91,8 @@ func runSceneS06(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 	}{
 		{"S06-cbz", cbzSrc, false},
 		{"S06-cbt", cbtSrc, false},
-		{"S06-cb7", cb7Src, true},
-		{"S06-cbr", cbrSrc, true},
+		{"S06-cb7", cb7Src, false},
+		{"S06-cbr", cbrSrc, false},
 	}
 
 	// 1. Format checks (CBZ, CBT, CB7, CBR).
@@ -379,7 +379,7 @@ func runSceneS06(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		Scene:    "S06",
 		Property: propWrappedErrors,
 		State:    "open",
-		Budgets:  []budgetVerdict{{ID: "H8", Verdict: "advisory", Observed: "CBZ, CBT, CB7, CBR (7-Zip), and 500-page CBZ slope loop verified", Limit: findBudget("H8").limit}},
+		Budgets:  []budgetVerdict{{ID: "H8", Verdict: "advisory", Observed: "CBZ, CBT, CB7, CBR (built-in readers, optional 7-Zip fallback), and 500-page CBZ slope loop verified", Limit: findBudget("H8").limit}},
 		Evidence: fmt.Sprintf("%d outcome checks", len(rec.OutcomeChecks)),
 	})
 
@@ -413,7 +413,7 @@ func runSceneS06(env *runEnv, ctx context.Context, cycles int) (*record, error) 
 		Scene:    "S06",
 		Property: propUnderstand,
 		State:    "open",
-		Budgets:  []budgetVerdict{{ID: "H14", Verdict: "advisory", Observed: "comic format and 7-Zip progress output verified", Limit: findBudget("H14").limit}},
+		Budgets:  []budgetVerdict{{ID: "H14", Verdict: "advisory", Observed: "comic format progress output verified (built-in readers)", Limit: findBudget("H14").limit}},
 		Evidence: fmt.Sprintf("%d outcome checks", len(rec.OutcomeChecks)),
 	})
 

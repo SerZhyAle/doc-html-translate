@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"doc-html-translate/internal/config"
+	"doc-html-translate/internal/ocr"
 	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/translator"
 )
@@ -233,5 +234,131 @@ func assertPagesParse(t *testing.T, dir string) {
 	}
 	if tmp, _ := filepath.Glob(filepath.Join(dir, ".*.tmp")); len(tmp) > 0 {
 		t.Errorf("temp files left behind: %v", tmp)
+	}
+}
+
+func stubOCRProbes(t *testing.T, locate func() (string, error), missing func(context.Context, string, string) []string) {
+	t.Helper()
+	prevLocate, prevMissing := ocrLocateFn, ocrMissingLangsFn
+	ocrLocateFn = locate
+	ocrMissingLangsFn = missing
+	t.Cleanup(func() {
+		ocrLocateFn = prevLocate
+		ocrMissingLangsFn = prevMissing
+	})
+}
+
+func TestOCRSkippedReusesUntilTesseractAppears(t *testing.T) {
+	in := writeSyntheticPNG(t, filepath.Join(t.TempDir(), "photo.png"))
+	out := outputOf(in)
+	cfg := config.Config{InputFile: in, NoOpen: true, NoTranslate: true, SourceLang: "en", TargetLang: "de"}
+
+	// Run 1: Tesseract missing -> completes exit 0 with ocr="skipped".
+	stubOCRProbes(t, func() (string, error) { return "", ocr.ErrNoTesseract }, nil)
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 1: code=%d err=%v", code, err)
+	}
+	m1, err := outputpath.ReadMarker(out)
+	if err != nil || m1.Complete == nil || !m1.Complete.OCRForced || m1.Complete.OCR != outputpath.OCRSkipped {
+		t.Fatalf("run 1 record = %+v, err=%v; want ocrForced=true ocr=%q", m1.Complete, err, outputpath.OCRSkipped)
+	}
+	if r, _ := outputpath.CheckReuse(out, in, outputpath.OptionsFor(cfg)); r != outputpath.ReuseOCRIncomplete {
+		t.Fatalf("CheckReuse = %v, want ReuseOCRIncomplete", r)
+	}
+
+	// Run 2: Tesseract still missing -> reuses existing output without rebuilding.
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 2: code=%d err=%v", code, err)
+	}
+	m2, err := outputpath.ReadMarker(out)
+	if err != nil || m2.Complete == nil || !m2.Complete.Completed.Equal(m1.Complete.Completed) {
+		t.Fatalf("run 2 rebuilt while Tesseract is still missing: %v -> %v", m1.Complete.Completed, m2.Complete.Completed)
+	}
+
+	// Run 3: Tesseract appears (non-existent stub binary fails fast without spawning a real process) -> rebuilds and retries OCR.
+	stubOCRProbes(t,
+		func() (string, error) { return filepath.Join(t.TempDir(), "missing-tesseract.exe"), nil },
+		func(context.Context, string, string) []string { return nil },
+	)
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 3: code=%d err=%v", code, err)
+	}
+	m3, err := outputpath.ReadMarker(out)
+	if err != nil || m3.Complete == nil || !m3.Complete.Completed.After(m1.Complete.Completed) {
+		t.Fatalf("run 3 did not rebuild after Tesseract became available: %v -> %v", m1.Complete.Completed, m3.Complete.Completed)
+	}
+	if m3.Complete.OCR != outputpath.OCRFailed {
+		t.Fatalf("run 3 ocr = %q, want %q", m3.Complete.OCR, outputpath.OCRFailed)
+	}
+}
+
+func TestOCRSkippedReusesWhileLangPackMissing(t *testing.T) {
+	in := writeSyntheticPNG(t, filepath.Join(t.TempDir(), "photo.png"))
+	out := outputOf(in)
+	cfg := config.Config{InputFile: in, NoOpen: true, NoTranslate: true, OCRLang: "fra", SourceLang: "en", TargetLang: "de"}
+	fakeBin := filepath.Join(t.TempDir(), "missing-tesseract.exe")
+
+	// Run 1: language pack missing -> completes exit 0 with ocr="skipped".
+	stubOCRProbes(t,
+		func() (string, error) { return fakeBin, nil },
+		func(context.Context, string, string) []string { return []string{"fra"} },
+	)
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 1: code=%d err=%v", code, err)
+	}
+	m1, err := outputpath.ReadMarker(out)
+	if err != nil || m1.Complete == nil || m1.Complete.OCR != outputpath.OCRSkipped {
+		t.Fatalf("run 1 record = %+v, err=%v; want ocr=%q", m1.Complete, err, outputpath.OCRSkipped)
+	}
+
+	// Run 2: language pack still missing -> reuses output.
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 2: code=%d err=%v", code, err)
+	}
+	m2, err := outputpath.ReadMarker(out)
+	if err != nil || m2.Complete == nil || !m2.Complete.Completed.Equal(m1.Complete.Completed) {
+		t.Fatalf("run 2 rebuilt while fra pack is still missing: %v -> %v", m1.Complete.Completed, m2.Complete.Completed)
+	}
+
+	// Run 3: language pack installed -> rebuilds and retries OCR.
+	stubOCRProbes(t,
+		func() (string, error) { return fakeBin, nil },
+		func(context.Context, string, string) []string { return nil },
+	)
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 3: code=%d err=%v", code, err)
+	}
+	m3, err := outputpath.ReadMarker(out)
+	if err != nil || m3.Complete == nil || !m3.Complete.Completed.After(m1.Complete.Completed) {
+		t.Fatalf("run 3 did not rebuild after fra pack became available: %v -> %v", m1.Complete.Completed, m3.Complete.Completed)
+	}
+}
+
+func TestOCRFailedRetriesOnNextRun(t *testing.T) {
+	in := writeSyntheticPNG(t, filepath.Join(t.TempDir(), "photo.png"))
+	out := outputOf(in)
+	cfg := config.Config{InputFile: in, NoOpen: true, NoTranslate: true, OCRLang: "fra", SourceLang: "en", TargetLang: "de"}
+	fakeBin := filepath.Join(t.TempDir(), "missing-tesseract.exe")
+
+	// Seed a finished output whose OCR failed (e.g. broken traineddata).
+	stubOCRProbes(t,
+		func() (string, error) { return fakeBin, nil },
+		func(context.Context, string, string) []string { return nil },
+	)
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 1: code=%d err=%v", code, err)
+	}
+	m1, err := outputpath.ReadMarker(out)
+	if err != nil || m1.Complete == nil || m1.Complete.OCR != outputpath.OCRFailed {
+		t.Fatalf("run 1 record = %+v, err=%v; want ocr=%q", m1.Complete, err, outputpath.OCRFailed)
+	}
+
+	// Next run retries OCR because the engine and language pack are present.
+	if code, err := NewRunner(cfg).Run(); code != ExitOK || err != nil {
+		t.Fatalf("run 2: code=%d err=%v", code, err)
+	}
+	m2, err := outputpath.ReadMarker(out)
+	if err != nil || m2.Complete == nil || !m2.Complete.Completed.After(m1.Complete.Completed) {
+		t.Fatalf("run 2 did not retry after ocr=%q: %v -> %v", outputpath.OCRFailed, m1.Complete.Completed, m2.Complete.Completed)
 	}
 }

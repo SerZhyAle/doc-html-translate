@@ -156,3 +156,13 @@ test("empty viewer welcome card lists comic archives (CBZ, CBT) and JXL in every
     }
   }
 });
+
+test("comic failed-page and alt-text messages preserve placeholders in every locale", () => {
+  for (const dir of LOCALES) {
+    const messages = readLocale(dir);
+    assert.ok(messages.vComicPageFail?.message.includes("{1}"), `${dir}: vComicPageFail must include {1}`);
+    for (const ph of ["{1}", "{2}", "{3}"]) {
+      assert.ok(messages.vComicPageAlt?.message.includes(ph), `${dir}: vComicPageAlt must include ${ph}`);
+    }
+  }
+});

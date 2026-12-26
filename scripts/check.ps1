@@ -22,8 +22,8 @@
   "check: PASS (n skipped: <child>, ..)", and a run in which every child answered so says
   "check: NOT APPLICABLE (n skipped: <child>, ..)" with exit 0.
 
-  The full gate runs scripts/help-check.ps1 with -Release, so an in-app help set older than its inputs fails; the fast
-  tier runs it bare and only advises (CONTEXT-HELP rule 18 exception, ticket E0125).
+  The full gate runs scripts/help-check.ps1 with -Release, so any documentation debt fails; the fast tier runs it
+  bare, which prints the debt as a count and passes (D2HTML-0381).
 
   Every non-fast run writes temp/logs/gate-evidence.json: the verdict, HEAD, the plan, every child's
   verdict, timing, per-child input hash, and the git tree hash of the working tree the gate read
@@ -310,8 +310,8 @@ for ($i = 0; $i -lt $Plan.Count; $i++) {
         $seconds = $runs[$i].Seconds
     } else {
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        # The full gate holds the in-app help set to its inputs: a stale screenshot fails here, where the fast tier
-        # only advises (CONTEXT-HELP rule 18 exception, ticket E0125).
+        # Release mode of the documentation check: any debt fails here, where the fast tier only counts it
+        # (D2HTML-0381).
         $childArgs = @()
         if ($normChild -eq 'scripts/help-check.ps1') { $childArgs += '-Release' }
         if ($reuseCorpusPass) {

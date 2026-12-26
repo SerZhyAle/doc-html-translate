@@ -73,6 +73,9 @@
   "ocrFileBlockedStatus": {
     "message": "I file locali non sono consentiti a questa estensione"
   },
+  "ocrPageFileBlocked": {
+    "message": "Questa pagina è un file locale e l'estensione non può ancora leggere i file locali. Apri la pagina delle estensioni, attiva \"Consenti l'accesso agli URL dei file\" per questa estensione e riavvia il riconoscimento della pagina."
+  },
   "ocrOpenExtensions": {
     "message": "Apri la pagina delle estensioni"
   },
@@ -439,6 +442,14 @@
   },
   "vPwdTitle": {
     "message": "Password richiesta"
+  },
+  "vProtectedTitle": {
+    "message": "Questo file è protetto",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "È bloccato da DRM o da una password, quindi non può essere aperto.",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "Questo PDF è protetto da password e la password non è stata fornita."
@@ -1224,5 +1235,15 @@
   },
   "helpOptShort": {
     "message": "Aiuto"
+  },
+  "vComicPageFail": {
+    "message": "Impossibile caricare la pagina {1}."
+  },
+  "vComicPageAlt": {
+    "message": "{1} - pagina {2} di {3}"
+  },
+  "storageSaveFailed": {
+    "message": "Impossibile salvare le impostazioni e la posizione di lettura. La memoria del browser è piena o non disponibile.",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

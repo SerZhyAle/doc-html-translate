@@ -358,3 +358,21 @@ test("page-overlay.css gives the bar desktop breathing room and resets the group
   assert.match(css, /#dht-ocr-bar\s*\.dht-ocr-actions\s*\{[\s\S]*flex-wrap:\s*wrap\s*!important;/);
   assert.match(css, /#dht-ocr-bar\s*\.dht-ocr-actions\s*\{[\s\S]*border:\s*0\s*!important;/);
 });
+test("Cancel on a run the restarted worker no longer knows stops the bar and offers Resume", async () => {
+  const p = page();
+  p.chrome.runtime.sendMessage = (m) => { p.sent.push(m); return Promise.resolve({ running: false }); };
+  p.inject();
+  p.ask({ t: "status", running: true, done: 1, failed: 0, total: 6 });
+  const bar = p.document.querySelector("#dht-ocr-bar");
+  const by = (caption) => [...bar.querySelectorAll("button")].find((b) => b.textContent === caption);
+  const trusted = new p.document.defaultView.Event("click");
+  Object.defineProperty(trusted, "isTrusted", { value: true });
+
+  by("Cancel").dispatchEvent(trusted);
+  await new Promise((r) => setTimeout(r, 0));
+
+  assert.equal(bar.querySelector(".dht-ocr-status").textContent, "Stopped - 1 of 6 pictures read");
+  assert.equal(by("Cancel").hidden, true);
+  assert.equal(by("Resume").hidden, false);
+  p.ask({ t: "teardown" });
+});

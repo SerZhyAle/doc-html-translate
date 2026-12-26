@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"doc-html-translate/internal/fdsec/fdsectest"
+	"doc-html-translate/internal/filedoengine"
 	"doc-html-translate/internal/outputpath"
 )
 
@@ -48,6 +49,7 @@ func convertible(ext string) bool { return ext == ".txt" || ext == ".png" }
 // container of a size that passes the length screen.
 func fixture(t *testing.T, mode, build string) (container, root string) {
 	t.Helper()
+	filedoengine.ResetCache()
 	t.Setenv(fdsectest.Env, mode)
 	t.Setenv(fdsectest.BuildEnv, build)
 	t.Setenv(OverrideEnv, os.Args[0])

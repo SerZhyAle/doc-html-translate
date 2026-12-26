@@ -163,6 +163,7 @@ func GenerateSinglePageWithDepth(book *epub.Book, outputDir, sourceName string, 
 	if len(contents) > 0 {
 		sb.WriteString(renderSingleContents(contents, depth))
 	}
+	sb.WriteString(missingPagesNoticeHTML(book.SkippedPages))
 	sb.WriteString("\n<main class=\"dht-single\">\n")
 	sb.WriteString(body.String())
 	sb.WriteString("\n</main>\n")

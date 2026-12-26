@@ -16,8 +16,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	fdsectest.RunFakeIfAsked()
 	runFakeResultViewerIfAsked()
+	fdsectest.RunFakeIfAsked()
 	os.Exit(m.Run())
 }
 

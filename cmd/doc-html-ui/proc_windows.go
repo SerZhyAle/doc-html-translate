@@ -47,7 +47,7 @@ func prepareTree(cmd *exec.Cmd) *treePrep {
 
 // jobTree holds the converter in a job object. Kill-on-close is what stops the child when
 // the GUI dies without a word (Task Manager, a crash): the kernel closes the job handle and
-// takes every process in the job down with it. Grandchildren (tesseract, pdftotext) join the
+// takes every process in the job down with it. Grandchildren (tesseract, calibre, 7z) join the
 // job by inheritance, so one TerminateJobObject stops them all. Processes the converter
 // started in its first instant, before AssignProcessToJobObject, escape; the converter
 // spawns nothing that early.

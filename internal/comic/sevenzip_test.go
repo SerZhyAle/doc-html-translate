@@ -30,7 +30,7 @@ for a in "$@"; do
 done
 while IFS= read -r name; do
   mkdir -p "$out/$(dirname "$name")"
-  printf 'PAGE %s' "$name" > "$out/$name"
+  printf '\377\330PAGE %s\377\331' "$name" > "$out/$name"
 done < "$list"
 `
 
@@ -129,22 +129,22 @@ func TestRARNamedCBZConverts(t *testing.T) {
 	if len(book.Spine) != 2 {
 		t.Fatalf("pages = %d, want 2", len(book.Spine))
 	}
-	if got, _ := os.ReadFile(filepath.Join(out, "page_001.jpg")); string(got) != "PAGE page1.jpg" {
+	if got, _ := os.ReadFile(filepath.Join(out, "page_001.jpg")); string(got) != "\xff\xd8PAGE page1.jpg\xff\xd9" {
 		t.Errorf("page_001.jpg = %q, want page1.jpg's bytes", got)
 	}
 }
 
-// Without 7-Zip, the renamed RAR is refused with a message that says what the file is,
-// instead of "not a valid zip file".
+// Without 7-Zip, the renamed truncated RAR fails with the built-in RAR reader
+// error instead of demanding 7-Zip.
 func TestRARNamedCBZWithout7Zip(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	if find7Zip() != "" {
-		t.Skip("7-Zip is installed at a probed location")
-	}
+	origFind := find7ZipFn
+	find7ZipFn = func() string { return "" }
+	t.Cleanup(func() { find7ZipFn = origFind })
+
 	path := writeFile(t, "renamed.cbz", []byte("Rar!\x1a\x07\x01\x00"))
 	_, err := Extract(context.Background(), path, t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "RAR archive with a .cbz extension") || !strings.Contains(err.Error(), "7-Zip not found") {
-		t.Fatalf("Extract = %v, want the accurate 7-Zip notice", err)
+	if err == nil || strings.Contains(err.Error(), "7-Zip not found") {
+		t.Fatalf("Extract = %v, want built-in RAR error without claiming 7-Zip is required", err)
 	}
 }
 

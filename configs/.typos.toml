@@ -11,10 +11,8 @@ extend-ignore-re = [
   # "\'e9" hex escape, its backslash doubled inside a JS string - so the tokenizer sees "caf".
   # Scoped to the escape, not to the word.
   "(?i)\\bcaf(\\\\){1,2}(x[0-9a-f]{2}|'[0-9a-f]{2})",
-  # Upstream file and licence names quoted verbatim in THIRD-PARTY-NOTICES.txt and the ticket that
-  # inventoried them: the MinGW runtime DLL, and a misspelling inside the Qt licence text.
+  # MinGW runtime DLL name asserted absent by tests/bundled_notices_test.go.
   "libgcc_s_seh-1\\.dll",
-  "command line utilties do not require Qt",
   # The page-style pre-paint resolver in tests/site_test.go, whitespace removed on purpose (the test
   # compares it with the page's script after strip-all-whitespace), so "var t=" reads "vart=" and
   # "var n=" reads "varn=". Scoped to the two exact fragments.
@@ -24,6 +22,8 @@ extend-ignore-re = [
   # E0128 (a handwritten-notice stitch read as two letters). Scoped to the backticked token, so "OT"
   # in prose stays a misspelling of "TO" / "OF" everywhere else.
   "`OT`",
+  # ISO 639-1 code for Faroese in internal/mobi/header.go MOBI locale table; keep "fo" checked in prose.
+  '56: \{"fo"\}',
 ]
 
 # Project proper nouns / format acronyms typos misreads as misspellings.
@@ -51,6 +51,7 @@ headerr = "headerr"
 dokument = "dokument"
 lokal = "lokal"
 contextuel = "contextuel"
+indx = "indx"    # MOBI/KF8 INDX binary record magic and parser
 
 [files]
 extend-exclude = [
@@ -60,7 +61,6 @@ extend-exclude = [
   "dev/COMMIT_LOG.md",              # append-only build log: book filenames + hashes
   "configs/termbase.json",          # multilingual termbase dictionary (it, fr, es, de, pt)
   "manifests",                      # generated winget community-repo manifests
-  "internal/bundledtools",          # vendored third-party binaries (e.g. libgcc_s_seh-1.dll)
   "extension/test/reflow.test.mjs", # multilingual reflow fixtures (German "ist ein", hyphenation)
   "tests/testdata/doccorpus/expect", # verbatim reference text of the multilingual corpus (ticket 68), OCR spellings kept
   "tests/testdata/pdf_lang_cases.json", # multilingual language-detection samples (fr, de, ..)
@@ -80,9 +80,11 @@ extend-exclude = [
   "internal/i18n/i18n_commands.go",
   "internal/i18n/i18n_epub.go",
   "internal/i18n/i18n_fdsec.go",
+  "internal/i18n/i18n_filedo.go",
   "internal/i18n/i18n_limits.go",
   "internal/i18n/i18n_ocr.go",
   "internal/i18n/i18n_pipeline.go",
+  "internal/i18n/i18n_protected.go",
   "internal/i18n/i18n_reader.go",
   "internal/i18n/i18n_tools.go",
   "internal/i18n/i18n_ui.go",

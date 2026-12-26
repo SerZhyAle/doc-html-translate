@@ -21,9 +21,9 @@
     doc-html-translate.exe "book.fb2"
     doc-html-translate.exe "document.rtf"
     doc-html-translate.exe "page.html"
-    doc-html-translate.exe "book.mobi"           # richiede Calibre
+    doc-html-translate.exe "book.mobi"
     doc-html-translate.exe "comic.cbz"           # pagine di fumetto, testo riconosciuto con OCR
-    doc-html-translate.exe "comic.cbr"           # CBR/CB7 richiedono 7-Zip
+    doc-html-translate.exe "comic.cbr"
     doc-html-translate.exe "book.epub"        # default: convert + open, no translation engine
     doc-html-translate.exe -notranslate "book.epub"  # explicit equivalent
     doc-html-translate.exe -google "book.epub"

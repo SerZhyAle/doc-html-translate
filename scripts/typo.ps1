@@ -11,7 +11,7 @@ if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-Item -ItemType Directory -Force -Path "temp/logs" | Out-Null
 }
 
-if (-not (Get-Command typos -ErrorAction SilentlyContinue)) {
+if (-not $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name 'typos' } else { Get-Command typos -ErrorAction SilentlyContinue })) {
     Write-Host "typos not found on PATH. Run ./scripts/bootstrap-tools.ps1"
     Exit-Verdict 'typo' 2 'typos absent'
 }

@@ -70,9 +70,8 @@ try {
     # opened from inside the process - so the OS connection table is the only honest source.
     $port = $null
     for ($i = 0; $i -lt 100 -and -not $port; $i++) {
-        Start-Sleep -Milliseconds 200
-        $conn = Get-NetTCPConnection -State Listen -OwningProcess $app.Id -ErrorAction SilentlyContinue |
-            Where-Object { $_.LocalAddress -eq "127.0.0.1" } | Select-Object -First 1
+        Wait-FileDoDuration -Duration '200ms'
+        $conn = Get-FileDoListeningPorts -ProcessId $app.Id -Address "127.0.0.1" | Select-Object -First 1
         if ($conn) { $port = $conn.LocalPort }
     }
     if (-not $port) { throw "doc-html-ui did not start listening on 127.0.0.1" }
@@ -114,7 +113,7 @@ try {
     }
 }
 finally {
-    if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue }
+    if ($app -and -not $app.HasExited) { try { [void](Stop-FileDoProcess -ProcessId $app.Id -Name 'doc-html-ui.exe' -Force) } catch { } }
     if ($SettingsBackup -and (Test-Path $SettingsBackup)) {
         try { Copy-FileDoItem -Source $SettingsBackup -Destination $SettingsPath -Replace -Permanent } catch { }
     }

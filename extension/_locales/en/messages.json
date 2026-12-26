@@ -99,6 +99,10 @@
     "message": "Local files are not allowed for this extension",
     "description": "Status line for the same case."
   },
+  "ocrPageFileBlocked": {
+    "message": "This page is a local file, and the extension may not read local files yet. Open the extensions page, turn on \"Allow access to file URLs\" for this extension, then run \"OCR every image on this page\" again.",
+    "description": "Shown on the image-OCR page when the whole-page run is refused on a local page without file-URL access."
+  },
   "ocrOpenExtensions": {
     "message": "Open the extensions page",
     "description": "Button that opens the browser's extensions page."
@@ -517,6 +521,14 @@
   },
   "vPwdTitle": {
     "message": "Password required",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedTitle": {
+    "message": "This file is protected",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "It is locked by DRM or a password, so it cannot be opened.",
     "description": "Viewer runtime string."
   },
   "vPwdMissing": {
@@ -1403,5 +1415,17 @@
   "helpOptShort": {
     "message": "Help",
     "description": "Concise visible Touch-mode caption for inline option help buttons."
+  },
+  "vComicPageFail": {
+    "message": "Page {1} could not be loaded.",
+    "description": "Shown in place of a comic page whose image could not be inflated or decoded. {1} is the 1-based page number."
+  },
+  "vComicPageAlt": {
+    "message": "{1} - page {2} of {3}",
+    "description": "Accessible description (alt text) for a loaded comic page image. {1} is the title, {2} is the 1-based page number, {3} is the total number of pages."
+  },
+  "storageSaveFailed": {
+    "message": "Settings and reading position could not be saved. Browser storage is full or unavailable.",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

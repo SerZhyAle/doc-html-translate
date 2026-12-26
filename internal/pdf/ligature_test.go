@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -73,29 +72,19 @@ func TestRowsToText_DropsOnlyLigatureRows(t *testing.T) {
 	}
 }
 
-// End to end through extractWithPDFToText with a stub standing in for pdftotext, so the path
-// that failed on the owner's machine (TestExtract_Volume3ImagesOnTheirPages with the vendored
-// pdftotext) is covered where Poppler is not installed: every short text page is emitted.
-func TestExtractWithPDFToText_KeepsShortTextPages(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the stub pdftotext is a shell script")
-	}
+// End to end through extractWithPDFium: every short text page is emitted intact.
+func TestExtractWithPDFium_KeepsShortTextPages(t *testing.T) {
 	tmp := t.TempDir()
 	pdfPath := filepath.Join(tmp, "Volume_3.pdf")
 	buildFixturePDF(t, pdfPath, 3, allPages(3), nil)
 
-	stub := filepath.Join(tmp, "pdftotext")
-	script := "#!/bin/sh\nprintf 'Text of page 1\\r\\n\\fText of page 2\\r\\n\\fText of page 3\\r\\n\\f'\n"
-	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	out := filepath.Join(tmp, "out")
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	book, err := extractWithPDFToText(context.Background(), stub, pdfPath, out)
+	book, err := extractWithPDFium(context.Background(), pdfPath, out)
 	if err != nil {
-		t.Fatalf("extractWithPDFToText: %v", err)
+		t.Fatalf("extractWithPDFium: %v", err)
 	}
 	hrefs := book.SpineHrefs()
 	if len(hrefs) != 3 {

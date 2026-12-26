@@ -18,7 +18,7 @@ import { decodeChapter } from "./charset.js";
 import { coverSvgImage, coverSvgTitle, outermostSvg, xhtmlToHtmlSyntax } from "./epub-normalize.js";
 import { missingImagePlaceholder, showMissingImage } from "./missing-image.js";
 import { DROP_TAGS, scrubTree } from "./url-policy.js";
-import { EPUB_MAX_ENTRY_BYTES, InputLimitError, checkArchive, entryTooLarge, inflateRawCapped, zipEntryIsRegular } from "./limits.js";
+import { EPUB_MAX_ENTRY_BYTES, InputLimitError, ProtectedError, checkArchive, entryTooLarge, inflateRawCapped, zipEntryIsRegular } from "./limits.js";
 
 // ---- ZIP reader ------------------------------------------------------------
 // A minimal, central-directory-driven reader. Sizes and the local-header offset
@@ -73,6 +73,7 @@ export async function unzip(arrayBuffer) {
     const nameLen = dv.getUint16(p + 28, true);
     const madeBy = dv.getUint16(p + 4, true);
     const extAttrs = dv.getUint32(p + 38, true);
+    if (dv.getUint16(p + 8, true) & 1) throw new ProtectedError();
     const entry = {
       method: dv.getUint16(p + 10, true),
       compSize: dv.getUint32(p + 20, true),
@@ -534,8 +535,26 @@ function isXhtmlItem(path, mediaType) {
 // loadEpub parses EPUB bytes into a render-ready model:
 //   { title, lang, sampleText, sections:[{id,label,frag}], toc, revoke }
 // `revoke` releases the image blob: URLs; call it before loading another file.
+// The encryption.xml algorithms that only scramble embedded fonts: not DRM.
+const FONT_OBFUSCATION = new Set([
+  "http://www.idpf.org/2008/embedding",
+  "http://ns.adobe.com/pdf/enc#RC",
+]);
+
+// isDrmEncryption reports whether META-INF/encryption.xml locks anything beyond fonts.
+export function isDrmEncryption(xml) {
+  const blocks = xml.replace(/<!--[\s\S]*?-->/g, "").split(/<(?:[\w.-]+:)?EncryptedData[\s/>]/).slice(1);
+  return blocks.some((block) => {
+    const m = /<(?:[\w.-]+:)?EncryptionMethod\b[^>]*?\bAlgorithm\s*=\s*(["'])(.*?)\1/.exec(block);
+    return !m || !FONT_OBFUSCATION.has(m[2]);
+  });
+}
+
 export async function loadEpub(arrayBuffer) {
   const files = await unzip(arrayBuffer);
+
+  const encryption = decodeText(files.get("META-INF/encryption.xml"));
+  if (encryption && isDrmEncryption(encryption)) throw new ProtectedError();
 
   const containerXml = decodeText(files.get("META-INF/container.xml"));
   if (!containerXml) throw new Error("not an EPUB (missing META-INF/container.xml)");

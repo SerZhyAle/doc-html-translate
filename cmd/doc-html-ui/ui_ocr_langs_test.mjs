@@ -450,4 +450,17 @@ test('a refused removal words the cause without changing the selection', async (
     await failed.sandbox.loadOcrLangs();
     await failed.sandbox.removeOcrPack('rus');
     assert.equal(failed.els.ocrStatus.textContent, failed.sandbox.t('ocrRemoveFail', {lang: 'Russian (Русский)'}));
+
+    for (const [cause, key] of [
+        ['busy', 'ocrRemoveBusy'],
+        ['cancelled', 'ocrRemoveCancelled'],
+        ['denied', 'ocrRemoveDenied'],
+        ['full', 'ocrRemoveFull'],
+    ]) {
+        const h = makeHarness({removeResponse: {ok: false, cause, error: 'RAW_FILEDO_ENGLISH_MESSAGE'}});
+        await h.sandbox.loadOcrLangs();
+        await h.sandbox.removeOcrPack('rus');
+        assert.equal(h.els.ocrStatus.textContent, h.sandbox.t(key, {lang: 'Russian (Русский)'}));
+        assert.doesNotMatch(h.els.ocrStatus.textContent, /RAW_FILEDO_ENGLISH_MESSAGE/);
+    }
 });

@@ -11,8 +11,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+
+	"golang.org/x/text/encoding/charmap"
 
 	"doc-html-translate/internal/epub"
 	"doc-html-translate/internal/fb2"
@@ -141,6 +144,13 @@ func TestParityLegacyTextTables(t *testing.T) {
 		{"RTF default code page", goRTF, `defaultCodePage = (\d+)`, jsRTF, `DEFAULT_CODE_PAGE = (\d+)`},
 		{"TXT western label", goTxt, `westernLabel = "([^"]+)"`, jsTxt, `WESTERN_LABEL = "([^"]+)"`},
 		{"TXT UTF-16 sniff window", goTxt, `utf16SniffBytes = (\d+)`, jsTxt, `UTF16_SNIFF_BYTES = (\d+)`},
+		{"TXT DOS box min run", goTxt, `dosBoxMinRun\s*=\s*(\d+)`, jsTxt, `DOS_BOX_MIN_RUN = (\d+)`},
+		{"TXT DOS box min run bytes", goTxt, `dosBoxMinRunBytes\s*=\s*(\d+)`, jsTxt, `DOS_BOX_MIN_RUN_BYTES = (\d+)`},
+		{"TXT DOS box min run percent", goTxt, `dosBoxMinRunPercent\s*=\s*(\d+)`, jsTxt, `DOS_BOX_MIN_RUN_PERCENT = (\d+)`},
+		{"TXT DOS Cyrillic min letters", goTxt, `dosCyrMinLetters\s*=\s*(\d+)`, jsTxt, `DOS_CYR_MIN_LETTERS = (\d+)`},
+		{"TXT DOS Cyrillic min run", goTxt, `dosCyrMinRun\s*=\s*(\d+)`, jsTxt, `DOS_CYR_MIN_RUN = (\d+)`},
+		{"TXT DOS Cyrillic min distinct", goTxt, `dosCyrMinDistinct\s*=\s*(\d+)`, jsTxt, `DOS_CYR_MIN_DISTINCT = (\d+)`},
+		{"TXT DOS Cyrillic min avg freq", goTxt, `dosCyrMinAvgFreq\s*=\s*([0-9.]+)`, jsTxt, `DOS_CYR_MIN_AVG_FREQ = ([0-9.]+)`},
 		{"FB2 declaration window", goFB2, `declPrescanBytes = (\d+)`, jsFB2, `DECL_PRESCAN_BYTES = (\d+)`},
 	}
 	for _, s := range scalars {
@@ -148,6 +158,22 @@ func TestParityLegacyTextTables(t *testing.T) {
 		j := regexp.MustCompile(s.jsRe).FindStringSubmatch(s.jsSrc)
 		if g == nil || j == nil || g[1] != j[1] {
 			t.Errorf("%s drift: Go %v, JS %v", s.name, g, j)
+		}
+	}
+
+	cp437Block := between(jsTxt, "const CP437_HIGH =", ";")
+	cp437Matches := regexp.MustCompile(`\\u([0-9a-fA-F]{4})`).FindAllStringSubmatch(cp437Block, -1)
+	if len(cp437Matches) != 128 {
+		t.Fatalf("TXT CP437_HIGH length: got %d escapes, want 128", len(cp437Matches))
+	}
+	for i, m := range cp437Matches {
+		gotCode, err := strconv.ParseInt(m[1], 16, 32)
+		if err != nil {
+			t.Fatalf("CP437_HIGH[%d] parse %q: %v", i, m[1], err)
+		}
+		want := charmap.CodePage437.DecodeByte(byte(0x80 + i))
+		if rune(gotCode) != want {
+			t.Errorf("CP437_HIGH[0x%02X] drift: JS U+%04X, Go U+%04X", 0x80+i, gotCode, want)
 		}
 	}
 }

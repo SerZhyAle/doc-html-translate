@@ -145,8 +145,9 @@ func TestSandboxFailedRebuildDropsPreviousRecord(t *testing.T) {
 	}
 }
 
-// Reuse is decided by the source and the result-affecting options only. The sentinel survives
-// exactly when the output was reused, so each case proves which path the run took.
+// Reuse is decided by the source and the result-affecting options only. A marker comment
+// injected into index.html survives on reuse and disappears on rebuild; a user file survives
+// both paths (D2HTML-0392).
 func TestSandboxReuseAndRebuildTriggers(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -171,21 +172,38 @@ func TestSandboxReuseAndRebuildTriggers(t *testing.T) {
 			cfg := s.config(s.input("book.md", sandboxMarkdown))
 			s.mustRun(cfg)
 			index := filepath.Join(s.outputDir(cfg.InputFile), "index.html")
+			origIndex, err := os.ReadFile(index)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const marker = "<!-- sandbox-reuse-marker -->"
+			if err := os.WriteFile(index, append(origIndex, marker...), 0o644); err != nil {
+				t.Fatal(err)
+			}
 			before, err := os.Stat(index)
 			if err != nil {
 				t.Fatal(err)
 			}
 			sentinel := s.plantSentinel(cfg.InputFile)
+			savedPage := filepath.Join(s.outputDir(cfg.InputFile), "saved", "page.html")
+			writeFile(t, savedPage, "user saved page")
 
 			tc.change(s, &cfg)
 			s.mustRun(cfg)
 
-			if got := s.exists(sentinel); got != tc.reused {
-				t.Fatalf("output reused = %v, want %v %s", got, tc.reused, tc.comment)
+			if !s.exists(sentinel) || !s.exists(savedPage) {
+				t.Fatalf("user files did not survive %s (sentinel=%v saved=%v)", tc.name, s.exists(sentinel), s.exists(savedPage))
+			}
+			gotData, err := os.ReadFile(index)
+			if err != nil {
+				t.Fatalf("index.html after the second run: %v", err)
+			}
+			if gotReused := strings.Contains(string(gotData), marker); gotReused != tc.reused {
+				t.Fatalf("output reused = %v, want %v %s", gotReused, tc.reused, tc.comment)
 			}
 			after, err := os.Stat(index)
 			if err != nil {
-				t.Fatalf("index.html after the second run: %v", err)
+				t.Fatalf("index.html stat after the second run: %v", err)
 			}
 			if tc.reused && !after.ModTime().Equal(before.ModTime()) {
 				t.Error("a reused output had its index.html rewritten")
@@ -197,29 +215,99 @@ func TestSandboxReuseAndRebuildTriggers(t *testing.T) {
 	}
 }
 
-// -force rebuilds even when the output is reusable, and keeps doing so on every run.
+// -force rebuilds even when the output is reusable, keeps doing so on every run, and preserves
+// user files placed inside the result folder (D2HTML-0392).
 func TestSandboxForceAlwaysRebuilds(t *testing.T) {
 	s := newPipelineSandbox(t)
 	cfg := s.config(s.input("book.md", sandboxMarkdown))
 	s.mustRun(cfg)
+	userNotes := filepath.Join(s.outputDir(cfg.InputFile), "my notes.txt")
+	savedPage := filepath.Join(s.outputDir(cfg.InputFile), "saved", "page.html")
+	writeFile(t, userNotes, "personal notes")
+	writeFile(t, savedPage, "saved html")
 
 	forced := cfg
 	forced.Force = true
+	index := filepath.Join(s.outputDir(cfg.InputFile), "index.html")
+	const marker = "<!-- sandbox-force-marker -->"
 	for i := 1; i <= 2; i++ {
 		if r := s.reuse(cfg); r != outputpath.ReuseOK {
 			t.Fatalf("pass %d: output not reusable before -force (reason %v), the test proves nothing", i, r)
 		}
-		sentinel := s.plantSentinel(cfg.InputFile)
+		origIndex, err := os.ReadFile(index)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(index, append(origIndex, marker...), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		s.mustRun(forced)
-		if s.exists(sentinel) {
+		gotData, err := os.ReadFile(index)
+		if err != nil {
+			t.Fatalf("pass %d: -force left no index.html: %v", i, err)
+		}
+		if strings.Contains(string(gotData), marker) {
 			t.Fatalf("pass %d: -force reused the output", i)
 		}
-		if !s.exists(filepath.Join(s.outputDir(cfg.InputFile), "index.html")) {
-			t.Fatalf("pass %d: -force left no index.html", i)
+		if !s.exists(userNotes) || !s.exists(savedPage) {
+			t.Fatalf("pass %d: -force deleted user files (notes=%v saved=%v)", i, s.exists(userNotes), s.exists(savedPage))
 		}
 	}
 	// -force is an execution switch: the rebuilt output stays reusable without it.
 	if r := s.reuse(cfg); r != outputpath.ReuseOK {
 		t.Errorf("output after -force is not reusable without it: reason %v", r)
+	}
+}
+
+// Rebuilding a pre-manifest output (written by an older build with no file list) keeps user
+// files intact and writes a manifest for subsequent rebuilds.
+func TestSandboxPreManifestRebuildKeepsUserFiles(t *testing.T) {
+	s := newPipelineSandbox(t)
+	cfg := s.config(s.input("book.md", sandboxMarkdown))
+	s.mustRun(cfg)
+	out := s.outputDir(cfg.InputFile)
+	if err := os.Remove(filepath.Join(out, outputpath.ManifestName)); err != nil {
+		t.Fatal(err)
+	}
+	userNotes := filepath.Join(out, "my notes.txt")
+	savedPage := filepath.Join(out, "saved", "page.html")
+	writeFile(t, userNotes, "keep across upgrade")
+	writeFile(t, savedPage, "keep subfolder")
+
+	cfg.Force = true
+	s.mustRun(cfg)
+	if !s.exists(userNotes) || !s.exists(savedPage) {
+		t.Fatalf("upgrade rebuild deleted user files (notes=%v saved=%v)", s.exists(userNotes), s.exists(savedPage))
+	}
+	if !s.exists(filepath.Join(out, outputpath.ManifestName)) {
+		t.Fatal("rebuild did not create manifest file")
+	}
+}
+
+// A failed rebuild preserves user files that were saved inside the output folder while still
+// dropping the completion record.
+func TestSandboxFailedRebuildKeepsUserFiles(t *testing.T) {
+	s := newPipelineSandbox(t)
+	in := s.input("notes.dat", "Plain text notes.\n\nSecond paragraph.\n")
+	cfg := s.config(in)
+	s.mustRun(cfg)
+	out := s.outputDir(in)
+	userNotes := filepath.Join(out, "my notes.txt")
+	savedPage := filepath.Join(out, "saved", "page.html")
+	writeFile(t, userNotes, "must survive failure")
+	writeFile(t, savedPage, "must survive failure")
+
+	s.rewrite(in, "PK\x03\x04 now a zip archive, not text")
+	if code, err := s.run(cfg); code != ExitParse || err == nil {
+		t.Fatalf("rebuild of a binary: code = %d, err = %v; want ExitParse", code, err)
+	}
+	if s.exists(filepath.Join(out, "index.html")) {
+		t.Error("failed rebuild left previous index.html in place")
+	}
+	if rec := s.record(in); rec != nil {
+		t.Errorf("failed rebuild left completion record: %+v", rec)
+	}
+	if !s.exists(userNotes) || !s.exists(savedPage) {
+		t.Fatalf("failed rebuild deleted user files (notes=%v saved=%v)", s.exists(userNotes), s.exists(savedPage))
 	}
 }

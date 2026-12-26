@@ -56,7 +56,7 @@ func removeAll(dir string) {
 // returned; the container's visible base name is the only name an error carries.
 func Unwrap(ctx context.Context, container string, ask Asker, convertible func(ext string) bool) (*Plain, error) {
 	name := filepath.Base(container)
-	filedo, err := Locate()
+	resolved, err := locateResolved(ctx)
 	if err != nil {
 		return nil, &Error{Class: NotFound, Name: name}
 	}
@@ -89,7 +89,7 @@ func Unwrap(ctx context.Context, container string, ask Asker, convertible func(e
 		if err != nil {
 			return fail(withName(err, name))
 		}
-		filedo, err = restoreNewest(ctx, filedo, container, dir, secret)
+		resolved, err = restoreNewest(ctx, resolved, container, dir, secret)
 		if err == nil {
 			break
 		}
@@ -114,23 +114,24 @@ func Unwrap(ctx context.Context, container string, ask Asker, convertible func(e
 	return p, nil
 }
 
-// restoreNewest restores with filedo. The carried copy is frozen at our release, so when it
-// answers that the container's kind is unsupported, an installed FileDO - possibly newer - gets
-// the same call. It returns the FileDO that answered, so a password retry goes there too.
-func restoreNewest(ctx context.Context, filedo, container, dir string, secret []byte) (string, error) {
-	var other string
-	if p, ok := carriedPath(); ok && p == filedo {
-		other, _ = installed()
+// restoreNewest restores with resolved. The carried copy is frozen at our release, so when it
+// answers that the container's kind is unsupported, an installed shared FileDO - possibly newer -
+// gets the same call. It returns the resolved copy that answered, so a password retry goes there too.
+func restoreNewest(ctx context.Context, resolved resolvedFileDO, container, dir string, secret []byte) (resolvedFileDO, error) {
+	var other resolvedFileDO
+	var hasOther bool
+	if resolved.Carried {
+		other, hasOther = resolveAlternateShared(ctx, resolved.Exe)
 	}
 	var again []byte
-	if other != "" {
+	if hasOther {
 		again = bytes.Clone(secret) // restore clears what it is given
 		defer clear(again)
 	}
-	_, err := restore(ctx, filedo, container, dir, secret)
+	_, err := restore(ctx, resolved, container, dir, secret)
 	var fe *Error
-	if other == "" || !errors.As(err, &fe) || fe.Class != Unsupported {
-		return filedo, err
+	if !hasOther || !errors.As(err, &fe) || fe.Class != Unsupported {
+		return resolved, err
 	}
 	clearDir(dir)
 	_, err = restore(ctx, other, container, dir, again)

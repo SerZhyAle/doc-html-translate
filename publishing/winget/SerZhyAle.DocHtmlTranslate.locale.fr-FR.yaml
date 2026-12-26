@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.12.0.schema.json
 
 PackageIdentifier: SerZhyAle.DocHtmlTranslate
-PackageVersion: "26.1212.0218"
+PackageVersion: "26.1223.1600"
 PackageLocale: fr-FR
 Publisher: SZA
 PublisherUrl: https://github.com/SerZhyAle
@@ -22,9 +22,7 @@ Description: |-
   souhaitez, tout traduire via l'API Google Cloud Translation ou un modèle Ollama local. L'interface
   existe en 13 langues. Vous pouvez obtenir une seule longue page ou des chapitres avec table des
   matières. Rouvrir un livre déjà converti est instantané. Le paquet contient à la fois la CLI
-  (doc-html-translate) et une petite interface (doc-html-ui). pdftotext est inclus dans le binaire ;
-  MOBI et AZW3 nécessitent en plus Calibre installé (fichiers sans DRM uniquement).
-  Elle ouvre aussi les archives de bandes dessinées (CBZ/CBR/CB7/CBT) et les images isolées (PNG, JPG, WebP, GIF, BMP, TIFF, JPEG XL) et pose le texte reconnu sur chaque page pour le traduire sur place ; CBR et CB7 nécessitent 7-Zip.
+  (doc-html-translate) et une petite interface (doc-html-ui). Le texte PDF et les images JPEG 2000, les livres MOBI/AZW3 sans DRM, les archives de bandes dessinées (CBZ/CBR/CB7/CBT) et les images isolées (PNG, JPG, WebP, GIF, BMP, TIFF, JPEG XL) s'ouvrent directement grâce aux lecteurs intégrés (Calibre et 7-Zip restent optionnels en secours), avec le texte reconnu posé sur chaque page pour le traduire sur place.
 Tags:
 - azw3
 - cbz

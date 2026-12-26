@@ -17,6 +17,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'lib/filedo-cli.ps1')
 if ([string]::IsNullOrWhiteSpace($OutZip)) {
     $OutZip = Join-Path $repoRoot 'temp\load-test\doc-html-translate-load-test.zip'
 }
@@ -56,21 +57,16 @@ foreach ($req in @($runnerSrc, $readmeSrc)) {
 
 $outDir = Split-Path -Parent $OutZip
 $stageDir = Join-Path $outDir 'stage'
-if (Test-Path -LiteralPath $stageDir) {
-    Remove-Item -LiteralPath $stageDir -Recurse -Force
-}
-New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+Remove-FileDoItem -Path $stageDir -Permanent
+New-FileDoDirectory -Path $stageDir
 
-Copy-Item -LiteralPath $ExePath -Destination (Join-Path $stageDir 'doc-html-translate.exe') -Force
-Copy-Item -LiteralPath $runnerSrc -Destination (Join-Path $stageDir 'run-load-test.ps1') -Force
-Copy-Item -LiteralPath $readmeSrc -Destination (Join-Path $stageDir 'README.md') -Force
+Copy-FileDoItem -Source $ExePath -Destination (Join-Path $stageDir 'doc-html-translate.exe') -Replace -Permanent
+Copy-FileDoItem -Source $runnerSrc -Destination (Join-Path $stageDir 'run-load-test.ps1') -Replace -Permanent
+Copy-FileDoItem -Source $readmeSrc -Destination (Join-Path $stageDir 'README.md') -Replace -Permanent
 
-if (Test-Path -LiteralPath $OutZip) {
-    Remove-Item -LiteralPath $OutZip -Force
-}
-
-Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $OutZip -CompressionLevel Optimal
-Remove-Item -LiteralPath $stageDir -Recurse -Force
+# Replaces an existing ZIP; the entries sit at the archive root.
+New-FileDoZip -Source $stageDir -Destination $OutZip
+Remove-FileDoItem -Path $stageDir -Permanent
 
 $zipSizeMb = [Math]::Round((Get-Item -LiteralPath $OutZip).Length / 1MB, 2)
 Write-Host "Packaged load test ZIP: $OutZip ($zipSizeMb MB)"

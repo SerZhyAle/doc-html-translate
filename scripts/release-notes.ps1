@@ -56,6 +56,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+$script:ReleaseNotesFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
+if (Test-Path -LiteralPath $script:ReleaseNotesFileDoHelper) { . $script:ReleaseNotesFileDoHelper }
+function Resolve-ReleaseNotesPath([string]$Path) {
+    if (Get-Command Resolve-FileDoPath -ErrorAction SilentlyContinue) {
+        $r = Resolve-FileDoPath -Path $Path
+        if ($null -eq $r) { throw "Path not found: $Path" }
+        return $r
+    }
+    return (Resolve-Path -LiteralPath $Path).Path
+}
 
 $SourcePath = 'docs/release-notes.json'
 $PagePath = 'site/release-notes.html'
@@ -85,7 +95,7 @@ $errors = [System.Collections.Generic.List[string]]::new()
 function Add-Finding([string]$Message) { $script:errors.Add($Message) }
 
 # ── the source ────────────────────────────────────────────────
-try { $data = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $SourcePath), [Text.Encoding]::UTF8) | ConvertFrom-Json }
+try { $data = [IO.File]::ReadAllText((Resolve-ReleaseNotesPath $SourcePath), [Text.Encoding]::UTF8) | ConvertFrom-Json }
 catch {
     Write-Host "release-notes: $SourcePath is not valid JSON: $($_.Exception.Message)" -ForegroundColor Red
     Exit-Verdict 'release-notes' 1 'source is not JSON'
@@ -198,7 +208,7 @@ function Get-WhatsNewRender {
 
 # Git may check out HTML with CRLF on Windows. Compare the generated block in its
 # canonical LF form, so line endings cannot hide either marker or a real content edit.
-$pageText = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $PagePath), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
+$pageText = [IO.File]::ReadAllText((Resolve-ReleaseNotesPath $PagePath), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
 $begins = [regex]::Matches($pageText, "(?m)^[ \t]*<!-- release-notes:begin $Block\b[^\n]*-->[ \t]*\n")
 $ends = [regex]::Matches($pageText, "(?m)^[ \t]*<!-- release-notes:end $Block -->[ \t]*\n")
 if ($begins.Count -ne 1 -or $ends.Count -ne 1 -or $ends[0].Index -lt $begins[0].Index) {
@@ -211,7 +221,7 @@ if ($begins.Count -ne 1 -or $ends.Count -ne 1 -or $ends[0].Index -lt $begins[0].
     if ($current -ne $expected) {
         if ($Render) {
             $new = $pageText.Substring(0, $start) + $expected + $pageText.Substring($stop)
-            [IO.File]::WriteAllText((Resolve-Path -LiteralPath $PagePath), $new, [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText((Resolve-ReleaseNotesPath $PagePath), $new, [Text.UTF8Encoding]::new($false))
             Write-Host "release-notes: rewrote the $Block block of $PagePath from $SourcePath." -ForegroundColor Cyan
         } else {
             Add-Finding "${PagePath}: the '$Block' block is not the render of $SourcePath (run scripts/release-notes.ps1 -Render; never edit the block by hand)"
@@ -306,7 +316,7 @@ if ($publishedRecords.Count -and [string]$publishedRecords[0].version -match $ve
     $v = [string]$publishedRecords[0].version
     foreach ($f in $sitePages) {
         if (-not (Test-Path -LiteralPath $f)) { continue }
-        $text = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $f), [Text.Encoding]::UTF8)
+        $text = [IO.File]::ReadAllText((Resolve-ReleaseNotesPath $f), [Text.Encoding]::UTF8)
         if (-not $publishedExtension -and $text.Contains('data-rf="extension"')) { Add-Finding "${f}: it shows the extension's version, and $SourcePath has no tagged extension release" }
         $expected = Get-ReleaseFacts $text $v $publishedExtension
         if ($text -match 'release-notes:begin whatsnew\b') {
@@ -320,7 +330,7 @@ if ($publishedRecords.Count -and [string]$publishedRecords[0].version -match $ve
             continue
         }
         if ($Render) {
-            [IO.File]::WriteAllText((Resolve-Path -LiteralPath $f), $expected, [Text.UTF8Encoding]::new($false))
+            [IO.File]::WriteAllText((Resolve-ReleaseNotesPath $f), $expected, [Text.UTF8Encoding]::new($false))
             Write-Host "release-notes: rendered the release facts of $f (v$v)." -ForegroundColor Cyan
             $factPages++
         } else {

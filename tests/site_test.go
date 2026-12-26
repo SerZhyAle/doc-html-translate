@@ -24,11 +24,11 @@ import (
 )
 
 // kitSHA256 is the SHA-256 of the PAGE-STYLE reference kit (contracts catalog,
-// product-web-pages/reference/sza-kit.css, 3.16, 32139 bytes, LF) measured 2026-12-13. The catalog is the
+// product-web-pages/reference/sza-kit.css, 3.19, 32134 bytes, LF) measured 2026-12-24. The catalog is the
 // source, this constant only follows it: assets/sza-kit.css and both help copies must stay byte copies;
 // page-local rules go into assets/site.css. Re-vendor the file and update this constant only together with
 // a catalog change of the reference (tools/sitecheck B4a compares the served kit with the catalog copy directly).
-const kitSHA256 = "40061d690214ab92a8350901739caaa8d101dfcd51b0105272ec73df45e7bd03"
+const kitSHA256 = "928a87116d52188c22d516c434f2b462d986698287d36c42f7859bca5dfcd710"
 
 // pageResolverText is the pre-paint resolver of PAGE-STYLE section 7, whitespace removed. Every page
 // carries exactly this text in its <head> (SITE-EXPERIENCE rule 7); a foreign stored sza-theme or
@@ -101,8 +101,8 @@ func TestSiteKitIsReferenceCopy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(b) != 32139 {
-			t.Errorf("%s is %d bytes; PAGE-STYLE 3.16 requires 32139", rel, len(b))
+		if len(b) != 32134 {
+			t.Errorf("%s is %d bytes; PAGE-STYLE 3.19 requires 32134", rel, len(b))
 		}
 		sum := sha256.Sum256(b)
 		if got := hex.EncodeToString(sum[:]); got != kitSHA256 {

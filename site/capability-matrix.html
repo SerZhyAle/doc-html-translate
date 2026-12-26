@@ -80,7 +80,7 @@
             <tr><th scope="col">Mode</th><th scope="col">What it is for</th><th scope="col">What it does</th><th scope="col">What it runs on</th></tr>
           </thead>
           <tbody>
-          <tr><th scope="row">Desktop GUI</th><td>Everyday conversion on Windows</td><td>Seven-page side menu, F1 help for the part of the window you are in, text and interface size, themes, drag-and-drop, a conversion queue.</td><td>Windows 10/11 (64-bit). Nothing to install beyond the app itself: pdftotext ships with it; the optional helpers below are used only when a file needs them.</td></tr>
+          <tr><th scope="row">Desktop GUI</th><td>Everyday conversion on Windows</td><td>Seven-page side menu, F1 help for the part of the window you are in, text and interface size, themes, drag-and-drop, a conversion queue.</td><td>Windows 10/11 (64-bit). Nothing to install beyond the app itself: PDF text and JPEG 2000 images, DRM-free MOBI/AZW3, and CBZ/CBT/CBR/CB7 comics all work built in; the optional helpers below are used only as fallbacks or for OCR.</td></tr>
           <tr><th scope="row">Command line</th><td>Repeated tasks, scripts, unattended runs</td><td>All conversion options as flags, custom output folders, engine selection, exit codes for scripts.</td><td>The doc-html-translate executable; no runtime install for the standard text and e-book formats; the same optional helpers on demand.</td></tr>
           <tr><th scope="row">Browser extension</th><td>Reading in Chrome or Edge</td><td>Converts a document right in a tab and translates the page with the browser's own translation; recognises text on page images (OCR).</td><td>A Chromium browser (Chrome or Edge); the read access to local files for documents opened from disk. Nothing is installed.</td></tr>
           <tr><th scope="row">Translation engines (optional)</th><td>Translating the converted text</td><td>The browser's own full-page translation (free, no key); a local Ollama model; Google Cloud Translation with a spending guard.</td><td>Page translation needs nothing extra; Ollama needs a local server on localhost:11434; Google Cloud needs your own API key, and -max-cost stops a request before it is sent when its estimate exceeds the limit.</td></tr>
@@ -98,15 +98,15 @@
           </thead>
           <tbody>
           <tr><th scope="row">EPUB e-books</th><td><code dir="ltr">.epub</code></td><td>Nothing - native parser.</td></tr>
-          <tr><th scope="row">PDF documents</th><td><code dir="ltr">.pdf</code></td><td>Nothing on Windows - pdftotext ships with the app; elsewhere an installed Poppler; a built-in reader as the fallback.</td></tr>
-          <tr><th scope="row">Kindle books</th><td><code dir="ltr">.mobi</code>, <code dir="ltr">.azw3</code></td><td>Calibre, installed (non-DRM files only).</td></tr>
+          <tr><th scope="row">PDF documents</th><td><code dir="ltr">.pdf</code></td><td>Nothing - built-in PDFium and OpenJPEG WebAssembly handle PDF text and JPEG 2000 images in-process, with a pure-Go fallback.</td></tr>
+          <tr><th scope="row">Kindle books</th><td><code dir="ltr">.mobi</code>, <code dir="ltr">.azw3</code></td><td>Nothing for DRM-free files - built-in parser. Installed Calibre is an optional fallback.</td></tr>
           <tr><th scope="row">FictionBook</th><td><code dir="ltr">.fb2</code></td><td>Nothing - native parser.</td></tr>
           <tr><th scope="row">Rich and plain text</th><td><code dir="ltr">.rtf</code>, <code dir="ltr">.txt</code>, <code dir="ltr">.md</code>, <code dir="ltr">.html</code></td><td>Nothing - native parsers.</td></tr>
           <tr><th scope="row">Comics (zip and tar archives)</th><td><code dir="ltr">.cbz</code>, <code dir="ltr">.cbt</code></td><td>Nothing - unpacked by the app.</td></tr>
-          <tr><th scope="row">Comics (rar and 7z archives)</th><td><code dir="ltr">.cbr</code>, <code dir="ltr">.cb7</code></td><td>7-Zip, installed.</td></tr>
+          <tr><th scope="row">Comics (rar and 7z archives)</th><td><code dir="ltr">.cbr</code>, <code dir="ltr">.cb7</code></td><td>Nothing - built-in pure-Go readers. Installed 7-Zip is an optional fallback.</td></tr>
           <tr><th scope="row">Pictures and scans</th><td><code dir="ltr">.png</code>, <code dir="ltr">.jpg</code>, <code dir="ltr">.jpeg</code>, <code dir="ltr">.webp</code>, <code dir="ltr">.gif</code>, <code dir="ltr">.bmp</code>, <code dir="ltr">.tif</code>, <code dir="ltr">.tiff</code></td><td>Optional: the external Tesseract engine for OCR; English data ships with the app, other languages download on demand. Without it the pictures are kept without text plates.</td></tr>
           <tr><th scope="row">JPEG XL pictures</th><td><code dir="ltr">.jxl</code></td><td>Nothing - decoded in-process by the decoder bundled with the app.</td></tr>
-          <tr><th scope="row">FileDO secret files</th><td><code dir="ltr">.fd-sec</code></td><td>The FileDO utility, installed, and the container's password; the decrypted copy is deleted as soon as it has been read.</td></tr>
+          <tr><th scope="row">FileDO secret files</th><td><code dir="ltr">.fd-sec</code></td><td>The FileDO utility - carried by the 64-bit setup, winget and Store packages, else installed - and the container's password; the decrypted copy is deleted as soon as it has been read.</td></tr>
         </tbody>
         </table>
       </div>

@@ -20,7 +20,7 @@ const LockName = ".doc-html-translate.lock"
 const staleLockAge = 24 * time.Hour
 
 // ErrLocked means another live process is converting into the same directory.
-var ErrLocked = errors.New("output folder is being written by another conversion")
+var ErrLocked = errors.New("output folder is being written by another conversion; if none is running, delete " + LockName + " in that folder")
 
 // Lock is a held output-directory lock.
 type Lock struct{ path string }
@@ -29,10 +29,16 @@ type Lock struct{ path string }
 // that is no longer running.
 func AcquireLock(dir string) (*Lock, error) {
 	p := filepath.Join(dir, LockName)
+	pid := os.Getpid()
 	for attempt := 0; attempt < 2; attempt++ {
 		f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 		if err == nil {
-			_, werr := fmt.Fprintf(f, "%d\n", os.Getpid())
+			var werr error
+			if start, ok := processStartTime(pid); ok {
+				_, werr = fmt.Fprintf(f, "%d %d\n", pid, start)
+			} else {
+				_, werr = fmt.Fprintf(f, "%d\n", pid)
+			}
 			cerr := f.Close()
 			if werr != nil || cerr != nil {
 				_ = os.Remove(p)
@@ -83,10 +89,46 @@ func lockIsStale(p string) bool {
 	if err != nil {
 		return false
 	}
-	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
-	if err != nil || pid <= 0 {
+	pid, start, hasStart, ok := parseLockData(data)
+	if !ok {
 		// Mid-write by its owner, or garbage; only the age backstop may clear it.
 		return false
 	}
-	return !processAlive(pid)
+	return !lockOwnerAlive(pid, start, hasStart)
+}
+
+func parseLockData(data []byte) (pid int, start uint64, hasStart bool, ok bool) {
+	fields := strings.Fields(string(data))
+	if len(fields) == 0 {
+		return 0, 0, false, false
+	}
+	pid, err := strconv.Atoi(fields[0])
+	if err != nil || pid <= 0 {
+		return 0, 0, false, false
+	}
+	if len(fields) >= 2 {
+		s, err := strconv.ParseUint(fields[1], 10, 64)
+		if err != nil {
+			return 0, 0, false, false
+		}
+		return pid, s, true, true
+	}
+	return pid, 0, false, true
+}
+
+func isExpectedLockImage(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	if n == "" {
+		return true
+	}
+	if n == "doc-html-translate.exe" || n == "doc-html-ui.exe" ||
+		n == "doc-html-translate" || n == "doc-html-ui" {
+		return true
+	}
+	if exe, err := os.Executable(); err == nil {
+		if n == strings.ToLower(filepath.Base(exe)) {
+			return true
+		}
+	}
+	return false
 }

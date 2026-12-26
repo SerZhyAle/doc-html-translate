@@ -488,56 +488,6 @@ func TestExtract_NonExistentFile(t *testing.T) {
 	}
 }
 
-func TestNeedsPDFToTextPathStaging(t *testing.T) {
-	tests := []struct {
-		path string
-		want bool
-	}{
-		{`C:\Books\plain.pdf`, false},
-		{`C:\Books\with space.pdf`, false},
-		{`C:\Books\Auntie’s Story.pdf`, true},
-		{`C:\Books\M502e – Story.pdf`, true},
-	}
-
-	for _, tt := range tests {
-		if got := needsPDFToTextPathStaging(tt.path); got != tt.want {
-			t.Errorf("needsPDFToTextPathStaging(%q) = %v, want %v", tt.path, got, tt.want)
-		}
-	}
-}
-
-func TestStagePDFForPDFToText(t *testing.T) {
-	tmpDir := t.TempDir()
-	srcPath := filepath.Join(tmpDir, "M502e – Story.pdf")
-	content := []byte("fake pdf content")
-	if err := os.WriteFile(srcPath, content, 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	stagedPath, cleanup, err := stagePDFForPDFToText(srcPath)
-	if err != nil {
-		t.Fatalf("stagePDFForPDFToText() error: %v", err)
-	}
-	defer cleanup()
-
-	if filepath.Base(stagedPath) != "input.pdf" {
-		t.Fatalf("expected staged filename input.pdf, got %q", filepath.Base(stagedPath))
-	}
-	for _, r := range stagedPath {
-		if r > 127 {
-			t.Fatalf("expected ASCII-only staged path, got %q", stagedPath)
-		}
-	}
-
-	stagedContent, err := os.ReadFile(stagedPath)
-	if err != nil {
-		t.Fatalf("read staged file: %v", err)
-	}
-	if string(stagedContent) != string(content) {
-		t.Fatalf("staged file content mismatch: got %q want %q", stagedContent, content)
-	}
-}
-
 func TestClassifyBlock(t *testing.T) {
 	cases := []struct {
 		name          string

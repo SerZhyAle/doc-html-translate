@@ -72,7 +72,7 @@ export function expectationSha(repo, caseId) {
 // differ in `edition` and in the tool identity, so their keys cannot collide.
 export function caseKey({ edition, ocrMode, c, ocrLang, env, producer, expectation }) {
   const tool = edition === "windows"
-    ? { cliVersion: env.cliVersion || "", cliSha256: env.cliSha256 || "", tesseract: env.tesseract || "", pack: env.installedOcrPacks?.[ocrLang] || "", pdftotext: env.pdftotext || "" }
+    ? { cliVersion: env.cliVersion || "", cliSha256: env.cliSha256 || "", tesseract: env.tesseract || "", pack: env.installedOcrPacks?.[ocrLang] || "" }
     : { extensionVersion: env.extensionVersion || "", tesseractJs: env.tesseractJs || "" };
   const key = {
     schema: REUSE_SCHEMA,

@@ -21,6 +21,14 @@ const (
 	TranslationPartial = "partial"
 )
 
+// OCR states recorded when recognition was part of the run (options.ocr or ocrForced) and did
+// not finish cleanly. An empty (absent) value means recognition was not part of the run, ran
+// cleanly (including images with no text), or the record predates this member.
+const (
+	OCRSkipped = "skipped" // engine missing, language pack missing, data dir failed, or script check stopped
+	OCRFailed  = "failed"  // at least one image failed recognition or the OCR stage panicked
+)
+
 // Engine names as the record stores them.
 const (
 	EngineNone   = "none"
@@ -109,6 +117,7 @@ type Completion struct {
 	ToolVersion string    `json:"toolVersion"`
 	Options     Options   `json:"options"`
 	OCRForced   bool      `json:"ocrForced,omitempty"`
+	OCR         string    `json:"ocr,omitempty"`
 	Translation string    `json:"translation"`
 	Entry       string    `json:"entry,omitempty"`
 }
@@ -146,6 +155,7 @@ const (
 	ReuseOptionsChanged        // built with different result-affecting options
 	ReusePartial               // translation stopped part-way
 	ReuseUntranslated          // translation was asked for but never ran (no key, over the cost limit)
+	ReuseOCRIncomplete         // recognition was requested or forced, but was skipped or failed
 )
 
 // ReadMarker loads dir's ownership record.
@@ -191,6 +201,9 @@ func CheckReuse(dir, source string, want Options) (Reason, []string) {
 		default:
 			return ReuseUntranslated, nil
 		}
+	}
+	if have.OCR && (c.OCR == OCRSkipped || c.OCR == OCRFailed) {
+		return ReuseOCRIncomplete, nil
 	}
 	return ReuseOK, nil
 }

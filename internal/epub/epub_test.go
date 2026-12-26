@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -177,5 +178,38 @@ func TestPathTraversalProtection(t *testing.T) {
 	evilPath := filepath.Join(tmpDir, "etc", "evil.txt")
 	if _, err := os.Stat(evilPath); err == nil {
 		t.Error("path traversal succeeded — evil.txt was created outside output dir")
+	}
+}
+
+func TestExtractNonEPUBZipReturnsClearMessage(t *testing.T) {
+	tmpDir := t.TempDir()
+	fakePath := filepath.Join(tmpDir, "document.epub")
+	f, err := os.Create(fakePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := zip.NewWriter(f)
+	addFile(t, w, "[Content_Types].xml", `<Types/>`)
+	addFile(t, w, "word/document.xml", `<w:document/>`)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	outDir := filepath.Join(tmpDir, "output")
+	_, err = Extract(fakePath, outDir)
+	if err == nil {
+		t.Fatal("expected error for non-EPUB ZIP")
+	}
+	if !strings.Contains(err.Error(), "not an EPUB (missing META-INF/container.xml)") {
+		t.Errorf("err = %q, want 'not an EPUB (missing META-INF/container.xml)'", err.Error())
+	}
+	if strings.Contains(err.Error(), "cannot find the path") {
+		t.Errorf("err leaks raw OS error: %q", err.Error())
+	}
+	if _, statErr := os.Stat(filepath.Join(outDir, "word", "document.xml")); statErr == nil {
+		t.Error("non-EPUB ZIP should be refused before unpacking entries")
 	}
 }

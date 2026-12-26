@@ -41,7 +41,7 @@ newest earlier case folder with the same key instead of rendering it again.
 | source | the case's file hash, plus its file, class, language and effective OCR language |
 | edition and OCR mode | `windows` / `extension`, `default` / `on` - the two editions' keys cannot collide |
 | producer digest | every non-test byte of `internal`, `cmd/doc-html-translate`, `extension/src` and `tools/doccorpus` (test files and `testdata` excluded) |
-| browser and tools | the browser build; for `windows` the CLI's version and **exe bytes**, Tesseract, the installed pack's hash and the bundled helper; for `extension` its version and tesseract.js |
+| browser and tools | the browser build; for `windows` the CLI's version and **exe bytes**, Tesseract and the installed pack's hash; for `extension` its version and tesseract.js |
 | expectation | the hash of the case's `tests/testdata/doccorpus/expect/<id>.json` |
 | platform | `process.platform/arch` |
 

@@ -20,6 +20,8 @@ func rebuildMessage(reason outputpath.Reason, changed []string, verbMode bool) s
 		return "The existing output is only partially translated - rebuilding it."
 	case outputpath.ReuseUntranslated:
 		return "The existing output was never translated - rebuilding it."
+	case outputpath.ReuseOCRIncomplete:
+		return "The previous run could not finish text recognition (OCR) - retrying it."
 	default:
 		return "The existing output is incomplete (interrupted, or made by an older version) - rebuilding it."
 	}

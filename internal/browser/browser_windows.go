@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf16"
 
 	"golang.org/x/sys/windows"
 )
@@ -14,6 +15,59 @@ import (
 // shellExecute is indirected so a test can see exactly what reaches the shell
 // without opening a browser window.
 var shellExecute = windows.ShellExecute
+
+// PathLen returns the length of a local Windows path in UTF-16 code units (what Win32
+// MAX_PATH measures), after resolving relative paths and stripping any extended-length
+// \\?\ prefix. URIs (http:, https:, mailto:, ms-settings:, ..) return 0.
+func PathLen(target string) int {
+	t := strings.TrimSpace(target)
+	if t == "" || isURI(t) {
+		return 0
+	}
+	t = stripExtendedPrefix(t)
+	if !filepath.IsAbs(t) {
+		if abs, err := filepath.Abs(t); err == nil {
+			t = stripExtendedPrefix(abs)
+		}
+	}
+	t = filepath.Clean(t)
+	return len(utf16.Encode([]rune(t)))
+}
+
+// PathTooLong reports whether target is a local filesystem path longer than MaxPath
+// UTF-16 code units on Windows, which Chrome and Edge fail to open (ERR_FILE_NOT_FOUND).
+func PathTooLong(target string) bool {
+	return PathLen(target) > MaxPath
+}
+
+func isURI(s string) bool {
+	colon := strings.IndexByte(s, ':')
+	if colon < 2 {
+		return false
+	}
+	for i := 0; i < colon; i++ {
+		c := s[i]
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		isRest := isAlpha || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.'
+		if i == 0 && !isAlpha {
+			return false
+		}
+		if i > 0 && !isRest {
+			return false
+		}
+	}
+	return true
+}
+
+func stripExtendedPrefix(p string) string {
+	if len(p) >= 8 && strings.EqualFold(p[:8], `\\?\UNC\`) {
+		return `\\` + p[8:]
+	}
+	if strings.HasPrefix(p, `\\?\`) {
+		return p[4:]
+	}
+	return p
+}
 
 // Open opens the given file or URL with its default handler.
 //
@@ -24,6 +78,9 @@ var shellExecute = windows.ShellExecute
 // release. It is available to MSIX full-trust apps, so the Store build is covered.
 func Open(target string) error {
 	target = normalizeTarget(target)
+	if PathTooLong(target) {
+		return fmt.Errorf("open browser: %w", ErrPathTooLong)
+	}
 	file, err := windows.UTF16PtrFromString(target)
 	if err != nil {
 		return fmt.Errorf("open browser: %w", err)
@@ -44,7 +101,7 @@ func normalizeTarget(target string) string {
 	}
 
 	// URLs should be opened as-is.
-	if strings.HasPrefix(strings.ToLower(t), "http://") || strings.HasPrefix(strings.ToLower(t), "https://") {
+	if isURI(t) {
 		return target
 	}
 

@@ -3,8 +3,9 @@
 //
 //   - google-cost-guard      -google -max-cost <below the estimate> with a planted fake key: the
 //     estimate guard refuses before any request is built.
-//   - google-cost-guard-ru   the same under -ui-lang ru: H8's "message present in the active
-//     locale" is asserted on the refusal line.
+//   - google-cost-guard-ru   the same under -ui-lang ru: conversion progress on stdout is English
+//     by contract (docs/CLI.md --ui-lang; internal/pipeline/cost_test.go), so H8's locale part is
+//     asserted as "the refusal line stays English and carries no Cyrillic".
 //   - google-no-key          -google with no key anywhere: the canonical wrapped error.
 //   - ollama-unavailable     -ollama against a local service that is down (or, when one is
 //     running, against a model that does not exist - the stand never stops a service the owner
@@ -53,7 +54,7 @@ func ollamaListening() bool {
 type s08Member struct {
 	name     string
 	args     func(src, out string) []string
-	uiLang   string // "" = the default; set, the refusal line must carry that language's script
+	uiLang   string // "" = the default; set, the refusal line must stay English (no Cyrillic) under it
 	plantKey bool
 	// wantExit judges the exit code; label names the expectation in the record.
 	wantExit func(code int) bool
@@ -228,7 +229,7 @@ func runS08Member(env *runEnv, ctx context.Context, rec *record, m s08Member, sr
 
 	if m.uiLang != "" {
 		oc.LocaleChecked = true
-		oc.MessageInLocale = lineInScript(res.combinedTail, "-max-cost", m.uiLang)
+		oc.MessageInLocale = englishProgressLine(res.combinedTail, "-max-cost")
 	}
 	oc.Detail = fmt.Sprintf("%s; wall %.0f ms; record translation=%q complete=%v; plaintext key removed=%v; temp files=%d",
 		m.label, res.WallMs, translation, complete, keyGone, len(tempFiles))
@@ -251,6 +252,20 @@ func listFiles(root string) []string {
 // interface language is written in. It is deliberately a script test, not a translation test: it
 // separates "the line was localized" from "the line is the English literal", which is all H8's
 // locale part asks of the stand; whether the wording is right is the owner's ru/uk human pass.
+// englishProgressLine reports whether the refusal progress line carrying marker is English: it names
+// "Translation skipped" and holds no Cyrillic. Progress on stdout is English under every -ui-lang.
+func englishProgressLine(text, marker string) bool {
+	for _, line := range strings.Split(text, "\n") {
+		if !strings.Contains(line, marker) || !strings.Contains(line, "Translation skipped") {
+			continue
+		}
+		if !strings.ContainsFunc(line, func(r rune) bool { return unicode.Is(unicode.Cyrillic, r) }) {
+			return true
+		}
+	}
+	return false
+}
+
 func lineInScript(text, marker, lang string) bool {
 	table := scriptOf(lang)
 	if table == nil {

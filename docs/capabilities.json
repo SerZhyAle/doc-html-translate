@@ -12,7 +12,7 @@
       "name": { "en": "Desktop GUI", "ru": "Окно приложения", "uk": "Вікно застосунку" },
       "audience": { "en": "Everyday conversion on Windows", "ru": "Обычное конвертирование в окне", "uk": "Звичайне конвертування у вікні" },
       "capabilities": { "en": "Seven-page side menu, F1 help for the part of the window you are in, text and interface size, themes, drag-and-drop, a conversion queue.", "ru": "Меню из семи страниц сбоку, справка F1 по той части окна, где вы находитесь, размер текста и интерфейса, темы, перетаскивание файлов, очередь конвертации.", "uk": "Меню із семи сторінок збоку, довідка F1 про ту частину вікна, де ви перебуваєте, розмір текста й інтерфейсу, теми, перетягування файлів, черга конвертації." },
-      "dependencies": { "en": "Windows 10/11 (64-bit). Nothing to install beyond the app itself: pdftotext ships with it; the optional helpers below are used only when a file needs them.", "ru": "Windows 10/11 (64-бит). Ничего сверх самого приложения ставить не нужно: pdftotext входит в его состав; необязательные программы из списка ниже используются, только когда файлу они нужны.", "uk": "Windows 10/11 (64-розрядна). Нічого понад сам застосунок встановлювати не потрібно: pdftotext входить до його складу; необов'язкові програми зі списку нижче використовуються, лише коли файл їх потребує." }
+      "dependencies": { "en": "Windows 10/11 (64-bit). Nothing to install beyond the app itself: PDF text and JPEG 2000 images, DRM-free MOBI/AZW3, and CBZ/CBT/CBR/CB7 comics all work built in; the optional helpers below are used only as fallbacks or for OCR.", "ru": "Windows 10/11 (64-бит). Ничего сверх самого приложения ставить не нужно: текст PDF и картинки JPEG 2000, MOBI/AZW3 без DRM и комиксы CBZ/CBT/CBR/CB7 работают встроенно; необязательные программы из списка ниже используются только как запасной путь или для OCR.", "uk": "Windows 10/11 (64-розрядна). Нічого понад сам застосунок встановлювати не потрібно: текст PDF і картинки JPEG 2000, MOBI/AZW3 без DRM і комікси CBZ/CBT/CBR/CB7 працюють вбудовано; необов'язкові програми зі списку нижче використовуються лише як запасний шлях або для OCR." }
     },
     {
       "id": "cli",
@@ -47,13 +47,13 @@
       "id": "pdf",
       "name": { "en": "PDF documents", "ru": "Документы PDF", "uk": "Документи PDF" },
       "extensions": [".pdf"],
-      "dependency": { "en": "Nothing on Windows - pdftotext ships with the app; elsewhere an installed Poppler; a built-in reader as the fallback.", "ru": "В Windows - ничего: pdftotext входит в приложение; на других системах - установленный Poppler; при отсутствии - встроенный запасной разбор.", "uk": "У Windows - нічого: pdftotext входить до застосунку; на інших системах - установлений Poppler; за відсутності - вбудований запасний розбір." }
+      "dependency": { "en": "Nothing - built-in PDFium and OpenJPEG WebAssembly handle PDF text and JPEG 2000 images in-process, with a pure-Go fallback.", "ru": "Ничего - встроенные PDFium и OpenJPEG (WebAssembly) читают текст PDF и картинки JPEG 2000 прямо в приложении, со встроенным запасным разбором.", "uk": "Нічого - вбудовані PDFium і OpenJPEG (WebAssembly) читають текст PDF і картинки JPEG 2000 просто в застосунку, із вбудованим запасним розбором." }
     },
     {
       "id": "mobi-azw3",
       "name": { "en": "Kindle books", "ru": "Книги Kindle", "uk": "Книжки Kindle" },
       "extensions": [".mobi", ".azw3"],
-      "dependency": { "en": "Calibre, installed (non-DRM files only).", "ru": "Установленный Calibre (файлы без DRM).", "uk": "Установлений Calibre (файли без DRM)." }
+      "dependency": { "en": "Nothing for DRM-free files - built-in parser. Installed Calibre is an optional fallback.", "ru": "Ничего для файлов без DRM - встроенный разбор. Установленный Calibre - необязательный запасной путь.", "uk": "Нічого для файлів без DRM - вбудований розбір. Установлений Calibre - необов'язковий запасний шлях." }
     },
     {
       "id": "fb2",
@@ -77,7 +77,7 @@
       "id": "cbr-cb7",
       "name": { "en": "Comics (rar and 7z archives)", "ru": "Комиксы (архивы rar и 7z)", "uk": "Комікси (архіви rar і 7z)" },
       "extensions": [".cbr", ".cb7"],
-      "dependency": { "en": "7-Zip, installed.", "ru": "Установленный 7-Zip.", "uk": "Установлений 7-Zip." }
+      "dependency": { "en": "Nothing - built-in pure-Go readers. Installed 7-Zip is an optional fallback.", "ru": "Ничего - встроенные чистые Go-читатели. Установленный 7-Zip - необязательный запасной путь.", "uk": "Нічого - вбудовані чисті Go-читачі. Установлений 7-Zip - необов'язковий запасний шлях." }
     },
     {
       "id": "images",
@@ -95,7 +95,7 @@
       "id": "fdsec",
       "name": { "en": "FileDO secret files", "ru": "Секретные файлы FileDO", "uk": "Секретні файли FileDO" },
       "extensions": [".fd-sec"],
-      "dependency": { "en": "The FileDO utility, installed, and the container's password; the decrypted copy is deleted as soon as it has been read.", "ru": "Установленная программа FileDO и пароль контейнера; расшифрованная копия удаляется сразу после чтения.", "uk": "Установлена програма FileDO і пароль контейнера; розшифрована копія видаляється одразу після читання." }
+      "dependency": { "en": "The FileDO utility - carried by the 64-bit setup, winget and Store packages, else installed - and the container's password; the decrypted copy is deleted as soon as it has been read.", "ru": "Программа FileDO (входит в 64-битный установщик, пакеты winget и Store, иначе установленная) и пароль контейнера; расшифрованная копия удаляется сразу после чтения.", "uk": "Програма FileDO (входить до 64-бітного інсталятора, пакетів winget і Store, інакше встановлена) і пароль контейнера; розшифрована копія видаляється одразу після читання." }
     }
   ],
   "notes": {

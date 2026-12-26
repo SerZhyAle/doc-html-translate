@@ -68,6 +68,7 @@
       "name": "Review diagnostics",
       "form": "inherit",
       "parent": "settings",
+      "anchor": "about",
       "reason": "The About section explains the report contents, review, and handoff."
     },
     {
@@ -75,6 +76,7 @@
       "name": "Preset name",
       "form": "inherit",
       "parent": "main",
+      "anchor": "options",
       "reason": "The Convert page help explains naming and managing conversion presets."
     },
     {

@@ -340,6 +340,26 @@ func stubCLI(args []string) int {
 			say("Error: zip: not a valid zip file")
 			return 2
 		}
+	case name == "mobi-probe":
+		say("[1/4] Extracting MOBI..")
+		switch mode {
+		case "mobi-exit0":
+			say("Done.")
+			return 0
+		case "mobi-demands-calibre":
+			say("Error: extract mobi: Calibre (ebook-convert) not found")
+			return 3
+		case "mobi-native-mentions-calibre":
+			say("Error: extract mobi: invalid MOBI container; install Calibre")
+			return 3
+		case "mobi-calibre-fallback":
+			say("  WARNING: built-in MOBI parser failed (invalid MOBI container: unsupported PDB magic \"<=>?@ABC\") - falling back to Calibre ebook-convert..")
+			say("Error: extract mobi: built-in MOBI parser failed (invalid MOBI container: unsupported PDB magic \"<=>?@ABC\"); Calibre fallback failed: ebook-convert failed (file may be DRM-protected): exit status 1")
+			return 3
+		default:
+			say("Error: extract mobi: invalid MOBI container: unsupported PDB magic \"<=>?@ABC\"")
+			return 3
+		}
 	case name == "comic-small" && mode == "s09-slow":
 		time.Sleep(800 * time.Millisecond)
 	}
@@ -459,7 +479,7 @@ func stubCLI(args []string) int {
 		}
 		const estimate = 0.05
 		if maxCost > 0 && estimate > maxCost {
-			if uiLang == "ru" && mode != "english-ru" {
+			if uiLang == "ru" && mode == "localized-ru" {
 				say("[3/4] Перевод пропущен - ориентировочная стоимость $%.2f USD превышает лимит -max-cost $%.2f", estimate, maxCost)
 			} else {
 				say("[3/4] Translation skipped - estimated cost $%.2f USD (2,464 characters) exceeds -max-cost $%.2f limit", estimate, maxCost)

@@ -73,6 +73,9 @@
   "ocrFileBlockedStatus": {
     "message": "اس ایکسٹینشن کے لیے مقامی فائلیں اجازت یافتہ نہیں ہیں"
   },
+  "ocrPageFileBlocked": {
+    "message": "یہ صفحہ ایک مقامی فائل ہے، اور ایکسٹینشن کو ابھی مقامی فائلیں پڑھنے کی اجازت نہیں ہے۔ ایکسٹینشنز کا صفحہ کھولیں، اس ایکسٹینشن کے لیے \"Allow access to file URLs\" آن کریں، پھر صفحے کی متن شناخت دوبارہ چلائیں۔"
+  },
   "ocrOpenExtensions": {
     "message": "ایکسٹینشنز کا صفحہ کھولیں"
   },
@@ -439,6 +442,14 @@
   },
   "vPwdTitle": {
     "message": "پاس ورڈ درکار"
+  },
+  "vProtectedTitle": {
+    "message": "یہ فائل محفوظ ہے",
+    "description": "Viewer runtime string."
+  },
+  "vProtectedBody": {
+    "message": "یہ DRM یا پاس ورڈ سے بند ہے، اس لیے اسے کھولا نہیں جا سکتا۔",
+    "description": "Viewer runtime string."
   },
   "vPwdMissing": {
     "message": "یہ PDF پاس ورڈ سے محفوظ ہے اور پاس ورڈ نہیں دیا گیا۔"
@@ -1224,5 +1235,15 @@
   },
   "helpOptShort": {
     "message": "مدد"
+  },
+  "vComicPageFail": {
+    "message": "صفحہ {1} لوڈ نہیں ہو سکا۔"
+  },
+  "vComicPageAlt": {
+    "message": "{1} - صفحہ {2} از {3}"
+  },
+  "storageSaveFailed": {
+    "message": "ترتیبات اور پڑھنے کا مقام محفوظ نہیں ہو سکا۔ براؤزر اسٹوریج بھرا ہوا ہے یا دستیاب نہیں۔",
+    "description": "Notice shown when the browser refused to store settings or the reading position."
   }
 }

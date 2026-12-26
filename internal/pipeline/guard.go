@@ -9,6 +9,7 @@ import (
 	"doc-html-translate/internal/events"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/logging"
+	"doc-html-translate/internal/outputpath"
 )
 
 // ExitInternal is the code for a panic that reached the top of the pipeline. It reuses the
@@ -43,12 +44,13 @@ func (r Runner) RunContext(ctx context.Context) (code int, err error) {
 // overlayImagesSafe keeps the OCR stage best-effort even against a panic outside the per-image
 // guard (the page rewriting, the colour sampling): the pages keep whatever overlay was written
 // and the conversion goes on without the rest.
-func (r Runner) overlayImagesSafe(ctx context.Context, book *epub.Book, outputDir string) {
+func (r Runner) overlayImagesSafe(ctx context.Context, book *epub.Book, outputDir string) (state string) {
 	defer func() {
 		if p := recover(); p != nil {
 			logging.Printf("  WARNING: OCR overlay stopped by an internal error: %v\n", p)
 			logging.RunLogf("%s\n", debug.Stack())
+			state = outputpath.OCRFailed
 		}
 	}()
-	r.overlayImages(ctx, book, outputDir)
+	return r.overlayImages(ctx, book, outputDir)
 }

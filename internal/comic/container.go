@@ -45,7 +45,7 @@ func sniffContainer(head []byte) string {
 
 // containerKind reads the first bytes of path and returns its container, falling
 // back to what the extension promises. A mismatch is said out loud, because a
-// .cbz that needs 7-Zip is otherwise a surprise.
+// misnamed archive is otherwise a surprise.
 func containerKind(path, ext string) string {
 	hint := extKind[ext]
 	f, err := os.Open(path)

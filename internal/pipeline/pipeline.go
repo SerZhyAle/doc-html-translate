@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"doc-html-translate/internal/browser"
 	"doc-html-translate/internal/comic"
 	"doc-html-translate/internal/config"
 	"doc-html-translate/internal/dialog"
@@ -16,15 +18,18 @@ import (
 	"doc-html-translate/internal/events"
 	"doc-html-translate/internal/fb2"
 	"doc-html-translate/internal/fdsec"
+	"doc-html-translate/internal/fsutil"
 	"doc-html-translate/internal/htmlconv"
 	"doc-html-translate/internal/htmlgen"
 	"doc-html-translate/internal/htmlsplit"
 	"doc-html-translate/internal/i18n"
 	"doc-html-translate/internal/img"
 	"doc-html-translate/internal/jxl"
+	"doc-html-translate/internal/limits"
 	"doc-html-translate/internal/logging"
 	"doc-html-translate/internal/md"
 	"doc-html-translate/internal/mobi"
+	"doc-html-translate/internal/ocr"
 	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/pdf"
 	"doc-html-translate/internal/report"
@@ -51,7 +56,12 @@ const (
 	ExitStopped = 16
 )
 
-var openResultFn = resultviewer.OpenResult
+var (
+	openResultFn      = resultviewer.OpenResult
+	comicExtractFn    = comic.Extract
+	ocrLocateFn       = ocr.Locate
+	ocrMissingLangsFn = ocr.MissingLangs
+)
 
 type Runner struct {
 	cfg     config.Config
@@ -119,6 +129,9 @@ func (r Runner) run(ctx context.Context) (int, error) {
 		logging.Printf("  %s is taken by other content - using %s\n", target.Preferred, outputDir)
 	}
 	indexPath := filepath.Join(outputDir, "index.html")
+	if browser.PathTooLong(indexPath) {
+		return ExitIOError, outputPathTooLongError(indexPath, r.flag("folder"))
+	}
 
 	// R4: an output that finished, from this very document, with the same result-affecting
 	// options is opened as it is. Anything else - interrupted, partially translated, built with
@@ -128,9 +141,28 @@ func (r Runner) run(ctx context.Context) (int, error) {
 			return ExitIOError, fmt.Errorf("%s: %w", outputDir, outputpath.ErrLocked)
 		}
 		reason, changed := outputpath.CheckReuse(outputDir, inputPath, outputpath.OptionsFor(r.cfg))
+		if reason == outputpath.ReuseOCRIncomplete && !r.canRetryOCR(ctx) {
+			if m, merr := outputpath.ReadMarker(outputDir); merr == nil && m.Complete != nil {
+				if pagePath := outputpath.PageFile(outputDir, m.Complete); browser.PathTooLong(pagePath) {
+					return ExitIOError, outputPathTooLongError(pagePath, r.flag("folder"))
+				}
+			}
+			logging.Printf("Book already extracted (OCR is still unavailable): %s\n", outputDir)
+			dialog.Progress("reused", 0, 0)
+			if err := r.openFinished(ctx, outputDir, indexPath); err != nil {
+				return ExitIOError, err
+			}
+			logging.Println("Done.")
+			return ExitOK, nil
+		}
 		if reason != outputpath.ReuseOK {
 			logging.Println(rebuildMessage(reason, changed, r.cfg.VerbMode))
 			return r.build(ctx, inputPath, target)
+		}
+		if m, merr := outputpath.ReadMarker(outputDir); merr == nil && m.Complete != nil {
+			if pagePath := outputpath.PageFile(outputDir, m.Complete); browser.PathTooLong(pagePath) {
+				return ExitIOError, outputPathTooLongError(pagePath, r.flag("folder"))
+			}
 		}
 		logging.Printf("Book already extracted: %s\n", outputDir)
 		dialog.Progress("reused", 0, 0)
@@ -177,10 +209,17 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 	defer claim.release()
 	cleanup := claim.cleanup
 	// A stop the caller asked for through -stop-file leaves no partial output behind (CLI-EVENT-STREAM rule 15);
-	// Ctrl+C keeps it, unmarked, for the next run to rebuild. Deferred after release, so it runs under the lock.
+	// Ctrl+C keeps it, unmarked, for the next run to rebuild, and records the files this run wrote so user
+	// files in the folder survive the next rebuild. Deferred after release, so it runs under the lock.
 	defer func() {
 		if code == ExitInterrupted && events.Stopped(ctx) {
 			cleanup()
+			return
+		}
+		if !claim.cleaned && !claim.recorded {
+			if merr := claim.recordFiles(); merr != nil {
+				logging.Errorf("  WARNING: could not record output files: %v\n", merr)
+			}
 		}
 	}()
 
@@ -194,6 +233,10 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		book, err = img.Extract(srcPath, outputDir)
 		if err != nil {
 			cleanup()
+			var ioErr *fsutil.IOError
+			if errors.As(err, &ioErr) {
+				return ExitIOError, formatFatalIOError(ioErr)
+			}
 			return ExitParse, fmt.Errorf("prepare image: %w", err)
 		}
 		forceOCR = true
@@ -204,9 +247,12 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		// comic *is* the request to read its text, so OCR is forced here rather than
 		// left to -ocr (same rationale as a standalone image).
 		logging.Println("[1/4] Extracting comic archive..")
-		book, err = comic.Extract(ctx, srcPath, outputDir)
+		book, err = comicExtractFn(ctx, srcPath, outputDir)
 		if err != nil {
 			cleanup()
+			if errors.Is(err, epub.ErrProtected) {
+				return ExitParse, err
+			}
 			return extractFailed(ctx, fmt.Errorf("extract comic: %w", err))
 		}
 		forceOCR = true
@@ -217,6 +263,9 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 			book, err = epub.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
+				if errors.Is(err, epub.ErrProtected) {
+					return ExitEPUB, err
+				}
 				return ExitEPUB, fmt.Errorf("extract epub: %w", err)
 			}
 			logging.Printf("  Title: %s\n", book.Title)
@@ -229,45 +278,55 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 				return extractFailed(ctx, fmt.Errorf("extract pdf: %w", err))
 			}
 		case ".txt":
+			if head, herr := readHead(srcPath, 4096); herr == nil {
+				if desc := txt.LooksBinary(head); desc != "" {
+					cleanup()
+					return ExitParse, fmt.Errorf("%s looks like %s, not a text document - refusing to convert it into garbage",
+						filepath.Base(inputPath), desc)
+				}
+			}
 			logging.Println("[1/4] Extracting TXT..")
 			book, err = txt.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
-				return ExitParse, fmt.Errorf("extract txt: %w", err)
+				return extractFailed(ctx, fmt.Errorf("extract txt: %w", err))
 			}
 		case ".md":
 			logging.Println("[1/4] Extracting Markdown..")
 			book, err = md.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
-				return ExitParse, fmt.Errorf("extract markdown: %w", err)
+				return extractFailed(ctx, fmt.Errorf("extract markdown: %w", err))
 			}
 		case ".fb2":
 			logging.Println("[1/4] Extracting FB2..")
 			book, err = fb2.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
-				return ExitParse, fmt.Errorf("extract fb2: %w", err)
+				return extractFailed(ctx, fmt.Errorf("extract fb2: %w", err))
 			}
 		case ".rtf":
 			logging.Println("[1/4] Extracting RTF..")
 			book, err = rtf.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
-				return ExitParse, fmt.Errorf("extract rtf: %w", err)
+				return extractFailed(ctx, fmt.Errorf("extract rtf: %w", err))
 			}
 		case ".html", ".htm":
 			logging.Println("[1/4] Extracting HTML..")
 			book, err = htmlconv.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
-				return ExitParse, fmt.Errorf("extract html: %w", err)
+				return extractFailed(ctx, fmt.Errorf("extract html: %w", err))
 			}
 		case ".mobi", ".azw3":
 			logging.Println("[1/4] Extracting MOBI..")
 			book, err = mobi.Extract(ctx, srcPath, outputDir)
 			if err != nil {
 				cleanup()
+				if errors.Is(err, epub.ErrProtected) {
+					return ExitParse, err
+				}
 				return extractFailed(ctx, fmt.Errorf("extract mobi: %w", err))
 			}
 		default:
@@ -292,7 +351,7 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 			book, err = txt.Extract(srcPath, outputDir)
 			if err != nil {
 				cleanup()
-				return ExitParse, fmt.Errorf("extract as txt: %w", err)
+				return extractFailed(ctx, fmt.Errorf("extract as txt: %w", err))
 			}
 		}
 	}
@@ -319,6 +378,18 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 				n, len(book.Spine), r.cfg.SplitSize)
 		}
 	}
+
+	if overlong := firstOverlongPagePath(outputDir, book, r.cfg.SinglePage); overlong != "" {
+		cleanup()
+		return ExitIOError, outputPathTooLongError(overlong, r.flag("folder"))
+	}
+
+	// Checkpoint the extracted/normalized/split files before long OCR and translation steps,
+	// so even a hard kill preserves what this run created for the next rebuild to clear.
+	if merr := claim.recordFiles(); merr != nil {
+		logging.Errorf("  WARNING: could not record output files: %v\n", merr)
+	}
+	claim.recorded = false
 
 	// Fixed here, before translation rewrites the title: every page and index.html must
 	// namespace the saved reading position under this one key. The page count is taken
@@ -361,8 +432,9 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 
 	// Optional: OCR document images and overlay translatable text plates. Runs before
 	// translation so the overlay text is translated too. Best-effort - never fatal.
+	var ocrState string
 	if ((r.cfg.OCR && SupportsImageOCR(ext)) || forceOCR) && ctx.Err() == nil {
-		r.overlayImagesSafe(ctx, book, outputDir)
+		ocrState = r.overlayImagesSafe(ctx, book, outputDir)
 	}
 	if ctx.Err() != nil {
 		return interrupted()
@@ -394,12 +466,19 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 		}
 	}
 
+	// Record every converter-created file before marking completion, so future rebuilds and
+	// deletion keep user files saved inside the output folder.
+	if merr := claim.recordFiles(); merr != nil {
+		logging.Errorf("  WARNING: could not record output files: %v\n", merr)
+	}
+
 	// The very last write: from here on the output counts as finished and may be reopened.
 	// Without it the next run rebuilds, so a failure to write it costs time, not correctness.
 	if err := outputpath.MarkComplete(outputDir, inputPath, outputpath.Completion{
 		ToolVersion: logging.AppVersion,
 		Options:     outputpath.OptionsFor(r.cfg),
 		OCRForced:   forceOCR,
+		OCR:         ocrState,
 		Translation: outcome.state,
 		Entry:       contentEntryRel(book, r.cfg.SinglePage),
 	}); err != nil {
@@ -408,6 +487,11 @@ func (r Runner) build(ctx context.Context, inputPath string, target outputpath.T
 	} else if plain != nil {
 		// The result sits beside the user's documents in the clear: say so, once.
 		logging.Printf("Note: the converted pages in %s are not encrypted.\n", outputDir)
+	}
+
+	if len(book.SkippedPages) > 0 {
+		logging.Printf("  WARNING: %s\n", i18n.S("Skipped unreadable or incomplete pages (%d): %s",
+			len(book.SkippedPages), strings.Join(book.SkippedPages, ", ")))
 	}
 
 	// Step 4: Open result - a partial translation is still opened, it is the book the
@@ -445,6 +529,9 @@ func (r Runner) openFinished(ctx context.Context, outputDir, indexPath string) e
 		logging.Println(outcome.FallbackMessage)
 	}
 	if err != nil {
+		if errors.Is(err, browser.ErrPathTooLong) {
+			return outputPathTooLongError(indexPath, r.flag("folder"))
+		}
 		return fmt.Errorf("open browser: %w", err)
 	}
 	return nil
@@ -452,12 +539,72 @@ func (r Runner) openFinished(ctx context.Context, outputDir, indexPath string) e
 
 // extractFailed classifies an extraction that returned an error. A helper killed because the
 // run was cancelled fails like a broken file, but the reader pressed Ctrl+C: that is an
-// interrupted run, not a parse failure.
+// interrupted run, not a parse failure. Fatal filesystem or device I/O errors exit with
+// ExitIOError (2, OCR-INVOCATION section 1) and a plain localized message naming the target
+// or source disk/folder.
 func extractFailed(ctx context.Context, err error) (int, error) {
 	if ctx.Err() != nil {
 		return interrupted()
 	}
+	if errors.Is(err, limits.ErrNotEnoughMemory) {
+		return ExitIOError, unwrapNotEnoughMemory(err)
+	}
+	var ioErr *fsutil.IOError
+	if errors.As(err, &ioErr) {
+		return ExitIOError, formatFatalIOError(ioErr)
+	}
 	return ExitParse, err
+}
+
+func unwrapNotEnoughMemory(err error) error {
+	for cur := err; cur != nil; cur = errors.Unwrap(cur) {
+		if errors.Is(cur, limits.ErrNotEnoughMemory) {
+			next := errors.Unwrap(cur)
+			if next == nil || !errors.Is(next, limits.ErrNotEnoughMemory) {
+				return cur
+			}
+		}
+	}
+	return err
+}
+
+type localizedIOError struct {
+	msg string
+	err *fsutil.IOError
+}
+
+func (e *localizedIOError) Error() string { return e.msg }
+func (e *localizedIOError) Unwrap() error { return e.err }
+
+func formatFatalIOError(ioErr *fsutil.IOError) error {
+	if ioErr.Kind == fsutil.IOKindRead {
+		target := ioErr.Target
+		if target == "" {
+			target = fsutil.FormatLocation(ioErr.Path)
+		}
+		return &localizedIOError{
+			msg: i18n.S("cannot read source from %s - check that the drive is connected and try again", target),
+			err: ioErr,
+		}
+	}
+	if fsutil.IsNoSpace(ioErr) {
+		target := fsutil.FormatDiskAndPath(ioErr.Path)
+		if target == "" {
+			target = ioErr.Target
+		}
+		return &localizedIOError{
+			msg: i18n.S("cannot write output - disk %s is full; free space or choose another folder", target),
+			err: ioErr,
+		}
+	}
+	target := ioErr.Target
+	if target == "" {
+		target = fsutil.FormatLocation(ioErr.Path)
+	}
+	return &localizedIOError{
+		msg: i18n.S("cannot write output to %s - check permissions and free space, then try again", target),
+		err: ioErr,
+	}
 }
 
 func interrupted() (int, error) {

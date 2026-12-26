@@ -9,6 +9,7 @@
 
 import { DEFAULT_OPTIONS } from "./defaults.js";
 import { normalizeUiState } from "./ui-settings.js";
+import { reportSaveFailure } from "./save-failure.js";
 
 export async function getOptions() {
   const got = await chrome.storage.local.get("options");
@@ -16,7 +17,12 @@ export async function getOptions() {
 }
 
 export async function setOptions(opts) {
-  await chrome.storage.local.set({ options: opts });
+  try {
+    await chrome.storage.local.set({ options: opts });
+  } catch (err) {
+    reportSaveFailure();
+    throw err;
+  }
 }
 
 let optionsWriteTail = Promise.resolve();
@@ -61,7 +67,12 @@ function queueUiWrite(buildPayload) {
   const run = writeTail.then(async () => {
     const state = await getUiState();
     const { uiState, extra } = await buildPayload(state);
-    await chrome.storage.local.set({ ...(extra && typeof extra === "object" ? extra : {}), uiState: normalizeUiState(uiState) });
+    try {
+      await chrome.storage.local.set({ ...(extra && typeof extra === "object" ? extra : {}), uiState: normalizeUiState(uiState) });
+    } catch (err) {
+      reportSaveFailure();
+      throw err;
+    }
   });
   writeTail = run.catch(() => {});
   return run;

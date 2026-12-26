@@ -22,7 +22,6 @@ func machine(t *testing.T) {
 	readiness.Probes.Calibre = func() bool { return false }
 	readiness.Probes.SevenZip = func() bool { return true }
 	readiness.Probes.FileDO = func() bool { return true }
-	readiness.Probes.PDFToText = func() bool { return false }
 	readiness.Probes.OCRLocate = func() (string, error) { return `C:\Tools\tesseract.exe`, nil }
 	readiness.Probes.OCRMissing = func(context.Context, string, string) []string { return nil }
 	readiness.Probes.OCRLangs = func() []string { return []string{"eng"} }
@@ -69,26 +68,46 @@ func TestDoctorVerb(t *testing.T) {
 	if rep.Version != testVersion || rep.Tools.Calibre.Found || !rep.Tools.SevenZip.Found || rep.Tools.SevenZip.Version != "1.2.3" || rep.Ollama != nil {
 		t.Errorf("report: %+v", rep)
 	}
+	if !strings.Contains(c.out.String(), `"pdftotext":{"found":false,"version":""}`) {
+		t.Errorf("doctor --json dropped deprecated pdftotext compat key: %s", c.out.String())
+	}
 	mobi := false
+	azw3 := false
+	pdfReady := false
 	for _, f := range rep.Formats {
 		if f.Ext == ".mobi" {
-			mobi = f.Tool == "calibre" && !f.Ready
+			mobi = f.Tool == "" && f.OptionalTool == "calibre" && f.Ready
+		}
+		if f.Ext == ".azw3" {
+			azw3 = f.Tool == "" && f.OptionalTool == "calibre" && f.Ready
+		}
+		if f.Ext == ".pdf" {
+			pdfReady = f.Tool == "" && f.OptionalTool == "" && f.Ready
 		}
 	}
 	if !mobi {
-		t.Errorf(".mobi does not name the missing Calibre: %+v", rep.Formats)
+		t.Errorf(".mobi is not reported as ready with optional calibre: %+v", rep.Formats)
+	}
+	if !azw3 {
+		t.Errorf(".azw3 is not reported as ready with optional calibre: %+v", rep.Formats)
+	}
+	if !pdfReady {
+		t.Errorf(".pdf is not reported as built-in ready: %+v", rep.Formats)
 	}
 
 	// Without --json: key: value lines.
 	c, _, code = run(t, "doctor")
 	for _, want := range []string{
 		"version: " + testVersion + "\n", "packaged: false\n", "tool tesseract: found 1.2.3\n", "tool calibre: missing\n",
-		"tool pdftotext: missing\n", "ocrLangs: eng\n", "googleKeyPresent: false\n", "format .mobi: not ready, needs calibre\n",
-		"format .epub: ready\n", "format .cbr: ready, needs sevenzip, optional tesseract\n",
+		"ocrLangs: eng\n", "googleKeyPresent: false\n", "format .mobi: ready, optional calibre\n", "format .azw3: ready, optional calibre\n",
+		"format .pdf: ready\n", "format .epub: ready\n", "format .cbr: ready, optional tesseract\n", "format .cb7: ready, optional tesseract\n",
 	} {
 		if code != ExitDone || !strings.Contains(c.out.String(), want) {
 			t.Errorf("exit %d: the readable answer has no %q:\n%s", code, want, c.out.String())
 		}
+	}
+	if strings.Contains(c.out.String(), "tool pdftotext:") {
+		t.Errorf("the readable answer still prints tool pdftotext:\n%s", c.out.String())
 	}
 	if strings.Contains(c.out.String(), "ollama") {
 		t.Errorf("the readable answer names Ollama without --ollama:\n%s", c.out.String())
@@ -124,6 +143,8 @@ func TestDoctorVerb(t *testing.T) {
 func TestInputCheckVerb(t *testing.T) {
 	machine(t)
 	mobi := writeDoc(t, "book.mobi", 10)
+	azw3 := writeDoc(t, "book.azw3", 10)
+	cbr := writeDoc(t, "comic.cbr", 10)
 	epub := writeDoc(t, "book.epub", 10)
 	empty := writeDoc(t, "empty.epub", 0)
 
@@ -143,11 +164,15 @@ func TestInputCheckVerb(t *testing.T) {
 	}
 
 	res, code, c := check("--in", mobi, "--json")
-	if code != ExitDone || res.State != "action" || len(res.Issues) != 1 || res.Issues[0].Code != "calibre" || res.Issues[0].Level != "action" {
+	if code != ExitDone || res.State != "ready" || len(res.Issues) != 0 {
 		t.Errorf("a .mobi with no Calibre: exit %d %+v", code, res)
 	}
 	if strings.Contains(c.out.String(), "googleLimit") {
 		t.Errorf("the window's display member is part of the data: %s", c.out.String())
+	}
+	res, code, _ = check("--in", azw3, "--json")
+	if code != ExitDone || res.State != "ready" || len(res.Issues) != 0 {
+		t.Errorf("an .azw3 with no Calibre: exit %d %+v", code, res)
 	}
 	res, code, c = check("--in", epub, "--json")
 	if code != ExitDone || res.State != "ready" || res.Issues == nil || len(res.Issues) != 0 || !strings.Contains(c.out.String(), `"issues":[]`) {
@@ -195,11 +220,26 @@ func TestInputCheckVerb(t *testing.T) {
 		t.Errorf("no --in: %q", c.err.String())
 	}
 
-	// Without --json: the state, then one line per issue with a plain-language explanation underneath.
+	// Without --json: ready for .mobi without Calibre and .cbr without 7-Zip, and missing-tool hint for .fd-sec without FileDO.
 	_, _, c = check("--in", mobi)
-	if !strings.HasPrefix(c.out.String(), "state: action\nissue: calibre action\n  Calibre (ebook-convert) is missing; it is needed to convert MOBI and AZW3 books.") ||
-		!strings.Contains(c.out.String(), "https://calibre-ebook.com") || !strings.Contains(c.out.String(), `run "doctor"`) {
-		t.Errorf("readable answer: %q", c.out.String())
+	if c.out.String() != "state: ready\n" {
+		t.Errorf("readable answer for .mobi without Calibre: %q", c.out.String())
+	}
+	savedSevenZip := readiness.Probes.SevenZip
+	readiness.Probes.SevenZip = func() bool { return false }
+	_, _, c = check("--in", cbr)
+	readiness.Probes.SevenZip = savedSevenZip
+	if c.out.String() != "state: ready\n" {
+		t.Errorf("readable answer for .cbr without 7-Zip: %q", c.out.String())
+	}
+	fdsecFile := writeDoc(t, "secret.fd-sec", 12288)
+	savedFileDO := readiness.Probes.FileDO
+	readiness.Probes.FileDO = func() bool { return false }
+	_, _, c = check("--in", fdsecFile)
+	readiness.Probes.FileDO = savedFileDO
+	if !strings.HasPrefix(c.out.String(), "state: action\nissue: filedo action\n  Opening a FileDO secret file") ||
+		!strings.Contains(c.out.String(), "winget install SerZhyAle.FileDO") || !strings.Contains(c.out.String(), `run "doctor"`) {
+		t.Errorf("readable answer for missing FileDO: %q", c.out.String())
 	}
 	_, _, c = check("--in", epub)
 	if c.out.String() != "state: ready\n" {
@@ -371,8 +411,10 @@ func TestReadableInputCheckIssueHints(t *testing.T) {
 		{"fdsecScreen", readiness.Issue{Code: "fdsecScreen", Level: "action"}, "", "size rules it out"},
 		{"unsupportedFormat detail", readiness.Issue{Code: "unsupportedFormat", Level: "action", Detail: ".docx"}, "", "Unsupported file format (.docx)"},
 		{"unsupportedFormat empty", readiness.Issue{Code: "unsupportedFormat", Level: "action"}, "", `run "doctor"`},
-		{"calibre", readiness.Issue{Code: "calibre", Level: "action"}, "", "MOBI and AZW3"},
-		{"sevenzip", readiness.Issue{Code: "sevenzip", Level: "action"}, "", "https://www.7-zip.org"},
+		{"outputPathTooLong detail", readiness.Issue{Code: "outputPathTooLong", Level: "action", Detail: "344"}, "", "limit 259"},
+		{"outputPathTooLong empty", readiness.Issue{Code: "outputPathTooLong", Level: "action"}, "", "--folder"},
+		{"calibre", readiness.Issue{Code: "calibre", Level: "optional"}, "", "optional fallback"},
+		{"sevenzip", readiness.Issue{Code: "sevenzip", Level: "action"}, "", "optional fallback"},
 		{"tesseract", readiness.Issue{Code: "tesseract", Level: "optional"}, "", "Tesseract OCR is missing"},
 		{"ocrData single", readiness.Issue{Code: "ocrData", Level: "optional", Detail: "rus"}, "", `"ocr download --lang rus"`},
 		{"ocrData multiple", readiness.Issue{Code: "ocrData", Level: "optional", Detail: "deu, fra"}, "", `"ocr download --lang deu", "ocr download --lang fra"`},

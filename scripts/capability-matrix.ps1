@@ -40,6 +40,16 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+$script:MatrixFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
+if (Test-Path -LiteralPath $script:MatrixFileDoHelper) { . $script:MatrixFileDoHelper }
+function Resolve-MatrixPath([string]$Path) {
+    if (Get-Command Resolve-FileDoPath -ErrorAction SilentlyContinue) {
+        $r = Resolve-FileDoPath -Path $Path
+        if ($null -eq $r) { throw "Path not found: $Path" }
+        return $r
+    }
+    return (Resolve-Path -LiteralPath $Path).Path
+}
 
 $SourcePath = 'docs/capabilities.json'
 $SiteDir = 'site'
@@ -68,7 +78,7 @@ $errors = [System.Collections.Generic.List[string]]::new()
 function Add-Finding([string]$Message) { $script:errors.Add($Message) }
 
 # ── the source ────────────────────────────────────────────────
-try { $data = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $SourcePath), [Text.Encoding]::UTF8) | ConvertFrom-Json }
+try { $data = [IO.File]::ReadAllText((Resolve-MatrixPath $SourcePath), [Text.Encoding]::UTF8) | ConvertFrom-Json }
 catch {
     Write-Host "capability-matrix: $SourcePath is not valid JSON: $($_.Exception.Message)" -ForegroundColor Red
     Exit-Verdict 'capability-matrix' 1 'source is not JSON'
@@ -108,10 +118,10 @@ foreach ($row in $formats) {
 # app's own surfaces deny - and every dependency it names must be stated there too.
 $readmePath = 'README.md'
 if (Test-Path -LiteralPath $readmePath) {
-    $readme = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $readmePath), [Text.Encoding]::UTF8)
+    $readme = [IO.File]::ReadAllText((Resolve-MatrixPath $readmePath), [Text.Encoding]::UTF8)
     $need = [ordered]@{
-        'Calibre for MOBI/AZW3'          = 'MOBI/AZW3: requires \[Calibre\]'
-        '7-Zip for CBR/CB7'              = 'CBR/CB7 comics: require \[7-Zip\]'
+        'Calibre optional for MOBI/AZW3' = 'MOBI/AZW3:.*\[Calibre\]'
+        '7-Zip optional for CBR/CB7'     = 'CBR/CB7 comics:.*\[7-Zip\]'
         'CBZ and CBT need nothing extra' = 'CBZ and CBT need nothing extra'
         'bundled JPEG XL decoder'        = 'JPEG XL \(`\.jxl`\) pictures are decoded locally with the bundled codec'
         'external Tesseract for OCR'     = 'OCR needs a `tesseract` engine'
@@ -125,7 +135,7 @@ if (Test-Path -LiteralPath $readmePath) {
 
 $posturePath = 'docs/security-posture.json'
 if (Test-Path -LiteralPath $posturePath) {
-    $postureText = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $posturePath), [Text.Encoding]::UTF8)
+    $postureText = [IO.File]::ReadAllText((Resolve-MatrixPath $posturePath), [Text.Encoding]::UTF8)
     foreach ($surface in @('translation.googleapis.com', 'localhost:11434')) {
         if (-not $postureText.Contains($surface)) { Add-Finding "${SourcePath}: the translation row names $surface, which docs/security-posture.json does not declare" }
     }
@@ -360,7 +370,7 @@ if ($Render) {
 foreach ($l in $Pages.Keys) {
     $p = "$SiteDir/$($Pages[$l])"
     if (-not (Test-Path -LiteralPath $p)) { Add-Finding "$p does not exist - run scripts/capability-matrix.ps1 -Render"; continue }
-    $current = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $p), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
+    $current = [IO.File]::ReadAllText((Resolve-MatrixPath $p), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
     if ($current -ne $renders[$l]) { Add-Finding "$p differs from the render of $SourcePath (run scripts/capability-matrix.ps1 -Render; never edit the page by hand)" }
 }
 

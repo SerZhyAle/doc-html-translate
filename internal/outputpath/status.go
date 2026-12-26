@@ -60,6 +60,8 @@ func (r Reason) Token() string {
 		return "partial"
 	case ReuseUntranslated:
 		return "untranslated"
+	case ReuseOCRIncomplete:
+		return "ocr-incomplete"
 	}
 	return ""
 }

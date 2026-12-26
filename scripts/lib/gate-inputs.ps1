@@ -111,10 +111,25 @@ function Get-TestDocFingerprint([string]$RepoRoot) {
         [void]$sb.AppendLine('test_doc=absent')
         return $sb.ToString()
     }
-    $items = @(Get-ChildItem -LiteralPath $docDir -File -ErrorAction SilentlyContinue | Sort-Object -Property Name)
-    [void]$sb.AppendLine("test_doc_count=$($items.Count)")
-    foreach ($f in $items) {
-        [void]$sb.AppendLine("$($f.Name)|$($f.Length)|$($f.LastWriteTimeUtc.Ticks)")
+    $useFileDoList = (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) -and
+        (Get-Command Test-FileDoCliOperation -ErrorAction SilentlyContinue) -and
+        (Get-Command Test-FileDoCliOption -ErrorAction SilentlyContinue) -and
+        (Test-FileDoCliOperation 'exists') -and
+        (Test-FileDoCliOption 'wait' '--for')
+    if ($useFileDoList) {
+        # Sub-second LastWriteTimeUtc.Ticks parity requires FileDO 2612242211+ (FILEDO-1106);
+        # re-sort with Sort-Object Name so culture-aware ordering matches native Get-ChildItem.
+        $items = @(Get-FileDoFiles -Path $docDir -Depth 1 -Sort name | Sort-Object -Property Name)
+        [void]$sb.AppendLine("test_doc_count=$($items.Count)")
+        foreach ($f in $items) {
+            [void]$sb.AppendLine("$($f.Name)|$($f.SizeBytes)|$($f.LastWriteTimeUtc.Ticks)")
+        }
+    } else {
+        $items = @(Get-ChildItem -LiteralPath $docDir -File -ErrorAction SilentlyContinue | Sort-Object -Property Name)
+        [void]$sb.AppendLine("test_doc_count=$($items.Count)")
+        foreach ($f in $items) {
+            [void]$sb.AppendLine("$($f.Name)|$($f.Length)|$($f.LastWriteTimeUtc.Ticks)")
+        }
     }
     return $sb.ToString()
 }

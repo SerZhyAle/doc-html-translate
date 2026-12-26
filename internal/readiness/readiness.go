@@ -15,13 +15,13 @@ import (
 	"strconv"
 	"strings"
 
-	"doc-html-translate/internal/bundledtools"
+	"doc-html-translate/internal/browser"
 	"doc-html-translate/internal/comic"
 	"doc-html-translate/internal/fdsec"
 	"doc-html-translate/internal/img"
 	"doc-html-translate/internal/mobi"
 	"doc-html-translate/internal/ocr"
-	"doc-html-translate/internal/pdf"
+	"doc-html-translate/internal/outputpath"
 	"doc-html-translate/internal/pipeline"
 	"doc-html-translate/internal/translator"
 )
@@ -31,15 +31,16 @@ const DefaultOllamaModel = "gemma3:12b"
 
 // Request is the part of a conversion request the check reads. Its zero value asks about nothing.
 type Request struct {
-	Input       string
-	NoTranslate bool
-	Google      bool
-	Ollama      bool
-	OllamaModel string
-	MaxCost     string
-	SrcLang     string
-	OCR         bool
-	OCRLang     string
+	Input        string
+	OutputFolder string
+	NoTranslate  bool
+	Google       bool
+	Ollama       bool
+	OllamaModel  string
+	MaxCost      string
+	SrcLang      string
+	OCR          bool
+	OCRLang      string
 }
 
 // Issue is one thing the check found. Level is "action" (the run would fail or degrade) or "optional" (it only improves
@@ -70,11 +71,9 @@ var Probes = struct {
 
 	// The members below are read by Diagnose only.
 
-	// PDFToText reports a pdftotext on this machine or carried by this build, without unpacking anything.
-	PDFToText func() bool
 	// OCRLangs lists the installed recognition languages.
 	OCRLangs func() []string
-	// Version is the version number of a found tool ("tesseract", "pdftotext", "calibre", "sevenzip"), "" when unknown.
+	// Version is the version number of a found tool ("tesseract", "calibre", "sevenzip"), "" when unknown.
 	Version func(ctx context.Context, tool string) string
 	// Packaged reports whether the program runs from inside an MSIX package.
 	Packaged func() bool
@@ -86,7 +85,6 @@ var Probes = struct {
 	OCRMissing: ocr.MissingLangs,
 	GoogleKey:  translator.LoadGoogleAPIKey,
 	Ollama:     translator.OllamaModelAvailable,
-	PDFToText:  func() bool { return bundledtools.PDFToTextBundled() || pdf.SystemPDFToTextPath() != "" },
 	OCRLangs:   ocr.Installed,
 	Version:    toolVersion,
 	Packaged:   Packaged,
@@ -139,11 +137,13 @@ func Check(ctx context.Context, req Request) Result {
 		add("unsupportedFormat", "action", detail)
 		return out
 	}
-	if (ext == ".mobi" || ext == ".azw3") && !Probes.Calibre() {
-		add("calibre", "action", "")
-	}
-	if (ext == ".cbr" || ext == ".cb7") && !Probes.SevenZip() {
-		add("sevenzip", "action", "")
+	if abs, aerr := filepath.Abs(req.Input); aerr == nil {
+		if target, rerr := outputpath.Resolve(abs, strings.TrimSpace(req.OutputFolder)); rerr == nil {
+			indexPath := filepath.Join(target.Dir, "index.html")
+			if browser.PathTooLong(indexPath) {
+				add("outputPathTooLong", "action", strconv.Itoa(browser.PathLen(indexPath)))
+			}
+		}
 	}
 	forcedOCR := ForcesOCR(ext)
 	if (req.OCR && pipeline.SupportsImageOCR(ext)) || forcedOCR {

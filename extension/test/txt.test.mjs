@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { splitParagraphs, decodeText, sniffUtf16, measureUtf8, acceptAsUtf8 } from "../src/txt.js";
+import { splitParagraphs, decodeText, sniffUtf16, measureUtf8, acceptAsUtf8, looksBinary } from "../src/txt.js";
 
 // Bytes as Notepad's "Unicode" / "Unicode big endian" write them: a BOM, then 2-byte units.
 function utf16Bytes(s, littleEndian) {
@@ -62,6 +62,35 @@ test("decodeText: non-Russian legacy bytes are not forced into Cyrillic", () => 
   assert.ok(!/[а-яА-Я]/.test(out), `should not invent Cyrillic, got: ${out}`);
   // The Western fallback reads it as windows-1252, so the accents come out right.
   assert.equal(out, src);
+});
+
+test("decodeText: DOS CP437 art with frames, blocks and guillemets stays CP437", () => {
+  // Hand-encoded CP437 bytes: double-line box, shading blocks, »»» / «««, Café ≡ 100° ■.
+  const bytes = new Uint8Array([
+    0xc9, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xbb, 0x0d, 0x0a,
+    0xba, 0x20, 0xb0, 0xb1, 0xb2, 0xdb, 0x20, 0xaf, 0xaf, 0xaf, 0x20, 0xae, 0xae, 0xae, 0x20, 0x20, 0x20, 0xba, 0x0d, 0x0a,
+    0xba, 0x20, 0x43, 0x61, 0x66, 0x82, 0x20, 0xf0, 0x20, 0x31, 0x30, 0x30, 0xf8, 0x20, 0xfe, 0x20, 0x20, 0xba, 0x0d, 0x0a,
+    0xc8, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xbc,
+  ]);
+  const out = decodeText(bytes.buffer);
+  assert.ok(out.includes("╔════════════════╗"), out);
+  assert.ok(out.includes("░▒▓█ »»» «««"), out);
+  assert.ok(out.includes("Café ≡ 100° ■"), out);
+  assert.ok(!/[а-яА-ЯёЁ]/.test(out), `should not invent Cyrillic, got: ${out}`);
+});
+
+test("decodeText: frame-heavy DOS CP866 with a few Russian words decodes as CP866", () => {
+  // CP866: "Меню" = 8C A5 AD EE, "Выход" = 82 EB E5 AE A4.
+  const bytes = new Uint8Array([
+    0xc9, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xbb, 0x0d, 0x0a,
+    0xba, 0x20, 0x8c, 0xa5, 0xad, 0xee, 0x20, 0x20, 0x20, 0x20, 0x20, 0xba, 0x0d, 0x0a,
+    0xba, 0x20, 0x82, 0xeb, 0xe5, 0xae, 0xa4, 0x20, 0x20, 0x20, 0x20, 0xba, 0x0d, 0x0a,
+    0xc8, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xcd, 0xbc,
+  ]);
+  const out = decodeText(bytes.buffer);
+  assert.ok(out.includes("╔══════════╗"), out);
+  assert.ok(out.includes("║ Меню     ║"), out);
+  assert.ok(out.includes("║ Выход    ║"), out);
 });
 
 function utf16NoBom(s, littleEndian) {
@@ -131,4 +160,15 @@ test("splitParagraphs: shared Go/JS fixture", () => {
 test("splitParagraphs: normalizes CRLF and CR", () => {
   assert.deepEqual(splitParagraphs("A\r\n\r\nB"), ["A", "B"]);
   assert.deepEqual(splitParagraphs("A\r\rB"), ["A", "B"]);
+});
+
+test("looksBinary: refuses NUL-bearing binaries and keeps UTF-16 text", () => {
+  assert.equal(looksBinary(new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]).buffer), "an executable");
+  assert.equal(looksBinary(new Uint8Array([0x00, 0x01, 0x02, 0x00, 0x78, 0x79]).buffer), "binary data");
+  assert.equal(looksBinary(new TextEncoder().encode("Plain text.\n").buffer), "");
+  assert.equal(looksBinary(new Uint8Array([0xef, 0xbb, 0xbf, 0x41, 0x42]).buffer), "");
+  assert.equal(looksBinary(utf16Bytes("Привет", true)), "");
+  assert.equal(looksBinary(utf16Bytes("Hello", false)), "");
+  assert.equal(looksBinary(utf16NoBom("Plain English line.", true)), "");
+  assert.equal(looksBinary(utf16NoBom("Plain English line.", false)), "");
 });

@@ -650,6 +650,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
 /* Notices (.uk-notice, UI-30): CLI warning, first-run prompt, readiness status. */
 .uk-notice { border-radius: var(--uk-m-radius); margin-bottom: var(--uk-m-sp4); }
 .uk-notice-text { font-size: var(--fs-note); line-height: 1.45; }
+#settingsSaveWarnText { overflow-wrap: anywhere; }
 .assoc-prompt { align-items: flex-start; }
 .assoc-prompt .btn-row { margin-top: var(--gap); }
 #readiness.uk-notice { align-items: flex-start; margin-top: var(--gap); }
@@ -839,6 +840,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
     <button type="button" class="uk-btn uk-btn-flat uk-btn-icon help-btn secondary head-help" id="btnHelp" data-help="main.help" data-help-open="main" data-i18n-title="titleHelp" data-i18n-aria="titleHelp" title="Help (F1)" aria-label="Help (F1)"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M11,18h2v-2h-2v2zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12,6c-2.21,0 -4,1.79 -4,4h2c0,-1.1 0.9,-2 2,-2s2,0.9 2,2c0,2 -3,1.75 -3,5h2c0,-2.25 3,-2.5 3,-5 0,-2.21 -1.79,-4 -4,-4z"/></svg></button>
 </div>
 <div class="uk-notice uk-notice-error" id="cliWarn" role="alert" style="display:none"><span class="gi gi-status-error" aria-hidden="true"></span><span class="uk-notice-text" data-i18n="cliWarn">Converter engine (doc-html-translate.exe) not found next to this app or on PATH - Convert won't work. Keep both files together.</span></div>
+<div class="uk-notice uk-notice-error" id="settingsSaveWarn" role="alert" style="display:none"><span class="gi gi-status-error" aria-hidden="true"></span><span class="uk-notice-text" id="settingsSaveWarnText"></span></div>
 
 <div class="uk-shell shell">
 <!-- SETTINGS-NAVIGATION 2.8 / UI-02: the page rail. A vertical list of pages at the reading start; choosing one
@@ -932,7 +934,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
     <span id="progressStage" role="status" aria-live="polite"></span>
     <span id="progressCount" class="count"></span>
 </div>
-<div class="hint" id="dropStatus" data-help="main.status" role="status" data-i18n="dropSupported">Supported: EPUB, MOBI, AZW3, FB2, PDF, TXT, Markdown, HTML, RTF, comics (CBZ/CBR/CB7/CBT), and images (PNG/JPG/WebP/..). MOBI/AZW3 need Calibre; CBR/CB7 need 7-Zip; image and comic text overlay needs Tesseract.</div>
+<div class="hint" id="dropStatus" data-help="main.status" role="status" data-i18n="dropSupported">Supported: EPUB, MOBI, AZW3, FB2, PDF, TXT, Markdown, HTML, RTF, comics (CBZ/CBR/CB7/CBT), and images (PNG/JPG/WebP/..). Image and comic text overlay needs Tesseract. FileDO secret files (.fd-sec) need FileDO. Calibre (MOBI/AZW3) and 7-Zip (CBR/CB7) are optional fallbacks.</div>
 <div class="card" id="prevResultHint" data-help="main.previous" style="display:none">
     <div class="hint" id="prevResultText" data-i18n="prevResultFound">A previous result already exists for this file.</div>
     <div class="btn-row">
@@ -1199,6 +1201,13 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <div class="btn-row opt-extra"><button type="button" class="uk-btn" id="btnDefaultApps" style="display:none" onclick="openDefaultApps()"><svg class="glyph mirror" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z"/></svg><span data-i18n="btnOpenDefaultApps">Open Default apps</span></button></div>
     </div>
 </div>
+<div class="uk-row field" id="defenderSection" style="margin-top:12px">
+    <span class="uk-row-caption" data-i18n="lblDefenderExclude">Windows Defender:</span>
+    <div class="uk-row-editor">
+        <button type="button" class="uk-btn" id="btnDefenderExclude" onclick="addDefenderExclusion()"><span data-i18n="btnDefenderExclude">Add program to Windows Defender exclusions</span></button>
+    </div>
+    <div class="uk-row-desc hint" id="defenderStatus" role="status" data-i18n="hintDefenderExclude">Optional. Adds this program's executables to Windows Defender exclusions to avoid false warnings or slowdowns. Windows will ask for administrator permission.</div>
+</div>
 </div>
 </section>
 
@@ -1314,9 +1323,9 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <div class="res-table" id="resTable">
             <span class="res-name">Tesseract</span><span class="res-what" data-i18n="resTesseract">Recognizes text in pictures</span><span class="res-state" id="resSt-tesseract"></span>
             <a class="uk-link" href="https://github.com/UB-Mannheim/tesseract/wiki" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
-            <span class="res-name">Calibre</span><span class="res-what" data-i18n="resCalibre">Opens MOBI and AZW3 books</span><span class="res-state" id="resSt-calibre"></span>
+            <span class="res-name">Calibre</span><span class="res-what" data-i18n="resCalibre">Optional fallback for MOBI and AZW3 books</span><span class="res-state" id="resSt-calibre"></span>
             <a class="uk-link" href="https://calibre-ebook.com/download_windows" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
-            <span class="res-name">7-Zip</span><span class="res-what" data-i18n="resSevenzip">Opens CBR and CB7 comics</span><span class="res-state" id="resSt-sevenzip"></span>
+            <span class="res-name">7-Zip</span><span class="res-what" data-i18n="resSevenzip">Optional fallback for CBR and CB7 comics</span><span class="res-state" id="resSt-sevenzip"></span>
             <a class="uk-link" href="https://www.7-zip.org" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
             <span class="res-name">FileDO</span><span class="res-what" data-i18n="resFiledo">Opens encrypted secret files</span><span class="res-state" id="resSt-filedo"></span>
             <a class="uk-link" href="https://serzhyale.github.io/FileDO/" target="_blank" rel="noopener" data-i18n="resGet">Get</a>
@@ -1500,6 +1509,7 @@ function applyLang(lang) {
     applyGuideLinks();
     for (const id in liveStatus) renderStatus(id);
     if (typeof lastReadiness !== 'undefined' && lastReadiness) renderReadiness(lastReadiness);
+    if (typeof renderSettingsSaveWarn === 'function') renderSettingsSaveWarn();
     if (typeof validateMaxCost === 'function') validateMaxCost();
     renderProgressCount();
     renderAbout();
@@ -2228,6 +2238,7 @@ api('/api/env').then(r=>r.json()).then(d=>{
     // (a page of controls that cannot act is a half-hidden control, APP-BEHAVIOUR rule 11).
     if (d.packaged) { el('tab-windows').style.display = 'none'; if (currentPage === 'windows') showPage('convert'); }
     if (!d.cli) document.getElementById('cliWarn').style.display = '';
+    if (d.settingsPath) settingsFilePath = d.settingsPath;
     aboutFacts.packaged = !!d.packaged;
     aboutFacts.cli = !!d.cli;
     if (startupEnvReqId === aboutLogsReqId) aboutFacts.logs = d.logs || null;
@@ -2592,6 +2603,29 @@ async function openDefaultApps() {
     }
 }
 
+async function addDefenderExclusion() {
+    const btn = el('btnDefenderExclude');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    setStatus('defenderStatus', 'defenderAdding', null, '');
+    try {
+        const d = await (await api('/api/defender-exclude', {method:'POST'})).json();
+        if (d.ok) {
+            setStatus('defenderStatus', 'defenderAdded', null, 'ok');
+        } else if (d.cancelled) {
+            setStatus('defenderStatus', 'defenderCancelled', null, '');
+        } else {
+            setStatus('defenderStatus', 'defenderFail', null, 'fail');
+        }
+    } catch(e) {
+        serviceGone(e);
+    } finally {
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+    }
+}
+
 // One-time first-run question: shown only when the integration section is available
 // (unpackaged, converter present), nothing is registered yet, and it has not been answered.
 // "No, thanks" writes nothing and is remembered like any other answer.
@@ -2747,6 +2781,51 @@ function applySettings(s) {
 }
 
 let settingsLoaded = false, saveTimer = null;
+let settingsFilePath = '';
+let settingsSaveFail = null;
+let settingsSaveSeq = 0;
+function renderSettingsSaveWarn() {
+    const box = el('settingsSaveWarn'), txt = el('settingsSaveWarnText');
+    if (!box || !txt) return;
+    if (!settingsSaveFail) {
+        box.style.display = 'none';
+        txt.textContent = '';
+        return;
+    }
+    const path = settingsSaveFail.path || settingsFilePath;
+    const key = path ? 'settingsSaveFail' : 'settingsSaveFailNoPath';
+    txt.textContent = t(key, {path});
+    box.style.display = '';
+}
+function clearSettingsSaveWarn() {
+    if (!settingsSaveFail) return;
+    settingsSaveFail = null;
+    renderSettingsSaveWarn();
+}
+async function handleSettingsSaveResponse(r, seq) {
+    if (seq != null && seq !== settingsSaveSeq) return !!(r && r.ok);
+    if (r && r.ok) {
+        clearSettingsSaveWarn();
+        return true;
+    }
+    let path = settingsFilePath, cause = '';
+    if (r && typeof r.json === 'function') {
+        try {
+            const d = await r.json();
+            if (d && d.path) path = d.path;
+            if (d && d.cause) cause = d.cause;
+        } catch (e) {}
+    }
+    if (seq != null && seq !== settingsSaveSeq) return false;
+    settingsSaveFail = {path, cause};
+    renderSettingsSaveWarn();
+    return false;
+}
+function recordSettingsSaveNetworkError(seq) {
+    if (seq != null && seq !== settingsSaveSeq) return;
+    settingsSaveFail = {path: settingsFilePath, cause: 'network'};
+    renderSettingsSaveWarn();
+}
 // WINDOWS-UI section 3.4: true from page load until the restore's own toggle and scroll events
 // have been dispatched; while it holds, those events are context being restored, not edits.
 let restoring = true;
@@ -2754,11 +2833,12 @@ function saveSettings() {
     if (!settingsLoaded) return; // don't overwrite saved state before it loads
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
+        const seq = ++settingsSaveSeq;
         api('/api/settings', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(collectSettings()),
-        }).catch(()=>{});
+        }).then(r => handleSettingsSaveResponse(r, seq)).catch(() => recordSettingsSaveNetworkError(seq));
     }, 400);
 }
 
@@ -2999,9 +3079,15 @@ async function removeOcrPack(code) {
     if (!resp.ok) {
         // The reload re-derives the hint from -src, which would overwrite the line below; the
         // refused cases all leave the selection alone, so the reason stays until the next action.
-        if (resp.cause === 'bundled') setStatus('ocrStatus', 'ocrRemoveBundled', {lang: name, ocrLangCode: code}, 'fail');
-        else if (resp.cause === 'missing') setStatus('ocrStatus', 'ocrRemoveMissing', {lang: name, ocrLangCode: code}, 'fail');
-        else setStatus('ocrStatus', 'ocrRemoveFail', {lang: name, ocrLangCode: code}, 'fail');
+        const causeKeys = {
+            bundled: 'ocrRemoveBundled',
+            missing: 'ocrRemoveMissing',
+            busy: 'ocrRemoveBusy',
+            cancelled: 'ocrRemoveCancelled',
+            denied: 'ocrRemoveDenied',
+            full: 'ocrRemoveFull',
+        };
+        setStatus('ocrStatus', causeKeys[resp.cause] || 'ocrRemoveFail', {lang: name, ocrLangCode: code}, resp.cause === 'cancelled' ? '' : 'fail');
         return;
     }
     const sel = el('ocrLang'), cur = currentOcrLangValue();
@@ -3616,7 +3702,7 @@ let readinessTimer = null, readinessGeneration = 0;
 let queueReadinessTimer = null, queueReadinessGeneration = 0;
 var lastReadiness = null;
 function readinessConfigKey(cfg) {
-    return JSON.stringify([!!cfg.noTranslate, !!cfg.google, !!cfg.ollama, cfg.ollamaModel || '', cfg.maxCost || '', cfg.srcLang || '', !!cfg.ocr, cfg.ocrLang || '']);
+    return JSON.stringify([cfg.output || '', !!cfg.noTranslate, !!cfg.google, !!cfg.ollama, cfg.ollamaModel || '', cfg.maxCost || '', cfg.srcLang || '', !!cfg.ocr, cfg.ocrLang || '']);
 }
 function invalidateQueueReadiness() {
     clearTimeout(queueReadinessTimer);
@@ -3718,6 +3804,7 @@ async function fetchReadiness(cfg) {
 // The readiness issue codes and the keys that word them, shared by the readiness box and
 // the queue's blocked rows: the same problem says the same words in both places.
 const READINESS_ISSUE_KEYS = {input:'readinessInput', unsupportedFormat:'readinessUnsupportedFormat',
+    outputPathTooLong:'readinessOutputPathTooLong',
     calibre:'readinessCalibre', sevenzip:'readinessSevenzip',
     tesseract:'readinessTesseract', ocrData:'readinessOcrData', googleKey:'readinessGoogleKey',
     maxCost:'readinessMaxCost',
@@ -3729,6 +3816,7 @@ function readinessIssueText(issue) {
 function readinessIssueAction(issue) {
     if (!issue) return null;
     return {
+        outputPathTooLong: ['readinessChooseOutput', () => { showPage('convert'); const o = el('outputFolder'); if (o) { o.scrollIntoView(); o.focus(); if (o.select) o.select(); } }],
         ocrData: ['readinessDownload', () => { showPage('ocr'); const code = (issue.detail || '').split(',')[0].trim(); if (code && el('ocrDownloadSel').querySelector(`option[value="${code}"]`)) el('ocrDownloadSel').value = code; el('ocrDownloadSel').focus(); }],
         tesseract: ['queueOpenOcr', () => { showPage('ocr'); }],
         googleKey: ['readinessSaveKey', () => { showPage('convert'); el('googleKeySection').scrollIntoView(); el('googleKey').focus(); }],
@@ -3739,6 +3827,7 @@ function readinessIssueAction(issue) {
 }
 function classifyQueueFailure(lines) {
     const joined = (lines || []).join('\n').toLowerCase();
+    if (/too long for the browser|path is too long|259[\s\S]*--?folder|--?folder[\s\S]*259/.test(joined)) return { code: 'outputPathTooLong', textKey: 'queueFailOutputPathTooLong', action: 'output' };
     if (/unsupported format|refusing to convert it (as plain text|into garbage)/.test(joined)) return { code: 'unsupportedFormat', textKey: 'queueFailUnsupported', action: 'log' };
     if (/calibre|ebook-convert/.test(joined)) return { code: 'calibre', textKey: 'readinessCalibre', guide: 'calibre' };
     if (/7-zip|7z\.exe|7za|p7zip/.test(joined)) return { code: 'sevenzip', textKey: 'readinessSevenzip', guide: 'sevenzip' };
@@ -3881,7 +3970,7 @@ async function openPrevResult(folder) {
                 uiLang: currentLang,
             }),
         })).json();
-        if (!r.ok) informDialog(t('dlgFailTitle'), t('openPrevFail'));
+        if (!r.ok) informDialog(t('dlgFailTitle'), t(r.cause === 'pathTooLong' ? 'openPrevPathTooLong' : 'openPrevFail'));
         else if (r.fallbackMessage) {
             delete liveStatus['dropStatus'];
             el('dropStatus').textContent = r.fallbackMessage;
@@ -3895,7 +3984,13 @@ el('btnOpenPrev').addEventListener('click', () => openPrevResult(false));
 el('btnOpenPrevFolder').addEventListener('click', () => openPrevResult(true));
 
 el('btnDeletePrev').addEventListener('click', async () => {
-    if (!await confirmDialog(t(outputStatus.recycle ? 'confirmRecyclePrev' : 'confirmDeletePrev'), 'btnDelete', 'danger', true)) return;
+    let confirmKey = outputStatus.recycle ? 'confirmRecyclePrev' : 'confirmDeletePrev';
+    if (outputStatus.manifestKnown === false) {
+        confirmKey = outputStatus.recycle ? 'confirmRecyclePrevFolder' : 'confirmDeletePrevFolder';
+    } else if (outputStatus.extraFiles > 0) {
+        confirmKey = 'confirmDeletePrevKeep';
+    }
+    if (!await confirmDialog(t(confirmKey), 'btnDelete', 'danger', true)) return;
     try {
         const r = await (await api('/api/delete-output', {
             method: 'POST',
@@ -3903,7 +3998,17 @@ el('btnDeletePrev').addEventListener('click', async () => {
             body: JSON.stringify({input: el('inputFile').value.trim(), output: el('outputFolder').value.trim()}),
         })).json();
         if (r.ok) { freshResult = false; await checkOutputStatus(); }
-        else informDialog(t('dlgFailTitle'), t(r.cause === 'locked' ? 'deletePrevLocked' : 'deletePrevFail'));
+        else if (r.cause === 'cancelled') informDialog(t('stateCancelled'), t('deletePrevCancelled'));
+        else {
+            const keys = {
+                locked: 'deletePrevLocked',
+                busy: 'deletePrevBusy',
+                denied: 'deletePrevDenied',
+                full: 'deletePrevFull',
+                missing: 'deletePrevMissing',
+            };
+            informDialog(t('dlgFailTitle'), t(keys[r.cause] || 'deletePrevFail'));
+        }
     } catch (e) {
         serviceGone(e);
     }
@@ -4042,7 +4147,16 @@ el('btnClearLogs').addEventListener('click', async () => {
         if (!n) { setStatus('sendLogsMsg', 'logsNothing'); return; }
         if (!await confirmDialog(t('confirmClearLogs', {1: n}), 'btnClearConfirm', 'danger', true)) return;
         const r = await (await api('/api/logs-clear', {method:'POST'})).json();
-        if (!r.ok) { setStatus('sendLogsMsg', 'clearLogsFail', null, 'fail'); return; }
+        if (!r.ok) {
+            const causeKeys = {
+                busy: 'clearLogsBusy',
+                cancelled: 'clearLogsCancelled',
+                denied: 'clearLogsDenied',
+                full: 'clearLogsFull',
+            };
+            setStatus('sendLogsMsg', causeKeys[r.cause] || 'clearLogsFail', null, r.cause === 'cancelled' ? '' : 'fail');
+            return;
+        }
         lastReport = null;
         aboutLogsReqId++;
         aboutFacts.logs = {count: 0, bytes: 0};
@@ -4303,10 +4417,18 @@ function queueSucceeded(items) {
 async function closeAfterSuccess() {
     if (!el('chkCloseAfter').checked) return;
     clearTimeout(saveTimer);
+    const seq = (typeof settingsSaveSeq === 'number') ? ++settingsSaveSeq : undefined;
     try {
         const response = await api('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(collectSettings())});
-        if (!response.ok) return;
-    } catch (e) { return; }
+        if (typeof handleSettingsSaveResponse === 'function') {
+            if (!await handleSettingsSaveResponse(response, seq)) return;
+        } else if (!response.ok) {
+            return;
+        }
+    } catch (e) {
+        if (typeof recordSettingsSaveNetworkError === 'function') recordSettingsSaveNetworkError(seq);
+        return;
+    }
     window.close();
 }
 
@@ -4788,6 +4910,12 @@ function queueRowNote(it) {
             btn.innerHTML = btnFace('nav.go-to', t('readinessSaveKey'));
             btn.addEventListener('click', () => { showPage('convert'); el('googleKeySection').scrollIntoView(); el('googleKey').focus(); });
             note.appendChild(btn);
+        } else if (info.action === 'output') {
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'uk-btn uk-btn-flat secondary';
+            btn.innerHTML = btnFace('nav.go-to', t('readinessChooseOutput'));
+            btn.addEventListener('click', () => { showPage('convert'); const o = el('outputFolder'); if (o) { o.scrollIntoView(); o.focus(); if (o.select) o.select(); } });
+            note.appendChild(btn);
         } else if (info.action === 'log') {
             const btn = document.createElement('button');
             btn.type = 'button'; btn.className = 'uk-btn uk-btn-flat secondary';
@@ -5154,7 +5282,7 @@ async function openQueueResult(it) {
                 uiLang: currentLang,
             }),
         })).json();
-        if (!r.ok) informDialog(t('dlgFailTitle'), t('openPrevFail'));
+        if (!r.ok) informDialog(t('dlgFailTitle'), t(r.cause === 'pathTooLong' ? 'openPrevPathTooLong' : 'openPrevFail'));
         else if (r.fallbackMessage) {
             delete liveStatus['dropStatus'];
             el('dropStatus').textContent = r.fallbackMessage;
@@ -5358,7 +5486,10 @@ window.addEventListener('pagehide', () => {
     trackWindowGeometry();
     clearTimeout(geomTimer);
     clearTimeout(saveTimer);
-    api('/api/settings', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(collectSettings())}).catch(()=>{});
+    const seq = ++settingsSaveSeq;
+    api('/api/settings', {method: 'POST', keepalive: true, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(collectSettings())})
+        .then(r => handleSettingsSaveResponse(r, seq))
+        .catch(()=>{});
 });
 
 // ── interface size and controls profile (UI-SIZING 1.1) ─

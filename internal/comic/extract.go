@@ -8,16 +8,19 @@
 // page with the built-in "Translate to.." working on the bubbles.
 //
 // The four extensions are three different containers: CBZ is ZIP and CBT is TAR
-// (both pure stdlib); CBR is RAR and CB7 is 7z, which have no Go decoder and so
-// shell out to 7-Zip (see readers_sevenzip.go), the same detect-or-notice
-// precedent as MOBI/Calibre.
+// (both pure stdlib); CB7 is 7z (github.com/bodgit/sevenzip, BSD-3-Clause) and
+// CBR is RAR (github.com/nwaples/rardecode/v2, BSD-2-Clause). User-installed
+// 7-Zip is retained strictly as an optional fallback for non-protected,
+// non-budget, non-I/O reader failures (see readers_sevenzip.go).
 package comic
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"io"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -26,6 +29,7 @@ import (
 	"doc-html-translate/internal/fsutil"
 	"doc-html-translate/internal/limits"
 	"doc-html-translate/internal/logging"
+	"doc-html-translate/internal/procrun"
 )
 
 // exts are the comic-archive extensions (lower-case, leading dot) treated as
@@ -68,8 +72,13 @@ const maxPageBytes = 200 << 20
 type entry struct {
 	name string
 	size int64
+	idx  int
 	open func() (io.ReadCloser, error)
 }
+
+// errNoPageImages marks a valid archive containing no supported comic page images
+// so the optional 7-Zip fallback is never invoked for it.
+var errNoPageImages = errors.New("no page images found")
 
 // archive is a listed comic container. Pages are never held in memory: each one
 // is streamed from here to its page file, so the working set does not grow with
@@ -93,6 +102,11 @@ type archive struct {
 // fallback: a RAR renamed to .cbz is common in the wild and used to fail as a
 // "corrupt ZIP".
 func Extract(ctx context.Context, comicPath, outputDir string) (*epub.Book, error) {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	ext := strings.ToLower(filepath.Ext(comicPath))
 	if !exts[ext] {
 		return nil, fmt.Errorf("not a comic archive: %s", ext)
@@ -100,43 +114,104 @@ func Extract(ctx context.Context, comicPath, outputDir string) (*epub.Book, erro
 	title := strings.TrimSuffix(filepath.Base(comicPath), filepath.Ext(comicPath))
 	kind := containerKind(comicPath, ext)
 
-	var arc *archive
-	var err error
 	switch kind {
 	case containerZip:
-		arc, err = openCBZ(comicPath)
+		arc, err := openCBZ(comicPath)
+		if err != nil {
+			return nil, err
+		}
+		return extractFromArchive(ctx, comicPath, outputDir, title, arc)
 	case containerTar:
-		arc, err = openCBT(comicPath)
+		arc, err := openCBT(comicPath)
+		if err != nil {
+			return nil, err
+		}
+		return extractFromArchive(ctx, comicPath, outputDir, title, arc)
 	default:
-		arc, err = openSevenZip(ctx, comicPath, ext, kind)
+		return extractWithFallback(ctx, comicPath, outputDir, title, ext, kind)
 	}
-	if err != nil {
-		return nil, err
+}
+
+func extractWithFallback(ctx context.Context, comicPath, outputDir, title, ext, kind string) (*epub.Book, error) {
+	before, existed := snapshotOutputDir(outputDir)
+
+	var (
+		arc       *archive
+		nativeErr error
+	)
+	if kind == container7z {
+		arc, nativeErr = openCB7(ctx, comicPath)
+	} else {
+		arc, nativeErr = openCBR(ctx, comicPath)
 	}
+	var book *epub.Book
+	if nativeErr == nil {
+		book, nativeErr = extractFromArchive(ctx, comicPath, outputDir, title, arc)
+		if nativeErr == nil {
+			return book, nil
+		}
+	}
+
+	if isNoSevenZipFallbackErr(nativeErr) || (ctx != nil && ctx.Err() != nil) {
+		return nil, nativeErr
+	}
+	if find7ZipFn() == "" {
+		return nil, nativeErr
+	}
+
+	cleanPartialNativeFiles(outputDir, before, existed)
+	logging.Printf("  WARNING: built-in %s reader failed (%v) - falling back to 7-Zip..\n", kind, nativeErr)
+
+	fbArc, fbErr := openSevenZipFn(ctx, comicPath, ext, kind)
+	if fbErr == nil {
+		book, fbErr = extractFromArchive(ctx, comicPath, outputDir, title, fbArc)
+		if fbErr == nil {
+			return book, nil
+		}
+	}
+	if errors.Is(fbErr, procrun.ErrTimeout) || isNoSevenZipFallbackErr(fbErr) {
+		return nil, fbErr
+	}
+	return nil, fmt.Errorf("built-in %s reader failed (%v); 7-Zip fallback failed: %w", kind, nativeErr, fbErr)
+}
+
+func extractFromArchive(ctx context.Context, comicPath, outputDir, title string, arc *archive) (*epub.Book, error) {
 	defer func() { arc.close() }() // fetch may replace close with the temp-dir cleanup
 
-	pages, err := selectPages(arc)
+	pages, skipped, err := selectPagesWithSkipped(arc)
 	if err != nil {
 		return nil, err
 	}
 	if arc.fetch != nil && len(pages) > 0 {
+		requested := pages
 		if pages, err = arc.fetch(pages); err != nil {
 			return nil, err
 		}
+		skipped = appendFetchSkipped(skipped, requested, pages)
 	}
 	if len(pages) == 0 {
-		return nil, fmt.Errorf("no page images found in %s (looked for %s)",
-			filepath.Base(comicPath), strings.Join(sortedPageExts(), ", "))
+		return nil, fmt.Errorf("%w in %s (looked for %s)",
+			errNoPageImages, filepath.Base(comicPath), strings.Join(sortedPageExts(), ", "))
 	}
 
 	book := &epub.Book{Title: title}
 	for _, pg := range pages {
+		if ctx != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return nil, cerr
+			}
+		}
 		pageNum := len(book.Spine) + 1
 		imgName := fmt.Sprintf("page_%03d%s", pageNum, strings.ToLower(filepath.Ext(pg.name)))
-		if werr := writePage(filepath.Join(outputDir, imgName), pg); werr != nil {
-			// One unreadable page costs that page, not the book - the contract the
-			// in-memory readers kept when a read failed.
+		if werr := writePage(filepath.Join(outputDir, imgName), comicPath, pg); werr != nil {
+			var ioErr *fsutil.IOError
+			if errors.As(werr, &ioErr) || errors.Is(werr, epub.ErrProtected) ||
+				errors.Is(werr, context.Canceled) || errors.Is(werr, context.DeadlineExceeded) {
+				return nil, werr
+			}
+			// One unreadable or incomplete page costs that page, not the book.
 			logging.Printf("  WARNING: comic page %s could not be read, skipped: %v\n", pg.name, werr)
+			skipped = append(skipped, pg.name)
 			continue
 		}
 		href := fmt.Sprintf("page_%03d.html", pageNum)
@@ -144,7 +219,7 @@ func Extract(ctx context.Context, comicPath, outputDir string) (*epub.Book, erro
 		// len(pages) can overstate the total by the pages skipped above; that only
 		// touches the alt text, the same trade internal/img makes for TIFF frames.
 		if werr := fsutil.WriteFile(filepath.Join(outputDir, href), []byte(buildPageHTML(title, imgName, pageNum, len(pages))), 0o644); werr != nil {
-			return nil, fmt.Errorf("write page %d html: %w", pageNum, werr)
+			return nil, fmt.Errorf("write page %d html: %w", pageNum, fsutil.NewWriteIOError(outputDir, werr))
 		}
 		book.Manifest = append(book.Manifest, epub.ManifestItem{ID: id, Href: href, MediaType: "text/html"})
 		book.Spine = append(book.Spine, epub.SpineItem{IDRef: id})
@@ -152,10 +227,72 @@ func Extract(ctx context.Context, comicPath, outputDir string) (*epub.Book, erro
 	if len(book.Spine) == 0 {
 		return nil, fmt.Errorf("no readable page images in %s", filepath.Base(comicPath))
 	}
+	if len(skipped) > 0 {
+		sort.SliceStable(skipped, func(i, j int) bool { return naturalLess(skipped[i], skipped[j]) })
+		book.SkippedPages = skipped
+	}
 
 	logging.Printf("  Title: %s\n", title)
 	logging.Printf("  Pages: %d\n", len(book.Spine))
 	return book, nil
+}
+
+func snapshotOutputDir(dir string) (before map[string]struct{}, existed bool) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false
+	}
+	before = make(map[string]struct{}, len(entries))
+	for _, e := range entries {
+		before[e.Name()] = struct{}{}
+	}
+	return before, true
+}
+
+func cleanPartialNativeFiles(dir string, before map[string]struct{}, existed bool) {
+	if !existed {
+		_ = os.RemoveAll(dir)
+		return
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if _, keep := before[e.Name()]; !keep {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+func isNoSevenZipFallbackErr(err error) bool {
+	if errors.Is(err, epub.ErrProtected) ||
+		errors.Is(err, os.ErrNotExist) ||
+		errors.Is(err, os.ErrPermission) ||
+		errors.Is(err, limits.ErrTooLarge) ||
+		errors.Is(err, limits.ErrNotEnoughMemory) ||
+		errors.Is(err, errNoPageImages) ||
+		errors.Is(err, context.Canceled) ||
+		errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var ioErr *fsutil.IOError
+	return errors.As(err, &ioErr) || fsutil.IsReadIOError(err) || fsutil.IsWriteIOError(err)
+}
+
+func appendFetchSkipped(skipped []string, requested, fetched []entry) []string {
+	remaining := make(map[string]int, len(fetched))
+	for _, pg := range fetched {
+		remaining[pg.name]++
+	}
+	for _, pg := range requested {
+		if remaining[pg.name] > 0 {
+			remaining[pg.name]--
+			continue
+		}
+		skipped = append(skipped, pg.name)
+	}
+	return skipped
 }
 
 // selectPages keeps the page entries of a listing in natural order, skipping (by
@@ -163,7 +300,13 @@ func Extract(ctx context.Context, comicPath, outputDir string) (*epub.Book, erro
 // is over the entry-count or unpacked-total budget. Nothing has been unpacked yet
 // when it runs.
 func selectPages(arc *archive) ([]entry, error) {
+	pages, _, err := selectPagesWithSkipped(arc)
+	return pages, err
+}
+
+func selectPagesWithSkipped(arc *archive) ([]entry, []string, error) {
 	var pages []entry
+	var skipped []string
 	var total uint64
 	for _, e := range arc.entries {
 		if !isPageEntry(e.name) {
@@ -171,32 +314,122 @@ func selectPages(arc *archive) ([]entry, error) {
 		}
 		if e.size > maxPageBytes {
 			logging.Printf("  WARNING: %v\n", limits.EntryTooLarge(e.name, maxPageBytes))
+			skipped = append(skipped, e.name)
 			continue
 		}
 		pages = append(pages, e)
 		total += uint64(e.size)
 	}
 	if err := limits.CheckArchive(arc.count, total); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Natural, numeric-aware order: page order *is* archive entry order by
 	// filename, so this sort is correctness, not cosmetics.
 	sort.SliceStable(pages, func(i, j int) bool { return naturalLess(pages[i].name, pages[j].name) })
-	return pages, nil
+	return pages, skipped, nil
+}
+
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func newCtxReader(ctx context.Context, r io.Reader) io.Reader {
+	if ctx == nil {
+		return r
+	}
+	return &ctxReader{ctx: ctx, r: r}
+}
+
+func (cr *ctxReader) Read(p []byte) (int, error) {
+	if err := cr.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return cr.r.Read(p)
+}
+
+type errReader struct {
+	r   io.Reader
+	err *error
+}
+
+func (er *errReader) Read(p []byte) (int, error) {
+	n, err := er.r.Read(p)
+	if err != nil && err != io.EOF {
+		*er.err = err
+	}
+	return n, err
+}
+
+type errWriter struct {
+	w   io.Writer
+	err *error
+}
+
+func (ew *errWriter) Write(p []byte) (int, error) {
+	n, err := ew.w.Write(p)
+	if err != nil {
+		*ew.err = err
+	}
+	return n, err
 }
 
 // writePage streams one page into path, failing (never truncating) when the entry
-// holds more than its listing promised the cap allows.
-func writePage(path string, pg entry) error {
+// holds more than its listing promised the cap allows. Output-write errors and
+// source-read device/volume I/O errors are wrapped in *fsutil.IOError so Extract
+// aborts immediately; corrupt archive entries remain skippable.
+func writePage(path, comicPath string, pg entry) error {
 	rc, err := pg.open()
 	if err != nil {
+		var ioErr *fsutil.IOError
+		if errors.As(err, &ioErr) || errors.Is(err, epub.ErrProtected) ||
+			errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		if fsutil.IsReadIOError(err) {
+			return fsutil.NewReadIOError(comicPath, err)
+		}
 		return err
 	}
 	defer func() { _ = rc.Close() }()
-	return fsutil.Write(path, 0o644, func(w io.Writer) error {
-		_, cerr := limits.CopyCapped(w, rc, pg.name, maxPageBytes)
+
+	var readErr error
+	var writeErr error
+	rr := &errReader{r: rc, err: &readErr}
+	werr := fsutil.Write(path, 0o644, func(w io.Writer) error {
+		ew := &errWriter{w: w, err: &writeErr}
+		_, cerr := limits.CopyCapped(ew, rr, pg.name, maxPageBytes)
 		return cerr
 	})
+	if werr == nil {
+		if verr := validateImageFile(path, strings.ToLower(filepath.Ext(pg.name))); verr != nil {
+			_ = os.Remove(path)
+			if fsutil.IsReadIOError(verr) || fsutil.IsWriteIOError(verr) {
+				return fsutil.NewWriteIOError(filepath.Dir(path), verr)
+			}
+			return verr
+		}
+		return nil
+	}
+	if writeErr != nil || (readErr == nil && !errors.Is(werr, limits.ErrTooLarge)) {
+		if errors.Is(werr, epub.ErrProtected) || errors.Is(werr, context.Canceled) || errors.Is(werr, context.DeadlineExceeded) {
+			return werr
+		}
+		return fsutil.NewWriteIOError(filepath.Dir(path), werr)
+	}
+	if readErr != nil {
+		if errors.Is(readErr, epub.ErrProtected) || errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded) {
+			return readErr
+		}
+		var ioErr *fsutil.IOError
+		if errors.As(readErr, &ioErr) {
+			return readErr
+		}
+		if fsutil.IsReadIOError(readErr) {
+			return fsutil.NewReadIOError(comicPath, readErr)
+		}
+	}
+	return werr
 }
 
 // isPageEntry reports whether an archive entry name is a comic page: a regular

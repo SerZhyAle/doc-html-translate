@@ -1,5 +1,5 @@
-// Package procrun is the one way the converter runs an external helper (pdftotext, Tesseract,
-// Calibre, 7-Zip, ffmpeg/ImageMagick). Every call gets a deadline, a cancellation path that
+// Package procrun is the one way the converter runs an external helper (Tesseract,
+// Calibre, 7-Zip, FileDO). Every call gets a deadline, a cancellation path that
 // kills the helper's whole process tree, bounded captured output and one error type that names
 // the tool. Six call sites with six ad-hoc exec.Command calls is how the converter ended up with
 // no time limit anywhere (ticket bugfix-external-process-bounds, ADR-1).
@@ -33,7 +33,7 @@ var waitDelay = 5 * time.Second
 
 // Cmd describes one helper invocation.
 type Cmd struct {
-	// Tool is the name used in messages ("pdftotext", "tesseract").
+	// Tool is the name used in messages ("tesseract", "calibre").
 	Tool string
 	Path string
 	Args []string

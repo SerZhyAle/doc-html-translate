@@ -116,7 +116,11 @@ function Test-RepoHasActiveLease {
         }
     }
     if (Test-Path -LiteralPath 'temp/SPEC-TICKET.LEASES' -PathType Container) {
-        $files = @(Get-ChildItem -LiteralPath 'temp/SPEC-TICKET.LEASES' -Filter '*.json' -File -ErrorAction SilentlyContinue)
+        $files = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+            @(Get-FileDoFiles -Path 'temp/SPEC-TICKET.LEASES' -Name '*.json' -Depth 1)
+        } else {
+            @(Get-ChildItem -LiteralPath 'temp/SPEC-TICKET.LEASES' -Filter '*.json' -File -ErrorAction SilentlyContinue)
+        }
         return ($files.Count -gt 0)
     }
     return $false
@@ -127,7 +131,8 @@ function Find-OpenEarlyRedTicket([string]$ChildName) {
     if (-not (Test-Path -LiteralPath $catalogPath -PathType Leaf)) { return $null }
     $prefix = "early-red-$ChildName-"
     $closed = @('Implemented', 'Verified', 'Archived')
-    foreach ($line in Get-Content -LiteralPath $catalogPath -Encoding utf8 -ErrorAction SilentlyContinue) {
+    $catalogLines = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { try { (Read-FileDoText -Path $catalogPath) -split '\r?\n' } catch { @() } } else { Get-Content -LiteralPath $catalogPath -Encoding utf8 -ErrorAction SilentlyContinue }
+    foreach ($line in $catalogLines) {
         if (-not $line.Trim()) { continue }
         try {
             $row = $line | ConvertFrom-Json
@@ -164,10 +169,18 @@ if ($MinIdleMinutes -gt 0) {
 if ($SkipIfBusy) {
     if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
         try {
-            $lockPid = [int]((Get-Content -LiteralPath $lockPath -Raw -ErrorAction SilentlyContinue).Trim())
-            if ($lockPid -gt 0 -and (Get-Process -Id $lockPid -ErrorAction SilentlyContinue)) {
-                Write-Host "idle-slow-check: NOT APPLICABLE (another idle check is running, PID $lockPid)" -ForegroundColor Yellow
-                exit 0
+            $lockRaw = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $lockPath } else { Get-Content -LiteralPath $lockPath -Raw -ErrorAction SilentlyContinue }
+            $lockPid = [int]($lockRaw.Trim())
+            if ($lockPid -gt 0) {
+                $lockAlive = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) {
+                    [bool](Get-FileDoProcessPath -ProcessId $lockPid)
+                } else {
+                    [bool](Get-Process -Id $lockPid -ErrorAction SilentlyContinue)
+                }
+                if ($lockAlive) {
+                    Write-Host "idle-slow-check: NOT APPLICABLE (another idle check is running, PID $lockPid)" -ForegroundColor Yellow
+                    exit 0
+                }
             }
         } catch { }
     }
@@ -182,7 +195,7 @@ $treeBefore = if (Get-Command Get-WorkingTreeHash -ErrorAction SilentlyContinue)
 
 if ($OncePerDay -and -not $Force -and (Test-Path -LiteralPath $latestPath -PathType Leaf)) {
     try {
-        $prev = Get-Content -LiteralPath $latestPath -Raw -Encoding utf8 | ConvertFrom-Json
+        $prev = $(if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $latestPath } else { Get-Content -LiteralPath $latestPath -Raw -Encoding utf8 }) | ConvertFrom-Json
         if ($prev -and $prev.tree -and $prev.date -eq $todayStr) {
             Write-Host "idle-slow-check: NOT APPLICABLE (already ran today: $($prev.verdict))" -ForegroundColor Yellow
             exit 0
@@ -200,7 +213,8 @@ if (-not $Checks) {
     $discovered = [System.Collections.Generic.List[string]]::new()
     if (Test-Path -LiteralPath 'configs/check-placement.jsonl' -PathType Leaf) {
         $hasLint = $false
-        foreach ($l in Get-Content -LiteralPath 'configs/check-placement.jsonl' -Encoding utf8) {
+        $placementLines = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { (Read-FileDoText -Path 'configs/check-placement.jsonl') -split '\r?\n' } else { Get-Content -LiteralPath 'configs/check-placement.jsonl' -Encoding utf8 }
+        foreach ($l in $placementLines) {
             if (-not $l.Trim()) { continue }
             $r = $l | ConvertFrom-Json
             if ($r.class -eq 'gate' -and $r.runner -eq 'scripts/check.ps1') {
@@ -220,7 +234,11 @@ if (-not $Checks) {
 Write-Subject 'idle-slow-check' "$($Checks.Count) check(s) ($($Checks -join ', ')), $(Get-TreeLabel)"
 
 # ── acquire PID lock and run checks ──────────────────────────
-Set-Content -LiteralPath $lockPath -Value ([string]$PID) -Encoding ascii
+if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+    Write-FileDoText -Path $lockPath -Content ("$PID" + [Environment]::NewLine) -Replace
+} else {
+    Set-Content -LiteralPath $lockPath -Value ([string]$PID) -Encoding ascii
+}
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
 $results = @()
 
@@ -254,7 +272,11 @@ try {
         }
     }
 } finally {
-    Remove-Item -LiteralPath $lockPath -ErrorAction SilentlyContinue
+    if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+        Remove-FileDoItem -Path $lockPath -Permanent -IgnoreErrors
+    } else {
+        Remove-Item -LiteralPath $lockPath -ErrorAction SilentlyContinue
+    }
 }
 
 $failed = @($results | Where-Object Code -EQ 1)
@@ -285,7 +307,14 @@ if (-not $treeMoved -and -not $NoTicket -and $failed.Count -gt 0) {
             continue
         }
         $slug = "early-red-$($f.Name)-$dateStamp"
-        $tailLines = if (Test-Path -LiteralPath $f.LogFile) { @(Get-Content -LiteralPath $f.LogFile -Tail 40 -Encoding utf8) } else { @('(log missing)') }
+        $tailLines = if (Test-Path -LiteralPath $f.LogFile) {
+            if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) {
+                $tailRaw = Read-FileDoText -Path $f.LogFile -Tail 40
+                if ($tailRaw.Length -eq 0) { @() } else { @(($tailRaw -replace '\r?\n$', '') -split '\r?\n') }
+            } else {
+                @(Get-Content -LiteralPath $f.LogFile -Tail 40 -Encoding utf8)
+            }
+        } else { @('(log missing)') }
         $body = @(
             "Daily idle slow-check caught a red result before release day (D2HTML-0279)."
             ""
@@ -300,7 +329,11 @@ if (-not $treeMoved -and -not $NoTicket -and $failed.Count -gt 0) {
             '```text'
         ) + $tailLines + @('```')
         $tmpBody = Join-Path ([System.IO.Path]::GetTempPath()) ("early-red-" + [System.IO.Path]::GetRandomFileName() + ".txt")
-        Set-Content -LiteralPath $tmpBody -Value $body -Encoding utf8
+        if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+            Write-FileDoText -Path $tmpBody -Content (($body -join [Environment]::NewLine) + [Environment]::NewLine) -Replace
+        } else {
+            Set-Content -LiteralPath $tmpBody -Value $body -Encoding utf8
+        }
         try {
             $draftOut = @()
             $draftCode = 2
@@ -323,7 +356,11 @@ if (-not $treeMoved -and -not $NoTicket -and $failed.Count -gt 0) {
                 $tickets += [ordered]@{ check = $f.Name; id = $null; action = "failed(exit=$draftCode)" }
             }
         } finally {
-            Remove-Item -LiteralPath $tmpBody -ErrorAction SilentlyContinue
+            if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) {
+                Remove-FileDoItem -Path $tmpBody -Permanent -IgnoreErrors
+            } else {
+                Remove-Item -LiteralPath $tmpBody -ErrorAction SilentlyContinue
+            }
         }
     }
 }
@@ -355,8 +392,15 @@ $record = [ordered]@{
         }
     })
 }
-$record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $latestPath -Encoding utf8
-Add-Content -LiteralPath $historyPath -Value ($record | ConvertTo-Json -Compress -Depth 5) -Encoding utf8
+$latestJson = $record | ConvertTo-Json -Depth 5
+$historyLine = $record | ConvertTo-Json -Compress -Depth 5
+if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+    Write-FileDoText -Path $latestPath -Content ($latestJson + [Environment]::NewLine) -Replace
+    Write-FileDoText -Path $historyPath -Content ($historyLine + [Environment]::NewLine) -Append
+} else {
+    $latestJson | Set-Content -LiteralPath $latestPath -Encoding utf8
+    Add-Content -LiteralPath $historyPath -Value $historyLine -Encoding utf8
+}
 
 Write-Info ""
 Write-Info "idle-slow-check timing: $($durationSec.ToString([cultureinfo]::InvariantCulture)) s wall" 'DarkGray'

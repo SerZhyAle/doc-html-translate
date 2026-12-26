@@ -82,7 +82,7 @@ func Extract(imgPath, outputDir string) (*epub.Book, error) {
 
 	pageHTML := buildPageHTML(title, imgName, 1, 1)
 	if err := fsutil.WriteFile(filepath.Join(outputDir, "page_001.html"), []byte(pageHTML), 0o644); err != nil {
-		return nil, fmt.Errorf("write page: %w", err)
+		return nil, fmt.Errorf("write page: %w", fsutil.NewWriteIOError(outputDir, err))
 	}
 
 	book := &epub.Book{
@@ -105,27 +105,45 @@ func Extract(imgPath, outputDir string) (*epub.Book, error) {
 func extractTIFF(imgPath, outputDir, title string) (*epub.Book, error) {
 	f, err := os.Open(imgPath)
 	if err != nil {
+		if fsutil.IsReadIOError(err) {
+			return nil, fmt.Errorf("read tiff: %w", fsutil.NewReadIOError(imgPath, err))
+		}
 		return nil, fmt.Errorf("read tiff: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	if err != nil {
+		if fsutil.IsReadIOError(err) {
+			return nil, fmt.Errorf("read tiff: %w", fsutil.NewReadIOError(imgPath, err))
+		}
 		return nil, fmt.Errorf("read tiff: %w", err)
 	}
-	offsets, order, err := tiffFrameOffsets(f, st.Size())
+	return extractTIFFReader(f, st.Size(), imgPath, outputDir, title)
+}
+
+func extractTIFFReader(r io.ReaderAt, size int64, imgPath, outputDir, title string) (*epub.Book, error) {
+	offsets, order, err := tiffFrameOffsets(r, size)
 	if err != nil {
+		if fsutil.IsReadIOError(err) {
+			return nil, fmt.Errorf("parse tiff: %w", fsutil.NewReadIOError(imgPath, err))
+		}
 		return nil, fmt.Errorf("parse tiff: %w", err)
 	}
 
 	book := &epub.Book{Title: title}
 	var budgetErr error
+	baseName := filepath.Base(imgPath)
 	for i, off := range offsets {
-		frame, derr := decodeTIFFFrame(f, st.Size(), order, off)
+		frame, derr := decodeTIFFFrame(r, size, order, off)
 		if derr != nil {
+			if fsutil.IsReadIOError(derr) {
+				return nil, fmt.Errorf("read tiff frame %d: %w", i+1, fsutil.NewReadIOError(imgPath, derr))
+			}
 			// A frame we cannot decode is dropped with a named reason rather than
 			// aborting the whole document - the same best-effort contract the rest of
 			// the pipeline keeps.
 			logging.Printf("  WARNING: TIFF frame %d could not be decoded, skipped: %v\n", i+1, derr)
+			book.SkippedPages = append(book.SkippedPages, fmt.Sprintf("%s (frame %d)", baseName, i+1))
 			if errors.Is(derr, limits.ErrTooLarge) {
 				budgetErr = derr
 			}
@@ -142,7 +160,7 @@ func extractTIFF(imgPath, outputDir, title string) (*epub.Book, error) {
 		// can overstate the total by the number skipped. That only affects the alt text,
 		// and an over-count reads better than renumbering pages after the fact.
 		if werr := fsutil.WriteFile(filepath.Join(outputDir, href), []byte(buildPageHTML(title, pngName, pageNum, len(offsets))), 0o644); werr != nil {
-			return nil, fmt.Errorf("write tiff page %d: %w", pageNum, werr)
+			return nil, fmt.Errorf("write tiff page %d: %w", pageNum, fsutil.NewWriteIOError(outputDir, werr))
 		}
 		book.Manifest = append(book.Manifest, epub.ManifestItem{ID: id, Href: href, MediaType: "text/html"})
 		book.Spine = append(book.Spine, epub.SpineItem{IDRef: id})
@@ -157,9 +175,9 @@ func extractTIFF(imgPath, outputDir, title string) (*epub.Book, error) {
 
 	logging.Printf("  Title: %s\n", title)
 	if len(book.Spine) == 1 {
-		logging.Printf("  Image: %s (TIFF transcoded to PNG so the browser can show it)\n", filepath.Base(imgPath))
+		logging.Printf("  Image: %s (TIFF transcoded to PNG so the browser can show it)\n", baseName)
 	} else {
-		logging.Printf("  Image: %s (%d-page TIFF, one PNG page per frame)\n", filepath.Base(imgPath), len(book.Spine))
+		logging.Printf("  Image: %s (%d-page TIFF, one PNG page per frame)\n", baseName, len(book.Spine))
 	}
 	return book, nil
 }
@@ -208,6 +226,9 @@ func tiffFrameOffsets(r io.ReaderAt, size int64) ([]uint32, binary.ByteOrder, er
 		seen[off] = true
 		offsets = append(offsets, off)
 		if _, err := r.ReadAt(buf[:2], int64(off)); err != nil {
+			if fsutil.IsReadIOError(err) {
+				return nil, nil, err
+			}
 			break
 		}
 		next := int64(off) + 2 + int64(order.Uint16(buf[:2]))*12
@@ -215,6 +236,9 @@ func tiffFrameOffsets(r io.ReaderAt, size int64) ([]uint32, binary.ByteOrder, er
 			break
 		}
 		if _, err := r.ReadAt(buf[:4], next); err != nil {
+			if fsutil.IsReadIOError(err) {
+				return nil, nil, err
+			}
 			break
 		}
 		off = order.Uint32(buf[:4])
@@ -230,13 +254,30 @@ func tiffFrameOffsets(r io.ReaderAt, size int64) ([]uint32, binary.ByteOrder, er
 // stay valid because the file itself is untouched; only the four bytes of the first-IFD
 // pointer are substituted. Reading through the file instead of copying it per frame keeps
 // a 4096-frame fax at one file's worth of memory, not 4096 copies of it.
+type readAtTracker struct {
+	r       io.ReaderAt
+	readErr error
+}
+
+func (t *readAtTracker) ReadAt(p []byte, off int64) (int, error) {
+	n, err := t.r.ReadAt(p, off)
+	if err != nil && err != io.EOF && fsutil.IsReadIOError(err) && t.readErr == nil {
+		t.readErr = err
+	}
+	return n, err
+}
+
 type frameView struct {
-	r   io.ReaderAt
-	ifd [4]byte
+	r       io.ReaderAt
+	ifd     [4]byte
+	readErr error
 }
 
 func (v *frameView) ReadAt(p []byte, off int64) (int, error) {
 	n, err := v.r.ReadAt(p, off)
+	if err != nil && err != io.EOF && fsutil.IsReadIOError(err) && v.readErr == nil {
+		v.readErr = err
+	}
 	for i := 4; i < 8; i++ {
 		if j := int64(i) - off; j >= 0 && j < int64(n) {
 			p[j] = v.ifd[i-4]
@@ -249,45 +290,92 @@ func (v *frameView) ReadAt(p []byte, off int64) (int, error) {
 // probe of its declared size: a 1 KB file can declare 60000 x 60000, and Decode would
 // then allocate the whole raster before reading a single pixel.
 func decodeTIFFFrame(r io.ReaderAt, size int64, order binary.ByteOrder, ifdOffset uint32) (image.Image, error) {
-	if w, h, ok := limits.TIFFFrameSize(r, size, order, ifdOffset); ok {
+	probe := &readAtTracker{r: r}
+	if w, h, ok := limits.TIFFFrameSize(probe, size, order, ifdOffset); ok {
 		if err := limits.CheckPixels(w, h); err != nil {
 			return nil, err
 		}
 	}
+	if probe.readErr != nil {
+		return nil, probe.readErr
+	}
 	view := &frameView{r: r}
 	order.PutUint32(view.ifd[:], ifdOffset)
-	return tiff.Decode(io.NewSectionReader(view, 0, size))
+	img, err := tiff.Decode(io.NewSectionReader(view, 0, size))
+	if view.readErr != nil {
+		return nil, view.readErr
+	}
+	return img, err
 }
 
-// encodePNG encodes img to a PNG file.
-func encodePNG(path string, img image.Image) error {
-	out, err := os.Create(path)
+type errReader struct {
+	r   io.Reader
+	err *error
+}
+
+func (er *errReader) Read(p []byte) (int, error) {
+	n, err := er.r.Read(p)
+	if err != nil && err != io.EOF {
+		*er.err = err
+	}
+	return n, err
+}
+
+type errWriter struct {
+	w   io.Writer
+	err *error
+}
+
+func (ew *errWriter) Write(p []byte) (int, error) {
+	n, err := ew.w.Write(p)
 	if err != nil {
-		return err
+		*ew.err = err
 	}
-	if err := png.Encode(out, img); err != nil {
-		_ = out.Close()
-		return err
-	}
-	return out.Close()
+	return n, err
 }
 
-// copyFile copies src to dst byte-for-byte.
+// encodePNG encodes img to a PNG file atomically.
+func encodePNG(path string, img image.Image) error {
+	if err := fsutil.Write(path, 0o644, func(w io.Writer) error {
+		return png.Encode(w, img)
+	}); err != nil {
+		return fsutil.NewWriteIOError(filepath.Dir(path), err)
+	}
+	return nil
+}
+
+// copyFile copies src to dst atomically byte-for-byte.
 func copyFile(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
+		if fsutil.IsReadIOError(err) {
+			return fsutil.NewReadIOError(src, err)
+		}
 		return err
 	}
 	defer func() { _ = in.Close() }()
-	out, err := os.Create(dst)
-	if err != nil {
-		return err
+	return copyReader(src, in, dst)
+}
+
+func copyReader(src string, in io.Reader, dst string) error {
+	var readErr error
+	var writeErr error
+	rr := &errReader{r: in, err: &readErr}
+	werr := fsutil.Write(dst, 0o644, func(w io.Writer) error {
+		ew := &errWriter{w: w, err: &writeErr}
+		_, cerr := io.Copy(ew, rr)
+		return cerr
+	})
+	if werr == nil {
+		return nil
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		return err
+	if writeErr != nil || readErr == nil {
+		return fsutil.NewWriteIOError(filepath.Dir(dst), werr)
 	}
-	return out.Close()
+	if fsutil.IsReadIOError(readErr) {
+		return fsutil.NewReadIOError(src, readErr)
+	}
+	return werr
 }
 
 // buildPageHTML wraps the copied image in a minimal centred page. The OCR overlay

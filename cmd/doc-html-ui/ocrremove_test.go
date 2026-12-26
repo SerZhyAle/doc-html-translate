@@ -6,8 +6,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+
+	"doc-html-translate/internal/filedoengine"
+	"doc-html-translate/internal/filedoengine/filedoenginetest"
 )
 
 // removeSetup points the per-user tessdata folder at a temp root holding one downloaded pack, and
@@ -89,5 +93,44 @@ func TestHandleOCRRemoveRefusesBundledAndUnknown(t *testing.T) {
 	resp := postOCRRemove(t, `{"lang":"jpn","uiLang":"en"}`)
 	if resp["ok"] == true || resp["cause"] != "missing" {
 		t.Errorf("not-installed pack: response = %v, want ok:false cause:missing", resp)
+	}
+}
+
+func TestHandleOCRRemoveOperationalCauses(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("engineclient is Windows only")
+	}
+	for _, tc := range []struct {
+		mode      string
+		wantCause string
+	}{
+		{"file-in-use", "busy"},
+		{"cancelled", "cancelled"},
+		{"access-denied", "denied"},
+		{"volume-full", "full"},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			filedoengine.ResetCache()
+			t.Cleanup(filedoengine.ResetCache)
+			root := removeSetup(t)
+			t.Setenv(filedoengine.DisableEnv, "")
+			t.Setenv(filedoengine.ExeOverrideEnv, os.Args[0])
+			t.Setenv(filedoenginetest.ModeEnv, tc.mode)
+			pack := filepath.Join(root, "doc-html-translate", "tessdata", "rus.traineddata")
+
+			resp := postOCRRemove(t, `{"lang":"rus","uiLang":"ru"}`)
+			if resp["ok"] == true {
+				t.Fatalf("expected ok=false for %s, got %v", tc.mode, resp)
+			}
+			if resp["cause"] != tc.wantCause {
+				t.Errorf("cause = %v, want %q", resp["cause"], tc.wantCause)
+			}
+			if s, _ := resp["error"].(string); strings.Contains(s, filedoenginetest.RawProse) || s == "" {
+				t.Errorf("bad error string for %s: %q", tc.mode, s)
+			}
+			if _, statErr := os.Stat(pack); statErr != nil {
+				t.Errorf("pack must NOT be removed by fallback on %s: %v", tc.mode, statErr)
+			}
+		})
 	}
 }

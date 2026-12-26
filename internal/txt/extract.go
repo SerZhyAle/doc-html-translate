@@ -156,34 +156,45 @@ func Extract(txtPath, outputDir string) (*epub.Book, error) {
 func parseParagraphs(raw []byte) []string {
 	normalized := textutil.NormalizeLineSeparators(decodeText(raw))
 
-	hasBlankLine := strings.Contains(normalized, "\n\n")
-
-	lines := strings.Split(normalized, "\n")
-
-	if hasBlankLine {
-		return parseByBlankLines(lines)
+	if strings.Contains(normalized, "\n\n") {
+		return parseByBlankLines(normalized)
 	}
-	return parseByLines(lines)
+	return parseByLines(normalized)
+}
+
+// scanLines invokes fn for each '\n'-delimited line in s without allocating a []string slice
+// for every line in the file.
+func scanLines(s string, fn func(line string)) {
+	for {
+		i := strings.IndexByte(s, '\n')
+		if i < 0 {
+			fn(s)
+			return
+		}
+		fn(s[:i])
+		s = s[i+1:]
+	}
 }
 
 // parseByBlankLines groups consecutive non-blank lines into paragraphs,
 // splitting on blank lines.
-func parseByBlankLines(lines []string) []string {
+func parseByBlankLines(text string) []string {
 	var paragraphs []string
 	var current strings.Builder
-	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
+	scanLines(text, func(line string) {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
 			if current.Len() > 0 {
 				paragraphs = append(paragraphs, current.String())
 				current.Reset()
 			}
-		} else {
-			if current.Len() > 0 {
-				current.WriteByte(' ')
-			}
-			current.WriteString(strings.TrimSpace(line))
+			return
 		}
-	}
+		if current.Len() > 0 {
+			current.WriteByte(' ')
+		}
+		current.WriteString(trimmed)
+	})
 	if current.Len() > 0 {
 		paragraphs = append(paragraphs, current.String())
 	}
@@ -192,13 +203,13 @@ func parseByBlankLines(lines []string) []string {
 
 // parseByLines treats each non-empty line as its own paragraph.
 // Used for files with single-\n line separators (no blank lines).
-func parseByLines(lines []string) []string {
+func parseByLines(text string) []string {
 	var paragraphs []string
-	for _, line := range lines {
+	scanLines(text, func(line string) {
 		if t := strings.TrimSpace(line); t != "" {
 			paragraphs = append(paragraphs, t)
 		}
-	}
+	})
 	return paragraphs
 }
 

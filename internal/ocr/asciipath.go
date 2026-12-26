@@ -228,7 +228,7 @@ func writeTempPNG(img image.Image) (path string, cleanup func(), ok bool) {
 // stageASCIIPath returns a path safe to hand tesseract: the path itself when it is ASCII and short
 // enough, its short name when that is, else a copy under the staging root. The cleanup func removes any copy and is
 // never nil. A failed copy returns the original path, so the engine's own error reaches the report
-// for that image. Mirrors internal/pdf's stagePDFForPDFToText.
+// for that image.
 func stageASCIIPath(imgPath string) (string, func()) {
 	noop := func() {}
 	if safe, ok := asciiForm(imgPath, shortPath); ok {

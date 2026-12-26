@@ -71,6 +71,118 @@ const LEGACY_CANDIDATES = ["windows-1251", "koi8-r", "ibm866", "iso-8859-5"];
 // in legacy.go. Measured: real cp1251 sits at 0.76, French Latin-1 mis-read as KOI8-R at 0.17.
 const MIN_CYRILLIC_FRACTION = 0.3;
 
+// DOS box-drawing and block-character detection thresholds. Mirrors internal/txt/legacy.go
+// (docs/PARITY.md):
+//   - DOS_BOX_MIN_RUN: identical-byte run length in 0xB0..0xDF (3 rejects common 2-letter
+//     Russian doubles in KOI8-R/CP1251 while matching horizontal borders and block banners).
+//   - DOS_BOX_MIN_RUN_BYTES: minimum total bytes in qualifying runs.
+//   - DOS_BOX_MIN_RUN_PERCENT: qualifying run bytes as a percentage of all high bytes (>= 0x80).
+//   - DOS_CYR_MIN_LETTERS / DOS_CYR_MIN_RUN / DOS_CYR_MIN_DISTINCT / DOS_CYR_MIN_AVG_FREQ:
+//     when DOS box-drawing is detected, choose ibm866 over cp437 only when the non-box high
+//     bytes form real Russian text (at least one run of >= 3 Cyrillic letters with >= 2 distinct
+//     letters, rejecting repeated CP437 symbols such as "»»»", "«««", or "≡≡≡").
+const DOS_BOX_MIN_RUN = 3;
+const DOS_BOX_MIN_RUN_BYTES = 6;
+const DOS_BOX_MIN_RUN_PERCENT = 10;
+const DOS_CYR_MIN_LETTERS = 3;
+const DOS_CYR_MIN_RUN = 3;
+const DOS_CYR_MIN_DISTINCT = 2;
+const DOS_CYR_MIN_AVG_FREQ = 1.5;
+
+// CP437 high-byte table (0x80..0xFF). WHATWG Encoding Standard has no ibm437 label, so both
+// editions carry the same single-byte mapping (Go uses x/text/encoding/charmap.CodePage437;
+// TestParityLegacyTextTables compares every entry).
+const CP437_HIGH =
+  "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5" +
+  "\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00a2\u00a3\u00a5\u20a7\u0192" +
+  "\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u2310\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb" +
+  "\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255d\u255c\u255b\u2510" +
+  "\u2514\u2534\u252c\u251c\u2500\u253c\u255e\u255f\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u2567" +
+  "\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256b\u256a\u2518\u250c\u2588\u2584\u258c\u2590\u2580" +
+  "\u03b1\u00df\u0393\u03c0\u03a3\u03c3\u00b5\u03c4\u03a6\u0398\u03a9\u03b4\u221e\u03c6\u03b5\u2229" +
+  "\u2261\u00b1\u2265\u2264\u2320\u2321\u00f7\u2248\u00b0\u2219\u00b7\u221a\u207f\u00b2\u25a0\u00a0";
+
+function isDosBoxByte(b) {
+  return b >= 0xb0 && b <= 0xdf;
+}
+
+function decodeCp437(data) {
+  let out = "";
+  for (let i = 0; i < data.length; i++) {
+    const b = data[i];
+    out += b < 0x80 ? String.fromCharCode(b) : CP437_HIGH[b - 0x80];
+  }
+  return out;
+}
+
+// looksDosBoxDrawing reports whether non-UTF-8 bytes carry DOS box-drawing or block-element
+// runs (0xB0..0xDF), separating CP437/CP866 art and framed tables from Cyrillic/Western prose.
+// Mirrors looksDOSBoxDrawing in internal/txt/legacy.go.
+function looksDosBoxDrawing(data) {
+  let highBytes = 0;
+  let runBytes = 0;
+  for (let i = 0; i < data.length; ) {
+    const b = data[i];
+    if (b < 0x80) { i++; continue; }
+    if (!isDosBoxByte(b)) { highBytes++; i++; continue; }
+    let j = i + 1;
+    while (j < data.length && data[j] === b) j++;
+    const runLen = j - i;
+    highBytes += runLen;
+    if (runLen >= DOS_BOX_MIN_RUN) runBytes += runLen;
+    i = j;
+  }
+  return runBytes >= DOS_BOX_MIN_RUN_BYTES && runBytes * 100 >= highBytes * DOS_BOX_MIN_RUN_PERCENT;
+}
+
+// hasCyrillicWordRun reports whether s contains at least one contiguous run of Russian letters
+// with length >= DOS_CYR_MIN_RUN and at least DOS_CYR_MIN_DISTINCT distinct lowercase letters.
+// Mirrors hasCyrillicWordRun in internal/txt/legacy.go.
+function hasCyrillicWordRun(s) {
+  let runLen = 0;
+  let seen = new Set();
+  for (const ch of s) {
+    const low = ch.toLowerCase();
+    if (RU_LETTER_FREQ[low] !== undefined) {
+      runLen++;
+      seen.add(low);
+      if (runLen >= DOS_CYR_MIN_RUN && seen.size >= DOS_CYR_MIN_DISTINCT) return true;
+    } else if (runLen > 0) {
+      runLen = 0;
+      seen = new Set();
+    }
+  }
+  return false;
+}
+
+// detectDosBoxDrawing chooses ibm866 or cp437 for bytes that carry DOS box-drawing runs.
+// Mirrors detectDOSBoxDrawing in internal/txt/legacy.go.
+function detectDosBoxDrawing(data) {
+  if (!looksDosBoxDrawing(data)) return null;
+  let nonBoxHighBytes = 0;
+  for (let i = 0; i < data.length; i++) {
+    const b = data[i];
+    if (b >= 0x80 && !isDosBoxByte(b)) nonBoxHighBytes++;
+  }
+  if (nonBoxHighBytes >= DOS_CYR_MIN_LETTERS) {
+    try {
+      const decoded = new TextDecoder("ibm866", { fatal: false }).decode(data);
+      const { weight, letters } = cyrillicFit(decoded);
+      if (
+        letters >= DOS_CYR_MIN_LETTERS &&
+        letters * 2 >= nonBoxHighBytes &&
+        weight >= letters * DOS_CYR_MIN_AVG_FREQ &&
+        hasCyrillicWordRun(decoded)
+      ) {
+        return decoded;
+      }
+    } catch {
+      // Fall through to cp437.
+    }
+  }
+  return decodeCp437(data);
+}
+
 // cyrillicFit scores a decoded string: freqWeight (summed expected frequency of its Russian
 // letters) picks the encoding - a wrong code page yields as many Cyrillic letters but the
 // wrong, rarer ones - and fraction (Russian letters over all characters) is the confidence
@@ -86,13 +198,16 @@ function cyrillicFit(s) {
     }
   }
   const runes = [...s].length;
-  return { weight, fraction: runes > 0 ? letters / runes : 0 };
+  return { weight, letters, fraction: runes > 0 ? letters / runes : 0 };
 }
 
-// detectLegacy decodes non-UTF-8, BOM-less bytes as the most Russian-looking candidate code
-// page, committing only when the result is confidently Cyrillic; otherwise null, so the caller
-// falls back to the Western code page. Mirrors detectLegacy in internal/txt/legacy.go.
+// detectLegacy decodes non-UTF-8, BOM-less bytes as DOS box-drawing (CP866 or CP437) or the
+// most Russian-looking candidate code page, committing only when the result is confidently
+// Cyrillic; otherwise null, so the caller falls back to the Western code page. Mirrors
+// detectLegacy in internal/txt/legacy.go.
 function detectLegacy(data) {
+  const dos = detectDosBoxDrawing(data);
+  if (dos !== null) return dos;
   let best = null;
   for (const label of LEGACY_CANDIDATES) {
     let decoded;
@@ -223,7 +338,30 @@ export function decodeText(data) {
   return detectLegacy(b) ?? new TextDecoder(WESTERN_LABEL).decode(b);
 }
 
+// looksBinary reports whether the leading bytes look like binary data rather than plain text.
+// Mirrors internal/txt/sniff.go LooksBinary for unsigned binaries (such as an EXE renamed .txt)
+// that detectFormat does not route by magic. BOM and BOM-less UTF-16 stay accepted as text.
+export function looksBinary(data) {
+  const b = new Uint8Array(data, 0, Math.min(4096, data.byteLength));
+  if (b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return "";
+  if (b.length >= 2 && ((b[0] === 0xff && b[1] === 0xfe) || (b[0] === 0xfe && b[1] === 0xff))) return "";
+  if (b.length >= 4 && b[0] === 0x7f && b[1] === 0x45 && b[2] === 0x4c && b[3] === 0x46) return "an executable";
+  if (b.length >= 4 && b[0] === 0x4d && b[1] === 0x5a && b[2] === 0x90 && b[3] === 0x00) return "an executable";
+  if (b.length >= 64 && b[0] === 0x4d && b[1] === 0x5a) {
+    const off = b[60] | (b[61] << 8) | (b[62] << 16) | (b[63] << 24);
+    if (off >= 64 && off + 4 <= b.length &&
+        b[off] === 0x50 && b[off + 1] === 0x45 && b[off + 2] === 0 && b[off + 3] === 0) {
+      return "an executable";
+    }
+  }
+  if (sniffUtf16(b)) return "";
+  if (b.includes(0)) return "binary data";
+  return "";
+}
+
 // parseText decodes the bytes and returns the render-ready book shape.
 export async function parseText(data) {
+  const bin = looksBinary(data);
+  if (bin) throw new Error(`this file looks like ${bin}, not a text document`);
   return paragraphsToBook(splitParagraphs(decodeText(data)), "txt-sec");
 }

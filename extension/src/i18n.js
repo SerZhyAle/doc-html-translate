@@ -8,6 +8,8 @@
 // Every call site keeps an English fallback, so a missing key degrades to English rather than to
 // a blank button.
 
+import { reportSaveFailure } from "./save-failure.js";
+
 const RTL_UI_LANGS = ["ar", "ur"];
 
 // Cached override, filled by initI18n(). Reading it synchronously matters: applyI18n runs during
@@ -129,7 +131,8 @@ async function setUiLang(code) {
   try {
     await chrome.storage.local.set({ uiLang: uiLangOverride });
   } catch {
-    // storage is optional - the language still applies for this session
+    // the language still applies for this session; the page is told it was not stored
+    reportSaveFailure();
   }
 }
 

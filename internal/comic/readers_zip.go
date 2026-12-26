@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"io"
 	"math"
+
+	"doc-html-translate/internal/epub"
+	"doc-html-translate/internal/fsutil"
 )
 
 // openCBZ lists a ZIP container from its central directory. Nothing is inflated
@@ -13,12 +16,19 @@ import (
 func openCBZ(path string) (*archive, error) {
 	r, err := zip.OpenReader(path)
 	if err != nil {
+		if fsutil.IsReadIOError(err) {
+			return nil, fsutil.NewReadIOError(path, err)
+		}
 		return nil, fmt.Errorf("open cbz: %w", err)
 	}
 	arc := &archive{count: len(r.File), close: func() { _ = r.Close() }}
 	for _, f := range r.File {
 		if !f.Mode().IsRegular() {
 			continue
+		}
+		if epub.ZipEncrypted(f) && isPageEntry(f.Name) {
+			_ = r.Close()
+			return nil, epub.ErrProtected
 		}
 		arc.entries = append(arc.entries, entry{
 			name: f.Name,

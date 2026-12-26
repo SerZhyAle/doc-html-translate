@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -117,6 +118,10 @@ func treeFingerprint() (string, error) {
 		last = p
 		b, err := os.ReadFile(filepath.Join(repoRoot(), p))
 		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				fmt.Fprintf(h, "%s\x00DELETED\x00", p)
+				continue
+			}
 			return "", err
 		}
 		sum := sha256.Sum256(b)

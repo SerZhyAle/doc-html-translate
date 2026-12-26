@@ -124,9 +124,9 @@ function openExtensionsPage(btn) {
   }
 }
 
-function showFileBlocked() {
+function showFileBlocked(text = msg("ocrFileBlocked", 'This image is a local file, and the extension may not read local files yet. Open the extensions page, turn on "Allow access to file URLs" for this extension, then run the OCR again.')) {
   showNotice(
-    [msg("ocrFileBlocked", 'This image is a local file, and the extension may not read local files yet. Open the extensions page, turn on "Allow access to file URLs" for this extension, then run the OCR again.')],
+    [text],
     {
       label: msg("ocrOpenExtensions", "Open the extensions page"),
       onClick: (ev) => openExtensionsPage(ev.currentTarget),
@@ -162,6 +162,13 @@ async function main() {
     mount.replaceChildren();
     finishProgress();
     setStatus(msg("vFrameBody", "Open this document in a top-level tab."));
+    return;
+  }
+  // The whole-page run on a local page without file access cannot write anything into that page,
+  // so background.js sends the reader here to be told why.
+  if (/[?&]blocked=page(&|$)/.test(location.search)) {
+    finishProgress();
+    showFileBlocked(msg("ocrPageFileBlocked", 'This page is a local file, and the extension may not read local files yet. Open the extensions page, turn on "Allow access to file URLs" for this extension, then run "OCR every image on this page" again.'));
     return;
   }
   const src = parseSrc();

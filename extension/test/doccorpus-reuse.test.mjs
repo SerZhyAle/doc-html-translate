@@ -20,7 +20,7 @@ const put = (path, text) => { mkdirSync(join(path, ".."), { recursive: true }); 
 const CASE = { id: "ja-epub-x", file: "ja/x.epub", class: "epub", language: "ja", sha256: "a".repeat(64) };
 const ENV_WINDOWS = {
   browser: "Chrome/151.0.1", cliVersion: "26.1009.1", cliSha256: "c".repeat(64), tesseract: "tesseract 5.4",
-  installedOcrPacks: { jpn: "sha256:1234" }, pdftotext: "next to the CLI",
+  installedOcrPacks: { jpn: "sha256:1234" },
 };
 const ENV_EXTENSION = { browser: "Chrome/151.0.1", extensionVersion: "26.1009.1", tesseractJs: "7.0.0" };
 const PASSING = () => ({ auto: "PASS" });
@@ -141,7 +141,7 @@ test("the two editions' keys cannot collide, and the miss names what differs", (
   const w = keyOf(), e = keyOf({ edition: "extension", env: ENV_EXTENSION });
   assert.notEqual(w.digest, e.digest);
   assert.deepEqual(diffKey(w.key, e.key).sort(), [
-    "edition", "tool.cliSha256", "tool.cliVersion", "tool.extensionVersion", "tool.pack", "tool.pdftotext", "tool.tesseract", "tool.tesseractJs",
+    "edition", "tool.cliSha256", "tool.cliVersion", "tool.extensionVersion", "tool.pack", "tool.tesseract", "tool.tesseractJs",
   ]);
   assert.equal(keyOf().digest, keyOf().digest, "the digest is stable");
 });

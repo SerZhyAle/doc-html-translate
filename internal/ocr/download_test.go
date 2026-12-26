@@ -3,10 +3,14 @@ package ocr
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -304,6 +308,87 @@ func TestDownloadErrorsAreLocalized(t *testing.T) {
 	}
 	if got := ErrorText(err, "en"); !strings.Contains(got, `"xx" is not an OCR language`) || !strings.Contains(got, "rus") {
 		t.Errorf("en text = %q", got)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// Ticket D2HTML-0401: an expired or not-yet-valid certificate (such as from a wrong system clock)
+// adds a hint to check the computer's date and time, while keeping the original error wrapped.
+// Other transport or certificate errors keep the plain message.
+func TestDownloadExpiredCertificateMentionsClock(t *testing.T) {
+	cases := []struct {
+		name     string
+		err      error
+		wantHint bool
+	}{
+		{
+			name: "expired cert",
+			err: &url.Error{
+				Op:  "Get",
+				URL: "https://example.invalid/rus.traineddata",
+				Err: &tls.CertificateVerificationError{
+					Err: x509.CertificateInvalidError{Reason: x509.Expired, Detail: "current time is outside valid range"},
+				},
+			},
+			wantHint: true,
+		},
+		{
+			name: "other cert error",
+			err: &url.Error{
+				Op:  "Get",
+				URL: "https://example.invalid/rus.traineddata",
+				Err: &tls.CertificateVerificationError{
+					Err: x509.CertificateInvalidError{Reason: x509.IncompatibleUsage},
+				},
+			},
+			wantHint: false,
+		},
+		{
+			name:     "network error",
+			err:      fmt.Errorf("dial tcp: connection refused"),
+			wantHint: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dataDirs(t)
+			savedClient, savedDigests := downloadClient, packDigests
+			downloadClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return nil, tc.err
+			})}
+			packDigests = map[string]packDigest{"rus": {10, strings.Repeat("a", 64)}}
+			t.Cleanup(func() { downloadClient, packDigests = savedClient, savedDigests })
+
+			err := Download("rus")
+			if err == nil {
+				t.Fatal("expected error, got nil")
+			}
+			en := ErrorText(err, "en")
+			ru := ErrorText(err, "ru")
+			uk := ErrorText(err, "uk")
+			if tc.wantHint {
+				if !strings.Contains(en, "date and time") {
+					t.Errorf("en message missing clock hint: %q", en)
+				}
+				if !strings.Contains(ru, "дату и время") {
+					t.Errorf("ru message missing clock hint: %q", ru)
+				}
+				if !strings.Contains(uk, "дату й час") {
+					t.Errorf("uk message missing clock hint: %q", uk)
+				}
+				var certErr x509.CertificateInvalidError
+				if !errors.As(err, &certErr) || certErr.Reason != x509.Expired {
+					t.Errorf("wrapped error lost x509.CertificateInvalidError: %v", err)
+				}
+			} else {
+				if strings.Contains(en, "date and time") {
+					t.Errorf("unexpected clock hint in en message: %q", en)
+				}
+			}
+		})
 	}
 }
 

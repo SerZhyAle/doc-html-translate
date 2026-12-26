@@ -133,6 +133,46 @@ func main() {
 		enc(charmap.ISO8859_1, french),
 		strings.ReplaceAll(french, "\r\n", "\n"))
 
+	cp437Art := strings.Join([]string{
+		"╔════════════════════════════╗",
+		"║  ░░▒▒▓▓█  DEMO  █▓▓▒▒░░    ║",
+		"║  »»» Release v1.0 «««      ║",
+		"╠════════════════════════════╣",
+		"║  Notes: Café ≡ 100° ■      ║",
+		"╚════════════════════════════╝",
+	}, "\r\n") + "\r\n"
+	add("cp437-nfo", "txt", ".txt",
+		"DOS CP437 .nfo art with double-line frames, shading blocks, guillemets and CP437 symbols",
+		enc(charmap.CodePage437, cp437Art),
+		strings.Join([]string{
+			"╔════════════════════════════╗",
+			"║  ░░▒▒▓▓█  DEMO  █▓▓▒▒░░    ║",
+			"║  »»» Release v1.0 «««      ║",
+			"╠════════════════════════════╣",
+			"║  Notes: Café ≡ 100° ■      ║",
+			"╚════════════════════════════╝",
+		}, "\n\n"))
+
+	cp866Framed := strings.Join([]string{
+		"╔════════════════════════════╗",
+		"║  Меню программы            ║",
+		"╠════════════════════════════╣",
+		"║  1. Открыть файл           ║",
+		"║  2. Выход                  ║",
+		"╚════════════════════════════╝",
+	}, "\r\n") + "\r\n"
+	add("cp866-framed", "txt", ".txt",
+		"Frame-heavy DOS CP866 menu with a few Russian words",
+		enc(charmap.CodePage866, cp866Framed),
+		strings.Join([]string{
+			"╔════════════════════════════╗",
+			"║  Меню программы            ║",
+			"╠════════════════════════════╣",
+			"║  1. Открыть файл           ║",
+			"║  2. Выход                  ║",
+			"╚════════════════════════════╝",
+		}, "\n\n"))
+
 	manifest, err := json.MarshalIndent(cases, "", "  ")
 	must(err)
 	must(os.WriteFile(filepath.Join(dir, "cases.json"), append(manifest, '\n'), 0o644))

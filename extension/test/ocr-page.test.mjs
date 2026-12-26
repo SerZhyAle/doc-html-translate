@@ -140,3 +140,20 @@ test("image OCR hides the Hide text toggle when no text plates were found", asyn
   assert.equal(document.getElementById("ocr-lang").hidden, false);
   assert.equal(document.getElementById("btn-ocr-toggle").hidden, true);
 });
+
+test("a refused whole-page run is explained, with the way to allow it", async () => {
+  const html = readFileSync(new URL("../src/ocr.html", import.meta.url), "utf8");
+  const { document, window } = parseHTML(html);
+  globalThis.document = document;
+  globalThis.window = window;
+  window.top = window.self = window;
+  globalThis.location = { search: "?blocked=page" };
+  globalThis.chrome = { i18n: { getMessage: () => "" } };
+  globalThis.__overlayImage = async () => { throw new Error("must not run"); };
+
+  await import("../src/ocr.js?case=blocked-page");
+  await new Promise((r) => setTimeout(r, 10));
+  const mount = document.getElementById("ocr-mount");
+  assert.match(mount.textContent, /This page is a local file/);
+  assert.equal(mount.querySelector("button").textContent, "Open the extensions page");
+});

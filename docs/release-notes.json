@@ -3,8 +3,38 @@
   "about": "The source of release-notes.html (SITE-STRUCTURE rule 14: assembled at the release, never edited per ticket). One record per app release tag v<version>, newest first. A record is added in the release flow (.claude/commands/release.md, step C) before the tag is pushed; scripts/release-notes.ps1 -Render rewrites the marked block of release-notes.html from this file and the check fails on a hand-edited block. Plain text only; en, ru and uk are each required. {version} in a label is the record's version. whatsNew heads the newest record's items on the landing (the marked block of index.html). extension.version is the version the Chrome Web Store and Edge Add-ons serve: written by `node extension/build.mjs record-version` before the ext-cws-v / ext-edge-v tags, tolerated as a release in preparation when newer than prior tags (not rendered to site pages until both store tags exist), then rendered beside the store buttons.",
   "link": {"en": "Downloads and checksums for {version}", "ru": "Файлы и контрольные суммы для {version}", "uk": "Файли та контрольні суми для {version}"},
   "whatsNew": {"en": "What's new in {version}", "ru": "Что нового в {version}", "uk": "Що нового в {version}"},
-  "extension": {"version": "26.1222.1236"},
+  "extension": {"version": "26.1226.1521"},
   "releases": [
+    {
+      "version": "26.1226.1521",
+      "date": "2026-12-26",
+      "notes": {
+        "en": [
+          "Built-in PDF engine: PDF text and JPEG 2000 images are now read in-process with PDFium and OpenJPEG (WebAssembly). The app no longer bundles pdftotext or depends on external image tools for PDFs, and old pdftotext cache folders are cleaned up automatically on startup, install, and uninstall.",
+          "Built-in MOBI/AZW3 and comic readers: DRM-free MOBI and AZW3 books and CBR/CB7 comic archives now open out of the box without installing Calibre or 7-Zip (both remain available as optional fallbacks).",
+          "Carried FileDO: the 64-bit setup, winget, and Microsoft Store packages include a private copy of filedo.exe to open .fd-sec secret files and move deleted results to the Recycle Bin, without adding anything to PATH. Set DOCHT_FILEDO_EXE to pick a custom executable or DOCHT_FILEDO_DISABLE=1 to force in-process fallbacks.",
+          "Safer rebuilds and deletion: files you placed inside a result folder are preserved when rebuilding or deleting, with a clear warning before full removal. Truncated or unreadable comic/TIFF pages now report explicit notices instead of silently disappearing.",
+          "Microsoft Store command alias: doc-html-translate.exe is now exposed on PATH for scripts and companion apps, and desktop builds register their lookup record cleanly.",
+          "Browser extension (26.1226.1521): improved comic, TXT, and EPUB handling, local-file OCR guidance when file-URL access is off, detailed opt-in diagnostics logging, viewer and options fixes, and restored design tokens across both editions."
+        ],
+        "ru": [
+          "Встроенный движок PDF: текст PDF и картинки JPEG 2000 теперь читаются прямо в приложении с помощью PDFium и OpenJPEG (WebAssembly). Приложение больше не несёт встроенный pdftotext и не требует внешних утилит для PDF, а старые папки кэша pdftotext удаляются автоматически при запуске, установке и удалении.",
+          "Встроенные читатели MOBI/AZW3 и комиксов: книги MOBI и AZW3 без DRM и архивы комиксов CBR/CB7 теперь открываются сразу без установки Calibre и 7-Zip (обе программы остались необязательными запасными вариантами).",
+          "Встроенный FileDO: 64-битный установщик, пакеты winget и Microsoft Store включают приватную копию filedo.exe для открытия секретных файлов .fd-sec и удаления результатов в Корзину без добавления в PATH. Переменная DOCHT_FILEDO_EXE задаёт свой путь, а DOCHT_FILEDO_DISABLE=1 включает встроенные запасные пути.",
+          "Бережная пересборка и удаление: ваши собственные файлы в папке результата сохраняются при пересборке и удалении, а перед полным удалением показывается предупреждение. Повреждённые или нечитаемые страницы комиксов и TIFF теперь явно сообщают о проблеме вместо тихого пропуска.",
+          "Команда для Microsoft Store: doc-html-translate.exe теперь доступна в PATH для скриптов и совместимых программ, а настольные сборки корректно регистрируют запись поиска.",
+          "Расширение для браузера (26.1226.1521): улучшена обработка комиксов, TXT и EPUB, подсказка при выключенном доступе к локальным файлам для OCR, подробный необязательный журнал диагностики, исправления просмотрщика и настроек, а также восстановленные стили интерфейса в обеих редакциях."
+        ],
+        "uk": [
+          "Вбудований рушій PDF: текст PDF і картинки JPEG 2000 тепер читаються просто в застосунку за допомогою PDFium і OpenJPEG (WebAssembly). Застосунок більше не несе вбудований pdftotext і не потребує зовнішніх утиліт для PDF, а старі теки кешу pdftotext видаляються автоматично під час запуску, встановлення й видалення.",
+          "Вбудовані читачі MOBI/AZW3 і коміксів: книжки MOBI й AZW3 без DRM та архіви коміксів CBR/CB7 тепер відкриваються одразу без встановлення Calibre і 7-Zip (обидві програми лишилися необов'язковими запасними варіантами).",
+          "Вбудований FileDO: 64-бітний інсталятор, пакети winget і Microsoft Store містять приватну копію filedo.exe для відкриття секретних файлів .fd-sec і видалення результатів до Кошика без додавання до PATH. Змінна DOCHT_FILEDO_EXE задає власний шлях, а DOCHT_FILEDO_DISABLE=1 вмикає вбудовані запасні шляхи.",
+          "Дбайливе перезбирання й видалення: ваші власні файли в теці результату зберігаються під час перезбирання й видалення, а перед повним видаленням показується попередження. Пошкоджені або нечитабельні сторінки коміксів і TIFF тепер явно повідомляють про проблему замість тихого пропуску.",
+          "Команда для Microsoft Store: doc-html-translate.exe тепер доступна в PATH для скриптів і сумісних програм, а настільні збірки коректно реєструють запис пошуку.",
+          "Розширення для браузера (26.1226.1521): поліпшено обробку коміксів, TXT і EPUB, підказку за вимкненого доступу до локальних файлів для OCR, докладний необов'язковий журнал діагностики, виправлення переглядача й налаштувань, а також відновлені стилі інтерфейсу в обох редакціях."
+        ]
+      }
+    },
     {
       "version": "26.1212.0218",
       "date": "2026-12-12",

@@ -349,4 +349,18 @@ func init() {
 		"Показать панель", "Показати панель", "Symbolleiste einblenden", "Mostra barra degli strumenti",
 		"Mostrar barra de herramientas", "Afficher la barre d'outils", "Mostrar barra de ferramentas",
 		"إظهار شريط الأدوات", "टूलबार दिखाएँ", "টুলবার দেখান", "ٹول بار دکھائیں", "显示工具栏")
+
+	Add("Missing pages (%d): these pages were unreadable, incomplete, or too large and were skipped.",
+		"Пропущенные страницы (%d): эти страницы оказались нечитаемыми, неполными или слишком большими и были пропущены.",
+		"Пропущені сторінки (%d): ці сторінки виявилися нечитаними, неповними або занадто великими та були пропущені.",
+		"Fehlende Seiten (%d): Diese Seiten waren nicht lesbar, unvollständig oder zu groß und wurden übersprungen.",
+		"Pagine mancanti (%d): queste pagine erano illeggibili, incomplete o troppo grandi e sono state saltate.",
+		"Páginas faltantes (%d): estas páginas eran ilegibles, incompletas o demasiado grandes y se omitieron.",
+		"Pages manquantes (%d) : ces pages étaient illisibles, incomplètes ou trop volumineuses et ont été ignorées.",
+		"Páginas ausentes (%d): estas páginas estavam ilegíveis, incompletas ou grandes demais e foram ignoradas.",
+		"الصفحات المفقودة (%d): كانت هذه الصفحات غير مقروءة أو غير مكتملة أو كبيرة جدًا وتم تخطيها.",
+		"गायब पृष्ठ (%d): ये पृष्ठ अपठनीय, अधूरे या बहुत बड़े थे और छोड़ दिए गए।",
+		"বাদ পড়া পৃষ্ঠা (%d): এই পৃষ্ঠাগুলো অপঠনীয়, অসম্পূর্ণ বা খুব বড় ছিল এবং বাদ দেওয়া হয়েছে।",
+		"غائب صفحات (%d): یہ صفحات ناقابلِ مطالعہ، نامکمل یا بہت بڑے تھے اور چھوڑ دیے گئے۔",
+		"缺失页面（%d）：这些页面无法读取、不完整或过大，已跳过。")
 }

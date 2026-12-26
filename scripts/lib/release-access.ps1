@@ -185,11 +185,11 @@ function Invoke-AccessTool {
 
     $target = $override
     if (-not $target) {
-        $cmd = Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1
+        $cmd = if ([IO.Path]::IsPathRooted($DefaultExe) -and (Test-Path -LiteralPath $DefaultExe -PathType Leaf)) { $DefaultExe } elseif (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name $DefaultExe } else { $c = Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { if ($c.Source) { $c.Source } else { $c.Name } } }
         if (-not $cmd) {
             return @{ Missing = $true; Code = 127; Text = "$DefaultExe not found on PATH" }
         }
-        $target = if ($cmd.Source) { $cmd.Source } else { $cmd.Name }
+        $target = [string]$cmd
     }
 
     $pushed = $false
@@ -236,9 +236,9 @@ function Test-AccessToolPresent {
         $v = $ToolOverrides[$ToolKey]
         if ($null -eq $v -or $v -eq '' -or $v -eq $false) { return $false }
         if ($v -is [scriptblock]) { return $true }
-        return (Test-Path -LiteralPath ([string]$v) -PathType Leaf) -or ($null -ne (Get-Command ([string]$v) -ErrorAction SilentlyContinue))
+        return (Test-Path -LiteralPath ([string]$v) -PathType Leaf) -or ($null -ne $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name ([string]$v) } else { Get-Command ([string]$v) -ErrorAction SilentlyContinue }))
     }
-    return $null -ne (Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1)
+    return $null -ne $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name $DefaultExe } else { Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1 })
 }
 
 function Find-ReleaseIsccPath {
@@ -251,8 +251,8 @@ function Find-ReleaseIsccPath {
         return $null
     }
     if ($env:DOCHT_ISCC -and (Test-Path -LiteralPath $env:DOCHT_ISCC -PathType Leaf)) { return $env:DOCHT_ISCC }
-    $onPath = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($onPath) { return $onPath.Source }
+    $onPath = if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name 'ISCC.exe' } else { $c = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $c.Source } }
+    if ($onPath) { return [string]$onPath }
     foreach ($c in @(
         "$env:LocalAppData\Programs\Inno Setup 6\ISCC.exe",
         "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
@@ -656,7 +656,11 @@ function Invoke-ReleaseAccessCheck {
         else { Add-CheckResult 'wingetcreate-cli' 'PASS' 'present' }
 
         $wingetDir = Join-Path $RepoRoot 'publishing/winget'
-        $yamlFiles = @(Get-ChildItem -LiteralPath $wingetDir -Filter '*.yaml' -File -ErrorAction SilentlyContinue)
+        $yamlFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+            @(Get-FileDoFiles -Path $wingetDir -Name '*.yaml' -Depth 1)
+        } else {
+            @(Get-ChildItem -LiteralPath $wingetDir -Filter '*.yaml' -File -ErrorAction SilentlyContinue)
+        }
         if ($yamlFiles.Count -ne 15) {
             Add-CheckResult 'winget-manifests' 'BLOCK' "expected 15 flat YAML manifests in publishing/winget/, found $($yamlFiles.Count)"
         } else {
@@ -801,7 +805,12 @@ function Invoke-ReleaseAccessCheck {
                     if ($refusal -eq 'pending-submission' -or $refusal -eq 'mixed-edit') {
                         $knownIds = @()
                         if (Test-Path -LiteralPath $verdictsDir -PathType Container) {
-                            foreach ($vf in @(Get-ChildItem -LiteralPath $verdictsDir -Filter '*.store-submission.jsonl' -File -ErrorAction SilentlyContinue)) {
+                            $verdictFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+                                @(Get-FileDoFiles -Path $verdictsDir -Name '*.store-submission.jsonl' -Depth 1)
+                            } else {
+                                @(Get-ChildItem -LiteralPath $verdictsDir -Filter '*.store-submission.jsonl' -File -ErrorAction SilentlyContinue)
+                            }
+                            foreach ($vf in $verdictFiles) {
                                 foreach ($line in (Get-Content -LiteralPath $vf.FullName -Encoding utf8)) {
                                     if (-not $line.Trim()) { continue }
                                     try {

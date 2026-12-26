@@ -11,15 +11,16 @@ import (
 // - its probes, its issues, its states - lives there, so the window and the command `input check` give one answer.
 func (r runRequest) readinessRequest() readiness.Request {
 	return readiness.Request{
-		Input:       r.Input,
-		NoTranslate: r.NoTranslate,
-		Google:      r.Google,
-		Ollama:      r.Ollama,
-		OllamaModel: r.OllamaModel,
-		MaxCost:     r.MaxCost,
-		SrcLang:     r.SrcLang,
-		OCR:         r.OCR,
-		OCRLang:     r.OCRLang,
+		Input:        r.Input,
+		OutputFolder: r.Output,
+		NoTranslate:  r.NoTranslate,
+		Google:       r.Google,
+		Ollama:       r.Ollama,
+		OllamaModel:  r.OllamaModel,
+		MaxCost:      r.MaxCost,
+		SrcLang:      r.SrcLang,
+		OCR:          r.OCR,
+		OCRLang:      r.OCRLang,
 	}
 }
 

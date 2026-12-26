@@ -9,7 +9,6 @@ import (
 	"doc-html-translate/internal/comic"
 	"doc-html-translate/internal/mobi"
 	"doc-html-translate/internal/ocr"
-	"doc-html-translate/internal/pdf"
 	"doc-html-translate/internal/procrun"
 )
 
@@ -47,16 +46,12 @@ func readVersion(ctx context.Context, tool, path string, args ...string) string 
 }
 
 // toolVersion is the Probes.Version the program uses: it locates the tool the way a conversion does and asks it for its
-// version. The bundled pdftotext is not asked (it would have to be unpacked), and FileDO has no version query.
+// version. FileDO has no version query.
 func toolVersion(ctx context.Context, tool string) string {
 	switch tool {
 	case ToolTesseract:
 		if path, err := ocr.Locate(); err == nil {
 			return readVersion(ctx, tool, path, "--version")
-		}
-	case ToolPDFToText:
-		if path := pdf.SystemPDFToTextPath(); path != "" {
-			return readVersion(ctx, tool, path, "-v")
 		}
 	case ToolCalibre:
 		if path := mobi.Path(); path != "" {

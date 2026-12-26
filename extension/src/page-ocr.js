@@ -275,7 +275,8 @@ async function drain(run) {
     const picture = run.queue.shift();
     await toTab(run.tabId, { t: "busy", id: picture.id, on: true });
     const src = await pictureSource(run, picture);
-    const res = src ? await recognizeOne(run, { ...picture, src }) : { ok: false, error: "not-readable-by-page" };
+    // A Cancel that arrived while the picture was being copied has no job to stop yet: start none.
+    const res = src && !run.stopped ? await recognizeOne(run, { ...picture, src }) : { ok: false, error: "not-readable-by-page" };
     await toTab(run.tabId, { t: "busy", id: picture.id, on: false });
     if (run.stopped) break;
     if (res.ok) {
@@ -368,7 +369,16 @@ async function removeLayer(tabId) {
 
 // ---- Wiring ----------------------------------------------------------------
 
-chrome.runtime.onMessage.addListener((msg, sender) => {
+// answerRunState tells the page agent whether its run still exists. The run lives only in this
+// worker, so after a restart nothing will ever report on it again: the agent has to be told, and the
+// toolbar count the dead worker painted has to go with it.
+function answerRunState(tabId, sendResponse) {
+  const run = runs.get(tabId);
+  if (!run) badge.tabNavigated(tabId);
+  sendResponse({ running: !!(run && run.running) });
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.dht !== NS) return;
   const tabId = sender.tab && sender.tab.id;
   switch (msg.t) {
@@ -385,7 +395,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     case "job-progress":
       return;
     case "stop":
-      if (tabId != null) stopRun(tabId);
+      if (tabId == null) return;
+      stopRun(tabId);
+      answerRunState(tabId, sendResponse);
       return;
     case "remove":
       if (tabId != null) removeLayer(tabId);
@@ -396,7 +408,9 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     case "ping":
       // The agent pings while a run is going. An incoming message resets the service worker's idle
       // timer, which is what keeps the broker alive across a run longer than the browser's own
-      // patience with an idle worker.
+      // patience with an idle worker. The answer is how the agent learns the worker restarted
+      // and took the run with it.
+      if (tabId != null) answerRunState(tabId, sendResponse);
       return;
     default:
       return;

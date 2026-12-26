@@ -36,6 +36,10 @@ The package declares **one application** (see `AppxManifest.xml`):
   converting. `doc-html-translate.exe` still ships in the package (the GUI spawns it to convert),
   it just isn't a separate app entry.
 
+The same application declares **one execution alias**, `doc-html-translate.exe` (the converter), so other
+programs can call the Store copy by name: `convert` runs headless, and `open --in <file>` starts the window
+program from the package. One application takes one alias extension, so the window program has none.
+
 > **Why not a hidden CLI handler?** An earlier design declared a second `doc-html-translate.exe`
 > application with `AppListEntry="none"` so a double-click converted immediately with no window.
 > The Microsoft Store **rejects that** at upload ("The package specifies a headless app. You don't
@@ -231,7 +235,7 @@ Open source - no accounts, no telemetry, no ads, no data collection
 doc-html-translate is a full-trust Win32 desktop app (Go), not a UWP app, so runFullTrust is required to run as a normal desktop process and to use the Win32 capabilities its features depend on:
 - Reading the documents the user opens and writing the converted HTML next to them or to a folder the user chooses.
 - Launching the bundled command-line converter and the user's web browser to display the result.
-- Calling Tesseract (for OCR), Calibre (for MOBI/AZW3), 7-Zip (for CBR/CB7 comics), FileDO (for .fd-sec secret files), and a local Ollama server when those optional features are used.
+- Calling Tesseract (for OCR), FileDO (carried filedo.exe: .fd-sec files, Recycle Bin), optional user-installed Calibre (MOBI/AZW3 fallback) and 7-Zip (CBR/CB7 fallback), and a local Ollama server when those optional features are used.
 These capabilities are available only to full-trust desktop apps. The app runs locally, makes no network connections except optional user-initiated ones (Google Cloud Translation API, a local Ollama model, or downloading an extra OCR language from GitHub), and collects no user data. Open source: https://github.com/SerZhyAle/doc-html-translate
 ```
 <!-- security-posture:end msix-justification -->

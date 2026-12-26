@@ -248,6 +248,22 @@ function setupContextMenu() {
   return menuTail;
 }
 
+// Without "Allow access to file URLs" nothing can be injected into a local page, not even the
+// notice that the run could not start: the badge alone would say so. Such a page gets the
+// image-OCR page with the reason instead.
+function startPageRun(tabId, pageUrl) {
+  if (!/^file:\/\/\//i.test(pageUrl || "")) { startPageOcr(tabId); return; }
+  const decide = (allowed) => {
+    if (allowed === false) chrome.tabs.create({ url: `${chrome.runtime.getURL("src/ocr.html")}?blocked=page` });
+    else startPageOcr(tabId);
+  };
+  try {
+    chrome.extension.isAllowedFileSchemeAccess(decide);
+  } catch {
+    decide(true); // API missing: let the run try
+  }
+}
+
 // Open a document URL in the reflow viewer. Encoding matches viewer.js's manual
 // `viewer.html?file=<encoded>` entry point (parseFileParam decodes it).
 function openInViewer(url) {
@@ -262,7 +278,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     return;
   }
   if (info.menuItemId === OCR_PAGE_MENU_ID) {
-    if (tab && tab.id != null) startPageOcr(tab.id);
+    if (tab && tab.id != null) startPageRun(tab.id, info.pageUrl);
     return;
   }
   if (info.menuItemId === OCR_MENU_ID) {

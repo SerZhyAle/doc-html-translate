@@ -15,6 +15,8 @@ func TestLooksBinaryNamesFormats(t *testing.T) {
 		{"pdf", []byte("%PDF-1.7\n"), "a PDF"},
 		{"png", []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2}, "an image"},
 		{"jpeg", []byte{0xFF, 0xD8, 0xFF, 0xE0, 0}, "an image"},
+		{"exe stub", []byte{'M', 'Z', 0x90, 0x00, 0x03, 0x00}, "an executable"},
+		{"elf", []byte{0x7F, 'E', 'L', 'F', 0x02, 0x01}, "an executable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -60,6 +62,7 @@ func TestLooksBinaryAcceptsText(t *testing.T) {
 		{"utf-16le without bom", []byte{'T', 0, 'h', 0, 'e', 0, ' ', 0}},
 		{"utf-16be without bom", []byte{0, 'T', 0, 'h', 0, 'e', 0, ' '}},
 		{"text starting with BM (not a BMP)", []byte("BM this is a note, not a bitmap image file.")},
+		{"text starting with MZ (not an EXE)", []byte("MZ notes from the meeting.")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

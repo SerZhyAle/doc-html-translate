@@ -123,6 +123,41 @@ func TestCheckReuseTranslationState(t *testing.T) {
 	}
 }
 
+func TestCheckReuseOCRState(t *testing.T) {
+	opts := plain()
+	for _, tc := range []struct {
+		name      string
+		ocr       string
+		ocrForced bool
+		withOCR   bool
+		want      Reason
+	}{
+		{"forced OCR skipped", OCRSkipped, true, false, ReuseOCRIncomplete},
+		{"forced OCR failed", OCRFailed, true, false, ReuseOCRIncomplete},
+		{"forced OCR clean", "", true, false, ReuseOK},
+		{"forced OCR future value", "full", true, false, ReuseOK},
+		{"requested OCR skipped", OCRSkipped, false, true, ReuseOCRIncomplete},
+		{"requested OCR failed", OCRFailed, false, true, ReuseOCRIncomplete},
+		{"requested OCR clean", "", false, true, ReuseOK},
+		{"no OCR ignores OCR field", OCRSkipped, false, false, ReuseOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o := opts
+			o.OCR = tc.withOCR
+			dir, src := completedOutput(t, Completion{Options: o, OCRForced: tc.ocrForced, OCR: tc.ocr, Translation: TranslationNone})
+			if r, _ := CheckReuse(dir, src, o); r != tc.want {
+				t.Errorf("reason = %v, want %v", r, tc.want)
+			}
+		})
+	}
+	// Incomplete translation takes precedence over incomplete OCR so partial books always rebuild.
+	google := OptionsFor(config.Config{UseGoogle: true, OCR: true, SinglePage: true, SourceLang: "en", TargetLang: "de"})
+	dir, src := completedOutput(t, Completion{Options: google, OCR: OCRSkipped, Translation: TranslationPartial})
+	if r, _ := CheckReuse(dir, src, google); r != ReusePartial {
+		t.Errorf("partial translation + skipped OCR: reason = %v, want ReusePartial", r)
+	}
+}
+
 // editRecord rewrites dir's record as the generic JSON object it is on disk, the way another
 // build of the converter, or an older one, would have left it. It goes through fsutil.WriteFile
 // because the record is hidden on Windows and a plain truncating write to it is refused.

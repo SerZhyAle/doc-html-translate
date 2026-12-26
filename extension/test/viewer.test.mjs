@@ -269,7 +269,7 @@ test("a local file picked during a slow URL load is the document that stays show
 // bootViewer loads a fresh viewer for `search` without waiting for it to settle, for the cases
 // that interleave a second document with a first one still loading. `hash` puts a fragment on
 // the viewer URL - an explicit destination (ticket 53's direct-link exception).
-async function bootViewer(search, fetchDoc, { hash = "" } = {}) {
+async function bootViewer(search, fetchDoc, { hash = "", fetchExt = null } = {}) {
   const { document, window } = parseHTML(VIEWER_HTML);
   window.top = window;
   window.self = window;
@@ -279,8 +279,15 @@ async function bootViewer(search, fetchDoc, { hash = "" } = {}) {
   globalThis.DOMParser = DOMParser;
   globalThis.location = { search, href: `chrome-extension://test/src/viewer.html${search}`, hash };
   globalThis.fetch = async (url) => {
-    if (String(url).startsWith("chrome-extension://")) return new Response("", { status: 404 });
-    return fetchDoc(String(url));
+    const s = String(url);
+    if (s.startsWith("chrome-extension://")) {
+      if (fetchExt) {
+        const res = await fetchExt(s);
+        if (res) return res;
+      }
+      return new Response("", { status: 404 });
+    }
+    return fetchDoc(s);
   };
   await import(`../src/viewer.js?case=${++caseSeq}`);
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
@@ -296,6 +303,32 @@ async function pickLocalFile(document, window, name, text) {
   Object.defineProperty(input, "files", { configurable: true, value: [{ name, arrayBuffer: async () => bytes.buffer }] });
   await input.onchange();
 }
+
+// dragFile dispatches a drag event carrying `file` the way the browser does for a file from the OS.
+function dragFile(document, window, type, file, types = ["Files"]) {
+  const e = new window.Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "dataTransfer", { value: { types, files: file ? [file] : [] } });
+  document.getElementById("content").dispatchEvent(e);
+  return e;
+}
+
+// D2HTML-0416: the viewer had no drop handler, so the browser took a dropped file itself.
+test("a file dropped on the viewer opens like a picked one", async () => {
+  const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
+  const bytes = new TextEncoder().encode("The book that was dropped.\n");
+  const file = { name: "dropped.txt", arrayBuffer: async () => bytes.buffer };
+
+  assert.equal(dragFile(document, window, "dragover", file).defaultPrevented, true);
+  assert.equal(dragFile(document, window, "drop", file).defaultPrevented, true);
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.match(content.textContent, /book that was dropped/);
+  assert.equal(document.getElementById("doc-title").textContent, "dropped");
+
+  // Dragged text, and a picture dragged within the page, stay the browser's business.
+  assert.equal(dragFile(document, window, "drop", null, ["text/plain"]).defaultPrevented, false);
+  content.dispatchEvent(new window.Event("dragstart", { bubbles: true }));
+  assert.equal(dragFile(document, window, "drop", file).defaultPrevented, false);
+});
 
 // B39: renderDocument checked the load token once, after the TOC; a PDF superseded while its
 // metadata was still being read went on to set its own language on the newer document.
@@ -397,12 +430,31 @@ async function letOcrSettle(content) {
 // cbzBytes builds a minimal stored CBZ. comic.js's reader only walks the central directory,
 // so a blank checksum is fine; a page with broken: true carries a compression method the
 // reader refuses, which is how a page fails to inflate in the wild.
+const VALID_JPEG = Buffer.from([0xff, 0xd8, 0x4f, 0x4b, 0xff, 0xd9]);
+
+function makeTestPng(idatLen = 40) {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const chunk = (type, data) => {
+    const buf = Buffer.alloc(12 + data.length);
+    buf.writeUInt32BE(data.length, 0);
+    buf.write(type, 4, "ascii");
+    data.copy(buf, 8);
+    return buf;
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([sig, chunk("IHDR", ihdr), chunk("IDAT", Buffer.alloc(idatLen, 0xab)), chunk("IEND", Buffer.alloc(0))]);
+}
+
 function cbzBytes(pages) {
   const locals = [];
   const central = [];
   let offset = 0;
   for (const p of pages) {
-    const data = Buffer.from(p.data || "PG", "utf8");
+    const data = Buffer.isBuffer(p.data) ? p.data : p.data instanceof Uint8Array ? Buffer.from(p.data) : Buffer.from(p.data || "PG", "utf8");
     const method = p.broken ? 5 : 0;
     const lh = Buffer.alloc(30);
     lh.writeUInt32LE(0x04034b50, 0);
@@ -458,8 +510,8 @@ const comicImages = (content) => content.querySelectorAll('section[id^="comic-pa
 test("a fully inflated comic exports at once through the short direct path", async () => {
   const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
   await pickComic(document, window, "book.cbz", cbzBytes([
-    { name: "page1.jpg", data: "ONE" },
-    { name: "page2.jpg", data: "TWO" },
+    { name: "page1.jpg", data: VALID_JPEG },
+    { name: "page2.jpg", data: VALID_JPEG },
   ]));
   assert.ok(await waitFor(() => comicImages(content) === 2), "both pages inflate");
   await letOcrSettle(content);
@@ -476,9 +528,9 @@ test("a fully inflated comic exports at once through the short direct path", asy
 test("a comic with a page that will not inflate is labeled partial before and after the export", async () => {
   const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
   await pickComic(document, window, "book.cbz", cbzBytes([
-    { name: "page1.jpg", data: "ONE" },
-    { name: "page2.jpg", data: "TWO", broken: true },
-    { name: "page3.jpg", data: "THREE" },
+    { name: "page1.jpg", data: VALID_JPEG },
+    { name: "page2.jpg", data: VALID_JPEG, broken: true },
+    { name: "page3.jpg", data: VALID_JPEG },
   ]));
   assert.ok(await waitFor(() => comicImages(content) === 2), "the sound pages inflate, the broken one leaves its box");
   await letOcrSettle(content);
@@ -515,8 +567,8 @@ test("Esc on the partial-export card cancels it and hands focus back to Export",
   try {
     const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
     await pickComic(document, window, "book.cbz", cbzBytes([
-      { name: "page1.jpg", data: "ONE" },
-      { name: "page2.jpg", data: "TWO", broken: true },
+      { name: "page1.jpg", data: VALID_JPEG },
+      { name: "page2.jpg", data: VALID_JPEG, broken: true },
     ]));
     assert.ok(await waitFor(() => comicImages(content) === 1));
     await letOcrSettle(content);
@@ -885,9 +937,9 @@ function spyFocus(document) {
 test("the export card reads Cancel, the partial export, then the complete export - one primary, Cancel focused", async () => {
   const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
   await pickComic(document, window, "book.cbz", cbzBytes([
-    { name: "page1.jpg", data: "ONE" },
-    { name: "page2.jpg", data: "TWO", broken: true },
-    { name: "page3.jpg", data: "THREE" },
+    { name: "page1.jpg", data: VALID_JPEG },
+    { name: "page2.jpg", data: VALID_JPEG, broken: true },
+    { name: "page3.jpg", data: VALID_JPEG },
   ]));
   assert.ok(await waitFor(() => comicImages(content) === 2));
   await letOcrSettle(content);
@@ -1454,4 +1506,218 @@ test("blocked remote-content banner uses singular phrasing for 1 item and plural
     globalThis.DOMParser = PrevDOMParser;
     delete storedData.options;
   }
+});
+
+// D2HTML-0404: failed comic pages replace the pending placeholder (or broken <img>) with a
+// localized failure notice naming page number and archive entry, and loaded pages set alt text.
+test("comic page inflate failure shows localized notice and loaded pages set alt text (D2HTML-0404)", async () => {
+  const previous = storedData.uiLang;
+  storedData.uiLang = "ar";
+  const arMessages = fs.readFileSync(path.join(root, "_locales", "ar", "messages.json"), "utf8");
+  try {
+    const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }), {
+      fetchExt: (url) => (
+        url.includes("_locales/ar/messages.json")
+          ? new Response(arMessages, { status: 200, headers: { "content-type": "application/json" } })
+          : null
+      ),
+    });
+    await pickComic(document, window, "issue-1.cbz", cbzBytes([
+      { name: "ch1/01.jpg", data: VALID_JPEG },
+      { name: "ch1/02.jpg", data: VALID_JPEG, broken: true },
+      { name: "ch1/03.jpg", data: VALID_JPEG },
+    ]));
+    assert.ok(await waitFor(() => comicImages(content) === 2), "sound pages inflate");
+    await letOcrSettle(content);
+
+    const sec1 = content.querySelector("#comic-page-1");
+    const img1 = sec1.querySelector("img");
+    assert.equal(img1.getAttribute("data-comic-page"), "1");
+    assert.equal(img1.alt, "issue-1.cbz - صفحة 1 من 3");
+
+    const sec2 = content.querySelector("#comic-page-2");
+    assert.ok(!sec2.querySelector(".comic-page-pending"), "placeholder box removed");
+    assert.ok(!sec2.querySelector("img"), "failed page leaves no img");
+    const notice = sec2.querySelector(".comic-page-error");
+    assert.ok(notice, "failure notice rendered");
+    assert.equal(notice.getAttribute("role"), "note");
+    assert.equal(notice.getAttribute("lang"), "ar");
+    assert.equal(notice.getAttribute("dir"), "rtl");
+    assert.ok(notice.textContent.includes("تعذر تحميل الصفحة 2."), "notice uses localized Arabic message");
+    const bdi = notice.querySelector("bdi");
+    assert.ok(bdi, "entry name is isolated in <bdi>");
+    assert.equal(bdi.getAttribute("dir"), "auto");
+    assert.equal(bdi.textContent, "ch1/02.jpg");
+  } finally {
+    if (previous === undefined) delete storedData.uiLang;
+    else storedData.uiLang = previous;
+  }
+});
+
+test("comic page image load error replaces img with failure notice (D2HTML-0404)", async () => {
+  const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
+  await pickComic(document, window, "broken-img.cbz", cbzBytes([
+    { name: "page1.jpg", data: VALID_JPEG },
+    { name: "page2.jpg", data: VALID_JPEG },
+  ]));
+  assert.ok(await waitFor(() => comicImages(content) === 2));
+  await letOcrSettle(content);
+
+  const sec2 = content.querySelector("#comic-page-2");
+  const img2 = sec2.querySelector("img");
+  assert.ok(img2);
+  img2.dispatchEvent(new window.Event("error"));
+
+  assert.ok(!sec2.querySelector("img"), "broken img removed");
+  assert.ok(!sec2.querySelector(".ocr-pending"), "ocr wrapper removed if present");
+  assert.ok(!sec2.querySelector(".comic-page-pending"), "placeholder removed");
+  const notice = sec2.querySelector(".comic-page-error");
+  assert.ok(notice, "decode error shows failure notice");
+  assert.match(notice.textContent, /Page 2 could not be loaded\./);
+  assert.equal(notice.querySelector("bdi").textContent, "page2.jpg");
+  assert.equal(comicImages(content), 1, "partial export counts only surviving img");
+});
+
+test("truncated PNG comic page shows failure notice instead of partial image (D2HTML-0415)", async () => {
+  const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
+  const fullPng = makeTestPng(64);
+  const halfPng = fullPng.subarray(0, Math.floor(fullPng.length / 2));
+  await pickComic(document, window, "truncated.cbz", cbzBytes([
+    { name: "page1.png", data: fullPng },
+    { name: "page2.png", data: halfPng },
+    { name: "page3.jpg", data: VALID_JPEG },
+  ]));
+  assert.ok(await waitFor(() => comicImages(content) === 2), "sound pages render while truncated page does not");
+  await letOcrSettle(content);
+
+  const sec2 = content.querySelector("#comic-page-2");
+  assert.ok(!sec2.querySelector("img"), "truncated PNG must not render as a partial image");
+  assert.ok(!sec2.querySelector(".comic-page-pending"), "placeholder box removed");
+  const notice = sec2.querySelector(".comic-page-error");
+  assert.ok(notice, "failure notice rendered for truncated PNG");
+  assert.equal(notice.getAttribute("role"), "note");
+  assert.match(notice.textContent, /Page 2 could not be loaded\./);
+  assert.equal(notice.querySelector("bdi").getAttribute("dir"), "auto");
+  assert.equal(notice.querySelector("bdi").textContent, "page2.png");
+});
+
+// D2HTML-0411: picked local files with "#" or "?" in their names keep their full extension
+// and full source name (including reading-position and bookmark keys); URLs still strip query
+// and fragment components and percent-decode their filename.
+test("picked files with # or ? in their name open by real extension and keep full resume keys (D2HTML-0411)", async () => {
+  const prevPositions = storedData.readingPositions;
+  const PrevDOMParser = globalThis.DOMParser;
+  class BrowserLikeDOMParser extends DOMParser {
+    parseFromString(str, type) {
+      if (type === "text/html" && !/<body[\s>]/i.test(str)) {
+        return super.parseFromString(`<!doctype html><html><body>${str}</body></html>`, type);
+      }
+      return super.parseFromString(str, type);
+    }
+  }
+  try {
+    // One viewer instance exercises every picked-file format sequentially.
+    const { document, window, content } = await bootViewer("", async () => new Response("", { status: 404 }));
+    globalThis.DOMParser = BrowserLikeDOMParser;
+
+    // 1. CBZ comic with # in name routes to comic reader, not EPUB.
+    await pickComic(document, window, "Series #1.cbz", cbzBytes([
+      { name: "page1.jpg", data: VALID_JPEG },
+    ]));
+    assert.ok(await waitFor(() => comicImages(content) === 1), "Series #1.cbz opens as comic");
+    assert.ok(!content.querySelector(".notice"), "Series #1.cbz must not show an error notice");
+    await letOcrSettle(content);
+
+    // 2. Text/Markdown/HTML/FB2 with # or ? in name open by their real extension, not PDF.
+    const cases = [
+      { name: "Notes #1.txt", body: "Alpha text line.\n", check: () => { assert.ok(!content.querySelector(".notice")); assert.match(content.textContent, /Alpha text line/); }, title: "Notes #1" },
+      // The viewer test stubs marked.parse to "", so verify the Markdown section id and the absence of a PDF error.
+      {
+        name: "Notes #1.md",
+        body: "# Heading\n\nMarkdown body.\n",
+        check: () => {
+          assert.ok(content.querySelector("#md-sec-0"), "Notes #1.md routes to parseMarkdown");
+          assert.equal(content.querySelector(".notice h1")?.textContent, "Little or no text found");
+        },
+        title: "Notes #1",
+      },
+      { name: "Page #1.html", body: "<html><body><p>HTML body.</p></body></html>", check: () => { assert.ok(!content.querySelector(".notice")); assert.match(content.textContent, /HTML body/); }, title: "Page #1" },
+      {
+        name: "Book #1.fb2",
+        body: `<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section><p>FB2 body.</p></section></body></FictionBook>`,
+        check: () => { assert.ok(!content.querySelector(".notice")); assert.match(content.textContent, /FB2 body/); },
+        title: "Book #1",
+      },
+      { name: "What?.txt", body: "Question mark file.\n", check: () => { assert.ok(!content.querySelector(".notice")); assert.match(content.textContent, /Question mark file/); }, title: "What?" },
+    ];
+    for (const c of cases) {
+      await pickLocalFile(document, window, c.name, c.body);
+      c.check();
+      assert.equal(document.getElementById("doc-title").textContent, c.title);
+    }
+
+    // 3. FileDO secret file with # in name still hits the desktop-only notice.
+    await pickLocalFile(document, window, "Vault #1.fd-sec", "FDSEC");
+    assert.equal(content.querySelector(".notice h1").textContent, "FileDO secret files open in the desktop app");
+
+    // 4. Resume key matches between picked "Notes #1.txt" and URL-encoded "file:///C:/Notes%20%231.txt",
+    //    and differs from "Notes #2.txt" of the same byte size.
+    //    Picked file with literal "%20" keeps "%20" in its reading-position key (no URL-decoding).
+    const body1 = "Same body length 1.\n";
+    const body2 = "Same body length 2.\n";
+    assert.equal(body1.length, body2.length);
+    const bytes1 = new TextEncoder().encode(body1);
+    const key1 = readerKey("Notes #1.txt", bytes1.length, "Notes #1", 1);
+    const key2 = readerKey("Notes #2.txt", bytes1.length, "Notes #1", 1);
+    assert.notEqual(key1, key2);
+    const pctBody = "Percent literal body.\n";
+    const pctBytes = new TextEncoder().encode(pctBody);
+    const pctKey = readerKey("a%20b.txt", pctBytes.length, "a%20b", 1);
+    storedData.readingPositions = {
+      [key1]: { page: 1, frag: "", off: 300, secoff: 300, at: 1 },
+      [pctKey]: { page: 1, frag: "", off: 200, secoff: 200, at: 1 },
+    };
+
+    const picked = await bootViewer("", async () => new Response("", { status: 404 }));
+    await pickLocalFile(picked.document, picked.window, "Notes #1.txt", body1);
+    assert.ok(await waitFor(() => picked.document.querySelector(".resume-notice")), "picked Notes #1.txt matches full-name reading-position key");
+
+    await pickLocalFile(picked.document, picked.window, "a%20b.txt", pctBody);
+    assert.ok(await waitFor(() => picked.document.querySelector(".resume-notice")), "picked a%20b.txt keeps literal %20 in key");
+
+    const byUrl = await bootViewer(
+      "?file=file%3A%2F%2F%2FC%3A%2FNotes%2520%25231.txt",
+      async () => new Response(body1, { status: 200 }),
+    );
+    assert.ok(!byUrl.content.querySelector(".notice"));
+    assert.match(byUrl.content.textContent, /Same body length 1/);
+    assert.ok(await waitFor(() => byUrl.document.querySelector(".resume-notice")), "URL-encoded Notes%20%231.txt matches the same key");
+
+    // 5. HTTP URL with query and fragment still strips them before extension lookup.
+    const withQuery = await bootViewer(
+      "?file=https%3A%2F%2Fbooks.test%2Fnotes.txt%3Ftoken%3Dabc%23top",
+      async () => new Response("Remote query text.\n", { status: 200 }),
+    );
+    assert.ok(!withQuery.content.querySelector(".notice"));
+    assert.match(withQuery.content.textContent, /Remote query text/);
+  } finally {
+    globalThis.DOMParser = PrevDOMParser;
+    if (prevPositions === undefined) delete storedData.readingPositions;
+    else storedData.readingPositions = prevPositions;
+  }
+});
+
+test("opening a new document from a scrolled start screen resets scroll to top", async () => {
+  const { document, window } = await bootViewer("", async () => new Response("", { status: 404 }));
+  const scrolls = [];
+  window.scrollY = 299;
+  window.scrollTo = (x, y) => {
+    scrolls.push([x, y]);
+    window.scrollY = y;
+  };
+  await pickLocalFile(document, window, "book.txt", BOOK_TEXT);
+  assert.match(document.getElementById("content").textContent, /bright cold day/);
+  assert.ok(scrolls.length >= 1, "scroll reset ran on document load");
+  assert.deepEqual(scrolls[0], [0, 0]);
+  assert.equal(window.scrollY, 0);
 });

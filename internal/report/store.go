@@ -6,6 +6,7 @@
 package report
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,15 @@ import (
 	"path/filepath"
 	"sort"
 	"time"
+
+	"doc-html-translate/internal/filedoengine"
+)
+
+// listDirFiles and deleteFiles are replaceable by tests and route log-store
+// listing and cleanup through FileDO with rule 16 fallback boundaries.
+var (
+	listDirFiles = filedoengine.ListFiles
+	deleteFiles  = filedoengine.DeleteFiles
 )
 
 // The store is bounded twice over: a heavy user converting large scanned documents produces
@@ -158,22 +168,48 @@ func Trim() (removed int, err error) {
 	for _, e := range entries {
 		total += e.size
 	}
+	var toDelete []string
 	for i := 0; i < len(entries) && (len(entries)-i > MaxLogFiles || total > MaxLogBytes); i++ {
-		if rmErr := os.Remove(filepath.Join(LogsDir(), entries[i].name)); rmErr != nil {
-			if !errors.Is(rmErr, fs.ErrNotExist) {
-				err = rmErr
-			}
-			continue
-		}
+		toDelete = append(toDelete, filepath.Join(LogsDir(), entries[i].name))
 		total -= entries[i].size
-		removed++
 	}
-	return removed, err
+	if len(toDelete) == 0 {
+		return 0, nil
+	}
+	derr := deleteFiles(context.Background(), toDelete)
+	if derr == nil {
+		return len(toDelete), nil
+	}
+	var fb *filedoengine.FallbackErr
+	if errors.As(derr, &fb) {
+		for _, p := range toDelete {
+			if rmErr := os.Remove(p); rmErr != nil {
+				if !errors.Is(rmErr, fs.ErrNotExist) {
+					err = rmErr
+				}
+				continue
+			}
+			removed++
+		}
+		return removed, err
+	}
+	for _, p := range toDelete {
+		if _, statErr := os.Lstat(p); errors.Is(statErr, fs.ErrNotExist) {
+			removed++
+		}
+	}
+	return removed, filedoengine.LocalizeOpErr(derr)
 }
 
 // ClearLogs empties the store and leaves the directory behind, so the next run does not have
 // to recreate it. A missing directory is already empty.
 func ClearLogs() error {
+	return ClearLogsContext(context.Background())
+}
+
+// ClearLogsContext is ClearLogs with cancellation context for FileDO engine calls.
+// Per WINDOWS-FILE-ENGINE rule 16, it falls back to os.Remove ONLY on *filedoengine.FallbackErr.
+func ClearLogsContext(ctx context.Context) error {
 	entries, err := logFiles()
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -181,12 +217,27 @@ func ClearLogs() error {
 		}
 		return err
 	}
-	for _, e := range entries {
-		if rmErr := os.Remove(filepath.Join(LogsDir(), e.name)); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
-			err = rmErr
-		}
+	if len(entries) == 0 {
+		return nil
 	}
-	return err
+	toDelete := make([]string, len(entries))
+	for i, e := range entries {
+		toDelete[i] = filepath.Join(LogsDir(), e.name)
+	}
+	derr := deleteFiles(ctx, toDelete)
+	if derr == nil {
+		return nil
+	}
+	var fb *filedoengine.FallbackErr
+	if errors.As(derr, &fb) {
+		for _, p := range toDelete {
+			if rmErr := os.Remove(p); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
+				err = rmErr
+			}
+		}
+		return err
+	}
+	return filedoengine.LocalizeOpErr(derr)
 }
 
 type logFile struct {
@@ -202,7 +253,33 @@ func logFiles() ([]logFile, error) {
 }
 
 func listLogFiles() ([]logFile, []string, error) {
-	entries, err := os.ReadDir(LogsDir())
+	dir := LogsDir()
+	// Distinguish missing store from invalid path syntax or non-directory before calling
+	// FileDO (live FileDO reports exit 11 target-missing for both).
+	st, statErr := os.Stat(dir)
+	if statErr != nil {
+		return nil, nil, statErr
+	}
+	if !st.IsDir() {
+		return nil, nil, &fs.PathError{Op: "readdir", Path: dir, Err: errors.New("not a directory")}
+	}
+	if items, unreadable, err := listDirFiles(context.Background(), dir); err == nil {
+		files := make([]logFile, len(items))
+		for i, item := range items {
+			files[i] = logFile{name: item.Name, size: item.Size}
+		}
+		return files, unreadable, nil
+	} else {
+		var fb *filedoengine.FallbackErr
+		if !errors.As(err, &fb) {
+			var opErr *filedoengine.OperationalErr
+			if errors.As(err, &opErr) && opErr.Cause == filedoengine.CauseTargetMissing {
+				return nil, nil, errors.Join(fs.ErrNotExist, opErr)
+			}
+			return nil, nil, filedoengine.LocalizeOpErr(err)
+		}
+	}
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil, err
 	}

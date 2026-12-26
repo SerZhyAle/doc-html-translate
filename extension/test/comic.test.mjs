@@ -14,6 +14,7 @@ import {
   isPageEntry,
   detectContainer,
   parseComic,
+  validateComicImage,
   DesktopOnlyError,
   PAGE_EXTS,
   tarEntries,
@@ -243,4 +244,120 @@ test("archive fixtures: shared Go/JS page lists", async () => {
     assert.deepEqual(pages.map((p) => p.name), c.pages, c.about);
     assert.equal(Buffer.from(await pages[0].load()).toString("utf8"), c.first, c.about);
   }
+});
+
+// ---- validateComicImage (D2HTML-0415, mirrors internal/comic/validate_test.go) ----
+
+function makePngChunk(type, data) {
+  const payload = Buffer.from(data);
+  const chunk = Buffer.alloc(12 + payload.length);
+  chunk.writeUInt32BE(payload.length, 0);
+  chunk.write(type, 4, "ascii");
+  payload.copy(chunk, 8);
+  return chunk;
+}
+
+function makeValidPng(idatLen = 32) {
+  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(1, 0);
+  ihdr.writeUInt32BE(1, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([sig, makePngChunk("IHDR", ihdr), makePngChunk("IDAT", Buffer.alloc(idatLen, 0xab)), makePngChunk("IEND", Buffer.alloc(0))]);
+}
+
+function makeValidJpeg(payload = Buffer.from("DATA")) {
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), payload, Buffer.from([0xff, 0xd9])]);
+}
+
+function makeValidGif(version = "GIF89a") {
+  const b = Buffer.alloc(14);
+  b.write(version, 0, "ascii");
+  b[13] = 0x3b;
+  return b;
+}
+
+function makeValidWebp(payloadLen = 16) {
+  const b = Buffer.alloc(12 + payloadLen);
+  b.write("RIFF", 0, "ascii");
+  b.writeUInt32LE(4 + payloadLen, 4);
+  b.write("WEBP", 8, "ascii");
+  return b;
+}
+
+function makeValidBmp(bfSizeZero = false, pixelLen = 4) {
+  const off = 14 + 40;
+  const b = Buffer.alloc(off + pixelLen);
+  b[0] = 0x42;
+  b[1] = 0x4d;
+  if (!bfSizeZero) b.writeUInt32LE(b.length, 2);
+  b.writeUInt32LE(off, 10);
+  b.writeUInt32LE(40, 14);
+  return b;
+}
+
+test("validateComicImage accepts complete images and rejects truncated or corrupt ones (D2HTML-0415)", () => {
+  const png = makeValidPng(64);
+  const badChunkPng = Buffer.from(png);
+  badChunkPng[12] = 0x31; // '1', not an ASCII letter
+  const jxlBox = Buffer.from([0, 0, 0, 12, 0x4a, 0x58, 0x4c, 0x20, 13, 10, 135, 10]);
+
+  const cases = [
+    ["valid PNG", "page1.png", png, false],
+    ["valid PNG uppercase ext", "dir/PAGE.PNG", png, false],
+    ["valid PNG trailing pad", "page.png", Buffer.concat([png, Buffer.from([0, 0])]), false],
+    ["PNG cut in half", "page2.png", png.subarray(0, Math.floor(png.length / 2)), true],
+    ["PNG missing IEND", "page2.png", png.subarray(0, png.length - 12), true],
+    ["PNG truncated inside IEND CRC", "page2.png", png.subarray(0, png.length - 1), true],
+    ["PNG corrupt chunk type", "page2.png", badChunkPng, true],
+    ["PNG bad signature", "page2.png", Buffer.concat([Buffer.from("NOTAPNG!"), Buffer.alloc(40)]), true],
+    ["PNG too small", "page2.png", png.subarray(0, 10), true],
+
+    ["valid JPEG", "page1.jpg", makeValidJpeg(), false],
+    ["valid JPEG uppercase ext", "PAGE.JPEG", makeValidJpeg(Buffer.alloc(0)), false],
+    ["valid JPEG trailing zeros", "page.jpg", Buffer.concat([makeValidJpeg(), Buffer.from([0, 0, 0])]), false],
+    ["JPEG missing EOI", "page.jpg", Buffer.from([0xff, 0xd8, 1, 2, 3]), true],
+    ["JPEG cut before D9", "page.jpg", Buffer.from([0xff, 0xd8, 1, 0xff]), true],
+    ["JPEG bad signature", "page.jpg", Buffer.from([0, 0, 0xff, 0xd9]), true],
+    ["JPEG too small", "page.jpg", Buffer.from([0xff, 0xd8]), true],
+
+    ["valid GIF87a", "a.gif", makeValidGif("GIF87a"), false],
+    ["valid GIF89a", "a.gif", makeValidGif("GIF89a"), false],
+    ["GIF missing trailer", "a.gif", makeValidGif().subarray(0, 13), true],
+    ["GIF wrong trailer", "a.gif", Buffer.concat([makeValidGif().subarray(0, 13), Buffer.from([0])]), true],
+    ["GIF bad signature", "a.gif", Buffer.concat([Buffer.from("GIF99a"), Buffer.alloc(8)]), true],
+
+    ["valid WebP", "a.webp", makeValidWebp(16), false],
+    ["valid WebP odd pad", "a.webp", Buffer.concat([makeValidWebp(5), Buffer.from([0])]), false],
+    ["WebP truncated", "a.webp", makeValidWebp(16).subarray(0, 20), true],
+    ["WebP bad length", "a.webp", Buffer.from([0x52, 0x49, 0x46, 0x46, 2, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]), true],
+    ["WebP bad signature", "a.webp", Buffer.from("RIFF\x04\x00\x00\x00WAVE", "latin1"), true],
+
+    ["valid BMP", "a.bmp", makeValidBmp(false, 4), false],
+    ["valid BMP zero bfSize", "a.bmp", makeValidBmp(true, 4), false],
+    ["BMP truncated bfSize", "a.bmp", makeValidBmp(false, 16).subarray(0, 58), true],
+    ["BMP missing pixels", "a.bmp", makeValidBmp(true, 0), true],
+    ["BMP bad offset", "a.bmp", (() => { const b = makeValidBmp(true, 4); b.writeUInt32LE(14, 10); return b; })(), true],
+    ["BMP bad DIB size", "a.bmp", (() => { const b = makeValidBmp(true, 4); b.writeUInt32LE(4, 14); return b; })(), true],
+    ["BMP bad signature", "a.bmp", (() => { const b = makeValidBmp(false, 4); b[0] = 0x58; return b; })(), true],
+
+    ["valid JXL codestream", "a.jxl", Buffer.from([0xff, 0x0a, 1, 2]), false],
+    ["valid JXL container", "a.jxl", jxlBox, false],
+    ["JXL bad signature", "a.jxl", Buffer.from([0, 0, 0, 0, 0x4a, 0x58, 0x4c]), true],
+    ["JXL too small", "a.jxl", Buffer.from([0xff]), true],
+
+    ["unknown extension ignored", "a.bin", Buffer.from("anything"), false],
+  ];
+
+  for (const [label, name, data, wantErr] of cases) {
+    if (wantErr) assert.throws(() => validateComicImage(data, name), label);
+    else assert.doesNotThrow(() => validateComicImage(data, name), label);
+  }
+
+  // Non-zero byteOffset view (such as a subarray into a TAR/archive buffer).
+  const padded = Buffer.concat([Buffer.alloc(17, 0xee), png, Buffer.alloc(9, 0xdd)]);
+  const view = new Uint8Array(padded.buffer, padded.byteOffset + 17, png.length);
+  assert.doesNotThrow(() => validateComicImage(view, ".png"));
+  assert.throws(() => validateComicImage(view.subarray(0, view.length - 12), "png"));
 });

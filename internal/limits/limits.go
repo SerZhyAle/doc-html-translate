@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 
 	"doc-html-translate/internal/i18n"
 )
@@ -38,10 +39,84 @@ const MaxTextInputBytes int64 = 100 << 20
 // from a corrupt file with errors.Is.
 var ErrTooLarge = errors.New("input exceeds a size limit")
 
+// ErrNotEnoughMemory marks a pre-flight refusal when the machine or job commit limit does
+// not have enough free memory to convert the document safely.
+var ErrNotEnoughMemory = errors.New("not enough memory")
+
 type tooLarge struct{ msg string }
 
 func (e *tooLarge) Error() string        { return e.msg }
 func (e *tooLarge) Is(target error) bool { return target == ErrTooLarge }
+
+type notEnoughMemory struct{ msg string }
+
+func (e *notEnoughMemory) Error() string        { return e.msg }
+func (e *notEnoughMemory) Is(target error) bool { return target == ErrNotEnoughMemory }
+
+// Whole-file text inputs (TXT, Markdown, FB2, RTF, HTML) go through decoding, line/DOM
+// processing, page generation, and search-index building. Require roughly 6x the file size
+// plus 32 MB of runtime headroom before allocating the input buffer: this refuses a 60 MB
+// text under a 200 MB commit limit before VirtualAlloc fails, while keeping 99 MB inputs
+// working on both x64 and 32-bit x86 builds.
+const (
+	textMemoryFactor   = 6
+	textMemoryHeadroom = 32 << 20
+)
+
+var availableMemoryFn = availableMemoryOS
+
+// SetAvailableMemoryProbeForTest swaps the available-memory probe for tests and returns
+// a restore function.
+func SetAvailableMemoryProbeForTest(fn func() (uint64, bool)) func() {
+	prev := availableMemoryFn
+	if fn == nil {
+		availableMemoryFn = availableMemoryOS
+	} else {
+		availableMemoryFn = fn
+	}
+	return func() { availableMemoryFn = prev }
+}
+
+// CheckTextMemory refuses a whole-file text input of size bytes when the process does not
+// have enough free commit memory to convert it without risking an unrecoverable runtime OOM.
+func CheckTextMemory(size int64) error {
+	if size <= 0 {
+		return nil
+	}
+	avail, ok := availableMemoryFn()
+	if !ok {
+		return nil
+	}
+	needed := uint64(size)*textMemoryFactor + textMemoryHeadroom
+	if avail < needed {
+		return &notEnoughMemory{i18n.S(
+			"Not enough memory to convert this %s document (about %s free) - close other programs or split the file into smaller parts",
+			FormatBytes(uint64(size)),
+			FormatBytes(avail),
+		)}
+	}
+	return nil
+}
+
+// ApplyMemoryLimit configures Go's soft memory limit below any active OS job/process commit
+// ceiling (when GOMEMLIMIT is not already set), so GC reclaims memory before VirtualAlloc
+// hits the hard limit.
+func ApplyMemoryLimit() {
+	if os.Getenv("GOMEMLIMIT") != "" {
+		return
+	}
+	limit, ok := processMemoryLimitOS()
+	if !ok || limit <= 0 {
+		return
+	}
+	soft := limit * 80 / 100
+	if soft < 16<<20 {
+		soft = limit / 2
+	}
+	if soft > 0 {
+		debug.SetMemoryLimit(soft)
+	}
+}
 
 // CheckPixels refuses an image whose declared size is over the budget. int64 because a TIFF
 // header declares uint32 sides, and both a side and the product overflow int on the 386 build.
@@ -80,7 +155,7 @@ func UncheckableListing(name string) error {
 	if name == "" {
 		return &tooLarge{i18n.S("The archive listing is too long to check against the size limits")}
 	}
-	return &tooLarge{i18n.S("7-Zip did not report the unpacked size of %s, so the archive cannot be checked against the size limits", name)}
+	return &tooLarge{i18n.S("The archive did not report the unpacked size of %s, so it cannot be checked against the size limits", name)}
 }
 
 // CopyCapped copies src to dst and fails with EntryTooLarge when src holds more than limit
@@ -129,6 +204,9 @@ func ReadTextInput(path string) ([]byte, error) {
 	}
 	if fi.Size() > MaxTextInputBytes {
 		return nil, TextInputTooLarge(fi.Size())
+	}
+	if err := CheckTextMemory(fi.Size()); err != nil {
+		return nil, err
 	}
 	var buf bytes.Buffer
 	buf.Grow(int(fi.Size()) + bytes.MinRead)
