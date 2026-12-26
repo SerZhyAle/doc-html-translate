@@ -81,6 +81,34 @@
     <p class="lead" data-l="ua">Що змінилося в кожному випуску застосунку. Нотатки написані для користувача; технічний журнал змін ведеться окремо в репозиторії. Розширення для браузера виходить за власними мітками та версіями і тут не перелічене.</p>
 
     <!-- release-notes:begin releases (rendered from docs/release-notes.json by scripts/release-notes.ps1 -Render; edit the records there) -->
+    <section class="release" id="v26-1226-1521">
+      <h2>26.1226.1521 <time datetime="2026-12-26">2026-12-26</time></h2>
+      <ul data-l="en">
+        <li>Built-in PDF engine: PDF text and JPEG 2000 images are now read in-process with PDFium and OpenJPEG (WebAssembly). The app no longer bundles pdftotext or depends on external image tools for PDFs, and old pdftotext cache folders are cleaned up automatically on startup, install, and uninstall.</li>
+        <li>Built-in MOBI/AZW3 and comic readers: DRM-free MOBI and AZW3 books and CBR/CB7 comic archives now open out of the box without installing Calibre or 7-Zip (both remain available as optional fallbacks).</li>
+        <li>Carried FileDO: the 64-bit setup, winget, and Microsoft Store packages include a private copy of filedo.exe to open .fd-sec secret files and move deleted results to the Recycle Bin, without adding anything to PATH. Set DOCHT_FILEDO_EXE to pick a custom executable or DOCHT_FILEDO_DISABLE=1 to force in-process fallbacks.</li>
+        <li>Safer rebuilds and deletion: files you placed inside a result folder are preserved when rebuilding or deleting, with a clear warning before full removal. Truncated or unreadable comic/TIFF pages now report explicit notices instead of silently disappearing.</li>
+        <li>Microsoft Store command alias: doc-html-translate.exe is now exposed on PATH for scripts and companion apps, and desktop builds register their lookup record cleanly.</li>
+        <li>Browser extension (26.1226.1521): improved comic, TXT, and EPUB handling, local-file OCR guidance when file-URL access is off, detailed opt-in diagnostics logging, viewer and options fixes, and restored design tokens across both editions.</li>
+      </ul>
+      <ul data-l="ru">
+        <li>Встроенный движок PDF: текст PDF и картинки JPEG 2000 теперь читаются прямо в приложении с помощью PDFium и OpenJPEG (WebAssembly). Приложение больше не несёт встроенный pdftotext и не требует внешних утилит для PDF, а старые папки кэша pdftotext удаляются автоматически при запуске, установке и удалении.</li>
+        <li>Встроенные читатели MOBI/AZW3 и комиксов: книги MOBI и AZW3 без DRM и архивы комиксов CBR/CB7 теперь открываются сразу без установки Calibre и 7-Zip (обе программы остались необязательными запасными вариантами).</li>
+        <li>Встроенный FileDO: 64-битный установщик, пакеты winget и Microsoft Store включают приватную копию filedo.exe для открытия секретных файлов .fd-sec и удаления результатов в Корзину без добавления в PATH. Переменная DOCHT_FILEDO_EXE задаёт свой путь, а DOCHT_FILEDO_DISABLE=1 включает встроенные запасные пути.</li>
+        <li>Бережная пересборка и удаление: ваши собственные файлы в папке результата сохраняются при пересборке и удалении, а перед полным удалением показывается предупреждение. Повреждённые или нечитаемые страницы комиксов и TIFF теперь явно сообщают о проблеме вместо тихого пропуска.</li>
+        <li>Команда для Microsoft Store: doc-html-translate.exe теперь доступна в PATH для скриптов и совместимых программ, а настольные сборки корректно регистрируют запись поиска.</li>
+        <li>Расширение для браузера (26.1226.1521): улучшена обработка комиксов, TXT и EPUB, подсказка при выключенном доступе к локальным файлам для OCR, подробный необязательный журнал диагностики, исправления просмотрщика и настроек, а также восстановленные стили интерфейса в обеих редакциях.</li>
+      </ul>
+      <ul data-l="ua">
+        <li>Вбудований рушій PDF: текст PDF і картинки JPEG 2000 тепер читаються просто в застосунку за допомогою PDFium і OpenJPEG (WebAssembly). Застосунок більше не несе вбудований pdftotext і не потребує зовнішніх утиліт для PDF, а старі теки кешу pdftotext видаляються автоматично під час запуску, встановлення й видалення.</li>
+        <li>Вбудовані читачі MOBI/AZW3 і коміксів: книжки MOBI й AZW3 без DRM та архіви коміксів CBR/CB7 тепер відкриваються одразу без встановлення Calibre і 7-Zip (обидві програми лишилися необов'язковими запасними варіантами).</li>
+        <li>Вбудований FileDO: 64-бітний інсталятор, пакети winget і Microsoft Store містять приватну копію filedo.exe для відкриття секретних файлів .fd-sec і видалення результатів до Кошика без додавання до PATH. Змінна DOCHT_FILEDO_EXE задає власний шлях, а DOCHT_FILEDO_DISABLE=1 вмикає вбудовані запасні шляхи.</li>
+        <li>Дбайливе перезбирання й видалення: ваші власні файли в теці результату зберігаються під час перезбирання й видалення, а перед повним видаленням показується попередження. Пошкоджені або нечитабельні сторінки коміксів і TIFF тепер явно повідомляють про проблему замість тихого пропуску.</li>
+        <li>Команда для Microsoft Store: doc-html-translate.exe тепер доступна в PATH для скриптів і сумісних програм, а настільні збірки коректно реєструють запис пошуку.</li>
+        <li>Розширення для браузера (26.1226.1521): поліпшено обробку коміксів, TXT і EPUB, підказку за вимкненого доступу до локальних файлів для OCR, докладний необов'язковий журнал діагностики, виправлення переглядача й налаштувань, а також відновлені стилі інтерфейсу в обох редакціях.</li>
+      </ul>
+      <p class="meta"><a href="https://github.com/SerZhyAle/doc-html-translate/releases/tag/v26.1226.1521"><span data-l="en">Downloads and checksums for 26.1226.1521</span><span data-l="ru">Файлы и контрольные суммы для 26.1226.1521</span><span data-l="ua">Файли та контрольні суми для 26.1226.1521</span></a></p>
+    </section>
     <section class="release" id="v26-1212-0218">
       <h2>26.1212.0218 <time datetime="2026-12-12">2026-12-12</time></h2>
       <ul data-l="en">
