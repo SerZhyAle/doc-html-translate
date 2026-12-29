@@ -5,7 +5,7 @@ $PSNativeCommandUseErrorActionPreference = $false
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/gobuildtags.ps1"
 $script:LintFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:LintFileDoHelper) { . $script:LintFileDoHelper }
+if (Test-Path -LiteralPath $script:LintFileDoHelper) { . $script:LintFileDoHelper } # native-guard: loads the library itself
 
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-FileDoDirectory -Path "temp/logs"
@@ -46,15 +46,29 @@ Write-Subject 'lint' "Go source, configs/.golangci.yml, $(Get-TreeLabel)"
 # Reserve a distinct exit for findings. The runner can also log an error alongside findings.
 $findingsExitCode = 10
 $analysisError = $false
+$analysisErrorPattern = '^level=error\b|:\d+:\d+: .*\b(?:could not load export data|export data version \d+ is greater)\b.* \(typecheck\)$'
 try {
-    & golangci-lint run --config configs/.golangci.yml --issues-exit-code $findingsExitCode --color never ./... 2>&1 |
-        ForEach-Object {
-            if ("$_" -match '^level=error\b|:\d+:\d+: .*\b(?:could not load export data|export data version \d+ is greater)\b.* \(typecheck\)$') {
+    if (Get-Command Invoke-FileDoRun -ErrorAction SilentlyContinue) {
+        $lintRes = Invoke-FileDoRun -Program 'golangci-lint' -Arguments @('run', '--config', 'configs/.golangci.yml', '--issues-exit-code', "$findingsExitCode", '--color', 'never', './...') -LogPath 'temp/logs/lint.log' -Echo
+        $lintExit = $lintRes.ExitCode
+        $lintLogPath = if ($lintRes.LogPath) { $lintRes.LogPath } else { 'temp/logs/lint.log' }
+        $lintLogText = if (Test-FileDoPath -Path $lintLogPath) { Read-FileDoText -Path $lintLogPath } else { '' }
+        foreach ($lintLine in ($lintLogText -split "`r?`n")) {
+            if ($lintLine -match $analysisErrorPattern) {
                 $analysisError = $true
+                break
             }
-            $_
-        } | Tee-Object -FilePath "temp/logs/lint.log"
-    $lintExit = $LASTEXITCODE
+        }
+    } else {
+        & golangci-lint run --config configs/.golangci.yml --issues-exit-code $findingsExitCode --color never ./... 2>&1 |
+            ForEach-Object {
+                if ("$_" -match $analysisErrorPattern) {
+                    $analysisError = $true
+                }
+                $_
+            } | Tee-Object -FilePath "temp/logs/lint.log" # native-guard: fallback when lib/filedo-cli.ps1 is absent
+        $lintExit = $LASTEXITCODE
+    }
 } catch {
     Write-Host $_
     Exit-Verdict 'lint' 2 'could not complete the golangci-lint run'

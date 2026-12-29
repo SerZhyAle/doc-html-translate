@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:TypoFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:TypoFileDoHelper) { . $script:TypoFileDoHelper }
+if (Test-Path -LiteralPath $script:TypoFileDoHelper) { . $script:TypoFileDoHelper } # native-guard: loads the library itself
 
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-FileDoDirectory -Path "temp/logs"
@@ -17,8 +17,14 @@ if (-not $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) 
 }
 Write-Subject 'typo' "whole repository, configs/.typos.toml, $(Get-TreeLabel)"
 
-typos --config configs/.typos.toml . *>&1 | Tee-Object -FilePath "temp/logs/typo.log"
-if ($LASTEXITCODE -ne 0) {
+if (Get-Command Invoke-FileDoRun -ErrorAction SilentlyContinue) {
+    $typoRes = Invoke-FileDoRun -Program 'typos' -Arguments @('--config', 'configs/.typos.toml', '.') -LogPath 'temp/logs/typo.log' -Echo
+    $typoExit = $typoRes.ExitCode
+} else {
+    typos --config configs/.typos.toml . *>&1 | Tee-Object -FilePath "temp/logs/typo.log" # native-guard: fallback when lib/filedo-cli.ps1 is absent
+    $typoExit = $LASTEXITCODE
+}
+if ($typoExit -ne 0) {
     Write-Host "See temp/logs/typo.log"
     Exit-Verdict 'typo' 1
 }

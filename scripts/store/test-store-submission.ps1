@@ -76,12 +76,14 @@ $realHistory      = Join-Path $Repo 'dev/releases/history.jsonl'
 $realReleasesMd   = Join-Path $Repo 'dev/releases/RELEASES.md'
 $historyBackup    = Join-Path $Work 'history.jsonl.bak'
 $releasesMdBackup = Join-Path $Work 'RELEASES.md.bak'
-if (Test-Path -LiteralPath $realHistory)    { Copy-FileDoItem -Source $realHistory -Destination $historyBackup -Replace -Permanent }
-if (Test-Path -LiteralPath $realReleasesMd) { Copy-FileDoItem -Source $realReleasesMd -Destination $releasesMdBackup -Replace -Permanent }
+if (Test-Path -LiteralPath $realHistory)    { Copy-FileDoItem -Source $realHistory -Destination $historyBackup -Replace -Permanent } # native-guard: test oracle and stub fixture
+if (Test-Path -LiteralPath $realReleasesMd) { Copy-FileDoItem -Source $realReleasesMd -Destination $releasesMdBackup -Replace -Permanent } # native-guard: test oracle and stub fixture
 
 $msstoreLog   = Join-Path $Work 'msstore-log.txt'
 $msixLog      = Join-Path $Work 'msix-log.txt'
 $metaFile     = Join-Path $Work 'metadata-sent.json'
+$draftFlag    = Join-Path $Work 'draft-created.flag'
+$commitFlag   = Join-Path $Work 'committed.flag'
 $cfgFile      = Join-Path $Work 'stub-config.json'
 $pfStub       = Join-Path $Work 'stub-preflight.ps1'
 $cliStub      = Join-Path $Work 'stub-msstore.ps1'
@@ -118,7 +120,7 @@ switch ($mode) {
 Write-Output 'preflight-stub: PASS - last published submission, no pending one, price Free, candidate above every live version'
 Write-Output '{"checkedAt":"2026-11-17T00:00:00.0000000Z","mode":"ready","submissionId":"123456789012","status":"Published","pricing":"Free"}'
 exit 0
-'@ | Set-Content -LiteralPath $pfStub -Encoding utf8
+'@ | Set-Content -LiteralPath $pfStub -Encoding utf8 # native-guard: test oracle and stub fixture
 
 # -- the msstore stub: a call log, per-mode refusals, and the wrapped output defect --
 @'
@@ -185,6 +187,7 @@ if ($Rest[0] -eq 'publish') {
         Write-Output 'upload url: https://store.blob.core.windows.net/pkg?sig=SECRETTOKEN'
         exit 3
     }
+    [System.IO.File]::WriteAllText($env:SZA_SUB_TEST_DRAFT_FLAG, 'created')
     Write-Output 'Publishing without commit... Submission created and kept in draft.'
     exit 0
 }
@@ -193,10 +196,30 @@ Add-Content -LiteralPath $log -Value ("$verb " + (@($Rest | Select-Object -Skip 
 switch ($verb) {
     'submission get' {
         $metaPath = $env:SZA_SUB_TEST_MSSTORE_META
+        $isDraftCreated = Test-Path -LiteralPath $env:SZA_SUB_TEST_DRAFT_FLAG
+        $isCommitted = Test-Path -LiteralPath $env:SZA_SUB_TEST_COMMIT_FLAG
+        if ($isCommitted) {
+            $stName = if ($cfg.statusText) { [string]$cfg.statusText } else { 'CommitStarted' }
+            Emit-Payload ((@{ Id = $cfg.submissionId; Status = $stName; Pricing = @{ PriceId = 'Free' } }) | ConvertTo-Json -Depth 10 -Compress)
+            exit 0
+        }
         if (Test-Path -LiteralPath $metaPath) {
             $draft = [System.IO.File]::ReadAllText($metaPath) | ConvertFrom-Json
             if ($mode -eq 'readbackbad') { $draft.Listings.de.BaseListing.ReleaseNotes = 'mutated ' + $draft.Listings.de.BaseListing.ReleaseNotes }
             Emit-Payload ($draft | ConvertTo-Json -Depth 100 -Compress)
+            exit 0
+        }
+        $initState = if ($cfg.initialState) { [string]$cfg.initialState } else { 'published' }
+        if ($initState -eq 'published' -and -not $isDraftCreated) {
+            Write-Output 'Could not find a pending submission. Found the last published submission.'
+            $live = @{
+                Id = '999999999999'
+                Status = 'Published'
+                Pricing = @{ PriceId = 'Free' }
+                ApplicationPackages = @(@{ Version = '26.1001.0000.0'; MandatoryUpdate = $false })
+                Listings = @{}
+            }
+            Emit-Payload ($live | ConvertTo-Json -Depth 20 -Compress)
             exit 0
         }
         $langs = @('en-us','ru','uk','de','it','es','fr','pt-br','ar','hi','bn','ur','zh-hans') | Where-Object { $_ -ne $cfg.dropLanguage }
@@ -212,14 +235,17 @@ switch ($verb) {
                 }
             }
         }
+        $fileStatus = if ($cfg.fileStatus) { [string]$cfg.fileStatus } else { 'Uploaded' }
+        $pkgFileName = if ($cfg.packageFileName) { [string]$cfg.packageFileName } else { 'SZA.Doc-HTML-Translate_26.1117.1450.0_x64.msix' }
         $draft = @{ Id = $cfg.submissionId; Status = 'PendingCommit'; Pricing = @{ PriceId = 'Free' }
-            ApplicationPackages = @(@{ FileName = 'SZA.Doc-HTML-Translate_26.1117.1450.0_x64.msix'; Version = $cfg.draftVersion })
+            ApplicationPackages = @(@{ FileName = $pkgFileName; FileStatus = $fileStatus; Version = $cfg.draftVersion })
             Listings = $listings }
         Emit-Payload ($draft | ConvertTo-Json -Depth 100 -Compress)
         exit 0
     }
     'submission publish' {
         if ($mode -eq 'fail-commit') { Write-Output 'error: the commit was refused (mock 409: the current state of the app forbids it)'; exit 5 }
+        [System.IO.File]::WriteAllText($env:SZA_SUB_TEST_COMMIT_FLAG, 'committed')
         Write-Output 'Committing the submission for certification...'
         exit 0
     }
@@ -229,38 +255,66 @@ switch ($verb) {
 }
 exit 0
 }
-'@ | Set-Content -LiteralPath $cliStub -Encoding utf8
+'@ | Set-Content -LiteralPath $cliStub -Encoding utf8 # native-guard: test oracle and stub fixture
 
-# -- the package build stub: writes into the sandboxed msix folder --
+# -- the package build stub: writes a minimal unsigned .msix ZIP into the sandboxed msix folder --
 @'
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest)
 Add-Content -LiteralPath $env:SZA_SUB_TEST_MSIX_LOG -Value ($Rest -join ' ')
 if ($env:SZA_SUB_TEST_MSIX -eq 'fail') { Write-Output 'build refused: HEAD is not the tag commit or the tree is dirty'; exit 5 }
-[System.IO.File]::WriteAllText($env:SZA_SUB_TEST_MSIX_OUT, 'stub-msix-bytes')
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+if (Test-Path -LiteralPath $env:SZA_SUB_TEST_MSIX_OUT) { Remove-Item -LiteralPath $env:SZA_SUB_TEST_MSIX_OUT -Force }
+$zip = [System.IO.Compression.ZipFile]::Open($env:SZA_SUB_TEST_MSIX_OUT, 'Create')
+try {
+    $entry = $zip.CreateEntry('AppxManifest.xml')
+    $sw = [System.IO.StreamWriter]::new($entry.Open(), [System.Text.UTF8Encoding]::new($false))
+    try {
+        $sw.Write('<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Identity Name="SZA.Doc-HTML-Translate" Publisher="CN=F98ACEDB-1E22-4C39-AF63-F9FCFE807DCD" Version="26.1117.1450.0" /></Package>')
+    } finally { $sw.Dispose() }
+} finally { $zip.Dispose() }
 Write-Output 'stub package build OK'
 exit 0
-'@ | Set-Content -LiteralPath $buildStub -Encoding utf8
+'@ | Set-Content -LiteralPath $buildStub -Encoding utf8 # native-guard: test oracle and stub fixture
 
+$oldTicketSource = $env:SZA_TICKET_SOURCE
+Remove-Item Env:SZA_TICKET_SOURCE -ErrorAction SilentlyContinue
 $env:SZA_SUB_TEST_PF = 'pass'
 $env:SZA_SUB_TEST_MSSTORE_LOG = $msstoreLog
 $env:SZA_SUB_TEST_MSSTORE_CFG = $cfgFile
 $env:SZA_SUB_TEST_MSSTORE_META = $metaFile
+$env:SZA_SUB_TEST_DRAFT_FLAG = $draftFlag
+$env:SZA_SUB_TEST_COMMIT_FLAG = $commitFlag
 $env:SZA_SUB_TEST_MSIX_LOG = $msixLog
 $env:SZA_SUB_TEST_MSIX = 'ok'
 $env:SZA_SUB_TEST_MSIX_OUT = $expectedMsix
 
 function Restore-LedgerSnapshot {
-    if (Test-Path -LiteralPath $historyBackup)    { Copy-FileDoItem -Source $historyBackup -Destination $realHistory -Replace -Permanent }
-    if (Test-Path -LiteralPath $releasesMdBackup) { Copy-FileDoItem -Source $releasesMdBackup -Destination $realReleasesMd -Replace -Permanent }
+    if (Test-Path -LiteralPath $historyBackup)    { Copy-FileDoItem -Source $historyBackup -Destination $realHistory -Replace -Permanent } # native-guard: test oracle and stub fixture
+    if (Test-Path -LiteralPath $releasesMdBackup) { Copy-FileDoItem -Source $releasesMdBackup -Destination $realReleasesMd -Replace -Permanent } # native-guard: test oracle and stub fixture
 }
 function Reset-Case {
-    Remove-FileDoItem -Path @($msstoreLog, $msixLog, $metaFile, $cfgFile, $testOut, $testVerdicts) -Permanent -IgnoreErrors
+    Remove-FileDoItem -Path @($msstoreLog, $msixLog, $metaFile, $draftFlag, $commitFlag, $cfgFile, $testOut, $testVerdicts) -Permanent -IgnoreErrors
     New-FileDoDirectory -Path @($testOut, $testVerdicts)
     Restore-LedgerSnapshot
 }
-function Set-StubConfig([string]$Mode, [string]$SubmissionId = '333333333333', [string]$DraftVersion = '26.1117.1450.0', [string]$DropLanguage = '', [string]$StatusText = 'CommitStarted', [int]$PadLen = 0, [string]$DropBaseListing = '') {
-    @{ mode = $Mode; submissionId = $SubmissionId; draftVersion = $DraftVersion; dropLanguage = $DropLanguage; statusText = $StatusText; padLen = $PadLen; dropBaseListing = $DropBaseListing } |
-        ConvertTo-Json -Compress | Set-Content -LiteralPath $cfgFile -Encoding utf8
+function Set-StubConfig(
+    [string]$Mode,
+    [string]$SubmissionId = '333333333333',
+    [string]$DraftVersion = '26.1117.1450.0',
+    [string]$DropLanguage = '',
+    [string]$StatusText = 'CommitStarted',
+    [int]$PadLen = 0,
+    [string]$DropBaseListing = '',
+    [string]$InitialState = 'published',
+    [string]$FileStatus = 'Uploaded',
+    [string]$PackageFileName = 'SZA.Doc-HTML-Translate_26.1117.1450.0_x64.msix'
+) {
+    @{
+        mode = $Mode; submissionId = $SubmissionId; draftVersion = $DraftVersion
+        dropLanguage = $DropLanguage; statusText = $StatusText; padLen = $PadLen
+        dropBaseListing = $DropBaseListing; initialState = $InitialState
+        fileStatus = $FileStatus; packageFileName = $PackageFileName
+    } | ConvertTo-Json -Compress | Set-Content -LiteralPath $cfgFile -Encoding utf8 # native-guard: test oracle and stub fixture
 }
 function Invoke-Step([hashtable]$Params) {
     # *>&1: the step reports through Write-Host, and the cases assert on the printed lines.
@@ -272,23 +326,23 @@ function Invoke-Step([hashtable]$Params) {
     return @{ Text = ($out -join "`n"); Code = $LASTEXITCODE }
 }
 function LogLines {
-    if (Test-Path -LiteralPath $msstoreLog) { return @(Get-Content -LiteralPath $msstoreLog | Where-Object { $_.Trim() }) }
+    if (Test-Path -LiteralPath $msstoreLog) { return @(Get-Content -LiteralPath $msstoreLog | Where-Object { $_.Trim() }) } # native-guard: test oracle and stub fixture
     return @()
 }
 function VerdictText {
-    if (Test-Path -LiteralPath $testVerdicts) {
-        $rows = @(Get-FileDoFiles -Path $testVerdicts -Name '*.store-submission.jsonl' -Depth 1 | ForEach-Object { Get-Content -LiteralPath $_.FullName })
+    if (Test-Path -LiteralPath $testVerdicts) { # native-guard: test oracle and stub fixture
+        $rows = @(Get-FileDoFiles -Path $testVerdicts -Name '*.store-submission.jsonl' -Depth 1 | ForEach-Object { Get-Content -LiteralPath $_.FullName }) # native-guard: test oracle and stub fixture
         return ($rows -join "`n")
     }
     return ''
 }
 function LedgerHistoryText {
-    if (Test-Path -LiteralPath $realHistory) { return (Get-Content -LiteralPath $realHistory -Raw) }
+    if (Test-Path -LiteralPath $realHistory) { return (Get-Content -LiteralPath $realHistory -Raw) } # native-guard: test oracle and stub fixture
     return ''
 }
 function Read-DeckReleaseNotes([string]$Path) {
     $name = $null; $buf = New-Object System.Collections.ArrayList
-    foreach ($line in [System.IO.File]::ReadAllLines($Path)) {
+    foreach ($line in [System.IO.File]::ReadAllLines($Path)) { # native-guard: test oracle and stub fixture
         if ($line -match '^@@(\w+)\s*$') {
             if ($name -eq 'ReleaseNotes') { return ($buf -join "`n").Trim() }
             $name = $Matches[1]; $buf.Clear()
@@ -327,17 +381,17 @@ $r = Invoke-Step @{ Tag = 'vbad'; MsstoreCommand = $cliStub; PreflightCommand = 
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code)"
 Check ($r.Text -match 'is not a v<yy\.MMdd\.HHmm> app tag') 'the refusal names the tag shape'
 Check (@(LogLines).Count -eq 0) 'no msstore call at all'
-Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran'
+Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran' # native-guard: test oracle and stub fixture
 End-Case
 
 # -- 2: an identity file with no StoreId refuses before anything is invoked (rule 19) --
 Start-Case 'identity file with no StoreId refuses (rule 19)'
-'{}' | Set-Content -LiteralPath (Join-Path $Work 'identity-noid.json') -Encoding utf8
+'{}' | Set-Content -LiteralPath (Join-Path $Work 'identity-noid.json') -Encoding utf8 # native-guard: test oracle and stub fixture
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; IdentityFile = (Join-Path $Work 'identity-noid.json') }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code)"
 Check ($r.Text -match 'no usable StoreId') 'the refusal names the identity file'
 Check (@(LogLines).Count -eq 0) 'no msstore call at all'
-Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran'
+Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran' # native-guard: test oracle and stub fixture
 End-Case
 
 # -- 3: a preflight refusal refuses the run and invokes nothing (rule 23 (b) via the slug) --
@@ -348,7 +402,7 @@ $env:SZA_SUB_TEST_PF = 'pass'
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code)"
 Check ($r.Text -match 'the preflight refused this run: version-not-greater') 'the refusal names the preflight refusal'
 Check (@(LogLines).Count -eq 0) 'no msstore call at all'
-Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran'
+Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran' # native-guard: test oracle and stub fixture
 End-Case
 
 # -- 4: an unavailable channel falls back to the manual path (rule 21) --
@@ -361,15 +415,15 @@ Check ($r.Code -eq 2) "exit 2 expected, was $($r.Code); output: $($r.Text)"
 Check ($r.Text -match 'the Store step is manual; the release goes on') 'the manual line printed'
 Check ($r.Text -match 'upload .* in Partner Center') 'the manual instructions printed'
 Check (@(LogLines).Count -eq 0) 'nothing was written to the Store'
-Check (Test-Path -LiteralPath $msixLog) 'the package was built for the manual upload'
-Check (Test-Path -LiteralPath (Join-Path $import 'listingData.csv')) 'the listing import folder was built with refreshed notes'
+Check (Test-Path -LiteralPath $msixLog) 'the package was built for the manual upload' # native-guard: test oracle and stub fixture
+Check (Test-Path -LiteralPath (Join-Path $import 'listingData.csv')) 'the listing import folder was built with refreshed notes' # native-guard: test oracle and stub fixture
 Check ((VerdictText) -match '"mode":"manual"') 'the verdict row records the manual fallback'
 End-Case
 
 # -- 5: a foreign pending submission refuses and is never replaced (rule 23 (a), (f)) --
 Start-Case 'foreign pending submission refuses, never deleted (rule 23 (a), (f))'
 $env:SZA_SUB_TEST_PF = 'pending-foreign'
-Set-StubConfig 'ok' -SubmissionId '111111111111'
+Set-StubConfig 'ok' -SubmissionId '111111111111' -InitialState 'pending'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
 $env:SZA_SUB_TEST_PF = 'pass'
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code)"
@@ -378,20 +432,21 @@ Check ((VerdictText) -match '"refusal":"pending-submission"') 'the verdict row r
 $lines = LogLines
 Check (@($lines | Where-Object { $_ -match 'publish|delete|updateMetadata' }).Count -eq 0) 'no write verb was invoked'
 Check (@($lines | Where-Object { $_ -match '^submission get' }).Count -ge 1) 'the pending state was read'
-Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran behind the refusal'
+Check (-not (Test-Path -LiteralPath $msixLog)) 'no package build ran behind the refusal' # native-guard: test oracle and stub fixture
 End-Case
 
-# -- 6: a draft the channel's own record holds is resumed --
+# -- 6: a draft the channel's own record holds is resumed without re-uploading --
 Start-Case "resumes the channel's own pending draft (rule 23 (a))"
 $env:SZA_SUB_TEST_PF = 'pending-own'
-Set-StubConfig 'ok' -SubmissionId '222222222222'
+Set-StubConfig 'ok' -SubmissionId '222222222222' -InitialState 'pending'
 '{"time":"2026-11-17T00:00:00.0000000Z","storeId":"9PMHSWQPR6V1","packageVersion":"26.1117.1450.0","submissionId":"222222222222","mode":"prepared","listingPath":"json-metadata"}' |
-    Add-Content -LiteralPath (Join-Path $testVerdicts '26.1117.1450.store-submission.jsonl') -Encoding utf8
+    Add-Content -LiteralPath (Join-Path $testVerdicts '26.1117.1450.store-submission.jsonl') -Encoding utf8 # native-guard: test oracle and stub fixture
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
 $env:SZA_SUB_TEST_PF = 'pass'
 Check ($r.Code -eq 0) "exit 0 expected, was $($r.Code); output: $($r.Text)"
 Check ($r.Text -match "resuming this channel's own draft 222222222222") 'the resume line printed'
 Check ($r.Text -match 'DRAFT prepared') 'the run prepared the draft'
+Check (@(LogLines | Where-Object { $_ -match '^publish -nc' }).Count -eq 0) 'resumed draft was not re-uploaded'
 Check ((LogLines) -match 'submission updateMetadata') 'the metadata was refreshed on the resumed draft'
 End-Case
 
@@ -399,16 +454,16 @@ End-Case
 Start-Case 'missing deck and over-cap ReleaseNotes refuse before any write'
 New-FileDoDirectory -Path $decksDir
 foreach ($code in @('en','ru','uk','it','es','fr','pt','ar','hi','ur','zh')) {
-    [System.IO.File]::WriteAllText((Join-Path $decksDir "$code.txt"), "# deck`n`n@@Title`ntranslate`n`n@@ReleaseNotes`nRelease notes for $code - short`n")
+    [System.IO.File]::WriteAllText((Join-Path $decksDir "$code.txt"), "# deck`n`n@@Title`ntranslate`n`n@@ReleaseNotes`nRelease notes for $code - short`n") # native-guard: test oracle and stub fixture
 }
-[System.IO.File]::WriteAllText((Join-Path $decksDir 'de.txt'), "# deck`n`n@@Title`ntranslate-de`n`n@@ReleaseNotes`n$([string]::new('d', 1600))`n")
+[System.IO.File]::WriteAllText((Join-Path $decksDir 'de.txt'), "# deck`n`n@@Title`ntranslate-de`n`n@@ReleaseNotes`n$([string]::new('d', 1600))`n") # native-guard: test oracle and stub fixture
 # bn.txt deliberately absent
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub; ListingDir = $decksDir }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code)"
 Check ($r.Text -match 'no copy deck at .*bn\.txt') 'the refusal names the missing deck'
 Check ($r.Text -match 'over its 1500-character cap') 'the refusal names the cap'
 Check (@(LogLines).Count -eq 0) 'no msstore call at all'
-Check (Test-Path -LiteralPath $msixLog) 'the package build had already run'
+Check (Test-Path -LiteralPath $msixLog) 'the package build had already run' # native-guard: test oracle and stub fixture
 Check ((VerdictText) -match '"refusal":"listing-notes"') 'the verdict row records the refusal'
 End-Case
 
@@ -417,11 +472,11 @@ Start-Case 'Store refuses the upload stops the run with sanitized diagnostics (r
 Set-StubConfig 'fail-publish'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
-Check ($r.Text -match 'publish refused the upload') 'the refusal names the upload'
+Check ($r.Text -match 'publish refused') 'the refusal names the upload'
 Check ($r.Text -match 'mock 409') 'the sanitized msstore error line is printed'
 Check ($r.Text -match '<redacted-upload-url>') 'the blob SAS upload URL is redacted'
 Check ($r.Text -notmatch 'SECRETTOKEN') 'the SAS token never leaks into diagnostics'
-Check (@(LogLines | Where-Object { $_ -match 'updateMetadata|submission publish|submission get' }).Count -eq 0) 'no metadata write, no commit, no further read'
+Check (@(LogLines | Where-Object { $_ -match 'updateMetadata|submission publish' }).Count -eq 0) 'no metadata write, no commit'
 Check ((VerdictText) -match 'store-refused') 'the verdict row records the refusal'
 End-Case
 
@@ -430,7 +485,7 @@ Start-Case 'draft without the uploaded package version refuses (criterion (c))'
 Set-StubConfig 'ok' -DraftVersion '9.9.9.9.0'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
-Check ($r.Text -match 'does not hold the package version 26\.1117\.1450\.0') 'the refusal names the version'
+Check ($r.Text -match 'does not contain uploaded package version 26\.1117\.1450\.0') 'the refusal names the version'
 Check (@(LogLines | Where-Object { $_ -match 'updateMetadata|submission publish' }).Count -eq 0) 'no metadata write, no commit'
 End-Case
 
@@ -439,7 +494,7 @@ Start-Case 'missing listing language refuses before any metadata write'
 Set-StubConfig 'ok' -DropLanguage 'bn'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
-Check ($r.Text -match 'no listing for: bn') 'the refusal names the language'
+Check ($r.Text -match 'no listing column for: bn') 'the refusal names the language'
 Check (@(LogLines | Where-Object { $_ -match 'updateMetadata|submission publish' }).Count -eq 0) 'no metadata write, no commit'
 End-Case
 
@@ -448,7 +503,7 @@ Start-Case 'Store refuses the metadata update stops the run with diagnostics'
 Set-StubConfig 'fail-update'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
-Check ($r.Text -match 'refused the metadata update') 'the refusal names the metadata update'
+Check ($r.Text -match 'updateMetadata refused') 'the refusal names the metadata update'
 Check ($r.Text -match 'mock 422') 'the msstore updateMetadata error line is printed'
 Check ((LogLines) -match 'submission updateMetadata') 'the update was attempted'
 Check (@(LogLines | Where-Object { $_ -match 'submission publish' }).Count -eq 0) 'no commit behind a refused update'
@@ -459,9 +514,9 @@ Start-Case 'read-back disagreement blocks -Commit'
 Set-StubConfig 'readbackbad'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub; Commit = $true }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
-Check ($r.Text -match 'disagrees with what this run sent') 'the refusal names the disagreement'
+Check ($r.Text -match 'read-back mismatch') 'the refusal names the disagreement'
 Check (@(LogLines | Where-Object { $_ -match 'submission publish' }).Count -eq 0) 'no commit behind a failed proof'
-Check ((VerdictText) -match '"refusal":"readback-proof"') 'the verdict row records the failed proof'
+Check ((VerdictText) -match '"refusal":"readback-mismatch"') 'the verdict row records the failed proof'
 End-Case
 
 # -- 13: the happy prepare sends the whole draft with only the 13 BaseListing.ReleaseNotes replaced --
@@ -474,11 +529,11 @@ Check ($r.Text -match 'partner\.microsoft\.com/dashboard/products/9PMHSWQPR6V1')
 $lines = LogLines
 Check (@($lines | Where-Object { $_ -match ('^publish -nc ' + [regex]::Escape($expectedMsix) + ' -id 9PMHSWQPR6V1') }).Count -eq 1) 'the positional upload ran exactly once'
 Check (@($lines | Where-Object { $_ -match '^submission updateMetadata' }).Count -eq 1) 'the metadata update ran exactly once'
-Check (@($lines | Where-Object { $_ -match '^submission get' }).Count -eq 2) 'the draft was read before and after the update'
+Check (@($lines | Where-Object { $_ -match '^submission get' }).Count -eq 3) 'the draft was read (live check, post-publish draft, post-update read-back)'
 Check (@($lines | Where-Object { $_ -match 'submission publish|delete|rollout|UNEXPECTED' }).Count -eq 0) 'no commit, no delete, no rollout without -Commit'
-Check (Test-Path -LiteralPath $metaFile) 'the stub captured the metadata the step sent'
-if (Test-Path -LiteralPath $metaFile) {
-    $sent = Get-Content -LiteralPath $metaFile -Raw | ConvertFrom-Json
+Check (Test-Path -LiteralPath $metaFile) 'the stub captured the metadata the step sent' # native-guard: test oracle and stub fixture
+if (Test-Path -LiteralPath $metaFile) { # native-guard: test oracle and stub fixture
+    $sent = Get-Content -LiteralPath $metaFile -Raw | ConvertFrom-Json # native-guard: test oracle and stub fixture
     Check ([string]$sent.Id -eq '333333333333') 'the object went back whole: the Id survived'
     Check ([string]$sent.Pricing.PriceId -eq 'Free') 'the object went back whole: the Pricing.PriceId survived untouched'
     Check (@($sent.ApplicationPackages | Where-Object { [string]$_.Version -eq '26.1117.1450.0' }).Count -eq 1) 'the uploaded package survived in the object'
@@ -526,8 +581,8 @@ if ($updLine -match 'argvlen=(\d+)\s+stdinlen=(\d+)') {
     Check ([int]$Matches[1] -lt 200) "argvlen < 200 expected, was $($Matches[1])"
     Check ([int]$Matches[2] -gt 65000) "stdinlen > 65000 expected, was $($Matches[2])"
 }
-if (Test-Path -LiteralPath $metaFile) {
-    $sent = Get-Content -LiteralPath $metaFile -Raw | ConvertFrom-Json
+if (Test-Path -LiteralPath $metaFile) { # native-guard: test oracle and stub fixture
+    $sent = Get-Content -LiteralPath $metaFile -Raw | ConvertFrom-Json # native-guard: test oracle and stub fixture
     Check ([string]$sent.Listings.'en-us'.BaseListing.Description -match '^keep me en-us x{100}') 'padded description preserved intact'
     $enNotes = Read-DeckReleaseNotes (Join-Path $Repo 'publishing/store/listing/en.txt')
     Check ([string]$sent.Listings.'en-us'.BaseListing.ReleaseNotes -eq $enNotes) 'BaseListing.ReleaseNotes updated on large draft'
@@ -542,7 +597,7 @@ Check ($r.Code -eq 2) "exit 2 expected, was $($r.Code); output: $($r.Text)"
 Check ($r.Text -match '401 Unauthorized') 'the sanitized msstore error line is printed'
 Check ($r.Text -match 'the Store step is manual; the release goes on') 'the manual fallback line printed'
 Check ($r.Text -match 'upload .* in Partner Center') 'the manual instructions printed'
-Check (Test-Path -LiteralPath (Join-Path $import 'listingData.csv')) 'the listing import folder was built for manual fallback'
+Check (Test-Path -LiteralPath (Join-Path $import 'listingData.csv')) 'the listing import folder was built for manual fallback' # native-guard: test oracle and stub fixture
 Check ((VerdictText) -match '"mode":"manual"') 'the verdict row records the manual fallback'
 Check (@(LogLines | Where-Object { $_ -match 'updateMetadata|submission publish' }).Count -eq 0) 'no metadata write or commit after publish failure'
 End-Case
@@ -561,12 +616,45 @@ Start-Case 'commit refusal prints sanitized msstore diagnostics (rule 23 (d))'
 Set-StubConfig 'fail-commit'
 $r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub; Commit = $true }
 Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
-Check ($r.Text -match 'submission publish refused the commit') 'the refusal names the commit'
+Check ($r.Text -match 'submission publish refused commit') 'the refusal names the commit'
 Check ($r.Text -match 'mock 409') 'the sanitized msstore commit error is printed'
 Check ($r.Text -cnotmatch 'COMMITTED') 'never claims commit on failure'
 End-Case
 
+# -- 19: fresh upload with PendingCommit + PendingUpload + empty Version + matching FileName succeeds --
+Start-Case 'fresh upload PendingUpload with empty Version matches FileName'
+Set-StubConfig 'ok' -DraftVersion '' -FileStatus 'PendingUpload' -PackageFileName 'SZA.Doc-HTML-Translate_26.1117.1450.0_x64.msix'
+$r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
+Check ($r.Code -eq 0) "exit 0 expected, was $($r.Code); output: $($r.Text)"
+Check ($r.Text -match 'DRAFT prepared - 26\.1117\.1450\.0 submission 333333333333') 'the draft prepared cleanly'
+Check ((LogLines) -match 'submission updateMetadata') 'metadata updated after PendingUpload FileName match'
+End-Case
+
+# -- 20: fresh upload with PendingUpload + empty Version + wrong FileName refuses (readback-package) --
+Start-Case 'fresh upload PendingUpload with wrong FileName refuses with readback-package'
+Set-StubConfig 'ok' -DraftVersion '' -FileStatus 'PendingUpload' -PackageFileName 'SZA.Doc-HTML-Translate_99.9999.9999.0_x64.msix'
+$r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub }
+Check ($r.Code -eq 1) "exit 1 expected, was $($r.Code); output: $($r.Text)"
+Check ((VerdictText) -match '"refusal":"readback-package"') 'the verdict records readback-package'
+Check (@(LogLines | Where-Object { $_ -match 'updateMetadata|submission publish' }).Count -eq 0) 'no metadata write or commit on wrong FileName'
+End-Case
+
+# -- 21: -ResumeChannelDraft -Commit resumes owned PendingUpload draft without re-uploading --
+Start-Case 'ResumeChannelDraft -Commit resumes owned PendingUpload draft without publish -nc'
+$env:SZA_SUB_TEST_PF = 'pending-own'
+Set-StubConfig 'ok' -SubmissionId '222222222222' -InitialState 'pending' -DraftVersion '' -FileStatus 'PendingUpload' -PackageFileName 'SZA.Doc-HTML-Translate_26.1117.1450.0_x64.msix'
+'{"time":"2026-11-17T00:00:00.0000000Z","storeId":"9PMHSWQPR6V1","packageVersion":"26.1117.1450.0","submissionId":"222222222222","mode":"prepared","listingPath":"json-metadata"}' |
+    Add-Content -LiteralPath (Join-Path $testVerdicts '26.1117.1450.store-submission.jsonl') -Encoding utf8 # native-guard: test oracle and stub fixture
+$r = Invoke-Step @{ Tag = 'v26.1117.1450'; MsstoreCommand = $cliStub; PreflightCommand = $pfStub; PackageBuildScript = $buildStub; ResumeChannelDraft = $true; Commit = $true }
+$env:SZA_SUB_TEST_PF = 'pass'
+Check ($r.Code -eq 0) "exit 0 expected, was $($r.Code); output: $($r.Text)"
+Check ($r.Text -match 'COMMITTED 26\.1117\.1450\.0 submission 222222222222') 'resumed draft committed cleanly'
+Check (@(LogLines | Where-Object { $_ -match '^publish -nc' }).Count -eq 0) 'did not re-upload package on resume'
+Check (@(LogLines | Where-Object { $_ -match '^submission publish' }).Count -eq 1) 'committed resumed draft once'
+End-Case
+
 # -- restore the ledger files the cases appended to, and clean the scratch --
+if ($null -eq $oldTicketSource) { Remove-Item Env:SZA_TICKET_SOURCE -ErrorAction SilentlyContinue } else { $env:SZA_TICKET_SOURCE = $oldTicketSource }
 Restore-LedgerSnapshot
 if ($ownsWork) { Remove-FileDoItem -Path $Work -Permanent -IgnoreErrors }
 

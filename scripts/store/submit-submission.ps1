@@ -35,25 +35,16 @@
        (publishing/store/listing/<code>.txt) - the rule-16 accumulated "What's new", translated in all
        columns - each non-empty and inside the 1500 cap, folded by the release flow before this
        step runs. A language that is missing or over cap refuses the write.
-    6. Prepare: msstore publish <msix> -id <StoreId> -nc uploads the package and keeps the
-       submission in draft (positional pathOrUrl; -i expects a folder, not a file); then
-       submission get, only the thirteen Listings.<lang>.BaseListing.ReleaseNotes fields of the
-       languages it owns replaced (rule 24: the whole object read, matched by language key, sent
-       back whole - for MSIX apps updateMetadata and update are equivalent per the CLI docs), the
-       compact JSON piped over UTF-8 stdin to msstore submission updateMetadata <id> -s (bypassing
-       the Windows 32,767-character command-line limit on both 0.3.9.7 and 0.4.2+). A pre-write
-       CLI/channel failure falls back to the manual path (exit 2, rule 21); a Store refusal stops
-       the run with sanitized CLI diagnostics (exit 1, rule 23 (d)).
-    7. Read-back (the ticket's criterion (c)): the draft is read again and must hold the package
-       version just uploaded, all 13 listing languages and the BaseListing.ReleaseNotes that were
-       sent; any disagreement refuses the run before any commit.
-    8. Commit (rule 22): only behind -Commit (the distinct switch is kept; the standing
-       pre-authorization replaces the per-release typed confirmation, which is the recorded
-       rule-22 difference, not a silent one): msstore submission publish <StoreId> sends the
-       draft to certification, one status read is recorded, and -Poll additionally runs
-       msstore submission poll. Without -Commit the run ends at the draft and prints its identity
-       and the console address of the draft (rule 22).
-    9. Evidence (rule 26): every run appends one line to dev/release-verdicts/<msixVersion>.store-submission.
+    6. Prepare / Read-back / Commit (delegated to canon tools/Store-Submission.ps1):
+       The Store upload, 80-column JSON join, UTF-8 console encoding, package manifest check,
+       whole-draft metadata update over UTF-8 stdin (13 BaseListing.ReleaseNotes cells), read-back
+       verification (including PendingCommit + PendingUpload + empty Version + FileName matching),
+       -ResumeChannelDraft support, and commit/poll run through the sza plugin's shared
+       tools/Store-Submission.ps1 with E0156 standing pre-authorization (-PreAuthorized
+       -PreAuthorizationRef 'E0156 (2026-11-17)'). A pre-write CLI/channel failure falls back to
+       the manual path (exit 2, rule 21); a Store refusal stops the run with sanitized CLI
+       diagnostics (exit 1, rule 23 (d)).
+    7. Evidence (rule 26): every run appends one line to dev/release-verdicts/<msixVersion>.store-submission.
        jsonl and one publication event to the release ledger (dev/releases/history.jsonl + RELEASES.md)
        through scripts/release-ledger.ps1: Store ID, package version, submission id, the statuses read
        with their time, the listing path used - no account identifier, no credential, no upload address.
@@ -85,6 +76,10 @@
 .PARAMETER Poll
   After a commit, also poll through the CLI (msstore submission poll) until PUBLISHED or FAILED.
 
+.PARAMETER ResumeChannelDraft
+  Resume this channel's own pending draft (recorded in dev/release-verdicts/) without re-uploading
+  the package.
+
 .PARAMETER MsstoreCommand
   The msstore CLI to invoke. Default: the one on PATH (the owner's terminal). The test points it at a
   stub that logs every invocation; production runs never pass it.
@@ -92,6 +87,10 @@
 .PARAMETER PreflightCommand
   The canon store preflight tool (.ps1). Default: the sza plugin's shared tools/Store-Preflight.ps1.
   The test points it at a stub.
+
+.PARAMETER SubmissionCommand
+  The canon store submission tool (.ps1). Default: the sza plugin's shared tools/Store-Submission.ps1.
+  The test may override it; production runs never pass it.
 
 .PARAMETER IdentityFile
   The machine-readable identity file (rule 19). Default: publishing/msix/identity.json. The test points it at a
@@ -125,8 +124,10 @@ param(
     [switch]$Commit,
     [string]$CredentialExpiry,
     [switch]$Poll,
+    [switch]$ResumeChannelDraft,
     [string]$MsstoreCommand,
     [string]$PreflightCommand,
+    [string]$SubmissionCommand,
     [string]$IdentityFile,
     [string]$ListingDir,
     [string]$PackageBuildScript,
@@ -138,7 +139,30 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $PSScriptRoot 'store-listing-checks.ps1')
 $script:SubmitFileDoHelper = Join-Path $RepoRoot 'scripts/lib/filedo-cli.ps1'
-if (Test-Path -LiteralPath $script:SubmitFileDoHelper) { . $script:SubmitFileDoHelper }
+if (Test-Path -LiteralPath $script:SubmitFileDoHelper) { . $script:SubmitFileDoHelper } # native-guard: loads the library itself
+
+# File steps through FileDO. A missing library or a failing FileDO call answers natively, so a probe
+# never throws where Test-Path would have answered $false.
+function Test-SubmitPath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) {
+        try { return (Test-FileDoPath -Path $Path -PathType $Type) } catch { Write-Verbose "filedo exists: $($_.Exception.Message)" }
+    }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when FileDO cannot answer
+}
+
+function Read-SubmitText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) {
+        try { return ([string](Read-FileDoText -Path $Path)).TrimStart([char]0xFEFF) } catch { Write-Verbose "filedo read-text: $($_.Exception.Message)" }
+    }
+    return Get-Content -LiteralPath $Path -Raw -Encoding utf8 # native-guard: fallback when FileDO cannot answer
+}
+
+# The lines Get-Content and ReadAllLines give: any line break ends a line, a final one adds none.
+function Read-SubmitLines([string]$Path) {
+    $text = [string](Read-SubmitText $Path)
+    if (-not $text) { return @() }
+    return @([regex]::Split(($text -replace '(\r\n|\r|\n)\z', ''), '\r\n|\r|\n'))
+}
 
 # The deck language code -> the Partner Center listing key (the same map the listing builder holds).
 $Locale = [ordered]@{
@@ -158,7 +182,7 @@ function Read-ListingSource([string]$path) {
     $fields = [ordered]@{}
     $name = $null
     $buf = New-Object System.Collections.ArrayList
-    foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+    foreach ($line in (Read-SubmitLines $path)) {
         if ($line -match '^@@(\w+)\s*$') {
             if ($name) { $fields[$name] = ($buf -join "`n").Trim() }
             $name = $Matches[1]; $buf.Clear()
@@ -198,20 +222,11 @@ function Format-MsstoreOutput([string]$Text) {
     return @($lines | Select-Object -Last 12)
 }
 
-function Test-MsstoreChannelFailure([string]$Text) {
-    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
-    return ($Text -match '(?i)(sellerid is not set|not configured|unauthorized|forbidden|authentication|\btoken\b|\bcredential\b|\b401\b|\b403\b|input directory does not exist|unrecognized command or argument|required argument missing|we could not find a project publisher|option .+ is not recognized)')
-}
-
 # Reading the CLI's output (the contract's rule, measured 2026-11-12): redirected, the payload is
 # wrapped at 80 columns even inside \uXXXX escapes, because the real breaks inside values are the
-# escaped "\r\n". Removing every raw CR and LF keeps the escaped ones and the payload then parses;
-# a raw break is legal JSON only as whitespace, so removing it changes no value.
+# escaped "\r\n". Removing every raw CR and LF keeps the escaped ones and the payload then parses.
 function ConvertFrom-MsstoreJson([string]$Text, [string]$What) {
     $joined = [regex]::Replace($Text, '\r|\n', '')
-    $candidates = @($joined)
-    # The CLI prints a status line ahead of the payload; every line that parses as JSON is accepted,
-    # the last one winning (the payload follows the line).
     $parsed = $null
     foreach ($line in ($Text -split '\r?\n')) {
         $l = $line.Trim()
@@ -227,7 +242,7 @@ function ConvertFrom-MsstoreJson([string]$Text, [string]$What) {
         $span = [regex]::Replace($Text.Substring($start, $end - $start + 1), '\r|\n', '')
         try { return ($span | ConvertFrom-Json) } catch { }
     }
-    try { return ($candidates[0] | ConvertFrom-Json) } catch { }
+    try { return ($joined | ConvertFrom-Json) } catch { }
     Stop-Refused (@("the $What could not be read (rule 23: a state the channel cannot read refuses the run)") + @(Format-MsstoreOutput $Text))
 }
 
@@ -236,12 +251,17 @@ function Invoke-Msstore {
     $hasStdin = $PSBoundParameters.ContainsKey('StdinText')
     $prevEap = $ErrorActionPreference
     $prevOutEnc = $OutputEncoding
+    $prevConsoleOut = [Console]::OutputEncoding
+    $prevConsoleIn = [Console]::InputEncoding
+    $utf8 = [System.Text.UTF8Encoding]::new($false)
     $ErrorActionPreference = 'Continue'
     $output = @()
     try {
+        [Console]::OutputEncoding = $utf8
+        [Console]::InputEncoding = $utf8
         $global:LASTEXITCODE = 0
         if ($hasStdin) {
-            $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+            $OutputEncoding = $utf8
             $output = @($StdinText | & $script:Msstore @Arguments 2>&1 | ForEach-Object { "$_" })
         } else {
             $output = @(& $script:Msstore @Arguments 2>&1 | ForEach-Object { "$_" })
@@ -250,8 +270,47 @@ function Invoke-Msstore {
     } finally {
         $ErrorActionPreference = $prevEap
         if ($hasStdin) { $OutputEncoding = $prevOutEnc }
+        [Console]::OutputEncoding = $prevConsoleOut
+        [Console]::InputEncoding = $prevConsoleIn
     }
     return @{ Text = ($output -join "`n"); Code = $code }
+}
+
+function Find-CanonStoreTool {
+    param([Parameter(Mandatory)][string]$RelativePath)
+    $cands = @()
+    if ($env:CLAUDE_PLUGIN_ROOT -and (Test-SubmitPath $env:CLAUDE_PLUGIN_ROOT Container)) {
+        $cands += $env:CLAUDE_PLUGIN_ROOT
+    }
+    if ($env:SZA_HARNESS_ROOT) {
+        $harnessRoot = Join-Path $env:SZA_HARNESS_ROOT '../..'
+        if (Test-SubmitPath $harnessRoot Container) {
+            $cands += (Resolve-Path -LiteralPath $harnessRoot).Path
+        }
+    }
+    $record = Join-Path $HOME '.claude/plugins/installed_plugins.json'
+    if (Test-SubmitPath $record Leaf) {
+        try {
+            $cands += @((Read-SubmitText $record | ConvertFrom-Json).plugins.'sza@sza-unified-rules' |
+                Sort-Object lastUpdated -Descending | ForEach-Object { $_.installPath })
+        } catch { }
+    }
+    $agy = Join-Path $HOME '.gemini/config/plugins/sza'
+    if (Test-SubmitPath $agy Container) {
+        # native-guard: reads the junction target, which no library wrapper returns
+        $t = (Get-Item -LiteralPath (Join-Path $agy 'tools') -ErrorAction SilentlyContinue).Target | Select-Object -First 1
+        $a = if ($t) { Split-Path -Parent $t } else { $agy }
+        if ($a -and (Test-SubmitPath $a Container)) { $cands += $a }
+    }
+    $valid = @($cands | Where-Object { $_ -and (Test-SubmitPath (Join-Path $_ $RelativePath) Leaf) } | Select-Object -Unique)
+    if ($valid.Count -eq 0) { return $null }
+    $best = $valid | Sort-Object {
+        $v = Join-Path $_ 'CANON_VERSION'
+        if (Test-SubmitPath $v Leaf) {
+            try { [version](([string](Read-SubmitText $v)).Trim()) } catch { [version]'0.0.0.0' }
+        } else { [version]'0.0.0.0' }
+    } -Descending | Select-Object -First 1
+    return (Join-Path $best $RelativePath)
 }
 
 # Rule 26: the evidence record, one JSON line per event, no account identifier, credential or
@@ -264,12 +323,16 @@ function Write-Verdict([hashtable]$Event) {
         packageVersion = $script:MsixVersionTag; listingPath = 'json-metadata' }
     foreach ($k in $Event.Keys) { $row[$k] = $Event[$k] }
     $line = $row | ConvertTo-Json -Compress
-    Add-Content -LiteralPath (Join-Path $VerdictsDir "$($script:MsixVersionTag).store-submission.jsonl") -Value $line -Encoding utf8
+    $verdictPath = Join-Path $VerdictsDir "$($script:MsixVersionTag).store-submission.jsonl"
+    if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+        try { Write-FileDoText -Path $verdictPath -Content ($line + [Environment]::NewLine) -Append; return } catch { Write-Verbose "filedo write-text: $($_.Exception.Message)" }
+    }
+    Add-Content -LiteralPath $verdictPath -Value $line -Encoding utf8 # native-guard: fallback when FileDO cannot answer
 }
 function Read-VerdictIds([string]$VerdictsFile) {
-    if (-not (Test-Path -LiteralPath $VerdictsFile)) { return @() }
+    if (-not (Test-SubmitPath $VerdictsFile)) { return @() }
     $ids = @()
-    foreach ($line in (Get-Content -LiteralPath $VerdictsFile -Encoding utf8)) {
+    foreach ($line in (Read-SubmitLines $VerdictsFile)) {
         if (-not $line.Trim()) { continue }
         try { $r = $line | ConvertFrom-Json } catch { continue }
         if ($r.submissionId) { $ids += [string]$r.submissionId }
@@ -285,10 +348,10 @@ $stamp = $Tag.TrimStart('v')
 $sv = $stamp.Split('.')
 $script:MsixVersionTag = '{0}.{1}.{2}.0' -f [int]$sv[0], [int]$sv[1], [int]$sv[2]
 if (-not $IdentityFile) { $IdentityFile = Join-Path $RepoRoot 'publishing/msix/identity.json' }
-if (-not (Test-Path -LiteralPath $IdentityFile)) {
+if (-not (Test-SubmitPath $IdentityFile)) {
     Stop-Refused @("$IdentityFile is missing; the channel stops before it talks to the Store (rule 19)")
 }
-try { $identity = Get-Content -LiteralPath $IdentityFile -Raw | ConvertFrom-Json } catch {
+try { $identity = Read-SubmitText $IdentityFile | ConvertFrom-Json } catch {
     Stop-Refused @("$IdentityFile does not parse (rule 19)")
 }
 $StoreId = [string]$identity.StoreId
@@ -303,19 +366,10 @@ if (-not $MsstoreCommand) {
     if (-not $cmd) { $MsstoreCommand = $null } else { $MsstoreCommand = $cmd.Source }
 }
 if (-not $PreflightCommand) {
-    # The canon's shared preflight, located the same way scripts/release.ps1 locates it.
-    $roots = @($env:CLAUDE_PLUGIN_ROOT)
-    $record = Join-Path $HOME '.claude/plugins/installed_plugins.json'
-    if (Test-Path -LiteralPath $record) {
-        try {
-            $roots += @((Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).plugins.'sza@sza-unified-rules' | ForEach-Object { $_.installPath })
-        } catch { }
-    }
-    foreach ($root in $roots) {
-        if (-not $root) { continue }
-        $tool = Join-Path $root 'tools/Store-Preflight.ps1'
-        if (Test-Path -LiteralPath $tool) { $PreflightCommand = $tool; break }
-    }
+    $PreflightCommand = Find-CanonStoreTool -RelativePath 'tools/Store-Preflight.ps1'
+}
+if (-not $SubmissionCommand) {
+    $SubmissionCommand = Find-CanonStoreTool -RelativePath 'tools/Store-Submission.ps1'
 }
 
 $listingBuilder = Join-Path $RepoRoot 'scripts/store/build-store-listing-csv.ps1'
@@ -347,7 +401,7 @@ function Invoke-RepoScript {
 function Write-ReleaseLedgerPublish {
     param([string]$Version, [string]$State, [string]$Ref, [string]$Note)
     $ledgerScript = Join-Path $RepoRoot 'scripts/release-ledger.ps1'
-    if (-not (Test-Path -LiteralPath $ledgerScript)) { return }
+    if (-not (Test-SubmitPath $ledgerScript)) { return }
     $argv = @('publish', '-Key', 'msstore', '-Version', $Version, '-State', $State)
     if ($Ref)  { $argv += @('-Ref', $Ref) }
     if ($Note) { $argv += @('-Note', $Note) }
@@ -367,7 +421,7 @@ function Invoke-ManualFallback([string]$Why, [bool]$Built) {
     Write-Host "the Store step is manual; the release goes on (rule 21)" -ForegroundColor Yellow
     if (-not $Built) {
         $build = Invoke-RepoScript $PackageBuildScript @{ Tag = $Tag }
-        if ($build.Code -ne 0 -or -not (Test-Path -LiteralPath $expectedMsix)) {
+        if ($build.Code -ne 0 -or -not (Test-SubmitPath $expectedMsix)) {
             Stop-Refused @("the package build for $Tag failed; the manual fallback has no package to hand over", (@($build.Text -split '\r?\n') | Select-Object -Last 3))
         }
     }
@@ -392,6 +446,7 @@ function Invoke-ManualFallback([string]$Why, [bool]$Built) {
 if (-not $MsstoreCommand -and -not $PreflightCommand) { Invoke-ManualFallback 'the msstore CLI was not found on PATH and the shared preflight tool was not found' $false }
 if (-not $MsstoreCommand) { Invoke-ManualFallback 'the msstore CLI was not found on PATH (the owner configures it in the owner terminal)' $false }
 if (-not $PreflightCommand) { Invoke-ManualFallback "the canon's shared Store-Preflight.ps1 was not found (the sza plugin is not installed here)" $false }
+if (-not $SubmissionCommand) { Invoke-ManualFallback "the canon's shared Store-Submission.ps1 was not found (the sza plugin is not installed here)" $false }
 $script:Msstore = $MsstoreCommand
 
 # -- preflight, re-run inline (ticket A5) --
@@ -408,6 +463,14 @@ if ($pfJsonLine) { try { $pfJson = $pfJsonLine | ConvertFrom-Json } catch { } }
 if ($pfCode -eq 2) {
     Invoke-ManualFallback (@(($pfText -split '\r?\n') | Where-Object { $_ -match 'manual|unavailable|expired|refused token' } | Select-Object -First 1) -join ' ') $false
 }
+$verdictFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+    @(Get-FileDoFiles -Path $VerdictsDir -Name '*.store-submission.jsonl' -Depth 1)
+} else {
+    @(Get-ChildItem -LiteralPath $VerdictsDir -Filter '*.store-submission.jsonl' -ErrorAction SilentlyContinue)
+}
+$knownIds = @(@(Read-VerdictIds (Join-Path $VerdictsDir "$($script:MsixVersionTag).store-submission.jsonl")) +
+            @($verdictFiles | ForEach-Object { Read-VerdictIds $_.FullName }) | Where-Object { $_ } | Select-Object -Unique)
+$resumeOwnDraft = [bool]$ResumeChannelDraft
 if ($pfCode -ne 0) {
     $refusal = if ($pfJson -and $pfJson.refusal) { [string]$pfJson.refusal } else { "the preflight exited $pfCode" }
     $detail  = if ($pfJson -and $pfJson.detail) { [string]$pfJson.detail } else { (@(($pfText -split '\r?\n') | Where-Object { $_ -match '^refused:' }) -join '; ') }
@@ -415,13 +478,6 @@ if ($pfCode -ne 0) {
         # Rule 23(a) and (f): a pending submission is refused unless this channel's own record
         # (rule 26) holds its id - a draft a previous run of this step left. The channel never
         # deletes or edits a submission it did not itself create; the owner clears it in the console.
-        $verdictFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
-            @(Get-FileDoFiles -Path $VerdictsDir -Name '*.store-submission.jsonl' -Depth 1)
-        } else {
-            @(Get-ChildItem -LiteralPath $VerdictsDir -Filter '*.store-submission.jsonl' -ErrorAction SilentlyContinue)
-        }
-        $ids = @(Read-VerdictIds (Join-Path $VerdictsDir "$($script:MsixVersionTag).store-submission.jsonl")) +
-               @($verdictFiles | ForEach-Object { Read-VerdictIds $_.FullName })
         $liveRes = Invoke-Msstore @('submission', 'get', $StoreId)
         if ($liveRes.Code -ne 0) {
             Write-Verdict @{ mode = 'store-refused'; verb = 'submission get'; exitCode = $liveRes.Code }
@@ -431,11 +487,12 @@ if ($pfCode -ne 0) {
         $liveId = [string](Get-ObjectProp $live 'Id')
         $pendingId = if ($pfJson -and $pfJson.submissionId) { [string]$pfJson.submissionId }
                      elseif ($liveId) { $liveId } else { '' }
-        if (-not $pendingId -or $ids -notcontains $pendingId) {
+        if (-not $pendingId -or $knownIds -notcontains $pendingId) {
             Write-Verdict @{ mode = 'refused'; refusal = 'pending-submission'; submissionId = $pendingId; note = "not this channel's draft; the owner clears it in the console (rule 23 (a), (f))" }
             Stop-Refused @("a submission is already pending ($pendingId) and the product's own record does not hold it, so this channel will not update, replace or delete it (rule 23 (a)); the owner clears it in the console and runs the step again",
                 $detail)
         }
+        $resumeOwnDraft = $true
         Write-Host "resuming this channel's own draft $pendingId (recorded in dev/release-verdicts/)" -ForegroundColor Yellow
     } else {
         Write-Verdict @{ mode = 'refused'; refusal = $refusal }
@@ -445,154 +502,98 @@ if ($pfCode -ne 0) {
 
 # -- package (rules 1 to 4, 23(c); the build holds the step to the tag's exact tree) --
 $build = Invoke-RepoScript $PackageBuildScript @{ Tag = $Tag }
-if ($build.Code -ne 0 -or -not (Test-Path -LiteralPath $expectedMsix)) {
+if ($build.Code -ne 0 -or -not (Test-SubmitPath $expectedMsix)) {
     Stop-Refused @("publishing/msix/build-msix.ps1 -Tag $Tag did not produce $expectedMsix", (@($build.Text -split '\r?\n') | Select-Object -Last 3))
 }
 
 # -- listing notes (rules 9, 12, 16, 24): the decks are the single source of the copy --
-$notes = @{}
 $noteRefusals = @()
 foreach ($code in $Locale.Keys) {
     $deck = Join-Path $ListingDir "$code.txt"
-    if (-not (Test-Path -LiteralPath $deck)) { $noteRefusals += "no copy deck at $deck (rule 12)"; continue }
+    if (-not (Test-SubmitPath $deck)) { $noteRefusals += "no copy deck at $deck (rule 12)"; continue }
     $fields = Read-ListingSource $deck
     if (-not $fields.Contains('ReleaseNotes')) { $noteRefusals += "$deck has no @@ReleaseNotes field (rule 16: the accumulated What's new, refreshed by the release flow)"; continue }
     $value = [string]$fields['ReleaseNotes']
     if (-not $value.Trim()) { $noteRefusals += "$deck @@ReleaseNotes is empty; the release flow refreshes all 13 decks before this step"; continue }
     if ((Get-ListingCap 'ReleaseNotes') -lt (Get-CellLength $value)) { $noteRefusals += "ReleaseNotes over its 1500-character cap in $deck ($(Get-CellLength $value)); fold the text (rule 9, counted after CRLF normalisation)" }
-    $notes[$Locale[$code]] = $value
 }
 if ($noteRefusals) {
     Write-Verdict @{ mode = 'refused'; refusal = 'listing-notes' }
     Stop-Refused $noteRefusals
 }
 
-# -- prepare: upload the package into a draft, then send the draft JSON back with only the
-#    thirteen BaseListing.ReleaseNotes fields replaced (rule 24) --
-$pub = Invoke-Msstore @('publish', $expectedMsix, '-id', $StoreId, '-nc')
-if ($pub.Code -ne 0) {
-    $diag = @(Format-MsstoreOutput $pub.Text)
-    if (Test-MsstoreChannelFailure $pub.Text) {
-        foreach ($line in $diag) { Write-Host $line -ForegroundColor Yellow }
-        Invoke-ManualFallback ("msstore publish could not run on this channel (exit $($pub.Code))") $true
-    }
-    Write-Verdict @{ mode = 'store-refused'; verb = 'publish -nc'; exitCode = $pub.Code }
-    Stop-Refused (@("msstore publish refused the upload (exit $($pub.Code)); the run stops, the draft is left as it was (rule 23 (d))") + $diag)
+# -- delegate upload, metadata update, read-back proof, and commit to canon tools/Store-Submission.ps1 --
+$verdictFile = Join-Path $VerdictsDir "$($script:MsixVersionTag).store-submission.jsonl"
+$verdictLinesBefore = if (Test-SubmitPath $verdictFile) { @(Read-SubmitLines $verdictFile).Count } else { 0 }
+$subParams = @{
+    ProductName          = 'Doc-HTML-Translate'
+    IdentityFile         = $IdentityFile
+    Package              = $expectedMsix
+    PackageVersion       = $script:MsixVersionTag
+    ListingDir           = $ListingDir
+    LocaleMap            = $Locale
+    Fields               = @('ReleaseNotes')
+    FieldsExplicit       = $true
+    ReplaceExisting      = $true
+    ListingPath          = 'json-metadata'
+    EvidencePath         = $verdictFile
+    ChannelSubmissionIds = $knownIds
+    ResumeChannelDraft   = $resumeOwnDraft
+    Commit               = [bool]$Commit
+    PreAuthorized        = [bool]$Commit
+    PreAuthorizationRef  = $(if ($Commit) { 'E0156 (2026-11-17)' } else { '' })
+    Poll                 = [bool]$Poll
+    MsstoreCommand       = $script:Msstore
 }
-$getRes = Invoke-Msstore @('submission', 'get', $StoreId)
-if ($getRes.Code -ne 0) {
-    Write-Verdict @{ mode = 'store-refused'; verb = 'submission get'; exitCode = $getRes.Code }
-    Stop-Refused (@("msstore submission get refused to read the draft after upload (exit $($getRes.Code))") + @(Format-MsstoreOutput $getRes.Text))
-}
-$draft = ConvertFrom-MsstoreJson $getRes.Text 'draft (submission get)'
-$submissionId = [string](Get-ObjectProp $draft 'Id')
-if (-not $draft -or -not $submissionId) { Stop-Refused @("the draft did not read back after the upload (rule 26's record follows every run)") }
+if ($CredentialExpiry) { $subParams['CredentialExpiry'] = $CredentialExpiry }
 
-$packageOk = $false
-foreach ($p in @(Get-ObjectProp $draft 'ApplicationPackages')) {
-    if ($p -and (([string](Get-ObjectProp $p 'Version')) -eq $script:MsixVersionTag)) { $packageOk = $true }
-}
-if (-not $packageOk) {
-    Write-Verdict @{ mode = 'refused'; refusal = 'readback-package'; submissionId = $submissionId }
-    Stop-Refused @("the draft does not hold the package version $script:MsixVersionTag this run just uploaded; nothing was committed (criterion (c))")
+$subRun = & {
+    . $SubmissionCommand -ProductName 'Doc-HTML-Translate' -Package $expectedMsix
+    $msgs = @(Invoke-StoreSubmission @subParams)
+    $code = [int]$msgs[-1]
+    $lines = if ($msgs.Count -gt 1) { @($msgs | Select-Object -SkipLast 1 | ForEach-Object { "$_" }) } else { @() }
+    return @{ Code = $code; Lines = $lines; Result = $script:LastSubmissionResult }
 }
 
-$draftListings = Get-ObjectProp $draft 'Listings'
-if (-not $draftListings) {
-    Write-Verdict @{ mode = 'refused'; refusal = 'readback-listings'; submissionId = $submissionId }
-    Stop-Refused @("the draft read back with no listings object (rule 24: the draft is read whole and sent back whole)")
-}
-$missingLang = @()
-$missingBase = @()
-foreach ($key in $notes.Keys) {
-    $listingObj = Get-ObjectProp $draftListings $key
-    if (-not $listingObj) {
-        $missingLang += $key
-    } elseif (-not (Get-ObjectProp $listingObj 'BaseListing')) {
-        $missingBase += $key
-    }
-}
-if ($missingLang) {
-    Write-Verdict @{ mode = 'refused'; refusal = 'readback-listings'; submissionId = $submissionId }
-    Stop-Refused @("the draft has no listing for: $($missingLang -join ', '); a listing the product ships exists in Partner Center first (rule 7), so nothing was written")
-}
-if ($missingBase) {
-    Write-Verdict @{ mode = 'refused'; refusal = 'readback-listings'; submissionId = $submissionId }
-    Stop-Refused @("the draft listing has no BaseListing object for: $($missingBase -join ', '); nothing was written")
-}
-foreach ($key in $notes.Keys) {
-    # Only the fields this channel owns: the thirteen BaseListing.ReleaseNotes cells (rule 24).
-    $listingObj = Get-ObjectProp $draftListings $key
-    $baseListing = Get-ObjectProp $listingObj 'BaseListing'
-    $rnProp = $baseListing.PSObject.Properties | Where-Object { $_.Name -ieq 'ReleaseNotes' } | Select-Object -First 1
-    if ($null -eq $rnProp) {
-        Add-Member -InputObject $baseListing -Name 'ReleaseNotes' -Value $notes[$key] -MemberType NoteProperty -Force
+$subResult = $subRun.Result
+$subLines = @($subRun.Lines)
+$submissionId = if ($subResult -and $subResult.ContainsKey('submissionId')) { [string]$subResult['submissionId'] } else { '' }
+$statusText = if ($subResult -and $subResult.ContainsKey('status')) { [string]$subResult['status'] } else { '' }
+
+if ($subRun.Code -eq 2) {
+    foreach ($line in $subLines) { Write-Host $line -ForegroundColor Yellow }
+    $why = if ($subResult -and $subResult.ContainsKey('manualReason') -and $subResult['manualReason']) {
+        [string]$subResult['manualReason']
     } else {
-        $rnProp.Value = $notes[$key]
+        'msstore channel unavailable'
     }
+    Invoke-ManualFallback $why $true
 }
 
-# Send the compact whole-draft JSON over UTF-8 stdin to bypass Windows' 32,767-char CLI limit
-# (supported by both msstore 0.3.9.7 and 0.4.2+); -s skips pre-action polling.
-Write-Host "listing path: json-metadata; updating BaseListing.ReleaseNotes for: $(@($notes.Keys) -join ', ')"
-$sentJson = $draft | ConvertTo-Json -Depth 100 -Compress
-$upd = Invoke-Msstore @('submission', 'updateMetadata', $StoreId, '-s') -StdinText $sentJson
-if ($upd.Code -ne 0) {
-    Write-Verdict @{ mode = 'store-refused'; verb = 'submission updateMetadata'; submissionId = $submissionId; exitCode = $upd.Code }
-    Stop-Refused (@("msstore submission updateMetadata refused the metadata update (exit $($upd.Code)); the draft still holds the uploaded package and no package was committed (rule 23 (d))") + @(Format-MsstoreOutput $upd.Text))
-}
-
-# -- read-back proof (criterion (c)): version, 13 languages, the notes sent --
-$proofRes = Invoke-Msstore @('submission', 'get', $StoreId)
-if ($proofRes.Code -ne 0) {
-    Write-Verdict @{ mode = 'store-refused'; verb = 'submission get'; submissionId = $submissionId; exitCode = $proofRes.Code }
-    Stop-Refused (@("msstore submission get refused to read the draft after metadata update (exit $($proofRes.Code))") + @(Format-MsstoreOutput $proofRes.Text))
-}
-$proof = ConvertFrom-MsstoreJson $proofRes.Text 'draft after the metadata update'
-$proofRefusals = @()
-$packageOk = $false
-foreach ($p in @(Get-ObjectProp $proof 'ApplicationPackages')) {
-    if ($p -and (([string](Get-ObjectProp $p 'Version')) -eq $script:MsixVersionTag)) { $packageOk = $true }
-}
-if (-not $packageOk) { $proofRefusals += "the read-back draft holds no package version $script:MsixVersionTag" }
-$proofListings = Get-ObjectProp $proof 'Listings'
-if (-not $proofListings) { $proofRefusals += "the read-back draft has no listings object" }
-foreach ($key in $notes.Keys) {
-    $listingObj = if ($proofListings) { Get-ObjectProp $proofListings $key } else { $null }
-    $baseListing = if ($listingObj) { Get-ObjectProp $listingObj 'BaseListing' } else { $null }
-    $have = if ($baseListing) { Get-ObjectProp $baseListing 'ReleaseNotes' } else { $null }
-    if ($null -eq $have) { $proofRefusals += "listing $key read back with no BaseListing.ReleaseNotes" }
-    elseif ([regex]::Replace([string]$have, '\r\n|\r|\n', "`n") -ne [regex]::Replace($notes[$key], '\r\n|\r|\n', "`n")) {
-        $proofRefusals += "listing $key read back with release notes that differ from the deck"
-    }
-}
-if (@($Locale.Values | Where-Object { -not ($proofListings -and (Get-ObjectProp $proofListings $_)) }).Count -gt 0) {
-    $proofRefusals += "the draft holds fewer than the 13 listing languages: $((@($Locale.Values | Where-Object { -not ($proofListings -and (Get-ObjectProp $proofListings $_)) })) -join ', ')"
-}
-if ($proofRefusals) {
-    Write-Verdict @{ mode = 'refused'; refusal = 'readback-proof'; submissionId = $submissionId }
-    Stop-Refused (@('the draft read-back disagrees with what this run sent (criterion (c)); nothing was committed') + $proofRefusals)
-}
-
-Write-Verdict @{ mode = 'prepared'; submissionId = $submissionId }
-
-# -- commit (rule 22: distinct switch; standing pre-authorization, ticket E0156) --
-if ($Commit) {
-    $cm = Invoke-Msstore @('submission', 'publish', $StoreId)
-    if ($cm.Code -ne 0) {
-        Write-Verdict @{ mode = 'store-refused'; verb = 'submission publish'; submissionId = $submissionId; exitCode = $cm.Code }
-        Stop-Refused (@("msstore submission publish refused the commit (exit $($cm.Code)); the draft stands, nothing else changed (rule 23 (d))") + @(Format-MsstoreOutput $cm.Text))
-    }
-    if ($Poll) {
-        $pl = Invoke-Msstore @('submission', 'poll', $StoreId)
-        if ($pl.Code -ne 0) {
-            Write-Verdict @{ mode = 'poll-failed'; submissionId = $submissionId; exitCode = $pl.Code }
-            Stop-Refused (@("msstore submission poll failed (exit $($pl.Code)); the commit stands; record the state by hand") + @(Format-MsstoreOutput $pl.Text))
+if ($subRun.Code -ne 0) {
+    $verdictLinesAfter = if (Test-SubmitPath $verdictFile) { @(Read-SubmitLines $verdictFile).Count } else { 0 }
+    if ($verdictLinesAfter -le $verdictLinesBefore) {
+        $refusalSlug = if ($subResult -and $subResult.ContainsKey('refusal') -and $subResult['refusal']) {
+            [string]$subResult['refusal']
+        } else {
+            'store-refused'
         }
+        $evRow = @{
+            mode    = $(if ($refusalSlug -eq 'store-refused') { 'store-refused' } else { 'refused' })
+            refusal = $refusalSlug
+        }
+        if ($submissionId) { $evRow['submissionId'] = $submissionId }
+        Write-Verdict $evRow
     }
-    $st = Invoke-Msstore @('submission', 'status', $StoreId)
-    $statusText = (@($st.Text -split '\r?\n') | Where-Object { $_.Trim() } | Select-Object -Last 1)
-    Write-Verdict @{ mode = 'committed'; submissionId = $submissionId; status = $statusText }
+    $refusalLines = if ($subLines.Count -gt 0) { $subLines } else { @("canon Store-Submission.ps1 refused the run (exit $($subRun.Code))") }
+    Stop-Refused $refusalLines
+}
+
+foreach ($line in $subLines) {
+    if ($line -match 'listing path|replaced listing fields') { Write-Host $line }
+}
+
+if ($Commit) {
     Write-ReleaseLedgerPublish -Version $stamp -State 'submitted' -Ref $submissionId -Note "store-submission: committed $script:MsixVersionTag (listing path json-metadata, all 13 ReleaseNotes refreshed, read-back proved); status: $statusText"
     Write-Host "store-submission: COMMITTED $script:MsixVersionTag submission $submissionId; status: $statusText" -ForegroundColor Green
     Write-Host "the certification result and the published state are checked in step 6 of the checklist (Verify)"

@@ -131,17 +131,14 @@ $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 $files = git diff-tree --no-commit-id --name-only -r HEAD
 
 $logFile = "dev/COMMIT_LOG.md"
-if (-not (Test-Path $logFile)) {
-    "# COMMIT LOG`n`n| Timestamp | Branch | Commit | Message |`n|---|---|---|---|" | Out-File -FilePath $logFile -Encoding utf8
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
+if (-not (Test-FileDoPath -Path $logFile)) {
+    $header = "# COMMIT LOG`n`n| Timestamp | Branch | Commit | Message |`n|---|---|---|---|"
+    Write-FileDoText -Path $logFile -Content ($header + [Environment]::NewLine) -Replace
 }
 
-"| $timestamp | $branch | $hash | $Message |" | Add-Content -Path $logFile -Encoding utf8
-"" | Add-Content -Path $logFile -Encoding utf8
-"Changed files:" | Add-Content -Path $logFile -Encoding utf8
-foreach ($file in $files) {
-    "- $file" | Add-Content -Path $logFile -Encoding utf8
-}
-"" | Add-Content -Path $logFile -Encoding utf8
+$entry = @("| $timestamp | $branch | $hash | $Message |", "", "Changed files:") + @($files | ForEach-Object { "- $_" }) + ""
+Write-FileDoText -Path $logFile -Content (($entry -join [Environment]::NewLine) + [Environment]::NewLine) -Append
 
 Write-Host "Committed $hash on '$branch' and updated local dev/COMMIT_LOG.md" -ForegroundColor Green
 Write-Host "This was a local build - nothing was pushed. For a published release run scripts/release.ps1." -ForegroundColor DarkGray

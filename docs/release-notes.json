@@ -6,6 +6,27 @@
   "extension": {"version": "26.1226.1521"},
   "releases": [
     {
+      "version": "26.1229.1507",
+      "date": "2026-12-29",
+      "notes": {
+        "en": [
+          "Faster PDFs: PDF books convert several times faster and use less memory.",
+          "Microsoft Defender exclusions: check, add or remove this program's exclusions in Settings > Windows or from the command line (antivirus status, add, remove). Nothing changes without your confirmation and administrator permission.",
+          "Safer problem reports: passwords, keys, sign-in addresses and other accounts' names are hidden more reliably."
+        ],
+        "ru": [
+          "Быстрые PDF: книги в PDF конвертируются в несколько раз быстрее и требуют меньше памяти.",
+          "Исключения Microsoft Defender: проверить, добавить или убрать исключения программы можно в «Настройки > Windows» или из командной строки (antivirus status, add, remove). Без вашего подтверждения и прав администратора ничего не меняется.",
+          "Отчёты о проблемах безопаснее: пароли, ключи, адреса с логином и имена других учётных записей скрываются надёжнее."
+        ],
+        "uk": [
+          "Швидші PDF: книжки у PDF конвертуються в кілька разів швидше й потребують менше пам'яті.",
+          "Винятки Microsoft Defender: перевірити, додати або прибрати винятки програми можна в «Налаштування > Windows» чи з командного рядка (antivirus status, add, remove). Без вашого підтвердження та прав адміністратора нічого не змінюється.",
+          "Безпечніші звіти про проблеми: паролі, ключі, адреси з логіном та імена інших облікових записів приховуються надійніше."
+        ]
+      }
+    },
+    {
       "version": "26.1226.1521",
       "date": "2026-12-26",
       "notes": {

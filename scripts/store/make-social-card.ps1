@@ -18,10 +18,10 @@
 param([string]$OutDir = (Join-Path $PSScriptRoot "..\..\assets"))
 $ErrorActionPreference = "Stop"
 $script:SocialCardFileDoHelper = Join-Path (Split-Path -Parent $PSScriptRoot) "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:SocialCardFileDoHelper) { . $script:SocialCardFileDoHelper }
+if (Test-Path -LiteralPath $script:SocialCardFileDoHelper) { . $script:SocialCardFileDoHelper } # native-guard: loads the helper itself
 $OutDir = [IO.Path]::GetFullPath($OutDir)
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $OutDir }
-else { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null }
+else { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null } # native-guard: standalone directory creation without the helper
 
 Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 
@@ -70,7 +70,12 @@ function New-Text([string]$Text, [double]$Size, [Windows.FontWeight]$Weight, $Br
 # is composed from the master, never drawn here.
 function Add-Mark($ctx, [double]$Left, [double]$Top, [double]$Size) {
     $png = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\..\assets\identity\out\social-mark-280.png"))
-    if (-not (Test-Path -LiteralPath $png)) { throw "missing $png - run scripts/generate-icon.ps1" }
+    $hasMark = if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) {
+        Test-FileDoPath -Path $png
+    } else {
+        Test-Path -LiteralPath $png # native-guard: standalone mark check without the helper
+    }
+    if (-not $hasMark) { throw "missing $png - run scripts/generate-icon.ps1" }
     $bmp = New-Object Windows.Media.Imaging.BitmapImage
     $bmp.BeginInit()
     $bmp.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
@@ -119,9 +124,17 @@ function New-CardPng([string]$Path, [int]$W, [int]$H) {
     $rtb.Render($visual)
     $enc = New-Object Windows.Media.Imaging.PngBitmapEncoder
     $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rtb))
+    # native-guard: the WPF PNG encoder saves binary frames directly to a writable stream.
     $fs = [IO.File]::Open($Path, [IO.FileMode]::Create, [IO.FileAccess]::Write)
     try { $enc.Save($fs) } finally { $fs.Dispose() }
-    Write-Host ("  {0,-28} {1}x{2}  {3:N0} bytes" -f (Split-Path $Path -Leaf), $W, $H, (Get-Item $Path).Length) -ForegroundColor Green
+    $bytes = if (Get-Command Get-FileDoFileInfo -ErrorAction SilentlyContinue) {
+        $info = Get-FileDoFileInfo -Path $Path
+        if (-not $info) { throw "Missing card after encoding: $Path" }
+        $info.SizeBytes
+    } else {
+        (Get-Item $Path).Length # native-guard: standalone size report without the helper
+    }
+    Write-Host ("  {0,-28} {1}x{2}  {3:N0} bytes" -f (Split-Path $Path -Leaf), $W, $H, $bytes) -ForegroundColor Green
 }
 
 Write-Host "Rendering the social card..." -ForegroundColor Cyan

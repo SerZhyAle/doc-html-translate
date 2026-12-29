@@ -46,9 +46,9 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 
 if (-not $Version) {
     $rnPath = Join-Path $RepoRoot 'docs/release-notes.json'
-    if (Test-Path -LiteralPath $rnPath -PathType Leaf) {
+    if (Test-ReleaseAccessPath -Path $rnPath -Type Leaf) {
         try {
-            $rn = [IO.File]::ReadAllText($rnPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $rn = Read-ReleaseAccessText $rnPath | ConvertFrom-Json
             if ($rn.releases -and $rn.releases.Count -gt 0) {
                 $cand = [string]$rn.releases[0].version
                 $hasTag = & git -C $RepoRoot rev-parse --verify --quiet "refs/tags/v$cand^{commit}" 2>$null

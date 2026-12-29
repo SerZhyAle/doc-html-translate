@@ -27,7 +27,7 @@ One row per declared permission, and, for the app, which has no permission manif
 | `app-filedo-secret-files` | app | `capability:open-filedo-secret-files` | no permission manifest: FileDO is started through internal/procrun | the password of a .fd-sec the user opens, handed only to the local FileDO in its child environment; one decrypted copy in a per-run folder under the user's temp folder, removed after extraction | yes | the password prompt in the console and the password dialog in the app window |
 | `app-explorer-registration` | app | `capability:explorer-registration` | no permission manifest: per-user keys under HKCU\Software\Classes (internal/windowsreg); the MSIX declares its own file types instead | the default-handler association for the supported document types; the right-click Convert to HTML verb and the Open with entry | yes | the no-argument registration prompts in the console, and the Windows integration section of the GUI |
 | `app-write-output` | app | `capability:write-output-folder` | no permission manifest: the output folder beside the source or chosen with -folder | the converted pages, their assets and index.html; the completion record that decides whether an unchanged book is reopened or rebuilt | no | no prompt: the run prints the output path |
-| `app-user-folder` | app | `capability:per-user-app-folder` | no permission manifest: %LOCALAPPDATA%\doc-html-translate (redirected into the package container under MSIX) | the GUI settings, update-check cache and the optional Google API key protected at rest with per-user Windows DPAPI; the recent run logs and the report archives; downloaded OCR language data | no | no prompt: the GUI names the key's path when it saves it |
+| `app-user-folder` | app | `capability:per-user-app-folder` | no permission manifest: %LOCALAPPDATA%\doc-html-translate (redirected into the package container under MSIX) | the GUI settings, update-check cache and the optional Google API key protected at rest with per-user Windows DPAPI; the recent run logs and the report archives; downloaded OCR language data; the compiled PDF engine (pdf-engine-cache): machine code the app runs, each file checked against a SHA-256 beside it, at most four files, neither read nor written by an elevated process | no | no prompt: the GUI names the key's path when it saves it |
 
 ## 2. Network-surface inventory
 
@@ -76,11 +76,12 @@ It is proven against the dependency set, not against the wording of a page: `go.
 
 ## 4. Native code the app loads
 
-**Claim:** The desktop app loads no native codec or plugin library. JPEG XL pictures are decoded by libjxl compiled to WebAssembly and run by wazero inside the process, built without the module's native path, and the only libraries the app's own code names are Windows system DLLs. A format the app does not read itself goes to a separate helper program (row app-run-helpers), never into the process.
+**Claim:** The desktop app loads no native codec or plugin library. JPEG XL pictures are decoded by libjxl compiled to WebAssembly and run by wazero inside the process, built without the module's native path, and the only libraries the app's own code names are Windows system DLLs. PDFium runs the same way, and on 64-bit builds its compiled machine code is kept in the per-user app folder between runs (row app-user-folder), never by an elevated process. A format the app does not read itself goes to a separate helper program (row app-run-helpers), never into the process.
 
 The build guard and the build settings that keep it true are cited, and a citation the file no longer contains fails the check:
 
 - `internal/jxl/nodynamic_guard.go` - `//go:build !nodynamic`
+- `internal/pdfium/cache.go` - `processElevated()`
 - `internal/jxl/jxl_test.go` - `func TestNoNativeDecoder(`
 - `scripts/lib/gobuildtags.ps1` - `$GoBuildTags = @('nodynamic')`
 - `.github/workflows/release.yml` - `GOFLAGS: -tags=nodynamic`

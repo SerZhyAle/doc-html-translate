@@ -37,9 +37,9 @@
     {
       "id": "windows", "setup": "page-windows", "capture": "region", "region": ["#page-windows"],
       "alt": {
-        "en": "The Windows page: the right-click entries option and the default-app option with its help button.",
-        "ru": "Страница Windows: параметр пунктов правого клика и параметр программы по умолчанию с кнопкой справки.",
-        "uk": "Сторінка Windows: параметр пунктів правого кліку й параметр програми за замовчуванням з кнопкою довідки."
+        "en": "The Windows page: the right-click entries option, the default-app option with its help button and the Defender exclusion buttons.",
+        "ru": "Страница Windows: параметр пунктов правого клика, параметр программы по умолчанию с кнопкой справки и кнопки исключений Defender.",
+        "uk": "Сторінка Windows: параметр пунктів правого кліку, параметр програми за замовчуванням з кнопкою довідки й кнопки винятків Defender."
       }
     },
     {
@@ -110,7 +110,7 @@
     {
       "id": "integration", "glyph": "action.create-shortcut", "shot": "windows", "sel": "#page-windows", "pin": "gt",
       "nameKey": "pageWindows",
-      "one": { "en": "Optional links between the app and Windows; both are off until you switch them on.", "ru": "Необязательные связи программы с Windows; обе выключены, пока вы их не включите.", "uk": "Необов'язкові зв'язки програми з Windows; обидва вимкнені, доки ви їх не ввімкнете." },
+      "one": { "en": "Optional links between the app and Windows, and the app's Microsoft Defender exclusions; nothing is changed until you ask for it.", "ru": "Необязательные связи программы с Windows и исключения Microsoft Defender для неё; ничего не меняется, пока вы сами об этом не попросите.", "uk": "Необов'язкові зв'язки програми з Windows і винятки Microsoft Defender для неї; нічого не змінюється, доки ви самі про це не попросите." },
       "items": [
         { "nameKey": "chkShellEntries", "oneKey": "shellHint" },
         { "nameKey": "chkShellConvertDocs", "oneKey": "hintShellConvertDocs" },
@@ -120,10 +120,11 @@
         { "nameKey": "chkShellOpenWithImages", "oneKey": "hintShellOpenWithImages" },
         { "nameKey": "chkDefaultHandler", "oneKey": "registerHint" },
         { "nameKey": "btnOpenDefaultApps", "one": { "en": "Opens the Windows page where the final say on default apps belongs to you.", "ru": "Открывает страницу Windows, где последнее слово о приложениях по умолчанию - за вами.", "uk": "Відкриває сторінку Windows, де останнє слово про програми за замовчуванням - за вами." } },
+        { "nameKeys": ["lblDefenderExclude", "btnDefenderExclude", "btnDefenderRemove"], "one": { "en": "Adds or removes Microsoft Defender exclusions for this program's own files and processes. A question first lists exactly what will be excluded, then Windows asks for administrator permission. An excluded process reduces protection for the files it opens.", "ru": "Добавляет или убирает исключения Microsoft Defender для файлов и процессов самой программы. Сначала окно подтверждения перечисляет всё, что будет исключено, затем Windows запрашивает права администратора. Исключение процесса снижает защиту файлов, которые он открывает.", "uk": "Додає або прибирає винятки Microsoft Defender для файлів і процесів самої програми. Спочатку вікно підтвердження перелічує все, що буде вилучено з перевірки, потім Windows запитує права адміністратора. Виняток для процесу знижує захист файлів, які він відкриває." } },
         { "nameKey": "guideLink", "one": { "en": "Opens the part of the online manual about this in your browser.", "ru": "Открывает в браузере часть онлайн-руководства об этом.", "uk": "Відкриває в браузері частину онлайн-посібника про це." } }
       ],
       "why": { "en": "They save a step: right-click a book or picture to convert it, choose recognition languages or output folder when needed, or double-click documents to open them here.", "ru": "Они экономят шаг: щёлкните книгу или картинку правой кнопкой для конвертации, при необходимости выберите языки распознавания и папку вывода или открывайте документы двойным кликом.", "uk": "Вони заощаджують крок: клацніть книгу чи картинку правою кнопкою для конвертації, за потреби виберіть мови розпізнавання й теку виводу або відкривайте документи подвійним клацанням." },
-      "next": { "en": "Windows may keep opening a file type with an app you chose earlier; this page then says so, and only you can change it. This page is not shown in the Microsoft Store edition, whose package manifest declares Open with for documents and images and which registers nothing in Windows itself.", "ru": "Windows может и дальше открывать тип файла программой, выбранной ранее; тогда эта страница сообщает об этом, и изменить это можете только вы. В издании из Microsoft Store этой страницы нет: его манифест сам объявляет «Открыть с помощью» для документов и картинок, а само приложение ничего не регистрирует в Windows.", "uk": "Windows може й далі відкривати тип файла програмою, обраною раніше; тоді ця сторінка повідомляє про це, і змінити це можете лише ви. У виданні з Microsoft Store цієї сторінки немає: його маніфест сам оголошує «Відкрити за допомогою» для документів і картинок, а сама програма нічого не реєструє у Windows." },
+      "next": { "en": "Windows may keep opening a file type with an app you chose earlier; this page then says so, and only you can change it. In the Microsoft Store edition this page holds only the Defender exclusions: its package manifest declares Open with for documents and images, and it registers nothing in Windows itself.", "ru": "Windows может и дальше открывать тип файла программой, выбранной ранее; тогда эта страница сообщает об этом, и изменить это можете только вы. В издании из Microsoft Store на этой странице есть только исключения Defender: его манифест сам объявляет «Открыть с помощью» для документов и картинок, а само приложение ничего не регистрирует в Windows.", "uk": "Windows може й далі відкривати тип файла програмою, обраною раніше; тоді ця сторінка повідомляє про це, і змінити це можете лише ви. У виданні з Microsoft Store на цій сторінці є лише винятки Defender: його маніфест сам оголошує «Відкрити за допомогою» для документів і картинок, а сама програма нічого не реєструє у Windows." },
       "undo": { "en": "Switch the same entry or operation off again; the app removes only what it added and leaves unrelated choices untouched.", "ru": "Выключите тот же пункт или операцию снова; программа убирает только то, что добавила, не трогая сторонние настройки.", "uk": "Вимкніть той самий пункт або операцію знову; програма прибирає лише те, що додала, не чіпаючи сторонні налаштування." }
     },
     {

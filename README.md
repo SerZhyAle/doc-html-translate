@@ -236,6 +236,7 @@ Besides the flags above, `doc-html-translate.exe` takes commands that a script, 
 | `integration add [--json]` | Adds the right-click **Convert to HTML** entry and **Open with** for the supported file types, without changing the default handler; `-register-openwith` does the same. |
 | `default-handler set [--json]` | Makes the app the default handler where Windows allows it and adds the right-click entry; `blocked` lists the types Windows keeps for your earlier choice. `-register` does the same and, at a console, also offers Default apps in Settings. |
 | `default-handler release [--json]` | Gives the association back and leaves the right-click entry and **Open with**; `-unregister` does the same. |
+| `antivirus status`, `antivirus add --yes`, `antivirus remove` | Checks, adds or removes the Microsoft Defender exclusions for this program's own files and processes. `add` and `remove` need an elevated prompt and never ask for elevation themselves; without administrator rights `status` answers `unknown`. An excluded process reduces protection for the files it opens. |
 | `commands`, `version` | The list of commands and the version; `--json` prints them as data. |
 
 The three commands that write the Windows registry (`integration add`, `default-handler set`, `default-handler release`) exit `11` in the Microsoft Store install, where the package declares the associations itself. None of the five asks a question or waits for Enter; the flags keep their prompts.

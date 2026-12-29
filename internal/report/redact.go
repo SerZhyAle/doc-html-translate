@@ -35,9 +35,37 @@ type redaction struct {
 	with string
 }
 
+// secretKeys are the key names whose value is private (DIAGNOSTIC-REPORT rule 3 and section 10).
+// The match is not anchored on the left, so deviceToken, privateKey or oldCertFingerprint are
+// covered through their tail.
+const secretKeys = `(?:key|token|secret|password|passwd|accesspin|pin|apikey|api_key|client_secret|salt|pairingcode|certfingerprint|exchangelogin|serveraddress)`
+
+// privateKeyBegin and privateKeyEnd delimit a PEM private-key block, the one secret that spans lines.
+const (
+	privateKeyBegin = `-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`
+	privateKeyEnd   = `-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`
+)
+
 // redactions are the rules that do not depend on the machine.
-// Follows DIAGNOSTIC-REPORT 0.12 (rules 3, 7, 8 C) using the contract marker [REDACTED].
+// Follows DIAGNOSTIC-REPORT 0.17 (rules 3, 7, 8 C, 10) using the contract marker [REDACTED].
 var redactions = []redaction{
+	// Private-key blocks go first, whole. A block with no end is dropped to the end of the text,
+	// keeping the final line break.
+	{
+		re:   regexp.MustCompile(privateKeyBegin + `(?:[\s\S]*?` + privateKeyEnd + `|(?:[\s\S]*[^\r\n])?)`),
+		with: "[REDACTED]",
+	},
+	// Another account's profile root (the own one is collapsed by pathRedactions): the account
+	// name goes, the folders below it stay, as they do under the own profile.
+	{
+		re:   regexp.MustCompile(`(?i)(?:\bfile:///)?\b[A-Z]:(?:\\\\|\\|/)Users(?:\\\\|\\|/)[^\\/\r\n"<>|:*?]+([\\/])`),
+		with: "%USERPROFILE%${1}",
+	},
+	// An Android application data folder names the package.
+	{
+		re:   regexp.MustCompile(`(^|[\s"'=(:]|file://)/data/(?:user(?:_de)?/\d+|data)/[^/\s"']+`),
+		with: "${1}<path>",
+	},
 	// 1. Google API key shapes (recognisable with or without label).
 	{
 		re:   regexp.MustCompile(`AIza[A-Za-z0-9_\-]{35,}`),
@@ -48,13 +76,13 @@ var redactions = []redaction{
 		re:   regexp.MustCompile(`(?i)(/(?:live|movie|series)/)[^/\s\[\]]+/[^/\s\[\]]+(/[^/\s]+)`),
 		with: "${1}[REDACTED]/[REDACTED]${2}",
 	},
-	// 3. URL userinfo (including passwords with /, ?, # before @host).
+	// 3. URL userinfo under any scheme (including passwords with /, ?, # before @host).
 	{
-		re:   regexp.MustCompile(`(?i)(https?://)[^/\s@:]+:[^@\s]+@`),
+		re:   regexp.MustCompile(`(?i)([a-z][a-z0-9+.\-]*://)[^/\s@:]+:[^@\s]+@`),
 		with: "${1}[REDACTED]:[REDACTED]@",
 	},
 	{
-		re:   regexp.MustCompile(`(?i)(https?://)[^/\s@]+@`),
+		re:   regexp.MustCompile(`(?i)([a-z][a-z0-9+.\-]*://)[^/\s@]+@`),
 		with: "${1}[REDACTED]@",
 	},
 	// 4. Secret query parameters (signed CDN signatures, tokens, keys, passwords), supporting &amp;.
@@ -69,7 +97,7 @@ var redactions = []redaction{
 	},
 	// 6. JSON structured fields: numeric/primitive values under secret keys.
 	{
-		re:   regexp.MustCompile(`(?i)("(?:accessPin|pin|password|pass|token|secret|key)"\s*:\s*)\d+`),
+		re:   regexp.MustCompile(`(?i)("(?:accessPin|pin|password|pass|token|secret|key|salt|pairingCode)"\s*:\s*)\d+`),
 		with: `${1}"[REDACTED]"`,
 	},
 	// 7. Connection string / semicolon-separated key-value pairs.
@@ -82,13 +110,44 @@ var redactions = []redaction{
 		re:   regexp.MustCompile(`(?i)(Bearer\s+)[A-Za-z0-9_\-\.]{8,}`),
 		with: "${1}[REDACTED]",
 	},
-	// 9. Generic key=value or key: value pairs (short and long secrets).
-	{
-		re:   regexp.MustCompile(`(?i)((?:key|token|secret|password|accesspin|pin|apikey|api_key|client_secret)["']?\s*[=:]\s*["']?)([^"'\s,;{}\[\]]+)`),
-		with: "${1}[REDACTED]",
-	},
+	// 9. Generic key=value or key: value pairs run in redactKeyedSecrets below.
 	// 10. Free-text password labels (e.g. "Password hunter2") run in redactFreeTextSecrets
 	// below so the product's own "Opening FileDO secret file " status prefix is preserved.
+}
+
+// keyedSecretRule is rule 9. The value is, in order: one inside an already escaped string
+// (password=\"..\"), a double-quoted one, a single-quoted one, or a bare word. A quoted value
+// goes whole, spaces included, also when the line was cut before the closing quote.
+var keyedSecretRule = regexp.MustCompile(`(?i)(` + secretKeys + `(?:\\?["'])?\s*[=:]\s*)` +
+	`(\\"(?:[^\\"\r\n]|\\[^"\r\n])+` +
+	`|"(?:[^"\\\r\n]|\\.)+"?` +
+	`|'(?:[^'\\\r\n]|\\.)+'?` +
+	`|(?:[^"'\s,;{}\[\]\\]|\\[^"'\s])+)`)
+
+func redactKeyedSecrets(s string) string {
+	matches := keyedSecretRule.FindAllStringSubmatchIndex(s, -1)
+	if len(matches) == 0 {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		value := s[m[4]:m[5]]
+		b.WriteString(s[last:m[4]])
+		switch {
+		case strings.HasPrefix(value, `\"`):
+			b.WriteString(`\"[REDACTED]`)
+		case value[0] == '"':
+			b.WriteString(`"[REDACTED]"`)
+		case value[0] == '\'':
+			b.WriteString(`'[REDACTED]'`)
+		default:
+			b.WriteString("[REDACTED]")
+		}
+		last = m[5]
+	}
+	b.WriteString(s[last:])
+	return b.String()
 }
 
 // pathRedactions hide where the user lives and where a portable copy sits without hiding what
@@ -160,7 +219,7 @@ func userHome() string {
 	return home
 }
 
-var freeTextSecretRule = regexp.MustCompile(`(?i)((?:password|pass|secret)\s+)(["']?[^"'\s,;{}\[\]]+["']?)`)
+var freeTextSecretRule = regexp.MustCompile(`(?i)((?:password|pass|secret)\s+)("(?:[^"\\\r\n]|\\.)+"|'(?:[^'\\\r\n]|\\.)+'|["']?[^"'\s,;{}\[\]]+["']?)`)
 
 // redactFreeTextSecrets applies rule 10 while leaving the product's own "Opening FileDO secret file "
 // status prefix (internal/pipeline/container.go) intact.
@@ -198,9 +257,47 @@ func Redact(s string) string {
 	for _, r := range redactions {
 		s = r.re.ReplaceAllString(s, r.with)
 	}
-	s = redactFreeTextSecrets(s)
+	s = redactFreeTextSecrets(redactKeyedSecrets(s))
 	s = hideDocumentNames(s)
 	return redactAbsolutePaths(s)
+}
+
+var (
+	privateKeyBeginRule = regexp.MustCompile(privateKeyBegin)
+	privateKeyEndRule   = regexp.MustCompile(privateKeyEnd)
+)
+
+// maxOpenKeyWrites bounds how long an unclosed private-key block silences the run log. The
+// longest real key is a few hundred lines.
+const maxOpenKeyWrites = 1000
+
+// RunLogFilter returns the run log's write-time filter: Redact, plus the memory of an open
+// private-key block, so a key printed one line per write never reaches the disk. The returned
+// function is stateful and not safe for concurrent use; logging serializes its calls.
+func RunLogFilter() func(string) string {
+	open, dropped := false, 0
+	return func(s string) string {
+		if open {
+			end := privateKeyEndRule.FindStringIndex(s)
+			if end == nil {
+				if dropped++; dropped < maxOpenKeyWrites {
+					return ""
+				}
+			}
+			open = false
+			if end != nil {
+				if s = s[end[1]:]; strings.TrimSpace(s) == "" {
+					return ""
+				}
+			}
+		}
+		if begins := privateKeyBeginRule.FindAllStringIndex(s, -1); begins != nil {
+			if !privateKeyEndRule.MatchString(s[begins[len(begins)-1][1]:]) {
+				open, dropped = true, 0
+			}
+		}
+		return Redact(s)
+	}
 }
 
 // RedactBytes is Redact for file content.

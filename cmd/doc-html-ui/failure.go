@@ -37,8 +37,9 @@ func logConsentAction(action, setting string) {
 	writeGUILog(fmt.Sprintf("gui %s, under the setting %q", action, setting))
 }
 
-// writeGUILog appends one timestamped line. Writing the log is a side channel: its own failure
-// is dropped rather than turned into a second failure the user has to read.
+// writeGUILog appends one timestamped line, redacted before it reaches the disk as the run log's
+// lines are (DIAGNOSTIC-REPORT rule 3 and section 10). Writing the log is a side channel: its own
+// failure is dropped rather than turned into a second failure the user has to read.
 func writeGUILog(line string) {
 	guiLog.Lock()
 	defer guiLog.Unlock()
@@ -51,5 +52,5 @@ func writeGUILog(line string) {
 		return
 	}
 	defer f.Close()
-	fmt.Fprintf(f, "%s %s\n", time.Now().Format(time.RFC3339), line)
+	fmt.Fprint(f, report.Redact(fmt.Sprintf("%s %s\n", time.Now().Format(time.RFC3339), line)))
 }

@@ -1762,6 +1762,1161 @@ function Write-FileDoText {
     }
 }
 
+function Test-FileDoPaths {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Path,
+        [ValidateSet('Any', 'Leaf', 'Container')][string]$PathType = 'Any'
+    )
+    $map = [hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $entries = New-Object System.Collections.Generic.List[object]
+    $uniqueFulls = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($p in $Path) {
+        if ([string]::IsNullOrWhiteSpace($p)) { continue }
+        $full = ConvertTo-FileDoFullPath $p
+        [void]$entries.Add(@{ Raw = $p; Full = $full })
+        if ($seen.Add($full)) {
+            [void]$uniqueFulls.Add($full)
+        }
+    }
+    if ($uniqueFulls.Count -eq 0) {
+        Set-FileDoStatsNative 'no-op'
+        return $map
+    }
+
+    if (Test-FileDoCliOperation 'exists') {
+        $listFile = $null
+        try {
+            if ($uniqueFulls.Count -gt 120 -and (Test-FileDoCliOption -Operation 'exists' -Option '--items-from')) {
+                $listFile = Join-Path ([IO.Path]::GetTempPath()) ('filedo-exists-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+                [IO.File]::WriteAllText($listFile, (($uniqueFulls -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+                $res = Invoke-FileDoJson -Operation 'exists' -Arguments @('exists', '--items-from', $listFile) -AllowExitCodes @(0)
+            } else {
+                $argsList = New-Object System.Collections.Generic.List[string]
+                [void]$argsList.Add('exists')
+                foreach ($u in $uniqueFulls) { [void]$argsList.Add($u) }
+                $res = Invoke-FileDoJson -Operation 'exists' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
+            }
+            if ($res.Available) {
+                if (-not $res.Ok -or -not $res.Json.data) {
+                    throw "filedo exists failed for batch of $($uniqueFulls.Count) path(s) (exit $($res.ExitCode)): $($res.Friction)"
+                }
+                $byFull = [hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
+                foreach ($item in @($res.Json.data.paths)) {
+                    if (-not $item -or -not $item.path) { continue }
+                    $norm = [IO.Path]::GetFullPath([string]$item.path)
+                    $ok = $false
+                    if ([bool]$item.exists) {
+                        $ok = switch ($PathType) {
+                            'Leaf'      { [string]$item.kind -eq 'file' }
+                            'Container' { [string]$item.kind -eq 'folder' }
+                            default     { $true }
+                        }
+                    }
+                    $byFull[$norm] = [bool]$ok
+                }
+                foreach ($e in $entries) {
+                    $val = if ($byFull.ContainsKey($e.Full)) { [bool]$byFull[$e.Full] } else { $false }
+                    $map[$e.Full] = $val
+                    $map[$e.Raw] = $val
+                }
+                return $map
+            }
+        } finally {
+            if ($listFile -and (Test-Path -LiteralPath $listFile)) {
+                Remove-Item -LiteralPath $listFile -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    foreach ($e in $entries) {
+        $val = [bool](Test-Path -LiteralPath $e.Full -PathType $PathType)
+        $map[$e.Full] = $val
+        $map[$e.Raw] = $val
+    }
+    return $map
+}
+
+function Get-FileDoFileInfo {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path
+    )
+    $full = ConvertTo-FileDoFullPath $Path
+    if (Test-FileDoCliOperation 'info') {
+        $res = Invoke-FileDoJson -Operation 'info' -Arguments @('info', $full) -AllowExitCodes @(0, 11)
+        if ($res.Available) {
+            if ($res.ExitCode -eq 11) { return $null }
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo info failed for '$Path' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            $type = if ($d.PSObject.Properties['type'] -and $d.type) { [string]$d.type } else { 'file' }
+            $mt = ConvertFrom-FileDoModTime $(if ($d.PSObject.Properties['modTime']) { $d.modTime } else { $null })
+            $isLink = ($d.PSObject.Properties['isLink'] -and [bool]$d.isLink)
+            $linkTarget = if ($d.PSObject.Properties['linkTarget'] -and -not [string]::IsNullOrWhiteSpace([string]$d.linkTarget)) { [string]$d.linkTarget } else { $null }
+            $sizeBytes = if ($type -eq 'folder') { 0L } elseif ($d.PSObject.Properties['sizeBytes'] -and $null -ne $d.sizeBytes) { [long]$d.sizeBytes } else { 0L }
+            return [pscustomobject]@{
+                FullName         = $full
+                Name             = [IO.Path]::GetFileName($full.TrimEnd('\', '/'))
+                Type             = $type
+                SizeBytes        = $sizeBytes
+                LastWriteTime    = $mt.Local
+                LastWriteTimeUtc = $mt.Utc
+                IsLink           = $isLink
+                LinkTarget       = $linkTarget
+            }
+        }
+    }
+
+    $item = Get-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return $null }
+    $isDir = [bool]$item.PSIsContainer
+    $linkTarget = $null
+    if ($item.PSObject.Properties['LinkTarget'] -and -not [string]::IsNullOrWhiteSpace([string]$item.LinkTarget)) {
+        $linkTarget = [string]$item.LinkTarget
+    } elseif ($item.PSObject.Properties['Target'] -and $null -ne $item.Target) {
+        $firstTarget = @($item.Target) | Select-Object -First 1
+        if (-not [string]::IsNullOrWhiteSpace([string]$firstTarget)) { $linkTarget = [string]$firstTarget }
+    }
+    return [pscustomobject]@{
+        FullName         = $item.FullName
+        Name             = $item.Name
+        Type             = if ($isDir) { 'folder' } else { 'file' }
+        SizeBytes        = if ($isDir) { 0L } else { [long]$item.Length }
+        LastWriteTime    = $item.LastWriteTime
+        LastWriteTimeUtc = $item.LastWriteTimeUtc
+        IsLink           = [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
+        LinkTarget       = $linkTarget
+    }
+}
+
+function Read-FileDoBytes {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [long]$Offset = 0,
+        [long]$Length = 0,
+        [long]$MaxBytes = 0
+    )
+    $full = ConvertTo-FileDoFullPath $Path
+    $canReadBytes = (Test-FileDoCliOperation 'read-text') -and
+        (Test-FileDoCliOption -Operation 'read-text' -Option '--base64') -and
+        ($Offset -le 0 -or (Test-FileDoCliOption -Operation 'read-text' -Option '--offset')) -and
+        ($Length -le 0 -or (Test-FileDoCliOption -Operation 'read-text' -Option '--length')) -and
+        ($MaxBytes -le 0 -or (Test-FileDoCliOption -Operation 'read-text' -Option '--max-bytes'))
+    if ($canReadBytes) {
+        # Never pass --keep-eol or --only with --base64; FileDO refuses that combination with exit 10.
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('read-text')
+        [void]$argsList.Add($full)
+        [void]$argsList.Add('--base64')
+        if ($Offset -gt 0) {
+            [void]$argsList.Add('--offset')
+            [void]$argsList.Add([string]$Offset)
+        }
+        if ($Length -gt 0) {
+            [void]$argsList.Add('--length')
+            [void]$argsList.Add([string]$Length)
+        }
+        if ($MaxBytes -gt 0) {
+            [void]$argsList.Add('--max-bytes')
+            [void]$argsList.Add([string]$MaxBytes)
+        }
+        $res = Invoke-FileDoJson -Operation 'read-text' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
+        if ($res.Available) {
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo read-text --base64 failed for '$Path' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $b64 = if ($res.Json.data.PSObject.Properties['base64']) { [string]$res.Json.data.base64 } else { '' }
+            if ([string]::IsNullOrEmpty($b64)) { return ,([byte[]]@()) }
+            return ,([Convert]::FromBase64String($b64))
+        }
+    }
+
+    if ($Offset -le 0 -and $Length -le 0) {
+        $all = [IO.File]::ReadAllBytes($full)
+        if ($MaxBytes -gt 0 -and $all.LongLength -gt $MaxBytes) {
+            throw "Read-FileDoBytes: '$Path' ($($all.LongLength) bytes) exceeds -MaxBytes $MaxBytes"
+        }
+        return ,$all
+    }
+    $fs = [IO.File]::OpenRead($full)
+    try {
+        if ($Offset -gt 0) {
+            if ($Offset -ge $fs.Length) { return ,([byte[]]@()) }
+            [void]$fs.Seek($Offset, [IO.SeekOrigin]::Begin)
+        }
+        $remaining = $fs.Length - $fs.Position
+        $want = if ($Length -gt 0 -and $Length -lt $remaining) { $Length } else { $remaining }
+        if ($MaxBytes -gt 0 -and $want -gt $MaxBytes) {
+            throw "Read-FileDoBytes: requested $want bytes from '$Path' exceeds -MaxBytes $MaxBytes"
+        }
+        $buf = New-Object byte[] $want
+        $read = 0
+        while ($read -lt $buf.Length) {
+            $n = $fs.Read($buf, $read, $buf.Length - $read)
+            if ($n -le 0) { break }
+            $read += $n
+        }
+        if ($read -lt $buf.Length) {
+            $trimmed = New-Object byte[] $read
+            [Array]::Copy($buf, 0, $trimmed, 0, $read)
+            return ,$trimmed
+        }
+        return ,$buf
+    } finally {
+        $fs.Dispose()
+    }
+}
+
+function Get-FileDoCertificates {
+    [CmdletBinding()]
+    param(
+        [string]$Store = 'My',
+        [ValidateSet('user', 'machine')][string]$Scope = 'user',
+        [string]$Subject = ''
+    )
+    $canCerts = (Test-FileDoCliOperation 'query certificates') -and
+        (Test-FileDoCliOption -Operation 'query certificates' -Option '--store') -and
+        (Test-FileDoCliOption -Operation 'query certificates' -Option '--scope') -and
+        ([string]::IsNullOrWhiteSpace($Subject) -or (Test-FileDoCliOption -Operation 'query certificates' -Option '--subject'))
+    if ($canCerts) {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('query')
+        [void]$argsList.Add('certificates')
+        [void]$argsList.Add('--store')
+        [void]$argsList.Add($Store)
+        [void]$argsList.Add('--scope')
+        [void]$argsList.Add($Scope)
+        if (-not [string]::IsNullOrWhiteSpace($Subject)) {
+            [void]$argsList.Add('--subject')
+            [void]$argsList.Add($Subject)
+        }
+        $res = Invoke-FileDoJson -Operation 'query certificates' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
+        if ($res.Available -and $res.Ok -and $res.Json.data) {
+            $items = New-Object System.Collections.Generic.List[object]
+            foreach ($c in @($res.Json.data.certificates)) {
+                if (-not $c) { continue }
+                $nb = ConvertFrom-FileDoModTime $(if ($c.PSObject.Properties['notBefore']) { $c.notBefore } else { $null })
+                $na = ConvertFrom-FileDoModTime $(if ($c.PSObject.Properties['notAfter']) { $c.notAfter } else { $null })
+                [void]$items.Add([pscustomobject]@{
+                    Subject    = [string]$c.subject
+                    Issuer     = [string]$c.issuer
+                    Thumbprint = ([string]$c.thumbprint).ToUpperInvariant()
+                    NotBefore  = $nb.Utc
+                    NotAfter   = $na.Utc
+                    Expired    = [bool]$c.expired
+                })
+            }
+            return @($items.ToArray() | Sort-Object -Property Thumbprint)
+        }
+    }
+
+    if ((Get-FileDoStatsFrame) -and (Get-FileDoStatsFrame).Engine -eq 'filedo') { Set-FileDoStatsNative }
+    $loc = if ($Scope -eq 'machine') {
+        [System.Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine
+    } else {
+        [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser
+    }
+    $x509Store = [System.Security.Cryptography.X509Certificates.X509Store]::new($Store, $loc)
+    $items = New-Object System.Collections.Generic.List[object]
+    try {
+        $x509Store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly)
+        $nowUtc = [DateTime]::UtcNow
+        foreach ($c in $x509Store.Certificates) {
+            if (-not [string]::IsNullOrWhiteSpace($Subject) -and $c.Subject.IndexOf($Subject, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) {
+                continue
+            }
+            $naUtc = $c.NotAfter.ToUniversalTime()
+            [void]$items.Add([pscustomobject]@{
+                Subject    = [string]$c.Subject
+                Issuer     = [string]$c.Issuer
+                Thumbprint = ([string]$c.Thumbprint).ToUpperInvariant()
+                NotBefore  = $c.NotBefore.ToUniversalTime()
+                NotAfter   = $naUtc
+                Expired    = ($naUtc -lt $nowUtc)
+            })
+        }
+    } finally {
+        $x509Store.Close()
+    }
+    return @($items.ToArray() | Sort-Object -Property Thumbprint)
+}
+
+function Get-FileDoTask {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Name
+    )
+    if (Test-FileDoCliOperation 'task show') {
+        $res = Invoke-FileDoJson -Operation 'task show' -Arguments @('task', 'show', $Name) -AllowExitCodes @(0, 11)
+        if ($res.Available) {
+            if ($res.ExitCode -eq 11) { return $null }
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo task show failed for '$Name' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            $lastRun = if ($d.PSObject.Properties['lastRunAt'] -and $d.lastRunAt) { (ConvertFrom-FileDoModTime $d.lastRunAt).Utc } else { $null }
+            $nextRun = if ($d.PSObject.Properties['nextRunAt'] -and $d.nextRunAt) { (ConvertFrom-FileDoModTime $d.nextRunAt).Utc } else { $null }
+            return [pscustomobject]@{
+                Name       = [string]$d.name
+                Path       = [string]$d.path
+                State      = ([string]$d.state).ToLowerInvariant()
+                Enabled    = [bool]$d.enabled
+                LastRunAt  = $lastRun
+                NextRunAt  = $nextRun
+                LastResult = if ($d.PSObject.Properties['lastResult']) { $d.lastResult } else { $null }
+                Actions    = if ($d.PSObject.Properties['actions']) { @($d.actions) } else { @() }
+                Triggers   = if ($d.PSObject.Properties['triggers']) { @($d.triggers) } else { @() }
+                Xml        = if ($d.PSObject.Properties['xml']) { [string]$d.xml } else { '' }
+            }
+        }
+    }
+
+    $task = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+    if ($null -eq $task) { return $null }
+    $info = Get-ScheduledTaskInfo -TaskName $Name -ErrorAction SilentlyContinue
+    $xml = ''
+    try { $xml = [string](Export-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue) } catch { $xml = '' }
+    $actions = @($task.Actions | ForEach-Object { [pscustomobject]@{ kind = 'program'; program = [string]$_.Execute; arguments = [string]$_.Arguments } })
+    $triggers = @($task.Triggers | ForEach-Object { [pscustomobject]@{ kind = [string]$_.GetType().Name; start = [string]$_.StartBoundary } })
+    return [pscustomobject]@{
+        Name       = [string]$task.TaskName
+        Path       = [string]$task.TaskPath + [string]$task.TaskName
+        State      = ([string]$task.State).ToLowerInvariant()
+        Enabled    = [bool]$task.Settings.Enabled
+        LastRunAt  = if ($info -and $info.LastRunTime) { $info.LastRunTime.ToUniversalTime() } else { $null }
+        NextRunAt  = if ($info -and $info.NextRunTime) { $info.NextRunTime.ToUniversalTime() } else { $null }
+        LastResult = if ($info) { $info.LastTaskResult } else { $null }
+        Actions    = $actions
+        Triggers   = $triggers
+        Xml        = $xml
+    }
+}
+
+function Register-FileDoTask {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Program,
+        [string[]]$Arguments = @(),
+        [string]$Daily = '',
+        [switch]$Logon,
+        [string]$StartIn = '',
+        [switch]$Replace,
+        [switch]$Permanent,
+        [switch]$DryRun
+    )
+    $hasDaily = -not [string]::IsNullOrWhiteSpace($Daily)
+    if ($hasDaily -eq [bool]$Logon) {
+        throw 'Register-FileDoTask: specify exactly one of -Daily or -Logon.'
+    }
+
+    $canReg = (Test-FileDoCliOperation 'task register') -and
+        (-not $hasDaily -or (Test-FileDoCliOption -Operation 'task register' -Option '--daily')) -and
+        (-not $Logon -or (Test-FileDoCliOption -Operation 'task register' -Option '--logon')) -and
+        ([string]::IsNullOrWhiteSpace($StartIn) -or (Test-FileDoCliOption -Operation 'task register' -Option '--start-in')) -and
+        (-not $Replace -or (Test-FileDoCliOption -Operation 'task register' -Option '--replace')) -and
+        (-not $Permanent -or (Test-FileDoCliOption -Operation 'task register' -Option '--permanent')) -and
+        (-not $DryRun -or (Test-FileDoCliOption -Operation 'task register' -Option '--dry-run'))
+    if ($canReg) {
+        $cli = Resolve-FileDoCli
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('task')
+        [void]$argsList.Add('register')
+        [void]$argsList.Add($Name)
+        if ($hasDaily) {
+            [void]$argsList.Add('--daily')
+            [void]$argsList.Add($Daily)
+        } else {
+            [void]$argsList.Add('--logon')
+        }
+        if (-not [string]::IsNullOrWhiteSpace($StartIn)) {
+            [void]$argsList.Add('--start-in')
+            [void]$argsList.Add($StartIn)
+        }
+        if ($Replace) { [void]$argsList.Add('--replace') }
+        if ($Permanent) {
+            [void]$argsList.Add('--permanent')
+            if (Test-FileDoCliOption -Operation 'task register' -Option '--no-undo') {
+                [void]$argsList.Add('--no-undo')
+            }
+        }
+        if ($DryRun) { [void]$argsList.Add('--dry-run') }
+        # Place nohist and --json before '--' so Invoke-FileDoJson does not append them as program arguments.
+        if ($cli.NoHistOps.Contains('task register')) { [void]$argsList.Add('nohist') }
+        [void]$argsList.Add('--json')
+        [void]$argsList.Add('--')
+        [void]$argsList.Add($Program)
+        foreach ($a in $Arguments) {
+            if ($null -ne $a -and $a -ne '') { [void]$argsList.Add([string]$a) }
+        }
+        $res = Invoke-FileDoJson -Operation 'task register' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
+        if ($res.Available) {
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo task register failed for '$Name' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            return [pscustomobject]@{
+                Name     = [string]$d.name
+                DryRun   = [bool]$DryRun
+                Replaces = [bool]$d.replaces
+                Xml      = if ($d.PSObject.Properties['xml']) { [string]$d.xml } else { '' }
+            }
+        }
+    }
+
+    $existing = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+    $replaces = ($null -ne $existing)
+    if ($DryRun) {
+        return [pscustomobject]@{
+            Name     = $Name
+            DryRun   = $true
+            Replaces = $replaces
+            Xml      = ''
+        }
+    }
+    $argString = (@($Arguments | ForEach-Object { ConvertTo-FileDoQuotedArg $_ }) -join ' ')
+    $actionParams = @{ Execute = $Program }
+    if ($argString) { $actionParams['Argument'] = $argString }
+    if (-not [string]::IsNullOrWhiteSpace($StartIn)) { $actionParams['WorkingDirectory'] = $StartIn }
+    $action = New-ScheduledTaskAction @actionParams
+    $trigger = if ($hasDaily) { New-ScheduledTaskTrigger -Daily -At $Daily } else { New-ScheduledTaskTrigger -AtLogOn }
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+    [void](Register-ScheduledTask -TaskName $Name -Action $action -Trigger $trigger -Settings $settings -Force:$Replace)
+    $xml = ''
+    try { $xml = [string](Export-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue) } catch { $xml = '' }
+    return [pscustomobject]@{
+        Name     = $Name
+        DryRun   = $false
+        Replaces = $replaces
+        Xml      = $xml
+    }
+}
+
+function Remove-FileDoTask {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [switch]$Permanent,
+        [switch]$DryRun
+    )
+    $canRem = (Test-FileDoCliOperation 'task remove') -and
+        (-not $Permanent -or (Test-FileDoCliOption -Operation 'task remove' -Option '--permanent')) -and
+        (-not $DryRun -or (Test-FileDoCliOption -Operation 'task remove' -Option '--dry-run'))
+    if ($canRem) {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('task')
+        [void]$argsList.Add('remove')
+        [void]$argsList.Add($Name)
+        [void]$argsList.Add('--yes')
+        if ($Permanent) {
+            [void]$argsList.Add('--permanent')
+            if (Test-FileDoCliOption -Operation 'task remove' -Option '--no-undo') {
+                [void]$argsList.Add('--no-undo')
+            }
+        }
+        if ($DryRun) { [void]$argsList.Add('--dry-run') }
+        $res = Invoke-FileDoJson -Operation 'task remove' -Arguments $argsList.ToArray() -AllowExitCodes @(0, 11)
+        if ($res.Available) {
+            if ($res.ExitCode -eq 11) { return $false }
+            if (-not $res.Ok) {
+                throw "filedo task remove failed for '$Name' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            return $true
+        }
+    }
+
+    $existing = Get-ScheduledTask -TaskName $Name -ErrorAction SilentlyContinue
+    if ($null -eq $existing) { return $false }
+    if (-not $DryRun) {
+        Unregister-ScheduledTask -TaskName $Name -Confirm:$false
+    }
+    return $true
+}
+
+function Save-FileDoUrl {
+    # Callers passing secret Authorization/API headers must stay native so tokens never appear on a command line.
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Uri,
+        [Parameter(Mandatory)][string]$Destination,
+        [string]$Sha256 = '',
+        [hashtable]$Headers = @{},
+        [switch]$Replace,
+        [string]$Timeout = '30s',
+        [int]$MaxRedirects = 0
+    )
+    $dstFull = ConvertTo-FileDoFullPath $Destination
+    $parent = Split-Path -Parent $dstFull
+    if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container)) {
+        [void][IO.Directory]::CreateDirectory($parent)
+    }
+
+    $canFetch = (Test-FileDoCliOperation 'fetch get') -and
+        ([string]::IsNullOrWhiteSpace($Sha256) -or (Test-FileDoCliOption -Operation 'fetch get' -Option '--sha256')) -and
+        ($Headers.Count -eq 0 -or (Test-FileDoCliOption -Operation 'fetch get' -Option '--header')) -and
+        (-not $Replace -or (Test-FileDoCliOption -Operation 'fetch get' -Option '--replace')) -and
+        (Test-FileDoCliOption -Operation 'fetch get' -Option '--timeout') -and
+        ($MaxRedirects -le 0 -or (Test-FileDoCliOption -Operation 'fetch get' -Option '--max-redirects'))
+    if ($canFetch) {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('fetch')
+        [void]$argsList.Add('get')
+        [void]$argsList.Add($Uri)
+        [void]$argsList.Add($dstFull)
+        if (-not [string]::IsNullOrWhiteSpace($Sha256)) {
+            [void]$argsList.Add('--sha256')
+            [void]$argsList.Add($Sha256)
+        }
+        foreach ($k in $Headers.Keys) {
+            [void]$argsList.Add('--header')
+            [void]$argsList.Add("${k}: $($Headers[$k])")
+        }
+        if ($Replace) { [void]$argsList.Add('--replace') }
+        [void]$argsList.Add('--timeout')
+        [void]$argsList.Add($Timeout)
+        if ($MaxRedirects -gt 0) {
+            [void]$argsList.Add('--max-redirects')
+            [void]$argsList.Add([string]$MaxRedirects)
+        }
+        $res = Invoke-FileDoJson -Operation 'fetch get' -Arguments $argsList.ToArray() -AllowExitCodes @(0)
+        if ($res.Available) {
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo fetch get failed for '$Uri' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            return [pscustomobject]@{
+                Destination  = $dstFull
+                BytesWritten = [long]$d.bytesWritten
+                Checksum     = ([string]$d.checksum).ToLowerInvariant()
+                Verified     = [bool]$d.verified
+                FinalUrl     = if ($d.PSObject.Properties['finalUrl']) { [string]$d.finalUrl } else { $Uri }
+            }
+        }
+    }
+
+    if (-not $Replace -and (Test-Path -LiteralPath $dstFull)) {
+        throw "Save-FileDoUrl: destination '$Destination' already exists (pass -Replace to overwrite)"
+    }
+    $timeoutSec = [Math]::Max(1, [int][Math]::Ceiling((ConvertFrom-FileDoTimeoutMs $Timeout) / 1000.0))
+    $tmp = "$dstFull.part." + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    try {
+        $iwrParams = @{
+            Uri             = $Uri
+            OutFile         = $tmp
+            TimeoutSec      = $timeoutSec
+            UseBasicParsing = $true
+        }
+        if ($Headers.Count -gt 0) { $iwrParams['Headers'] = $Headers }
+        if ($MaxRedirects -gt 0) { $iwrParams['MaximumRedirection'] = $MaxRedirects }
+        Invoke-WebRequest @iwrParams
+        $gotHash = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash.ToLowerInvariant()
+        $verified = $false
+        if (-not [string]::IsNullOrWhiteSpace($Sha256)) {
+            if ($gotHash -ne $Sha256.Trim().ToLowerInvariant()) {
+                throw "Save-FileDoUrl: SHA-256 mismatch for '$Uri' (got $gotHash, expected $Sha256)"
+            }
+            $verified = $true
+        }
+        $bytesWritten = [long](Get-Item -LiteralPath $tmp).Length
+        Move-Item -LiteralPath $tmp -Destination $dstFull -Force:$Replace
+        return [pscustomobject]@{
+            Destination  = $dstFull
+            BytesWritten = $bytesWritten
+            Checksum     = $gotHash
+            Verified     = $verified
+            FinalUrl     = $Uri
+        }
+    } catch {
+        if (Test-Path -LiteralPath $tmp) {
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+        }
+        throw
+    }
+}
+
+function Test-FileDoUrl {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Uri,
+        [ValidateSet('HEAD', 'GET')][string]$Method = 'HEAD',
+        [string]$Timeout = '15s',
+        [switch]$NoFollow
+    )
+    $canCheck = (Test-FileDoCliOperation 'fetch check') -and
+        (Test-FileDoCliOption -Operation 'fetch check' -Option '--method') -and
+        (Test-FileDoCliOption -Operation 'fetch check' -Option '--timeout') -and
+        (-not $NoFollow -or (Test-FileDoCliOption -Operation 'fetch check' -Option '--no-follow'))
+    if ($canCheck) {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('fetch')
+        [void]$argsList.Add('check')
+        [void]$argsList.Add($Uri)
+        [void]$argsList.Add('--method')
+        [void]$argsList.Add($Method)
+        [void]$argsList.Add('--timeout')
+        [void]$argsList.Add($Timeout)
+        if ($NoFollow) { [void]$argsList.Add('--no-follow') }
+        $res = Invoke-FileDoJson -Operation 'fetch check' -Arguments $argsList.ToArray() -AllowExitCodes @(0, 1)
+        if ($res.Available) {
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo fetch check failed for '$Uri' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            return [pscustomobject]@{
+                Url           = $Uri
+                FinalUrl      = if ($d.PSObject.Properties['finalUrl'] -and $d.finalUrl) { [string]$d.finalUrl } else { $Uri }
+                StatusCode    = [int]$d.statusCode
+                Healthy       = [bool]$d.healthy
+                ContentType   = if ($d.PSObject.Properties['contentType']) { [string]$d.contentType } else { '' }
+                ContentLength = if ($d.PSObject.Properties['contentLength'] -and $null -ne $d.contentLength) { [long]$d.contentLength } else { -1L }
+            }
+        }
+    }
+
+    $timeoutSec = [Math]::Max(1, [int][Math]::Ceiling((ConvertFrom-FileDoTimeoutMs $Timeout) / 1000.0))
+    $iwrParams = @{
+        Uri                = $Uri
+        Method             = $Method
+        TimeoutSec         = $timeoutSec
+        MaximumRedirection = if ($NoFollow) { 0 } else { 5 }
+        UseBasicParsing    = $true
+    }
+    if ($PSVersionTable.PSVersion.Major -ge 6) {
+        $iwrParams['SkipHttpErrorCheck'] = $true
+        $resp = Invoke-WebRequest @iwrParams
+        $code = [int]$resp.StatusCode
+        $finalUrl = if ($resp.BaseResponse -and $resp.BaseResponse.RequestMessage -and $resp.BaseResponse.RequestMessage.RequestUri) {
+            [string]$resp.BaseResponse.RequestMessage.RequestUri.AbsoluteUri
+        } else { $Uri }
+        $ctype = ''
+        if ($resp.Headers -and $resp.Headers.ContainsKey('Content-Type')) {
+            $ctype = (@($resp.Headers['Content-Type']) | Select-Object -First 1) -as [string]
+        }
+        $contentLength = -1L
+        if ($resp.Headers -and $resp.Headers.ContainsKey('Content-Length')) {
+            $clRaw = (@($resp.Headers['Content-Length']) | Select-Object -First 1)
+            $parsedLen = 0L
+            if ([long]::TryParse([string]$clRaw, [ref]$parsedLen)) { $contentLength = $parsedLen }
+        }
+        return [pscustomobject]@{
+            Url           = $Uri
+            FinalUrl      = $finalUrl
+            StatusCode    = $code
+            Healthy       = ($code -ge 200 -and $code -lt 400)
+            ContentType   = if ($ctype) { $ctype } else { '' }
+            ContentLength = $contentLength
+        }
+    }
+
+    try {
+        $resp = Invoke-WebRequest @iwrParams
+        $code = [int]$resp.StatusCode
+        $finalUrl = if ($resp.BaseResponse -and $resp.BaseResponse.ResponseUri) { [string]$resp.BaseResponse.ResponseUri.AbsoluteUri } else { $Uri }
+        $ctype = if ($resp.Headers -and $resp.Headers['Content-Type']) { [string]$resp.Headers['Content-Type'] } else { '' }
+        $contentLength = -1L
+        $parsedLen = 0L
+        if ($resp.Headers -and $resp.Headers['Content-Length'] -and [long]::TryParse([string]$resp.Headers['Content-Length'], [ref]$parsedLen)) {
+            $contentLength = $parsedLen
+        }
+        return [pscustomobject]@{
+            Url           = $Uri
+            FinalUrl      = $finalUrl
+            StatusCode    = $code
+            Healthy       = ($code -ge 200 -and $code -lt 400)
+            ContentType   = $ctype
+            ContentLength = $contentLength
+        }
+    } catch [System.Net.WebException] {
+        $wResp = $_.Exception.Response
+        if ($null -eq $wResp) { throw }
+        $code = [int]$wResp.StatusCode
+        return [pscustomobject]@{
+            Url           = $Uri
+            FinalUrl      = [string]$wResp.ResponseUri.AbsoluteUri
+            StatusCode    = $code
+            Healthy       = $false
+            ContentType   = [string]$wResp.ContentType
+            ContentLength = [long]$wResp.ContentLength
+        }
+    }
+}
+
+function Get-FileDoDataValue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$QueryPath,
+        [ValidateSet('', 'json', 'jsonl', 'xml', 'ini', 'csv')][string]$Format = ''
+    )
+    $full = ConvertTo-FileDoFullPath $Path
+    $canData = (Test-FileDoCliOperation 'data get') -and
+        ([string]::IsNullOrWhiteSpace($Format) -or (Test-FileDoCliOption -Operation 'data get' -Option '--format'))
+    if ($canData) {
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('data')
+        [void]$argsList.Add('get')
+        [void]$argsList.Add($full)
+        [void]$argsList.Add($QueryPath)
+        if (-not [string]::IsNullOrWhiteSpace($Format)) {
+            [void]$argsList.Add('--format')
+            [void]$argsList.Add($Format)
+        }
+        $res = Invoke-FileDoJson -Operation 'data get' -Arguments $argsList.ToArray() -AllowExitCodes @(0, 10)
+        if ($res.Available) {
+            if ($res.ExitCode -eq 10 -and $res.Json -and $res.Json.data -and $res.Json.data.PSObject.Properties['missingSegment']) {
+                return [pscustomobject]@{ Found = $false; Value = $null; Raw = ''; Kind = 'missing' }
+            }
+            if (-not $res.Ok -or -not $res.Json.data) {
+                throw "filedo data get failed for '$Path' '$QueryPath' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            return [pscustomobject]@{
+                Found = $true
+                Value = $d.value
+                Raw   = if ($d.PSObject.Properties['raw']) { [string]$d.raw } else { '' }
+                Kind  = if ($d.PSObject.Properties['kind']) { [string]$d.kind } else { '' }
+            }
+        }
+    }
+
+    $ext = [IO.Path]::GetExtension($full).ToLowerInvariant()
+    $effFmt = if ($Format) { $Format } elseif ($ext -eq '.json') { 'json' } else { '' }
+    if ($effFmt -ne 'json') {
+        throw "Get-FileDoDataValue: native fallback supports JSON only (got '$effFmt' for '$Path')"
+    }
+    $cur = [IO.File]::ReadAllText($full, [Text.UTF8Encoding]::new($false)) | ConvertFrom-Json
+    $segments = @($QueryPath -split '\.' | Where-Object { $_ -ne '' })
+    foreach ($seg in $segments) {
+        if ($null -eq $cur) {
+            return [pscustomobject]@{ Found = $false; Value = $null; Raw = ''; Kind = 'missing' }
+        }
+        if ($cur -is [System.Collections.IList] -and $seg -match '^\d+$') {
+            $idx = [int]$seg
+            if ($idx -lt 0 -or $idx -ge $cur.Count) {
+                return [pscustomobject]@{ Found = $false; Value = $null; Raw = ''; Kind = 'missing' }
+            }
+            $cur = $cur[$idx]
+        } elseif ($cur -is [System.Collections.IDictionary]) {
+            if (-not $cur.Contains($seg)) {
+                return [pscustomobject]@{ Found = $false; Value = $null; Raw = ''; Kind = 'missing' }
+            }
+            $cur = $cur[$seg]
+        } else {
+            $prop = $cur.PSObject.Properties[$seg]
+            if ($null -eq $prop) {
+                return [pscustomobject]@{ Found = $false; Value = $null; Raw = ''; Kind = 'missing' }
+            }
+            $cur = $prop.Value
+        }
+    }
+    $kind = if ($null -eq $cur) { 'null' }
+        elseif ($cur -is [bool]) { 'boolean' }
+        elseif ($cur -is [string]) { 'string' }
+        elseif ($cur -is [byte] -or $cur -is [int16] -or $cur -is [int32] -or $cur -is [int64] -or $cur -is [double] -or $cur -is [decimal] -or $cur -is [single]) { 'number' }
+        elseif ($cur -is [System.Collections.IList]) { 'array' }
+        else { 'object' }
+    $raw = if ($null -eq $cur) { 'null' }
+        elseif ($kind -eq 'boolean') { if ($cur) { 'true' } else { 'false' } }
+        elseif ($kind -in @('string', 'number')) { [string]$cur }
+        else { $cur | ConvertTo-Json -Compress -Depth 20 }
+    return [pscustomobject]@{
+        Found = $true
+        Value = $cur
+        Raw   = $raw
+        Kind  = $kind
+    }
+}
+
+function Get-FileDoConsoleState {
+    if ($env:OS -ne 'Windows_NT') {
+        return @{ HasConsole = $false; OutputCP = [uint32]0 }
+    }
+    try {
+        if (-not ('FileDoCliWin32.ConsoleNative' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace FileDoCliWin32 {
+    public static class ConsoleNative {
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr GetConsoleWindow();
+        [DllImport("kernel32.dll")]
+        public static extern uint GetConsoleOutputCP();
+        [DllImport("kernel32.dll")]
+        public static extern bool SetConsoleOutputCP(uint wCodePageID);
+    }
+}
+'@
+        }
+        $hwnd = [FileDoCliWin32.ConsoleNative]::GetConsoleWindow()
+        if ($hwnd -eq [IntPtr]::Zero) {
+            return @{ HasConsole = $false; OutputCP = [uint32]0 }
+        }
+        return @{
+            HasConsole = $true
+            OutputCP   = [uint32][FileDoCliWin32.ConsoleNative]::GetConsoleOutputCP()
+        }
+    } catch {
+        return @{ HasConsole = $false; OutputCP = [uint32]0 }
+    }
+}
+
+function Invoke-FileDoRun {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Program,
+        [string[]]$Arguments = @(),
+        [string]$LogPath = '',
+        [string]$ErrLogPath = '',
+        [string]$WorkingDirectory = '',
+        [string]$Timeout = '',
+        [switch]$KeepDescendants,
+        [switch]$Echo
+    )
+    $logFull = if ([string]::IsNullOrWhiteSpace($LogPath)) { '' } else { ConvertTo-FileDoFullPath $LogPath }
+    $errFull = if ([string]::IsNullOrWhiteSpace($ErrLogPath)) { '' } else { ConvertTo-FileDoFullPath $ErrLogPath }
+    foreach ($lp in @($logFull, $errFull)) {
+        if ($lp) {
+            $parent = Split-Path -Parent $lp
+            if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container)) {
+                [void][IO.Directory]::CreateDirectory($parent)
+            }
+        }
+    }
+
+    $canRun = (Test-FileDoCliOperation 'run') -and
+        (-not $logFull -or (Test-FileDoCliOption -Operation 'run' -Option '--log')) -and
+        (-not $errFull -or (Test-FileDoCliOption -Operation 'run' -Option '--err-log')) -and
+        ([string]::IsNullOrWhiteSpace($WorkingDirectory) -or (Test-FileDoCliOption -Operation 'run' -Option '--cwd')) -and
+        ([string]::IsNullOrWhiteSpace($Timeout) -or (Test-FileDoCliOption -Operation 'run' -Option '--timeout')) -and
+        (-not $KeepDescendants -or (Test-FileDoCliOption -Operation 'run' -Option '--keep-descendants')) -and
+        (-not $Echo -or (Test-FileDoCliOption -Operation 'run' -Option '--echo'))
+    if ($canRun) {
+        $cli = Resolve-FileDoCli
+        $argsList = New-Object System.Collections.Generic.List[string]
+        [void]$argsList.Add('run')
+        if ($Echo) { [void]$argsList.Add('--echo') }
+        if ($logFull) {
+            [void]$argsList.Add('--log')
+            [void]$argsList.Add($logFull)
+        }
+        if ($errFull) {
+            [void]$argsList.Add('--err-log')
+            [void]$argsList.Add($errFull)
+        }
+        if (-not [string]::IsNullOrWhiteSpace($WorkingDirectory)) {
+            [void]$argsList.Add('--cwd')
+            [void]$argsList.Add((ConvertTo-FileDoFullPath $WorkingDirectory))
+        }
+        if (-not [string]::IsNullOrWhiteSpace($Timeout)) {
+            [void]$argsList.Add('--timeout')
+            [void]$argsList.Add($Timeout)
+        }
+        if ($KeepDescendants) { [void]$argsList.Add('--keep-descendants') }
+        # Place nohist and --json before '--' so Invoke-FileDoJson does not append them as program arguments.
+        if ($cli.NoHistOps.Contains('run')) { [void]$argsList.Add('nohist') }
+        [void]$argsList.Add('--json')
+        [void]$argsList.Add('--')
+        [void]$argsList.Add($Program)
+        foreach ($a in $Arguments) {
+            if ($null -ne $a -and $a -ne '') { [void]$argsList.Add([string]$a) }
+        }
+        $argv = $argsList.ToArray()
+        if ($Echo) {
+            $utf8Echo = [Text.UTF8Encoding]::new($false)
+            $psiEcho = New-Object System.Diagnostics.ProcessStartInfo
+            $psiEcho.FileName = $cli.Exe
+            $psiEcho.UseShellExecute = $false
+            $psiEcho.CreateNoWindow = $true
+            $psiEcho.RedirectStandardOutput = $true
+            $psiEcho.RedirectStandardError = $true
+            if ($psiEcho.PSObject.Properties['StandardOutputEncoding']) { $psiEcho.StandardOutputEncoding = $utf8Echo }
+            if ($psiEcho.PSObject.Properties['StandardErrorEncoding']) { $psiEcho.StandardErrorEncoding = $utf8Echo }
+            if ($psiEcho.PSObject.Properties['ArgumentList']) {
+                foreach ($a in $argv) { [void]$psiEcho.ArgumentList.Add($a) }
+            } else {
+                $psiEcho.Arguments = (@($argv | ForEach-Object { ConvertTo-FileDoQuotedArg $_ }) -join ' ')
+            }
+
+            $callWatch = [Diagnostics.Stopwatch]::StartNew()
+            $echoProc = [System.Diagnostics.Process]::Start($psiEcho)
+            $stdOut = ''
+            $errTailQueue = New-Object 'System.Collections.Generic.Queue[string]'
+            $echoExitCode = -1
+            try {
+                # Per FILEDO-1845/1848, --echo --json streams live output to stderr and writes one JSON line to stdout.
+                $outTask = $echoProc.StandardOutput.ReadToEndAsync()
+                while ($null -ne ($line = $echoProc.StandardError.ReadLine())) {
+                    if ($errTailQueue.Count -ge 20) { [void]$errTailQueue.Dequeue() }
+                    [void]$errTailQueue.Enqueue($line)
+                    Write-Host $line
+                }
+                $echoProc.WaitForExit()
+                $stdOut = $outTask.GetAwaiter().GetResult()
+                $echoExitCode = [int]$echoProc.ExitCode
+            } finally {
+                $echoProc.Dispose()
+            }
+            $callWatch.Stop()
+
+            $frame = Get-FileDoStatsFrame
+            if ($null -ne $frame) {
+                $frame.Engine = 'filedo'
+                $frame.ExitCode = $echoExitCode
+            } else {
+                Write-FileDoStatsRow -Operation 'run' -Engine 'filedo' -Ms $callWatch.Elapsed.TotalMilliseconds -ExitCode $echoExitCode -FallbackReason ''
+            }
+
+            $allowCodes = @(0, 1, 2)
+            $errTail = if ($errTailQueue.Count -gt 0) { $errTailQueue.ToArray() -join "`n" } else { '' }
+            $rawText = if ($stdOut -and $errTail) { "$stdOut`n$errTail" } elseif ($errTail) { $errTail } else { $stdOut }
+            $outLines = @($stdOut -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+            $lastLine = $outLines | Select-Object -Last 1
+
+            $parsed = $null
+            $parseErr = $null
+            if ($outLines.Count -gt 1) {
+                $parseErr = "expected single JSON line on stdout, got $($outLines.Count) lines"
+            } elseif ($lastLine -and $lastLine.StartsWith('{')) {
+                try {
+                    $parsed = $lastLine | ConvertFrom-Json
+                } catch {
+                    $parseErr = $_.Exception.Message
+                }
+            } elseif ($lastLine) {
+                $parseErr = "non-JSON output: $lastLine"
+            } else {
+                $parseErr = 'empty output'
+            }
+
+            $friction = $null
+            if ($parseErr) {
+                $friction = "JSON parse friction on 'run' (exit $echoExitCode): $parseErr"
+            } elseif ($parsed.PSObject.Properties['exitCode'] -and [int]$parsed.exitCode -ne $echoExitCode) {
+                $friction = "ExitCode mismatch on 'run': process=$echoExitCode json=$($parsed.exitCode)"
+            } elseif ($allowCodes -notcontains $echoExitCode) {
+                $msg = if ($parsed.PSObject.Properties['message'] -and $parsed.message) { [string]$parsed.message } else { $lastLine }
+                $friction = "Command 'run' exited $($echoExitCode): $msg"
+            }
+
+            $fixHint = $null
+            if ($friction) {
+                $fixHint = Get-FileDoFrictionFixHint -Operation 'run' -ExitCode $echoExitCode -FrictionText $friction -RawText $rawText
+                Write-Warning "[filedo-cli] $friction | fix: $fixHint"
+                Write-FileDoFrictionRecord -Operation 'run' -Arguments $argv -ExitCode $echoExitCode -Friction $friction -FixHint $fixHint -RawTail $rawText
+            }
+
+            $ok = ($allowCodes -contains $echoExitCode) -and ($null -ne $parsed)
+            $res = [pscustomobject]@{
+                Available = $true
+                Ok        = $ok
+                ExitCode  = $echoExitCode
+                Json      = $parsed
+                Raw       = $rawText
+                Friction  = $friction
+                FixHint   = $fixHint
+            }
+        } else {
+            $res = Invoke-FileDoJson -Operation 'run' -Arguments $argv -AllowExitCodes @(0, 1, 2)
+        }
+        if ($res.Available) {
+            if (-not $res.Ok -or -not ($res.Json.PSObject.Properties['data'] -and $res.Json.data)) {
+                throw "filedo run failed for '$Program' (exit $($res.ExitCode)): $($res.Friction)"
+            }
+            $d = $res.Json.data
+            return [pscustomobject]@{
+                ExitCode = [int]$d.exitCode
+                LogPath  = if ($d.PSObject.Properties['logPath'] -and $d.logPath) { [string]$d.logPath } else { $logFull }
+                Status   = if ($d.PSObject.Properties['status']) { [string]$d.status } else { '' }
+                Tail     = if ($d.PSObject.Properties['tail']) { @($d.tail | ForEach-Object { [string]$_ }) } else { @() }
+            }
+        }
+    }
+
+    $conState = Get-FileDoConsoleState
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Program
+    $psi.UseShellExecute = $false
+    # Inherit the parent console when one exists (visible or hidden) so Windows does not spawn
+    # a detached invisible console at the OEM code page (e.g. cp866) that mangles child UTF-8.
+    $psi.CreateNoWindow = -not $conState.HasConsole
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    if ($psi.PSObject.Properties['StandardOutputEncoding']) { $psi.StandardOutputEncoding = $utf8 }
+    if ($psi.PSObject.Properties['StandardErrorEncoding']) { $psi.StandardErrorEncoding = $utf8 }
+    if (-not [string]::IsNullOrWhiteSpace($WorkingDirectory)) {
+        $psi.WorkingDirectory = ConvertTo-FileDoFullPath $WorkingDirectory
+    }
+    if ($psi.PSObject.Properties['ArgumentList']) {
+        foreach ($a in $Arguments) {
+            if ($null -ne $a) { [void]$psi.ArgumentList.Add([string]$a) }
+        }
+    } else {
+        $psi.Arguments = (@($Arguments | ForEach-Object { ConvertTo-FileDoQuotedArg $_ }) -join ' ')
+    }
+
+    $savedOutCP = [uint32]0
+    $proc = $null
+    $timedOut = $false
+    if ($conState.HasConsole -and $conState.OutputCP -ne 65001) {
+        try {
+            if ([FileDoCliWin32.ConsoleNative]::SetConsoleOutputCP(65001)) {
+                $savedOutCP = [uint32]$conState.OutputCP
+            }
+        } catch {
+            $savedOutCP = [uint32]0
+        }
+    }
+    try {
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        if ($Echo) {
+            $outLines = New-Object System.Collections.Generic.List[string]
+            $errLines = New-Object System.Collections.Generic.List[string]
+            $combinedLines = New-Object System.Collections.Generic.List[string]
+            $deadline = if (-not [string]::IsNullOrWhiteSpace($Timeout)) {
+                [DateTime]::UtcNow.AddMilliseconds((ConvertFrom-FileDoTimeoutMs $Timeout))
+            } else { $null }
+            $stopEchoProc = {
+                try {
+                    if ($proc.PSObject.Methods['Kill'] -and $PSVersionTable.PSVersion.Major -ge 6 -and -not $KeepDescendants) {
+                        $proc.Kill($true)
+                    } else {
+                        $proc.Kill()
+                    }
+                } catch { }
+                [void]$proc.WaitForExit(2000)
+            }
+            $outTask = $proc.StandardOutput.ReadLineAsync()
+            $errTask = $proc.StandardError.ReadLineAsync()
+            while ($null -ne $outTask -or $null -ne $errTask) {
+                $pending = New-Object System.Collections.Generic.List[System.Threading.Tasks.Task]
+                $pendingKinds = New-Object System.Collections.Generic.List[string]
+                if ($null -ne $outTask) { [void]$pending.Add($outTask); [void]$pendingKinds.Add('out') }
+                if ($null -ne $errTask) { [void]$pending.Add($errTask); [void]$pendingKinds.Add('err') }
+                $waitMs = -1
+                if ($null -ne $deadline) {
+                    $rem = [int][Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+                    if ($rem -le 0) {
+                        $timedOut = $true
+                        & $stopEchoProc
+                        break
+                    }
+                    $waitMs = $rem
+                }
+                $idx = [System.Threading.Tasks.Task]::WaitAny($pending.ToArray(), $waitMs)
+                if ($idx -lt 0) {
+                    $timedOut = $true
+                    & $stopEchoProc
+                    break
+                }
+                if ($pendingKinds[$idx] -eq 'out') {
+                    $line = $outTask.GetAwaiter().GetResult()
+                    if ($null -eq $line) {
+                        $outTask = $null
+                    } else {
+                        [void]$outLines.Add($line)
+                        if (-not $errFull) { [void]$combinedLines.Add($line) }
+                        Write-Host $line
+                        $outTask = $proc.StandardOutput.ReadLineAsync()
+                    }
+                } else {
+                    $line = $errTask.GetAwaiter().GetResult()
+                    if ($null -eq $line) {
+                        $errTask = $null
+                    } else {
+                        [void]$errLines.Add($line)
+                        if (-not $errFull) { [void]$combinedLines.Add($line) }
+                        Write-Host $line
+                        $errTask = $proc.StandardError.ReadLineAsync()
+                    }
+                }
+            }
+            if (-not $timedOut) {
+                if ($null -ne $deadline) {
+                    $rem = [int][Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+                    if ($rem -le 0 -or -not $proc.WaitForExit($rem)) {
+                        $timedOut = $true
+                        & $stopEchoProc
+                    }
+                } else {
+                    $proc.WaitForExit()
+                }
+            }
+            $exitCode = if ($timedOut) { 124 } else { [int]$proc.ExitCode }
+        } else {
+            $outTask = $proc.StandardOutput.ReadToEndAsync()
+            $errTask = $proc.StandardError.ReadToEndAsync()
+            if (-not [string]::IsNullOrWhiteSpace($Timeout)) {
+                $timeoutMs = ConvertFrom-FileDoTimeoutMs $Timeout
+                if (-not $proc.WaitForExit($timeoutMs)) {
+                    $timedOut = $true
+                    try {
+                        if ($proc.PSObject.Methods['Kill'] -and $PSVersionTable.PSVersion.Major -ge 6 -and -not $KeepDescendants) {
+                            $proc.Kill($true)
+                        } else {
+                            $proc.Kill()
+                        }
+                    } catch { }
+                    [void]$proc.WaitForExit(2000)
+                }
+            } else {
+                $proc.WaitForExit()
+            }
+            $stdOut = $outTask.GetAwaiter().GetResult()
+            $stdErr = $errTask.GetAwaiter().GetResult()
+            $exitCode = if ($timedOut) { 124 } else { [int]$proc.ExitCode }
+        }
+    } finally {
+        if ($null -ne $proc) { $proc.Dispose() }
+        if ($savedOutCP -ne 0) {
+            try { [void][FileDoCliWin32.ConsoleNative]::SetConsoleOutputCP($savedOutCP) } catch { }
+        }
+    }
+
+    if ($Echo) {
+        $stdOut = if ($outLines.Count -gt 0) { ($outLines.ToArray() -join "`n") + "`n" } else { '' }
+        $stdErr = if ($errLines.Count -gt 0) { ($errLines.ToArray() -join "`n") + "`n" } else { '' }
+        $combinedEcho = if ($errFull) { $stdOut } elseif ($combinedLines.Count -gt 0) { ($combinedLines.ToArray() -join "`n") + "`n" } else { '' }
+        if ($logFull) {
+            [IO.File]::WriteAllText($logFull, $combinedEcho, $utf8)
+        }
+        if ($errFull) {
+            [IO.File]::WriteAllText($errFull, $stdErr, $utf8)
+        }
+        $tailSourceLines = if ($errFull) { $outLines } else { $combinedLines }
+        $tailLines = @($tailSourceLines | Where-Object { $_ -ne '' } | Select-Object -Last 20)
+        $status = if ($timedOut) { 'timed-out' } elseif ($exitCode -eq 0) { 'passed' } else { 'failed' }
+        return [pscustomobject]@{
+            ExitCode = $exitCode
+            LogPath  = $logFull
+            Status   = $status
+            Tail     = $tailLines
+        }
+    }
+
+    if ($logFull) {
+        $combined = if ($errFull -or -not $stdErr) { $stdOut } else { $stdOut + $stdErr }
+        [IO.File]::WriteAllText($logFull, $combined, $utf8)
+    }
+    if ($errFull) {
+        [IO.File]::WriteAllText($errFull, $stdErr, $utf8)
+    }
+    $tailSource = if ($errFull -or -not $stdErr) { $stdOut } else { $stdOut + "`n" + $stdErr }
+    $tailLines = @($tailSource -split "`r?`n" | Where-Object { $_ -ne '' } | Select-Object -Last 20)
+    $status = if ($timedOut) { 'timed-out' } elseif ($exitCode -eq 0) { 'passed' } else { 'failed' }
+    return [pscustomobject]@{
+        ExitCode = $exitCode
+        LogPath  = $logFull
+        Status   = $status
+        Tail     = $tailLines
+    }
+}
+
 # Wrap every public wrapper so one call writes one statistics row. Test-FileDoProcessRunning is
 # not listed: it is Get-FileDoProcessIds, which writes the row.
 foreach ($pair in @(
@@ -1775,8 +2930,25 @@ foreach ($pair in @(
         @('Stop-FileDoProcess', 'process-stop'), @('Get-FileDoListeningPorts', 'query-ports'),
         @('Test-FileDoPath', 'exists'), @('Resolve-FileDoPath', 'resolve-path'),
         @('Get-FileDoCommandPath', 'query-path'), @('Read-FileDoText', 'read-text'),
-        @('Write-FileDoText', 'write-text'))) {
+        @('Write-FileDoText', 'write-text'),
+        @('Test-FileDoPaths', 'exists-many'), @('Get-FileDoFileInfo', 'file-info'),
+        @('Read-FileDoBytes', 'read-bytes'), @('Get-FileDoCertificates', 'query-certificates'),
+        @('Get-FileDoTask', 'task-show'), @('Register-FileDoTask', 'task-register'),
+        @('Remove-FileDoTask', 'task-remove'), @('Save-FileDoUrl', 'fetch-get'),
+        @('Test-FileDoUrl', 'fetch-check'), @('Get-FileDoDataValue', 'data-get'),
+        @('Invoke-FileDoRun', 'run'))) {
     $wrapperName = $pair[0]
-    Set-Item -Path "function:${wrapperName}__core" -Value (Get-Item -Path "function:$wrapperName").ScriptBlock
-    Set-Item -Path "function:$wrapperName" -Value ([scriptblock]::Create("Invoke-FileDoMeasured '$($pair[1])' `${function:${wrapperName}__core} `$args"))
+    $coreSb = (Get-Item -Path "function:$wrapperName").ScriptBlock
+    $paramBlock = if ($coreSb.Ast -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+        $coreSb.Ast.Body.ParamBlock
+    } else {
+        $coreSb.Ast.ParamBlock
+    }
+    if ($null -eq $paramBlock) {
+        throw "filedo-cli: wrapper '$wrapperName' requires a param(...) block"
+    }
+    $attrText = (@($paramBlock.Attributes | ForEach-Object { $_.Extent.Text }) -join "`n")
+    $paramHeader = if ($attrText) { "$attrText`n$($paramBlock.Extent.Text)" } else { $paramBlock.Extent.Text }
+    Set-Item -Path "function:${wrapperName}__core" -Value $coreSb
+    Set-Item -Path "function:$wrapperName" -Value ([scriptblock]::Create("$paramHeader`nInvoke-FileDoMeasured '$($pair[1])' `${function:${wrapperName}__core} `$PSBoundParameters"))
 }

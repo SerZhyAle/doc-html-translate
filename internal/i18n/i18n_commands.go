@@ -414,4 +414,46 @@ func init() {
 		`লঞ্চারটি কমান্ডটি সম্পন্ন করতে পারেনি`,
 		`لانچر کمانڈ مکمل نہیں کر سکا`,
 		`启动器无法完成该命令`)
+
+	Add(`run this command as administrator: changing Microsoft Defender exclusions needs administrator rights`,
+		`запустите эту команду от имени администратора: для изменения исключений Microsoft Defender нужны права администратора`,
+		`запустіть цю команду від імені адміністратора: для зміни винятків Microsoft Defender потрібні права адміністратора`,
+		`führen Sie diesen Befehl als Administrator aus: zum Ändern der Microsoft Defender-Ausschlüsse sind Administratorrechte erforderlich`,
+		`esegui questo comando come amministratore: per modificare le esclusioni di Microsoft Defender servono i diritti di amministratore`,
+		`ejecute este comando como administrador: cambiar las exclusiones de Microsoft Defender requiere derechos de administrador`,
+		`exécutez cette commande en tant qu'administrateur : la modification des exclusions de Microsoft Defender exige des droits d'administrateur`,
+		`execute este comando como administrador: alterar as exclusões do Microsoft Defender exige direitos de administrador`,
+		`شغّل هذا الأمر بصلاحيات المسؤول: تغيير استثناءات Microsoft Defender يتطلب صلاحيات المسؤول`,
+		`यह कमांड व्यवस्थापक के रूप में चलाएँ: Microsoft Defender के अपवाद बदलने के लिए व्यवस्थापक अधिकार चाहिए`,
+		`এই কমান্ডটি প্রশাসক হিসেবে চালান: Microsoft Defender-এর ব্যতিক্রম বদলাতে প্রশাসকের অধিকার লাগে`,
+		`یہ کمانڈ بطور منتظم چلائیں: Microsoft Defender کے استثنا بدلنے کے لیے منتظم کے حقوق درکار ہیں`,
+		`请以管理员身份运行此命令：更改 Microsoft Defender 排除项需要管理员权限`)
+
+	Add(`Microsoft Defender Antivirus is not active on this computer`,
+		`антивирус Microsoft Defender на этом компьютере не активен`,
+		`антивірус Microsoft Defender на цьому комп'ютері не активний`,
+		`Microsoft Defender Antivirus ist auf diesem Computer nicht aktiv`,
+		`Microsoft Defender Antivirus non è attivo su questo computer`,
+		`Antivirus de Microsoft Defender no está activo en este equipo`,
+		`l'antivirus Microsoft Defender n'est pas actif sur cet ordinateur`,
+		`o Microsoft Defender Antivirus não está ativo neste computador`,
+		`برنامج Microsoft Defender Antivirus غير نشط على هذا الكمبيوتر`,
+		`इस कंप्यूटर पर Microsoft Defender Antivirus सक्रिय नहीं है`,
+		`এই কম্পিউটারে Microsoft Defender Antivirus সক্রিয় নেই`,
+		`اس کمپیوٹر پر Microsoft Defender Antivirus فعال نہیں ہے`,
+		`此计算机上的 Microsoft Defender 防病毒未处于活动状态`)
+
+	Add(`Microsoft Defender did not keep the change to its exclusions`,
+		`Microsoft Defender не сохранил изменение списка исключений`,
+		`Microsoft Defender не зберіг зміну списку винятків`,
+		`Microsoft Defender hat die Änderung an den Ausschlüssen nicht beibehalten`,
+		`Microsoft Defender non ha mantenuto la modifica alle esclusioni`,
+		`Microsoft Defender no conservó el cambio en sus exclusiones`,
+		`Microsoft Defender n'a pas conservé la modification de ses exclusions`,
+		`o Microsoft Defender não manteve a alteração nas exclusões`,
+		`لم يحتفظ Microsoft Defender بالتغيير على الاستثناءات`,
+		`Microsoft Defender ने अपने अपवादों में किया गया बदलाव नहीं रखा`,
+		`Microsoft Defender তার ব্যতিক্রম তালিকার পরিবর্তনটি রাখেনি`,
+		`Microsoft Defender نے اپنے استثنا میں تبدیلی برقرار نہیں رکھی`,
+		`Microsoft Defender 未保留对排除项的更改`)
 }

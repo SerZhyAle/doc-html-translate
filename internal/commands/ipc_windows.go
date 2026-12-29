@@ -592,11 +592,7 @@ func exchangeOnPipe(h windows.Handle, req Request, writeBound, readBound time.Du
 	if !ok {
 		return olderInstanceResponse(req.RequestID, req.Command, lang)
 	}
-	var resp Response
-	if err := json.Unmarshal(bytes.TrimRight(rawReply, "\r\n"), &resp); err != nil || resp.SchemaVersion < 1 || resp.RequestID != req.RequestID {
-		return olderInstanceResponse(req.RequestID, req.Command, lang)
-	}
-	return resp
+	return decodePipeResponse(req, rawReply, lang)
 }
 
 func connectPipeOnce(pipeName string) (windows.Handle, error) {

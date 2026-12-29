@@ -71,15 +71,16 @@ Write-Host "Package: $($msix.Name)" -ForegroundColor DarkGray
 
 # ── Step 3: trust the test cert (self-elevate only if needed) ─
 Write-Host "== [3/6] trust test cert ==" -ForegroundColor Cyan
-if (-not (Test-Path $CerPath)) { throw "Test cert not found: $CerPath (run without -SkipBuild to regenerate)." }
+if (-not (Test-FileDoPath -Path $CerPath)) { throw "Test cert not found: $CerPath (run without -SkipBuild to regenerate)." }
 $cert  = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 $CerPath
 $thumb = $cert.Thumbprint
-if (Test-Path "Cert:\LocalMachine\Root\$thumb") {
+if (@(Get-FileDoCertificates -Store Root -Scope machine).Thumbprint -contains $thumb) {
     Write-Host "Already trusted." -ForegroundColor DarkGray
 } else {
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
         [Security.Principal.WindowsBuiltInRole]::Administrator)
     if ($isAdmin) {
+        # native-guard: FileDO imports no certificates
         Import-Certificate -FilePath $CerPath -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
     } else {
         Write-Host ""
@@ -95,7 +96,7 @@ if (Test-Path "Cert:\LocalMachine\Root\$thumb") {
         Start-Process -Verb RunAs -Wait -FilePath "powershell" -ArgumentList @(
             "-NoProfile", "-Command",
             "Import-Certificate -FilePath '$CerPath' -CertStoreLocation Cert:\LocalMachine\Root")
-        if (-not (Test-Path "Cert:\LocalMachine\Root\$thumb")) {
+        if (@(Get-FileDoCertificates -Store Root -Scope machine).Thumbprint -notcontains $thumb) {
             throw "Cert was not trusted (UAC declined?). Aborting - Add-AppxPackage would fail without it."
         }
     }
@@ -104,6 +105,7 @@ if (Test-Path "Cert:\LocalMachine\Root\$thumb") {
 
 # ── Step 4: uninstall existing package (quiet) ───────────────
 Write-Host "== [4/6] uninstall existing ==" -ForegroundColor Cyan
+# native-guard: FileDO has no Appx package operations (here and in the two steps below)
 Get-AppxPackage -Name $IdentityName -ErrorAction SilentlyContinue | ForEach-Object {
     Remove-AppxPackage -Package $_.PackageFullName -ErrorAction SilentlyContinue
 }

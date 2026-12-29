@@ -25,22 +25,42 @@ import (
 // ErrRuntimeClosed is returned when an operation is attempted on a closed Runtime.
 var ErrRuntimeClosed = errors.New("pdfium: runtime is closed")
 
+// maxCompileWorkers caps how many goroutines compile the engine when it is not in the cache. Every
+// worker adds to the peak memory of that run; more than two added memory and no measurable speed.
+const maxCompileWorkers = 2
+
 // Runtime owns a compiled PDFium WebAssembly module and its worker pool.
 type Runtime struct {
-	pool      gpdfium.Pool
+	pool  gpdfium.Pool
+	cache wazero.CompilationCache // nil when the engine cache is not used
+	// guarded engines can be interrupted while a call runs. The guard costs a goroutine per call,
+	// which is most of the time of a call as short as "box of character i"; see TextReader for the
+	// one place that uses an engine without it, and why that is safe there.
+	guarded   bool
 	closeOnce sync.Once
 	closeErr  error
 	closed    atomic.Bool
 }
 
+// sharedRuntime is one process-wide engine, created on first use.
+type sharedRuntime struct {
+	mu      sync.Mutex
+	rt      *Runtime
+	guarded bool
+}
+
 var (
-	defaultRuntimeMu sync.Mutex
-	defaultRT        *Runtime
+	guardedShared = &sharedRuntime{guarded: true}
+	fastShared    = &sharedRuntime{}
 )
 
-// NewRuntime compiles the embedded PDFium WebAssembly module into a new Runtime
+// NewRuntime compiles the embedded PDFium WebAssembly module into a new interruptible Runtime
 // with no host filesystem mounts and fresh worker instances per document.
 func NewRuntime(ctx context.Context) (*Runtime, error) {
+	return newRuntime(ctx, true)
+}
+
+func newRuntime(ctx context.Context, guarded bool) (*Runtime, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -48,17 +68,52 @@ func NewRuntime(ctx context.Context) (*Runtime, error) {
 		return nil, err
 	}
 
+	cache, dir := openEngineCache()
+	pool, err := initPool(ctx, guarded, cache)
+	if err != nil && cache != nil && ctx.Err() == nil {
+		// A cache that cannot be read or written must cost time, never the conversion.
+		_ = cache.Close(context.Background())
+		cache = nil
+		discardEngineCache(dir)
+		pool, err = initPool(ctx, guarded, nil)
+	}
+	if err != nil {
+		if cache != nil {
+			_ = cache.Close(context.Background())
+		}
+		return nil, fmt.Errorf("pdfium: init webassembly runtime: %w", err)
+	}
+	if cache != nil && sealEngineCache(dir) {
+		// A compilation just happened and left a few hundred MB of garbage: give it back before
+		// the next engine is compiled on top of it.
+		runtime.GC()
+	}
+	return &Runtime{pool: pool, cache: cache, guarded: guarded}, nil
+}
+
+// initPool compiles the engine (or takes it from cache) and starts its worker pool. A panic while
+// reading a damaged cache file is an error here, so the caller can go on without the cache.
+func initPool(ctx context.Context, guarded bool, cache wazero.CompilationCache) (pool gpdfium.Pool, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			pool, err = nil, fmt.Errorf("panic: %v", r)
+		}
+	}()
+
 	// CoreFeaturesExceptionHandling is required by the bundled pdfium.wasm
 	// (setjmp/longjmp lowered to Wasm EH). WithCloseOnContextDone lets
 	// inst.Kill interrupt in-flight Wasm execution on context cancellation.
 	rtCfg := wazero.NewRuntimeConfig().
 		WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesExceptionHandling).
-		WithCloseOnContextDone(true)
+		WithCloseOnContextDone(guarded)
+	if cache != nil {
+		rtCfg = rtCfg.WithCompilationCache(cache)
+	}
 
 	maxTotal := max(2, runtime.NumCPU())
 
-	pool, err := webassembly.Init(webassembly.Config{
-		Context:       ctx,
+	return webassembly.Init(webassembly.Config{
+		Context:       experimental.WithCompilationWorkers(ctx, min(runtime.NumCPU(), maxCompileWorkers)),
 		MinIdle:       0,
 		MaxIdle:       1,
 		MaxTotal:      maxTotal,
@@ -68,10 +123,6 @@ func NewRuntime(ctx context.Context) (*Runtime, error) {
 		Stderr:        io.Discard,
 		RuntimeConfig: rtCfg,
 	})
-	if err != nil {
-		return nil, fmt.Errorf("pdfium: init webassembly runtime: %w", err)
-	}
-	return &Runtime{pool: pool}, nil
 }
 
 // Close releases the underlying worker pool and compiled WebAssembly runtime.
@@ -82,27 +133,30 @@ func (r *Runtime) Close() error {
 		if r.pool != nil {
 			r.closeErr = r.pool.Close()
 		}
+		if r.cache != nil {
+			r.closeErr = errors.Join(r.closeErr, r.cache.Close(context.Background()))
+		}
 	})
 	return r.closeErr
 }
 
-func defaultRuntime() (*Runtime, error) {
-	defaultRuntimeMu.Lock()
-	defer defaultRuntimeMu.Unlock()
-	if defaultRT != nil && !defaultRT.closed.Load() {
-		return defaultRT, nil
+func (s *sharedRuntime) get() (*Runtime, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.rt != nil && !s.rt.closed.Load() {
+		return s.rt, nil
 	}
-	rt, err := NewRuntime(context.Background())
+	rt, err := newRuntime(context.Background(), s.guarded)
 	if err != nil {
 		return nil, err
 	}
-	defaultRT = rt
+	s.rt = rt
 	return rt, nil
 }
 
 // OpenFile opens a PDF from path using the shared process-wide Runtime.
 func OpenFile(ctx context.Context, path string) (*Document, error) {
-	rt, err := defaultRuntime()
+	rt, err := guardedShared.get()
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +165,7 @@ func OpenFile(ctx context.Context, path string) (*Document, error) {
 
 // OpenBytes opens a PDF from raw bytes using the shared process-wide Runtime.
 func OpenBytes(ctx context.Context, data []byte) (*Document, error) {
-	rt, err := defaultRuntime()
+	rt, err := guardedShared.get()
 	if err != nil {
 		return nil, err
 	}
@@ -201,8 +255,10 @@ func (r *Runtime) openDocument(ctx context.Context, req *requests.OpenDocument, 
 	}
 	// Only register AfterFunc on cancelable contexts: context.Background()
 	// has a nil Done channel and AfterFunc returns stop()==false without ever
-	// running the callback, which would deadlock waiting on killDone.
-	if ctx.Done() != nil {
+	// running the callback, which would deadlock waiting on killDone. An unguarded engine is
+	// never killed: nothing would interrupt the running call, and closing the module under it is
+	// not safe. Its document sees the cancellation at the next call instead (checkReadyLocked).
+	if r.guarded && ctx.Done() != nil {
 		d.killDone = make(chan struct{})
 		d.stopWatch = context.AfterFunc(ctx, func() {
 			defer close(d.killDone)

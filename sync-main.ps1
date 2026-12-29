@@ -66,7 +66,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-. (Join-Path $PSScriptRoot 'scripts/lib/gobuildtags.ps1'); $script:SyncFileDoHelper = Join-Path $PSScriptRoot 'scripts/lib/filedo-cli.ps1'; if (Test-Path -LiteralPath $script:SyncFileDoHelper) { . $script:SyncFileDoHelper }
+. (Join-Path $PSScriptRoot 'scripts/lib/gobuildtags.ps1'); $script:SyncFileDoHelper = Join-Path $PSScriptRoot 'scripts/lib/filedo-cli.ps1'; if (Test-Path -LiteralPath $script:SyncFileDoHelper) { . $script:SyncFileDoHelper } # native-guard: loads the library itself
 
 function Invoke-Git {
     param([Parameter(ValueFromRemainingArguments)][string[]]$GitArgs)

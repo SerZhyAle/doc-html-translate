@@ -37,9 +37,11 @@ const (
 	ReasonNotRunning       = "not-running"
 	ReasonElevation        = "elevation"
 	ReasonSchema           = "schema"
+	ReasonModuleOff        = "module-off"
 	ReasonTimeout          = "timeout"
 	ReasonError            = "error"
 	ReasonResponseTooLarge = "response-too-large"
+	ReasonNeedsPerson      = "needs-person"
 )
 
 // Response statuses of APP-COMMANDS rule 7.
@@ -80,6 +82,8 @@ type Request struct {
 	RequestID     string   `json:"requestId"`
 	Wait          string   `json:"wait"`
 	ResultPath    string   `json:"resultPath,omitempty"`
+	Legacy        bool     `json:"legacy,omitempty"`
+	ReplyPath     string   `json:"replyPath,omitempty"`
 }
 
 // Response is the JSON Lines response of APP-COMMANDS rule 7 (0.6 adds optional command and verdict).
@@ -383,25 +387,46 @@ func statusForExit(code int, reason string) string {
 		return StatusDone
 	case reason == ReasonBusy:
 		return StatusBusy
-	case code == ExitUsage || code == ExitPermission || reason == ReasonNotRunning || reason == ReasonSchema:
+	case code == ExitUsage || code == ExitPermission || reason == ReasonNotRunning ||
+		reason == ReasonSchema || reason == ReasonModuleOff:
 		return StatusRefused
 	default:
 		return StatusFailed
 	}
 }
 
+func decodePipeResponse(req Request, rawReply []byte, lang string) Response {
+	var resp Response
+	if len(bytes.TrimRight(rawReply, "\r\n")) > MaxPipeLineBytes {
+		return olderInstanceResponse(req.RequestID, req.Command, lang)
+	}
+	if err := json.Unmarshal(rawReply, &resp); err != nil || resp.SchemaVersion < 1 ||
+		resp.RequestID == "" || resp.RequestID != req.RequestID {
+		return olderInstanceResponse(req.RequestID, req.Command, lang)
+	}
+	return resp
+}
+
 func encodePipeResponse(lang string, r Response) []byte {
-	if r.Verdict == "" {
+	autoVerdict := r.Verdict == ""
+	if autoVerdict {
 		r.Verdict = VerdictForResponse(r.Status, r.ExitCode)
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(r)
+	// Rule 7 makes the verdict optional. Keep the data when only the
+	// synthesized verdict would push the answer over the wire limit.
+	if b.Len()-1 > MaxPipeLineBytes && autoVerdict {
+		b.Reset()
+		r.Verdict = ""
+		_ = enc.Encode(r)
+	}
 	line := b.Bytes()
 	if len(bytes.TrimRight(line, "\r\n")) > MaxPipeLineBytes {
 		b.Reset()
-		_ = enc.Encode(Response{
+		failure := Response{
 			SchemaVersion: SchemaVersion,
 			RequestID:     r.RequestID,
 			Command:       r.Command,
@@ -410,7 +435,15 @@ func encodePipeResponse(lang string, r Response) []byte {
 			ExitCode:      ExitFailed,
 			Reason:        ReasonResponseTooLarge,
 			Message:       i18n.T(lang, msgPipeFailed),
-		})
+		}
+		_ = enc.Encode(failure)
+		// Metadata echoed from the request can itself fill the whole line.
+		if b.Len()-1 > MaxPipeLineBytes {
+			b.Reset()
+			failure.Command = ""
+			failure.RequestID = ""
+			_ = enc.Encode(failure)
+		}
 		line = b.Bytes()
 	}
 	return line

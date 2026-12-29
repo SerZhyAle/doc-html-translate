@@ -197,6 +197,7 @@ $scriptEntry = $scripts[$Command]
 $scriptPath  = Join-Path $ProjectRoot $scriptEntry.Path
 $scriptArgs  = $scriptEntry.Args
 
+# native-guard: the launcher stays free of helper libraries, so any child can start
 if (-not (Test-Path $scriptPath)) {
     Write-Host "Script not found: $scriptPath" -ForegroundColor Red
     exit 1

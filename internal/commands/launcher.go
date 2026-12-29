@@ -89,7 +89,7 @@ func olderInstanceResponse(reqID, cmdName, lang string) Response {
 		SchemaVersion: SchemaVersion,
 		RequestID:     reqID,
 		Command:       cmdName,
-		Status:        StatusFailed,
+		Status:        StatusRefused,
 		Verdict:       VerdictNotProven,
 		ExitCode:      ExitNotProven,
 		Reason:        ReasonSchema,

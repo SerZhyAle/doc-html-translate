@@ -76,7 +76,7 @@ func run(cfg config.Config, pause bool) int {
 	if err := os.MkdirAll(report.LogsDir(), 0o755); err == nil {
 		if f, err := os.OpenFile(report.RunLogPath(time.Now(), os.Getpid()), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
 			capped := report.CapRunLog(f)
-			logging.SetRunLogFilter(report.Redact)
+			logging.SetRunLogFilter(report.RunLogFilter())
 			logging.StartRunLog(capped)
 			finishLog = capped.Finish
 			defer func() {

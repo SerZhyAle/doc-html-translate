@@ -12,6 +12,11 @@ function ConvertTo-NormalizedGatePath([string]$Path) {
     return (($Path -replace '\\', '/') -replace '^\./', '')
 }
 
+function Test-GateInputPath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { return Test-FileDoPath -Path $Path -PathType $Type }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent
+}
+
 function Get-Sha256Hex([string]$Text) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
@@ -33,7 +38,7 @@ function Get-WorkingTreeHash {
         if ($LASTEXITCODE -ne 0 -or -not $indexPath) { return $null }
         $scratch = Join-Path ([System.IO.Path]::GetTempPath()) ("check-index-" + [System.IO.Path]::GetRandomFileName())
         try {
-            if (Test-Path -LiteralPath $indexPath.Trim()) {
+            if (Test-GateInputPath $indexPath.Trim()) {
                 if (Get-Command Copy-FileDoItem -ErrorAction SilentlyContinue) {
                     Copy-FileDoItem -Source $indexPath.Trim() -Destination $scratch -Replace -Permanent
                 } else {
@@ -107,7 +112,7 @@ function Get-TestDocFingerprint([string]$RepoRoot) {
     $sb = [System.Text.StringBuilder]::new()
     [void]$sb.AppendLine("comicPages=$($env:DOC_HTML_TEST_COMIC_PAGES)")
     [void]$sb.AppendLine("maxMB=$($env:DOC_HTML_TEST_MAX_MB)")
-    if (-not (Test-Path -LiteralPath $docDir -PathType Container)) {
+    if (-not (Test-GateInputPath $docDir 'Container')) {
         [void]$sb.AppendLine('test_doc=absent')
         return $sb.ToString()
     }
@@ -208,29 +213,29 @@ function Get-GateChildInputHash([string]$ScriptPath, [object[]]$TreeEntries, [st
         )
         'scripts/typo.ps1'               = @('*')
         'scripts/parity-check.ps1'       = @(
-            'configs/parity-map.json', 'docs/PARITY.md', 'scripts/parity-check.ps1', 'scripts/lib/verdict.ps1'
+            'configs/parity-map.json', 'docs/PARITY.md', 'scripts/parity-check.ps1', 'scripts/lib/verdict.ps1', 'scripts/lib/filedo-cli.ps1'
         )
         'scripts/doc-registry.ps1'       = @(
             '*.md', '*.html', '*.htm', 'dev/DOCUMENT_REGISTRY.jsonl', 'configs/doc-registry-exclusions.jsonl',
             '.sza-canon.json', 'site/robots.txt', 'site/sitemap.xml',
-            'scripts/doc-registry.ps1', 'scripts/lib/docregistry.ps1', 'scripts/lib/verdict.ps1'
+            'scripts/doc-registry.ps1', 'scripts/lib/docregistry.ps1', 'scripts/lib/verdict.ps1', 'scripts/lib/filedo-cli.ps1'
         )
         'scripts/site-addresses.ps1'     = @('*')
         'scripts/release-notes.ps1'      = @(
             'docs/release-notes.json', 'site/**', '.sza-canon.json',
-            'scripts/release-notes.ps1', 'scripts/lib/verdict.ps1'
+            'scripts/release-notes.ps1', 'scripts/lib/verdict.ps1', 'scripts/lib/filedo-cli.ps1'
         )
         'scripts/capability-matrix.ps1'  = @(
             'docs/capabilities.json', 'README.md', 'docs/security-posture.json',
             'site/capability-matrix*.html', 'internal/jxl/**',
-            'scripts/capability-matrix.ps1', 'scripts/lib/verdict.ps1'
+            'scripts/capability-matrix.ps1', 'scripts/lib/verdict.ps1', 'scripts/lib/filedo-cli.ps1'
         )
         'scripts/security-posture.ps1'   = @(
             'docs/security-posture.json', 'docs/SECURITY_POSTURE.md',
             'extension/manifest.json', 'extension/package-lock.json', 'extension/src/**', 'extension/store/**',
             'publishing/msix/AppxManifest.xml', 'publishing/msix/README.md',
             'go.mod', 'go.sum', 'cmd/**', 'internal/**', 'site/**', 'README*.md',
-            'scripts/security-posture.ps1', 'scripts/lib/docregistry.ps1', 'scripts/lib/verdict.ps1'
+            'scripts/security-posture.ps1', 'scripts/lib/docregistry.ps1', 'scripts/lib/verdict.ps1', 'scripts/lib/filedo-cli.ps1'
         )
         'scripts/help-check.ps1'         = @(
             'cmd/doc-html-ui/**', 'site/help/**', 'tools/helpgen/**', 'tools/helpcheck/**',
@@ -265,7 +270,7 @@ function Get-GateChildInputHash([string]$ScriptPath, [object[]]$TreeEntries, [st
             [void]$sb.AppendLine("goflags=$($env:GOFLAGS)")
             [void]$sb.AppendLine((Get-TestDocFingerprint $RepoRoot))
             $contracts = if ($env:SZA_CONTRACTS_ROOT) { $env:SZA_CONTRACTS_ROOT } elseif ($env:SZA_CONTRACTS_CATALOG) { $env:SZA_CONTRACTS_CATALOG } else { '' }
-            [void]$sb.AppendLine("contracts=$(if ($contracts -and (Test-Path -LiteralPath $contracts -PathType Container)) { 'present' } else { 'absent' })")
+            [void]$sb.AppendLine("contracts=$(if ($contracts -and (Test-GateInputPath $contracts 'Container')) { 'present' } else { 'absent' })")
         }
         'scripts/lint.ps1' {
             $goVer = Get-CachedToolString 'go-version' { (& go version 2>$null) -join '' }

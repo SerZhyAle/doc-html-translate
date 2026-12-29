@@ -33,6 +33,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+. "$PSScriptRoot/lib/filedo-cli.ps1"
 
 $check = 'verify-exe-version'
 Write-Subject $check (($Path -join ', ') + $(if ($Expect) { ", expected $Expect" } else { '' }))
@@ -41,7 +42,7 @@ Write-Subject $check (($Path -join ', ') + $(if ($Expect) { ", expected $Expect"
 $problems = @()
 $seen = @{}
 foreach ($p in $Path) {
-    if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
+    if (-not (Test-FileDoPath -Path $p -PathType Leaf)) {
         Write-Host "$p does not exist."
         Exit-Verdict $check 2 "no file $p"
     }
@@ -51,6 +52,7 @@ foreach ($p in $Path) {
     # 1. The version resource goversioninfo wrote (FileVersionInfo reads PE resources on Windows only).
     $resource = $null
     if ($onWindows) {
+        # native-guard: FileDO info does not report the PE version resource
         $resource = (Get-Item -LiteralPath $p).VersionInfo.ProductVersion
         if ($resource) { $resource = $resource.Trim() }
     }
@@ -63,7 +65,7 @@ foreach ($p in $Path) {
     # 2. The linked stamp. -trimpath drops -ldflags from the build info `go version -m` prints, so the
     #    `-X main.Version=..` value is found the only portable way: as its literal ASCII bytes in the
     #    binary. The resource copy is UTF-16 and cannot produce this match.
-    $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $p).Path)
+    $bytes = Read-FileDoBytes -Path (Resolve-Path -LiteralPath $p).ProviderPath -MaxBytes 1GB
     $latin1 = [System.Text.Encoding]::GetEncoding("ISO-8859-1")
     $linkedFound = $latin1.GetString($bytes).Contains($stamp)
 

@@ -62,7 +62,9 @@ $root = $root.Trim()
 Set-Location $root
 Write-Subject 'doc-registry' "$DocRegistryPath against $(Get-TreeLabel)"
 
-if (-not (Test-Path -LiteralPath $DocRegistryPath)) {
+$present = Test-DocPaths @($DocRegistryPath, '.sza-canon.json', $DocRegistryExclusionsPath)
+
+if (-not $present[$DocRegistryPath]) {
     Write-Host "doc-registry: $DocRegistryPath is not present (local-only file excluded from public clones)."
     Write-Host "doc-registry: NOT APPLICABLE (no local registry)" -ForegroundColor Yellow
     exit 0
@@ -74,9 +76,9 @@ $errors = [System.Collections.Generic.List[string]]::new()
 function Add-Finding([string]$Message) { $script:errors.Add($Message) }
 
 # ── the stamp declares the shape (item 5) ─────────────────────
-if (Test-Path -LiteralPath '.sza-canon.json') {
+if ($present['.sza-canon.json']) {
     try {
-        $stamp = Get-Content -LiteralPath '.sza-canon.json' -Raw | ConvertFrom-Json
+        $stamp = Read-DocText '.sza-canon.json' | ConvertFrom-Json
         if ($stamp.docRegistryShape -ne $DocRegistryShape) {
             Add-Finding ".sza-canon.json: docRegistryShape is '$($stamp.docRegistryShape)', this check reads shape $DocRegistryShape"
         }
@@ -209,7 +211,7 @@ foreach ($entry in $read.Entries) {
 
 # ── tree -> registry (item 4) ────────────────────────────────
 $exclusions = @()
-if (Test-Path -LiteralPath $DocRegistryExclusionsPath) {
+if ($present[$DocRegistryExclusionsPath]) {
     $xr = Read-JsonLines $DocRegistryExclusionsPath
     foreach ($e in $xr.Errors) { Add-Finding $e }
     $exclusions = @($xr.Entries)

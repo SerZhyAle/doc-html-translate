@@ -65,9 +65,15 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:IdleGateInputsHelper = Join-Path $PSScriptRoot "lib/gate-inputs.ps1"
-if (Test-Path -LiteralPath $script:IdleGateInputsHelper) { . $script:IdleGateInputsHelper }
+if (Test-Path -LiteralPath $script:IdleGateInputsHelper) { . $script:IdleGateInputsHelper } # native-guard: loads the helpers, before the library is there
 $script:IdleFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:IdleFileDoHelper) { . $script:IdleFileDoHelper }
+if (Test-Path -LiteralPath $script:IdleFileDoHelper) { . $script:IdleFileDoHelper } # native-guard: loads the library itself
+
+# A scratch copy of this script may run without scripts/lib/filedo-cli.ps1, hence the fallback.
+function Test-IdlePath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { return Test-FileDoPath -Path $Path -PathType $Type }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent
+}
 
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-FileDoDirectory -Path "temp/logs"
@@ -105,7 +111,7 @@ public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
 
 function Test-RepoHasActiveLease {
     $harness = Join-Path $PSScriptRoot 'harness.ps1'
-    if (Test-Path -LiteralPath $harness -PathType Leaf) {
+    if (Test-IdlePath $harness Leaf) {
         $prevEap = $ErrorActionPreference
         $ErrorActionPreference = 'SilentlyContinue'
         try {
@@ -115,7 +121,7 @@ function Test-RepoHasActiveLease {
             $ErrorActionPreference = $prevEap
         }
     }
-    if (Test-Path -LiteralPath 'temp/SPEC-TICKET.LEASES' -PathType Container) {
+    if (Test-IdlePath 'temp/SPEC-TICKET.LEASES' Container) {
         $files = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
             @(Get-FileDoFiles -Path 'temp/SPEC-TICKET.LEASES' -Name '*.json' -Depth 1)
         } else {
@@ -128,7 +134,7 @@ function Test-RepoHasActiveLease {
 
 function Find-OpenEarlyRedTicket([string]$ChildName) {
     $catalogPath = 'PLAN/spec-catalog.jsonl'
-    if (-not (Test-Path -LiteralPath $catalogPath -PathType Leaf)) { return $null }
+    if (-not (Test-IdlePath $catalogPath Leaf)) { return $null }
     $prefix = "early-red-$ChildName-"
     $closed = @('Implemented', 'Verified', 'Archived')
     $catalogLines = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { try { (Read-FileDoText -Path $catalogPath) -split '\r?\n' } catch { @() } } else { Get-Content -LiteralPath $catalogPath -Encoding utf8 -ErrorAction SilentlyContinue }
@@ -167,7 +173,7 @@ if ($MinIdleMinutes -gt 0) {
 }
 
 if ($SkipIfBusy) {
-    if (Test-Path -LiteralPath $lockPath -PathType Leaf) {
+    if (Test-IdlePath $lockPath Leaf) {
         try {
             $lockRaw = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $lockPath } else { Get-Content -LiteralPath $lockPath -Raw -ErrorAction SilentlyContinue }
             $lockPid = [int]($lockRaw.Trim())
@@ -193,7 +199,7 @@ if ($SkipIfBusy) {
 $todayStr = (Get-Date).ToString('yyyy-MM-dd')
 $treeBefore = if (Get-Command Get-WorkingTreeHash -ErrorAction SilentlyContinue) { Get-WorkingTreeHash } else { $null }
 
-if ($OncePerDay -and -not $Force -and (Test-Path -LiteralPath $latestPath -PathType Leaf)) {
+if ($OncePerDay -and -not $Force -and (Test-IdlePath $latestPath Leaf)) {
     try {
         $prev = $(if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $latestPath } else { Get-Content -LiteralPath $latestPath -Raw -Encoding utf8 }) | ConvertFrom-Json
         if ($prev -and $prev.tree -and $prev.date -eq $todayStr) {
@@ -211,7 +217,7 @@ if ($OncePerDay -and -not $Force -and (Test-Path -LiteralPath $latestPath -PathT
 $Checks = @($Checks | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if (-not $Checks) {
     $discovered = [System.Collections.Generic.List[string]]::new()
-    if (Test-Path -LiteralPath 'configs/check-placement.jsonl' -PathType Leaf) {
+    if (Test-IdlePath 'configs/check-placement.jsonl' Leaf) {
         $hasLint = $false
         $placementLines = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { (Read-FileDoText -Path 'configs/check-placement.jsonl') -split '\r?\n' } else { Get-Content -LiteralPath 'configs/check-placement.jsonl' -Encoding utf8 }
         foreach ($l in $placementLines) {
@@ -250,11 +256,20 @@ try {
         Write-Info ""
         Write-Info "== $name ==" 'Cyan'
         $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $lines = @(& $pwsh -NoProfile -File $child *>&1 | Tee-Object -FilePath $logFile | ForEach-Object {
-            if (-not $Quiet) { Write-Host $_ }
-            "$_"
-        })
-        $code = $LASTEXITCODE
+        if (Get-Command Invoke-FileDoRun -ErrorAction SilentlyContinue) {
+            $res = Invoke-FileDoRun -Program $pwsh -Arguments @('-NoProfile', '-File', $child) -LogPath $logFile -Echo:(-not $Quiet)
+            $code = $res.ExitCode
+            $logPath = if ($res.LogPath) { $res.LogPath } else { $logFile }
+            $logText = if (Test-IdlePath $logPath) { Read-FileDoText -Path $logPath } else { '' }
+            $lines = if ($logText.Length -eq 0) { @() } else { @($logText -split "`r?`n") }
+        } else {
+            # native-guard: fallback when lib/filedo-cli.ps1 is absent
+            $lines = @(& $pwsh -NoProfile -File $child *>&1 | Tee-Object -FilePath $logFile | ForEach-Object {
+                if (-not $Quiet) { Write-Host $_ }
+                "$_"
+            })
+            $code = $LASTEXITCODE
+        }
         $sec = [math]::Round($sw.Elapsed.TotalSeconds, 1)
         Write-Info "$name took $($sec.ToString([cultureinfo]::InvariantCulture)) s" 'DarkGray'
 
@@ -307,7 +322,7 @@ if (-not $treeMoved -and -not $NoTicket -and $failed.Count -gt 0) {
             continue
         }
         $slug = "early-red-$($f.Name)-$dateStamp"
-        $tailLines = if (Test-Path -LiteralPath $f.LogFile) {
+        $tailLines = if (Test-IdlePath $f.LogFile) {
             if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) {
                 $tailRaw = Read-FileDoText -Path $f.LogFile -Tail 40
                 if ($tailRaw.Length -eq 0) { @() } else { @(($tailRaw -replace '\r?\n$', '') -split '\r?\n') }
@@ -342,7 +357,7 @@ if (-not $treeMoved -and -not $NoTicket -and $failed.Count -gt 0) {
                 $draftCode = $LASTEXITCODE
             } else {
                 $harness = Join-Path $PSScriptRoot 'harness.ps1'
-                if (Test-Path -LiteralPath $harness -PathType Leaf) {
+                if (Test-IdlePath $harness Leaf) {
                     $draftOut = @(& $pwsh -NoProfile -File $harness spec_catalog/capture-draft -Slug $slug -TextFile $tmpBody -Priority 60 -Complexity "4 - regression caught by daily idle slow check" -AllowClosedDuplicate *>&1 | ForEach-Object { "$_" })
                     $draftCode = $LASTEXITCODE
                 }

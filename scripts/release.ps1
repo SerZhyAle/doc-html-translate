@@ -42,11 +42,28 @@ param(
 
 $ErrorActionPreference = "Stop"
 $script:ReleaseGateInputsHelper = Join-Path $PSScriptRoot "lib/gate-inputs.ps1"
+# native-guard: loads helper library before the FileDO wrapper is loaded
 if (Test-Path -LiteralPath $script:ReleaseGateInputsHelper) { . $script:ReleaseGateInputsHelper }
 $script:ReleaseFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
+# native-guard: loads the FileDO wrapper library itself
 if (Test-Path -LiteralPath $script:ReleaseFileDoHelper) { . $script:ReleaseFileDoHelper }
+
+function Test-ReleasePath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) {
+        try { return Test-FileDoPath -Path $Path -PathType $Type } catch { }
+    }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent or filedo exists failed
+}
+
+function Read-ReleaseText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) {
+        try { return Read-FileDoText -Path $Path } catch { }
+    }
+    return [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) # native-guard: fallback when the library is absent or filedo read-text failed
+}
+
 $script:ReleaseAccessHelper = Join-Path $PSScriptRoot "lib/release-access.ps1"
-if (Test-Path -LiteralPath $script:ReleaseAccessHelper) { . $script:ReleaseAccessHelper }
+if (Test-ReleasePath -Path $script:ReleaseAccessHelper) { . $script:ReleaseAccessHelper }
 
 function Get-GitValue([string[]]$GitArgs) {
     try {
@@ -91,7 +108,7 @@ $postGatePaths = @('dev/COMMIT_LOG.md')
 # check recorded as class gate for runner scripts/check.ps1 (tests/placement_test.go holds
 # check.ps1's default plan equal to this set).
 function Get-GatePlan {
-    $recs = @(Get-Content -LiteralPath 'configs/check-placement.jsonl' -Encoding utf8 |
+    $recs = @((Read-ReleaseText 'configs/check-placement.jsonl') -split '\r?\n' |
         Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
     return @($recs | Where-Object { $_.class -eq 'gate' -and $_.runner -eq 'scripts/check.ps1' } | ForEach-Object check | Sort-Object)
 }
@@ -100,9 +117,9 @@ function ConvertTo-PlanEntry([string]$p) { ($p -replace '\\', '/') -replace '^\.
 $headTree = Get-GitValue @("rev-parse", "HEAD^{tree}")
 $evidencePath = "temp/logs/gate-evidence.json"
 $gateOk = $false
-if (Test-Path -LiteralPath $evidencePath) {
+if (Test-ReleasePath -Path $evidencePath) {
     try {
-        $ev = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+        $ev = (Read-ReleaseText $evidencePath) | ConvertFrom-Json
         $fullPlan = Get-GatePlan
         $ranPlan = @($ev.plan | ForEach-Object { ConvertTo-PlanEntry $_ } | Sort-Object)
         $missing = @($fullPlan | Where-Object { $_ -notin $ranPlan })
@@ -233,9 +250,9 @@ if ($gateCode -in 0, 3) {
 function Find-StorePreflight {
     $roots = @($env:CLAUDE_PLUGIN_ROOT)
     $record = Join-Path $HOME '.claude/plugins/installed_plugins.json'
-    if (Test-Path -LiteralPath $record) {
+    if (Test-ReleasePath -Path $record) {
         try {
-            $roots += @((Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).plugins.'sza@sza-unified-rules' | ForEach-Object { $_.installPath })
+            $roots += @((Read-ReleaseText $record | ConvertFrom-Json).plugins.'sza@sza-unified-rules' | ForEach-Object { $_.installPath })
         } catch {
             Write-Verbose "plugin record unreadable, so no preflight tool: $($_.Exception.Message)"
         }
@@ -243,7 +260,7 @@ function Find-StorePreflight {
     foreach ($root in $roots) {
         if (-not $root) { continue }
         $tool = Join-Path $root 'tools/Store-Preflight.ps1'
-        if (Test-Path -LiteralPath $tool) { return $tool }
+        if (Test-ReleasePath -Path $tool) { return $tool }
     }
     return $null
 }
@@ -302,17 +319,17 @@ if (-not $storeTool) {
 
 $extVer = ""
 $extPkg = "extension/package.json"
-if (Test-Path $extPkg) {
-    try { $extVer = (Get-Content -LiteralPath $extPkg -Raw | ConvertFrom-Json).version } catch { $extVer = "" }
+if (Test-ReleasePath -Path $extPkg) {
+    try { $extVer = (Read-ReleaseText $extPkg | ConvertFrom-Json).version } catch { $extVer = "" }
 }
 
 # ── early warning: latest idle slow-check record (informational, never blocks) ──
 $idlePath = "temp/logs/idle-check-latest.json"
 $idleColor = 'DarkGray'
 $idleLine = '(no idle slow-check record yet - register via ./scripts/register-idle-check-task.ps1)'
-if (Test-Path -LiteralPath $idlePath) {
+if (Test-ReleasePath -Path $idlePath) {
     try {
-        $iw = Get-Content -LiteralPath $idlePath -Raw -Encoding utf8 | ConvertFrom-Json
+        $iw = (Read-ReleaseText $idlePath) | ConvertFrom-Json
         $iwTreeNote = if ($iw.tree -and $headTree -and $iw.tree -eq $headTree) { 'matches HEAD' } elseif ($iw.tree) { "tree $($iw.tree.Substring(0, [Math]::Min(8, $iw.tree.Length)))" } else { 'tree moved' }
         $iwDur = if ($iw.PSObject.Properties['durationSec'] -and $null -ne $iw.durationSec) { ", $($iw.durationSec) s" } else { '' }
         $iwTicket = if ($iw.PSObject.Properties['ticketId'] -and $iw.ticketId) { "; ticket $($iw.ticketId)" } else { '' }

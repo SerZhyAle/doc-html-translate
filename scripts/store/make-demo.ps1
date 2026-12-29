@@ -59,7 +59,7 @@ function Invoke-Native([string]$What, [scriptblock]$Command) {
 function Find-Tool([string]$Name, [string[]]$Fallback = @()) {
     $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cmd) { return $cmd.Source }
-    foreach ($p in $Fallback) { if ($p -and (Test-Path $p)) { return $p } }
+    foreach ($p in $Fallback) { if ($p -and (Test-FileDoPath -Path $p)) { return $p } }
     return $null
 }
 
@@ -69,7 +69,7 @@ $go      = Find-Tool "go"
 $node    = Find-Tool "node"
 $ffmpeg  = Find-Tool "ffmpeg"  @((Join-Path $winGetLinks "ffmpeg.exe"))
 $ffprobe = Find-Tool "ffprobe" @((Join-Path $winGetLinks "ffprobe.exe"))
-$tesseract = if ($env:DOCHT_TESSERACT -and (Test-Path $env:DOCHT_TESSERACT)) { $env:DOCHT_TESSERACT }
+$tesseract = if ($env:DOCHT_TESSERACT -and (Test-FileDoPath -Path $env:DOCHT_TESSERACT)) { $env:DOCHT_TESSERACT }
              else { Find-Tool "tesseract" @("$env:ProgramFiles\Tesseract-OCR\tesseract.exe") }
 foreach ($t in @(@("go", $go), @("node", $node), @("ffmpeg", $ffmpeg), @("ffprobe", $ffprobe))) {
     if (-not $t[1]) { throw "$($t[0]) not found on PATH - the demo cannot be recorded or encoded without it." }
@@ -86,7 +86,7 @@ $Cli = Join-Path $Work "doc-html-translate.exe"
 Write-Host "Building the CLI into temp\demo.." -ForegroundColor Cyan
 $manifest = Join-Path $RepoRoot "publishing\winget\SerZhyAle.DocHtmlTranslate.yaml"
 $version = "demo"
-if (Test-Path $manifest) {
+if (Test-FileDoPath -Path $manifest) {
     $m = Select-String -Path $manifest -Pattern '^PackageVersion:\s*"?([^"\s]+)"?' | Select-Object -First 1
     if ($m) { $version = $m.Matches[0].Groups[1].Value }
 }
@@ -101,7 +101,7 @@ try {
     Pop-Location
 }
 $tessdata = Join-Path $RepoRoot "build\tessdata\eng.traineddata"
-if (Test-Path $tessdata) {
+if (Test-FileDoPath -Path $tessdata) {
     New-FileDoDirectory -Path (Join-Path $Work "tessdata")
     Copy-FileDoItem -Source $tessdata -Destination (Join-Path $Work "tessdata") -Replace -Permanent
 } else {
@@ -114,7 +114,7 @@ Write-Host "Recording the master.." -ForegroundColor Cyan
 $nodeArgs = @((Join-Path $PSScriptRoot "make-demo.mjs"), "--cli", $Cli, "--work", (Join-Path $Work "work"), "--frames", $FramesDir)
 if ($tesseract) { $nodeArgs += @("--tesseract", $tesseract) }
 Invoke-Native "make-demo.mjs" { & $node @nodeArgs }
-$scenes = Get-Content (Join-Path $FramesDir "scenes.json") -Raw | ConvertFrom-Json
+$scenes = Read-FileDoText -Path (Join-Path $FramesDir "scenes.json") | ConvertFrom-Json
 
 # ---- encode ---------------------------------------------------------------------------------
 $master = Join-Path $OutWork "master.mkv"
@@ -128,6 +128,12 @@ Invoke-Native "master encode" {
         -t $masterSeconds -vf "fps=30,format=rgb24" -c:v libx264rgb -qp 0 -preset veryfast -an $master
 }
 
+function Get-MediaSize([string]$Path) {
+    $info = Get-FileDoFileInfo -Path $Path
+    if (-not $info -or $info.Type -eq 'folder') { throw "Missing media file: $Path" }
+    return $info.SizeBytes
+}
+
 $mp4 = Join-Path $OutWork "demo.mp4"
 foreach ($crf in 20, 23, 26, 29, 32) {
     Write-Host "Encoding demo.mp4 (crf $crf).." -ForegroundColor Cyan
@@ -139,7 +145,7 @@ foreach ($crf in 20, 23, 26, 29, 32) {
             -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv `
             -movflags +faststart -an $mp4
     }
-    if ((Get-Item $mp4).Length -le $Mp4MaxBytes) { break }
+    if ((Get-MediaSize $mp4) -le $Mp4MaxBytes) { break }
 }
 
 $gif = Join-Path $OutWork "demo.gif"
@@ -153,7 +159,7 @@ foreach ($plan in $gifPlans) {
           "[a]palettegen=stats_mode=diff:max_colors=$colors[p];" +
           "[b][p]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
     Invoke-Native "gif encode" { & $ffmpeg -y -hide_banner -loglevel error -i $master -vf $vf -loop 0 $gif }
-    if ((Get-Item $gif).Length -le $GifMaxBytes) { break }
+    if ((Get-MediaSize $gif) -le $GifMaxBytes) { break }
 }
 
 # The landing's <video> poster: one frame of the contents scene (15 s in), shown before the visitor plays.
@@ -167,6 +173,7 @@ function Get-Probe([string]$Path) {
 }
 
 function Test-FastStart([string]$Path) {
+    # native-guard: the fast-start probe reads only the first 64 KiB of the MP4 stream.
     $fs = [IO.File]::OpenRead($Path)
     try {
         $buf = New-Object byte[] 65536
@@ -183,7 +190,7 @@ function Assert-That([bool]$Ok, [string]$Message) { if (-not $Ok) { $script:fail
 $p = Get-Probe $mp4
 $v = $p.streams | Where-Object codec_type -eq "video" | Select-Object -First 1
 $mp4Seconds = [double]$p.format.duration
-$mp4Bytes = (Get-Item $mp4).Length
+$mp4Bytes = Get-MediaSize $mp4
 Assert-That ($mp4Seconds -lt $MaxSeconds) "mp4 lasts $mp4Seconds s, the limit is $MaxSeconds"
 Assert-That (-not ($p.streams | Where-Object codec_type -eq "audio")) "mp4 carries an audio stream"
 Assert-That ($v.codec_name -eq "h264" -and $v.pix_fmt -eq "yuv420p") "mp4 is $($v.codec_name)/$($v.pix_fmt), expected h264/yuv420p"
@@ -193,7 +200,7 @@ Assert-That (Test-FastStart $mp4) "mp4 has its moov atom after the media data (n
 
 $g = Get-Probe $gif
 $gv = $g.streams | Where-Object codec_type -eq "video" | Select-Object -First 1
-$gifBytes = (Get-Item $gif).Length
+$gifBytes = Get-MediaSize $gif
 $gifSeconds = [double]$g.format.duration
 $num, $den = $gv.avg_frame_rate -split "/"
 $gifFps = [double]$num / [double]$den

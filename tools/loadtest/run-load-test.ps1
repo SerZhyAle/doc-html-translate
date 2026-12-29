@@ -48,7 +48,7 @@ try {
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
     $ExePath = Join-Path $PSScriptRoot 'doc-html-translate.exe'
 }
-if (-not (Test-Path -LiteralPath $ExePath)) {
+if (-not (Test-Path -LiteralPath $ExePath)) { # native-guard: portable tester-PC load harness without FileDO
     throw "Executable not found: $ExePath. Pass -ExePath or place doc-html-translate.exe next to run-load-test.ps1."
 }
 $ExePath = (Resolve-Path -LiteralPath $ExePath).Path
@@ -72,7 +72,7 @@ function Write-Log {
     param([string]$Message, [string]$Level = 'INFO')
     $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss.fff'
     $line = "[$ts] [$Level] $Message"
-    Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8
+    Add-Content -LiteralPath $logPath -Value $line -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
     Write-Host $line
 }
 
@@ -228,28 +228,28 @@ function New-SyntheticCorpus {
 
         if ($EnabledFormats -contains 'txt') {
             $p = Join-Path $TargetDir 'sample.txt'
-            Set-Content -LiteralPath $p -Value ("Load Test Document`r`n`r`n" + $bodyText) -Encoding UTF8
+            Set-Content -LiteralPath $p -Value ("Load Test Document`r`n`r`n" + $bodyText) -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
             $files['txt'] = $p
         }
 
         if ($EnabledFormats -contains 'md') {
             $p = Join-Path $TargetDir 'sample.md'
             $md = "# Load Test Document`n`n## Section 1`n`n" + $bodyText + "`n`n## Section 2`n`n- Item A`n- Item B`n"
-            Set-Content -LiteralPath $p -Value $md -Encoding UTF8
+            Set-Content -LiteralPath $p -Value $md -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
             $files['md'] = $p
         }
 
         if ($EnabledFormats -contains 'html') {
             $p = Join-Path $TargetDir 'sample.html'
             $html = "<!DOCTYPE html><html lang=`"en`"><head><meta charset=`"utf-8`"><title>Load Test HTML</title></head><body><h1>Load Test</h1><p>$($paragraphs -join '</p><p>')</p></body></html>"
-            Set-Content -LiteralPath $p -Value $html -Encoding UTF8
+            Set-Content -LiteralPath $p -Value $html -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
             $files['html'] = $p
         }
 
         if ($EnabledFormats -contains 'rtf') {
             $p = Join-Path $TargetDir 'sample.rtf'
             $rtf = "{\rtf1\ansi\deff0 {\fonttbl {\f0 Arial;}}\f0\fs24 Load Test RTF Document\par " + ($paragraphs -join "\par ") + "}"
-            Set-Content -LiteralPath $p -Value $rtf -Encoding Ascii
+            Set-Content -LiteralPath $p -Value $rtf -Encoding Ascii # native-guard: portable tester-PC load harness without FileDO
             $files['rtf'] = $p
         }
 
@@ -262,14 +262,14 @@ function New-SyntheticCorpus {
   <body><section><title><p>Chapter 1</p></title><p>$($paragraphs -join '</p><p>')</p></section></body>
 </FictionBook>
 "@
-            Set-Content -LiteralPath $p -Value $fb2 -Encoding UTF8
+            Set-Content -LiteralPath $p -Value $fb2 -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
             $files['fb2'] = $p
         }
 
         if ($EnabledFormats -contains 'epub') {
             $p = Join-Path $TargetDir 'sample.epub'
-            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
-            $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create)
+            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } # native-guard: portable tester-PC load harness without FileDO
+            $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create) # native-guard: portable tester-PC load harness without FileDO
             try {
                 Write-ZipTextEntry $zip 'mimetype' 'application/epub+zip' ([System.IO.Compression.CompressionLevel]::NoCompression)
                 Write-ZipTextEntry $zip 'META-INF/container.xml' '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
@@ -284,9 +284,9 @@ function New-SyntheticCorpus {
 
         if ($EnabledFormats -contains 'cbz') {
             $p = Join-Path $TargetDir 'sample.cbz'
-            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
+            if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } # native-guard: portable tester-PC load harness without FileDO
             $pngBytes = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=')
-            $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create)
+            $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create) # native-guard: portable tester-PC load harness without FileDO
             try {
                 foreach ($imgName in @('001.png', '002.png')) {
                     Write-ZipBinaryEntry $zip $imgName $pngBytes ([System.IO.Compression.CompressionLevel]::Fastest)
@@ -325,7 +325,7 @@ function New-SyntheticCorpus {
         for ($ch = 1; $ch -le 40; $ch++) {
             [void]$sb.Append((New-HeavyChapterPlainText -ChapterNumber $ch -ParagraphsPerChapter 180 -Pool $pool))
         }
-        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom)
+        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom) # native-guard: portable tester-PC load harness without FileDO
         $files['txt'] = $p
     }
 
@@ -349,7 +349,7 @@ function New-SyntheticCorpus {
                 [void]$sb.AppendLine('')
             }
         }
-        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom)
+        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom) # native-guard: portable tester-PC load harness without FileDO
         $files['md'] = $p
     }
 
@@ -368,7 +368,7 @@ function New-SyntheticCorpus {
             [void]$sb.AppendLine('</section>')
         }
         [void]$sb.AppendLine('</body></html>')
-        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom)
+        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom) # native-guard: portable tester-PC load harness without FileDO
         $files['html'] = $p
     }
 
@@ -385,7 +385,7 @@ function New-SyntheticCorpus {
             }
         }
         [void]$sb.Append('}')
-        [System.IO.File]::WriteAllText($p, $sb.ToString(), [System.Text.Encoding]::ASCII)
+        [System.IO.File]::WriteAllText($p, $sb.ToString(), [System.Text.Encoding]::ASCII) # native-guard: portable tester-PC load harness without FileDO
         $files['rtf'] = $p
     }
 
@@ -414,14 +414,14 @@ function New-SyntheticCorpus {
             [void]$sb.AppendLine("  <binary id=`"fig0$imgIdx.$imgExt`" content-type=`"$imgMime`">$b64</binary>")
         }
         [void]$sb.AppendLine('</FictionBook>')
-        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom)
+        [System.IO.File]::WriteAllText($p, $sb.ToString(), $utf8NoBom) # native-guard: portable tester-PC load harness without FileDO
         $files['fb2'] = $p
     }
 
     if ($EnabledFormats -contains 'epub') {
         $p = Join-Path $TargetDir 'sample.epub'
-        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
-        $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create)
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } # native-guard: portable tester-PC load harness without FileDO
+        $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create) # native-guard: portable tester-PC load harness without FileDO
         try {
             Write-ZipTextEntry $zip 'mimetype' 'application/epub+zip' ([System.IO.Compression.CompressionLevel]::NoCompression)
             Write-ZipTextEntry $zip 'META-INF/container.xml' '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
@@ -511,8 +511,8 @@ $($navSb.ToString().TrimEnd())
 
     if ($EnabledFormats -contains 'cbz') {
         $p = Join-Path $TargetDir 'sample.cbz'
-        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
-        $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create)
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force } # native-guard: portable tester-PC load harness without FileDO
+        $zip = [System.IO.Compression.ZipFile]::Open($p, [System.IO.Compression.ZipArchiveMode]::Create) # native-guard: portable tester-PC load harness without FileDO
         try {
             for ($page = 1; $page -le 12; $page++) {
                 $entryName = ('{0:D3}.{1}' -f $page, $imgExt)
@@ -605,15 +605,15 @@ function Complete-WorkerSlot {
 
     $outBytes = 0L
     $iterOutDir = $Slot.IterOutDir
-    if (Test-Path -LiteralPath $iterOutDir) {
-        $iterFiles = @(Get-ChildItem -LiteralPath $iterOutDir -Recurse -File -ErrorAction SilentlyContinue)
+    if (Test-Path -LiteralPath $iterOutDir) { # native-guard: portable tester-PC load harness without FileDO
+        $iterFiles = @(Get-ChildItem -LiteralPath $iterOutDir -Recurse -File -ErrorAction SilentlyContinue) # native-guard: portable tester-PC load harness without FileDO
         if ($iterFiles.Count -gt 0) {
             $outBytes = [long]($iterFiles | Measure-Object -Property Length -Sum).Sum
         }
     }
 
     if (-not $PreserveOutput) {
-        Remove-Item -LiteralPath $iterOutDir -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $iterOutDir -Recurse -Force -ErrorAction SilentlyContinue # native-guard: portable tester-PC load harness without FileDO
     }
 
     $peakWsMb = [Math]::Round($peakWs / 1MB, 2)
@@ -640,8 +640,8 @@ function Complete-WorkerSlot {
         error        = if ($exitCode -ne 0) { $stderr.Trim() } else { '' }
     }
     $RecordsList.Add($rec)
-    ($rec | ConvertTo-Json -Compress) | Add-Content -LiteralPath $JsonlFile -Encoding UTF8
-    "$ts,$iteration,$fmt,$exitCode,$durMs,$peakWsMb,$privMb,$cpuMs,$inputBytes,$outBytes,$workerId" | Add-Content -LiteralPath $CsvFile -Encoding UTF8
+    ($rec | ConvertTo-Json -Compress) | Add-Content -LiteralPath $JsonlFile -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
+    "$ts,$iteration,$fmt,$exitCode,$durMs,$peakWsMb,$privMb,$cpuMs,$inputBytes,$outBytes,$workerId" | Add-Content -LiteralPath $CsvFile -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
 
     if ($exitCode -ne 0) {
         Write-Log "Iter $iteration [W$workerId] ($fmt) FAILED exit=$exitCode dur=${durMs}ms mem=${peakWsMb}MB: $($rec.error)" 'ERROR'
@@ -674,12 +674,12 @@ if ($corpus.Count -eq 0) {
 $formatKeys = @($corpus.Keys | Sort-Object)
 $corpusBytes = @{}
 foreach ($fmt in $formatKeys) {
-    $corpusBytes[$fmt] = (Get-Item -LiteralPath $corpus[$fmt]).Length
+    $corpusBytes[$fmt] = (Get-Item -LiteralPath $corpus[$fmt]).Length # native-guard: portable tester-PC load harness without FileDO
 }
 $corpusSummaryText = ($formatKeys | ForEach-Object { "${_}=$([Math]::Round($corpusBytes[$_] / 1KB, 1))KB" }) -join ', '
 Write-Log "Generated $Profile corpus in $($corpusSw.ElapsedMilliseconds)ms: $corpusSummaryText"
 
-"timestamp,iteration,format,exit_code,duration_ms,peak_ws_mb,private_mb,cpu_ms,input_bytes,output_bytes,worker_id" | Set-Content -LiteralPath $csvPath -Encoding UTF8
+"timestamp,iteration,format,exit_code,duration_ms,peak_ws_mb,private_mb,cpu_ms,input_bytes,output_bytes,worker_id" | Set-Content -LiteralPath $csvPath -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
 
 $records = New-Object System.Collections.Generic.List[object]
 $dispatched = 0
@@ -874,10 +874,10 @@ if ($orderedRecords.Count -gt 0) {
 # Optional baseline comparison and baseline outlier detection
 $baselineComparison = $null
 if (-not [string]::IsNullOrWhiteSpace($Baseline)) {
-    if (-not (Test-Path -LiteralPath $Baseline)) {
+    if (-not (Test-Path -LiteralPath $Baseline)) { # native-guard: portable tester-PC load harness without FileDO
         Write-Log "Baseline file not found, skipping comparison: $Baseline" 'WARN'
     } else {
-        $base = Get-Content -LiteralPath $Baseline -Raw | ConvertFrom-Json
+        $base = Get-Content -LiteralPath $Baseline -Raw | ConvertFrom-Json # native-guard: portable tester-PC load harness without FileDO
         $baseProfile = [string](Get-OptionalProperty $base 'profile' 'standard')
         $baseWorkers = [int](Get-OptionalProperty $base 'workers' 1)
         $basePerFormat = Get-OptionalProperty $base 'per_format' $null
@@ -959,7 +959,7 @@ if (-not [string]::IsNullOrWhiteSpace($Baseline)) {
 }
 
 $exeVersion = ''
-try { $exeVersion = (Get-Item -LiteralPath $ExePath).VersionInfo.ProductVersion } catch {}
+try { $exeVersion = (Get-Item -LiteralPath $ExePath).VersionInfo.ProductVersion } catch {} # native-guard: portable tester-PC load harness without FileDO
 $osInfo = [System.Environment]::OSVersion.VersionString
 
 $summaryHash = [ordered]@{
@@ -998,7 +998,7 @@ if ($null -ne $baselineComparison) {
 }
 $summary = [PSCustomObject]$summaryHash
 
-$summary | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath $summaryPath -Encoding UTF8
+$summary | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath $summaryPath -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
 
 # Build Markdown report
 $md = New-Object System.Text.StringBuilder
@@ -1084,5 +1084,5 @@ if ($errors.Count -gt 0) {
     }
 }
 
-$md.ToString() | Set-Content -LiteralPath $reportPath -Encoding UTF8
+$md.ToString() | Set-Content -LiteralPath $reportPath -Encoding UTF8 # native-guard: portable tester-PC load harness without FileDO
 Write-Log "Load test finished. Report: $reportPath | Summary: $summaryPath"

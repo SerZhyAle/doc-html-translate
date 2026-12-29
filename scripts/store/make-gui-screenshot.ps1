@@ -37,17 +37,17 @@ if (-not $Ui) {
     foreach ($c in @(
         (Join-Path $RepoRoot "publishing\msix\staging\doc-html-ui.exe"),
         (Join-Path $RepoRoot "build\doc-html-ui.exe"))) {
-        if (Test-Path $c) { $Ui = $c; break }
+        if (Test-FileDoPath -Path $c) { $Ui = $c; break }
     }
 }
-if (-not $Ui -or -not (Test-Path $Ui)) {
+if (-not $Ui -or -not (Test-FileDoPath -Path $Ui)) {
     throw "doc-html-ui.exe not found. Build it first (.\scripts\build-ui.ps1) or pass -Ui."
 }
 
 $Edge = @(
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
+) | Where-Object { Test-FileDoPath -Path $_ } | Select-Object -First 1
 if (-not $Edge) { throw "msedge.exe not found (needed for headless capture)." }
 
 Remove-FileDoItem -Path $WorkDir -Permanent -IgnoreErrors
@@ -58,7 +58,7 @@ Add-Type -AssemblyName System.Drawing
 # developer's GUI in a language they did not choose.
 $SettingsPath = Join-Path $env:LOCALAPPDATA "doc-html-translate\ui-settings.json"
 $SettingsBackup = $null
-if (Test-Path $SettingsPath) {
+if (Test-FileDoPath -Path $SettingsPath) {
     $SettingsBackup = Join-Path $WorkDir "ui-settings.backup.json"
     Copy-FileDoItem -Source $SettingsPath -Destination $SettingsBackup -Replace -Permanent
 }
@@ -87,9 +87,11 @@ try {
 
         # Same rule as the reading view: the app chrome mirrors for RTL, and nothing else does.
         # Dump the rendered DOM first so a wrong direction fails the run instead of shipping.
-        & $Edge --headless=new --disable-gpu --no-first-run --user-data-dir="$EdgeProfile" `
-            --virtual-time-budget=4000 --dump-dom $url 2>$null | Set-Content -LiteralPath $dumpPath -Encoding utf8
-        $dom = Get-Content -LiteralPath $dumpPath -Raw
+        $lines = & $Edge --headless=new --disable-gpu --no-first-run --user-data-dir="$EdgeProfile" `
+            --virtual-time-budget=4000 --dump-dom $url 2>$null
+        if (-not $lines) { throw "SCREENSHOT-RTL: no <html> in the dumped DOM for $lang" }
+        $dom = ($lines -join [Environment]::NewLine) + [Environment]::NewLine
+        Write-FileDoText -Path $dumpPath -Content $dom -Replace
         $expectRtl = $RtlLanguages -contains $lang
         $root = [regex]::Match($dom, '<html[^>]*>')
         if (-not $root.Success) { throw "SCREENSHOT-RTL: no <html> in the dumped DOM for $lang" }
@@ -106,7 +108,7 @@ try {
             --user-data-dir="$EdgeProfile" --force-device-scale-factor=1 `
             --virtual-time-budget=4000 --window-size=1366,768 "--screenshot=$outPath" $url 2>$null | Out-Null
         [void](Wait-FileDoPath -Path $outPath -Condition exists -Timeout '5s')
-        if (-not (Test-Path $outPath)) { throw "Edge did not produce gui-$locale.png" }
+        if (-not (Test-FileDoPath -Path $outPath)) { throw "Edge did not produce gui-$locale.png" }
         $img = [System.Drawing.Image]::FromFile($outPath)
         Write-Host ("  {0,-22} {1}x{2}" -f "gui-$locale.png", $img.Width, $img.Height) -ForegroundColor Green
         $img.Dispose()
@@ -114,7 +116,7 @@ try {
 }
 finally {
     if ($app -and -not $app.HasExited) { try { [void](Stop-FileDoProcess -ProcessId $app.Id -Name 'doc-html-ui.exe' -Force) } catch { } }
-    if ($SettingsBackup -and (Test-Path $SettingsBackup)) {
+    if ($SettingsBackup -and (Test-FileDoPath -Path $SettingsBackup)) {
         try { Copy-FileDoItem -Source $SettingsBackup -Destination $SettingsPath -Replace -Permanent } catch { }
     }
 }

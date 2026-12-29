@@ -51,7 +51,7 @@ Set-Location $RepoRoot
 
 # ── ISCC (Inno Setup compiler) discovery ─────────────────────
 function Get-Iscc {
-    if ($env:DOCHT_ISCC -and (Test-Path $env:DOCHT_ISCC)) { return $env:DOCHT_ISCC }
+    if ($env:DOCHT_ISCC -and (Test-FileDoPath -Path $env:DOCHT_ISCC)) { return $env:DOCHT_ISCC }
     $onPath = Get-FileDoCommandPath -Name 'ISCC.exe'
     if ($onPath) { return $onPath }
     $candidates = @(
@@ -59,7 +59,7 @@ function Get-Iscc {
         "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
         "C:\Program Files\Inno Setup 6\ISCC.exe"
     )
-    foreach ($c in $candidates) { if (Test-Path $c) { return $c } }
+    foreach ($c in $candidates) { if (Test-FileDoPath -Path $c) { return $c } }
     throw "ISCC.exe (Inno Setup) not found. Install it: winget install JRSoftware.InnoSetup  (or set DOCHT_ISCC)."
 }
 $Iscc = Get-Iscc

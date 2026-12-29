@@ -9,16 +9,34 @@
 #>
 
 $script:ReleaseAccessGateInputs = Join-Path $PSScriptRoot 'gate-inputs.ps1'
+# native-guard: loads the helpers, before the library is there
 if ((Test-Path -LiteralPath $script:ReleaseAccessGateInputs) -and -not (Get-Command Get-GateChildInputHash -ErrorAction SilentlyContinue)) {
     . $script:ReleaseAccessGateInputs
 }
 $script:ReleaseAccessFileDo = Join-Path $PSScriptRoot 'filedo-cli.ps1'
+# native-guard: loads the library itself
 if ((Test-Path -LiteralPath $script:ReleaseAccessFileDo) -and -not (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue)) {
     . $script:ReleaseAccessFileDo
 }
 $script:ReleaseAccessListingChecks = Join-Path (Split-Path -Parent $PSScriptRoot) 'store/store-listing-checks.ps1'
+# native-guard: loads the helpers
 if ((Test-Path -LiteralPath $script:ReleaseAccessListingChecks) -and -not (Get-Command Get-CellLength -ErrorAction SilentlyContinue)) {
     . $script:ReleaseAccessListingChecks
+}
+
+# File steps through FileDO, with a native answer when the library is absent or FileDO fails.
+function Test-ReleaseAccessPath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) {
+        try { return Test-FileDoPath -Path $Path -PathType $Type } catch { }
+    }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent or filedo exists failed
+}
+
+function Read-ReleaseAccessText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) {
+        try { return Read-FileDoText -Path $Path } catch { }
+    }
+    return [IO.File]::ReadAllText($Path, [Text.Encoding]::UTF8) # native-guard: fallback when the library is absent or filedo read-text failed
 }
 
 function Format-SanitizedReleaseText {
@@ -62,7 +80,7 @@ function Read-ReleaseListingDeck {
     $fields = [ordered]@{}
     $name = $null
     $buf = [System.Collections.ArrayList]::new()
-    foreach ($line in [System.IO.File]::ReadAllLines($Path)) {
+    foreach ($line in [System.IO.File]::ReadAllLines($Path)) { # native-guard: called once per listing language (13); a FileDO process per deck is too slow and the library has no batched read
         if ($line -match '^@@(\w+)\s*$') {
             if ($name) { $fields[$name] = ($buf -join "`n").Trim() }
             $name = $Matches[1]
@@ -90,8 +108,8 @@ function Get-RecordedCredentialExpiries {
     $extPub = Join-Path $RepoRoot 'extension/PUBLISHING.md'
     $edgeExpiry = ''
     $edgeSource = 'extension/PUBLISHING.md'
-    if (Test-Path -LiteralPath $extPub -PathType Leaf) {
-        $text = [IO.File]::ReadAllText($extPub, [Text.Encoding]::UTF8)
+    if (Test-ReleaseAccessPath -Path $extPub -Type Leaf) {
+        $text = Read-ReleaseAccessText $extPub
         $m = [regex]::Match($text, 'EDGE_API_KEY[^\r\n]*?expires\s+[`''"]?(\d{4}-\d{2}-\d{2})')
         if ($m.Success) { $edgeExpiry = $m.Groups[1].Value }
     }
@@ -108,9 +126,9 @@ function Get-RecordedCredentialExpiries {
         $storeSource = 'env:SZA_STORE_CREDENTIAL_EXPIRY'
     } else {
         $localExpiryFile = Join-Path $RepoRoot 'publishing/store/credential-expiry.json'
-        if (Test-Path -LiteralPath $localExpiryFile -PathType Leaf) {
+        if (Test-ReleaseAccessPath -Path $localExpiryFile -Type Leaf) {
             try {
-                $obj = [IO.File]::ReadAllText($localExpiryFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                $obj = Read-ReleaseAccessText $localExpiryFile | ConvertFrom-Json
                 if ($obj.expires) {
                     $storeExpiry = ([string]$obj.expires).Trim()
                     $storeSource = 'publishing/store/credential-expiry.json'
@@ -185,7 +203,16 @@ function Invoke-AccessTool {
 
     $target = $override
     if (-not $target) {
-        $cmd = if ([IO.Path]::IsPathRooted($DefaultExe) -and (Test-Path -LiteralPath $DefaultExe -PathType Leaf)) { $DefaultExe } elseif (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name $DefaultExe } else { $c = Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { if ($c.Source) { $c.Source } else { $c.Name } } }
+        $cmd = if ([IO.Path]::IsPathRooted($DefaultExe) -and (Test-ReleaseAccessPath -Path $DefaultExe -Type Leaf)) {
+            $DefaultExe
+        } elseif ($fn = Get-Command -Name $DefaultExe -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1) {
+            $fn.Name
+        } elseif (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) {
+            Get-FileDoCommandPath -Name $DefaultExe
+        } else {
+            $c = Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($c) { if ($c.Source) { $c.Source } else { $c.Name } }
+        }
         if (-not $cmd) {
             return @{ Missing = $true; Code = 127; Text = "$DefaultExe not found on PATH" }
         }
@@ -211,7 +238,17 @@ function Invoke-AccessTool {
             $txt = (@($res) | ForEach-Object { "$_" }) -join "`n"
             return @{ Missing = $false; Code = $code; Text = $txt.Trim() }
         }
-        if ($hasStdin) {
+        if (([string]$target) -match '\.ps1$') {
+            $pwshExe = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) { Get-FileDoProcessPath -ProcessId $PID } else { (Get-Process -Id $PID).Path }
+            if (-not $pwshExe) { $pwshExe = 'pwsh' }
+            $psArgs = @('-NoProfile', '-File', [string]$target) + @($Arguments)
+            if ($hasStdin) {
+                $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+                $out = @($StdinText | & $pwshExe @psArgs 2>&1 | ForEach-Object { "$_" })
+            } else {
+                $out = @(& $pwshExe @psArgs 2>&1 | ForEach-Object { "$_" })
+            }
+        } elseif ($hasStdin) {
             $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
             $out = @($StdinText | & $target @Arguments 2>&1 | ForEach-Object { "$_" })
         } else {
@@ -236,8 +273,9 @@ function Test-AccessToolPresent {
         $v = $ToolOverrides[$ToolKey]
         if ($null -eq $v -or $v -eq '' -or $v -eq $false) { return $false }
         if ($v -is [scriptblock]) { return $true }
-        return (Test-Path -LiteralPath ([string]$v) -PathType Leaf) -or ($null -ne $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name ([string]$v) } else { Get-Command ([string]$v) -ErrorAction SilentlyContinue }))
+        return (Test-ReleaseAccessPath -Path ([string]$v) -Type Leaf) -or ($null -ne (Get-Command -Name ([string]$v) -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1)) -or ($null -ne $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name ([string]$v) } else { Get-Command ([string]$v) -ErrorAction SilentlyContinue }))
     }
+    if ($null -ne (Get-Command -Name $DefaultExe -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1)) { return $true }
     return $null -ne $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name $DefaultExe } else { Get-Command $DefaultExe -ErrorAction SilentlyContinue | Select-Object -First 1 })
 }
 
@@ -247,10 +285,10 @@ function Find-ReleaseIsccPath {
         $v = $ToolOverrides['Iscc']
         if (-not $v) { return $null }
         if ($v -is [scriptblock]) { return '<stub-iscc>' }
-        if (Test-Path -LiteralPath ([string]$v) -PathType Leaf) { return [string]$v }
+        if (Test-ReleaseAccessPath -Path ([string]$v) -Type Leaf) { return [string]$v }
         return $null
     }
-    if ($env:DOCHT_ISCC -and (Test-Path -LiteralPath $env:DOCHT_ISCC -PathType Leaf)) { return $env:DOCHT_ISCC }
+    if ($env:DOCHT_ISCC -and (Test-ReleaseAccessPath -Path $env:DOCHT_ISCC -Type Leaf)) { return $env:DOCHT_ISCC }
     $onPath = if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) { Get-FileDoCommandPath -Name 'ISCC.exe' } else { $c = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { $c.Source } }
     if ($onPath) { return [string]$onPath }
     foreach ($c in @(
@@ -258,7 +296,7 @@ function Find-ReleaseIsccPath {
         "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
         "C:\Program Files\Inno Setup 6\ISCC.exe"
     )) {
-        if (Test-Path -LiteralPath $c -PathType Leaf) { return $c }
+        if (Test-ReleaseAccessPath -Path $c -Type Leaf) { return $c }
     }
     return $null
 }
@@ -270,19 +308,39 @@ function Find-CanonStorePreflight {
         if (-not $v) { return $null }
         return $v
     }
-    $roots = @($env:CLAUDE_PLUGIN_ROOT)
+    $cands = @()
+    if ($env:CLAUDE_PLUGIN_ROOT -and (Test-ReleaseAccessPath -Path $env:CLAUDE_PLUGIN_ROOT -Type Container)) {
+        $cands += $env:CLAUDE_PLUGIN_ROOT
+    }
+    if ($env:SZA_HARNESS_ROOT) {
+        $harnessRoot = Join-Path $env:SZA_HARNESS_ROOT '../..'
+        if (Test-ReleaseAccessPath -Path $harnessRoot -Type Container) {
+            $cands += (Resolve-Path -LiteralPath $harnessRoot).Path
+        }
+    }
     $record = Join-Path $HOME '.claude/plugins/installed_plugins.json'
-    if (Test-Path -LiteralPath $record -PathType Leaf) {
+    if (Test-ReleaseAccessPath -Path $record -Type Leaf) {
         try {
-            $roots += @((Get-Content -LiteralPath $record -Raw | ConvertFrom-Json).plugins.'sza@sza-unified-rules' | ForEach-Object { $_.installPath })
+            $cands += @((Read-ReleaseAccessText $record | ConvertFrom-Json).plugins.'sza@sza-unified-rules' |
+                Sort-Object lastUpdated -Descending | ForEach-Object { $_.installPath })
         } catch { }
     }
-    foreach ($root in $roots) {
-        if (-not $root) { continue }
-        $tool = Join-Path $root 'tools/Store-Preflight.ps1'
-        if (Test-Path -LiteralPath $tool -PathType Leaf) { return $tool }
+    $agy = Join-Path $HOME '.gemini/config/plugins/sza'
+    if (Test-ReleaseAccessPath -Path $agy -Type Container) {
+        # native-guard: the junction target is needed; filedo exists does not give it
+        $t = (Get-Item -LiteralPath (Join-Path $agy 'tools') -ErrorAction SilentlyContinue).Target | Select-Object -First 1
+        $a = if ($t) { Split-Path -Parent $t } else { $agy }
+        if ($a -and (Test-ReleaseAccessPath -Path $a -Type Container)) { $cands += $a }
     }
-    return $null
+    $valid = @($cands | Where-Object { $_ -and (Test-ReleaseAccessPath -Path (Join-Path $_ 'tools/Store-Preflight.ps1') -Type Leaf) } | Select-Object -Unique)
+    if ($valid.Count -eq 0) { return $null }
+    $best = $valid | Sort-Object {
+        $v = Join-Path $_ 'CANON_VERSION'
+        if (Test-ReleaseAccessPath -Path $v -Type Leaf) {
+            try { [version]((Read-ReleaseAccessText $v).Trim()) } catch { [version]'0.0.0.0' }
+        } else { [version]'0.0.0.0' }
+    } -Descending | Select-Object -First 1
+    return (Join-Path $best 'tools/Store-Preflight.ps1')
 }
 
 function Test-GateEvidenceReady {
@@ -297,16 +355,16 @@ function Test-GateEvidenceReady {
     $postGatePaths = @('dev/COMMIT_LOG.md')
     $placementPath = Join-Path $RepoRoot 'configs/check-placement.jsonl'
     $evidencePath = Join-Path $RepoRoot 'temp/logs/gate-evidence.json'
-    if (-not (Test-Path -LiteralPath $evidencePath -PathType Leaf)) {
+    if (-not (Test-ReleaseAccessPath -Path $evidencePath -Type Leaf)) {
         return [pscustomobject]@{ Ok = $false; Message = "BLOCKED - no gate evidence ($evidencePath); run scripts/build-local.ps1 -Release first" }
     }
-    if (-not (Test-Path -LiteralPath $placementPath -PathType Leaf)) {
+    if (-not (Test-ReleaseAccessPath -Path $placementPath -Type Leaf)) {
         return [pscustomobject]@{ Ok = $false; Message = "BLOCKED - configs/check-placement.jsonl is missing" }
     }
 
     try {
-        $ev = [IO.File]::ReadAllText($evidencePath, [Text.Encoding]::UTF8) | ConvertFrom-Json
-        $recs = @(Get-Content -LiteralPath $placementPath -Encoding utf8 | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+        $ev = Read-ReleaseAccessText $evidencePath | ConvertFrom-Json
+        $recs = @((Read-ReleaseAccessText $placementPath) -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
         $fullPlan = @($recs | Where-Object { $_.class -eq 'gate' -and $_.runner -eq 'scripts/check.ps1' } | ForEach-Object check | Sort-Object)
         $ranPlan = @($ev.plan | ForEach-Object { (($_ -replace '\\', '/') -replace '^\./', '') } | Sort-Object)
         $missing = @($fullPlan | Where-Object { $_ -notin $ranPlan })
@@ -575,9 +633,9 @@ function Invoke-ReleaseAccessCheck {
 
     # 4. Release notes record for version
     $rnPath = Join-Path $RepoRoot 'docs/release-notes.json'
-    if ($needsTag -and (Test-Path -LiteralPath $rnPath -PathType Leaf)) {
+    if ($needsTag -and (Test-ReleaseAccessPath -Path $rnPath -Type Leaf)) {
         try {
-            $rnData = [IO.File]::ReadAllText($rnPath, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            $rnData = Read-ReleaseAccessText $rnPath | ConvertFrom-Json
             $hasVersion = @($rnData.releases | Where-Object { $_.version -eq $Version }).Count -gt 0
             if ($hasVersion) {
                 Add-CheckResult 'release-notes' 'PASS' "docs/release-notes.json holds $Version"
@@ -596,7 +654,7 @@ function Invoke-ReleaseAccessCheck {
         else { Add-CheckResult 'gate-evidence' 'BLOCK' $gateRes.Message }
 
         $cgScript = if ($ToolOverrides -and $ToolOverrides.ContainsKey('ContractGateScript')) { $ToolOverrides['ContractGateScript'] } else { Join-Path $RepoRoot 'scripts/contract-gate.ps1' }
-        if (-not $cgScript -or (-not ($cgScript -is [scriptblock]) -and -not (Test-Path -LiteralPath ([string]$cgScript) -PathType Leaf))) {
+        if (-not $cgScript -or (-not ($cgScript -is [scriptblock]) -and -not (Test-ReleaseAccessPath -Path ([string]$cgScript) -Type Leaf))) {
             Add-CheckResult 'contract-gate' 'BLOCK' 'scripts/contract-gate.ps1 is missing'
         } else {
             $cgRes = if ($cgScript -is [scriptblock]) {
@@ -710,11 +768,11 @@ function Invoke-ReleaseAccessCheck {
         $listingDir = if ($ToolOverrides -and $ToolOverrides.ContainsKey('ListingDir')) { [string]$ToolOverrides['ListingDir'] } else { Join-Path $RepoRoot 'publishing/store/listing' }
         $verdictsDir = if ($ToolOverrides -and $ToolOverrides.ContainsKey('VerdictsDir')) { [string]$ToolOverrides['VerdictsDir'] } else { Join-Path $RepoRoot 'dev/release-verdicts' }
 
-        if (-not (Test-Path -LiteralPath $idFile -PathType Leaf)) {
+        if (-not (Test-ReleaseAccessPath -Path $idFile -Type Leaf)) {
             Add-CheckResult 'store-identity' 'BLOCK' "identity file missing: $idFile"
         } else {
             try {
-                $idObj = [IO.File]::ReadAllText($idFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                $idObj = Read-ReleaseAccessText $idFile | ConvertFrom-Json
                 if (-not $idObj.StoreId -or ([string]$idObj.StoreId) -notmatch '^[A-Za-z0-9]{12}$') {
                     Add-CheckResult 'store-identity' 'BLOCK' 'identity.json has no valid 12-char StoreId'
                 } else {
@@ -728,9 +786,14 @@ function Invoke-ReleaseAccessCheck {
         $deckLangs = @('en', 'ru', 'uk', 'de', 'it', 'es', 'fr', 'pt', 'ar', 'hi', 'bn', 'ur', 'zh')
         $deckIssues = [System.Collections.Generic.List[string]]::new()
         $rnCap = if (Get-Command Get-ListingCap -ErrorAction SilentlyContinue) { Get-ListingCap 'ReleaseNotes' } else { 1500 }
+        $deckPresent = $null
+        if (Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue) {
+            try { $deckPresent = Test-FileDoPaths -Path @($deckLangs | ForEach-Object { Join-Path $listingDir "$_.txt" }) -PathType Leaf } catch { }
+        }
         foreach ($lang in $deckLangs) {
             $deckPath = Join-Path $listingDir "$lang.txt"
-            if (-not (Test-Path -LiteralPath $deckPath -PathType Leaf)) {
+            $hasDeck = if ($deckPresent) { $deckPresent[$deckPath] } else { Test-Path -LiteralPath $deckPath -PathType Leaf } # native-guard: fallback when the library is absent or filedo exists failed
+            if (-not $hasDeck) {
                 $deckIssues.Add("missing $lang.txt")
                 continue
             }
@@ -756,8 +819,8 @@ function Invoke-ReleaseAccessCheck {
         if (Test-ReleaseVersionStamp $Version) {
             $msixVer = ConvertTo-MsixVersionStamp $Version
             $vFile = Join-Path $verdictsDir "$msixVer.store-submission.jsonl"
-            if (Test-Path -LiteralPath $vFile -PathType Leaf) {
-                foreach ($line in (Get-Content -LiteralPath $vFile -Encoding utf8)) {
+            if (Test-ReleaseAccessPath -Path $vFile -Type Leaf) {
+                foreach ($line in ((Read-ReleaseAccessText $vFile) -split "`r?`n")) {
                     if (-not $line.Trim()) { continue }
                     try {
                         $row = $line | ConvertFrom-Json
@@ -800,18 +863,24 @@ function Invoke-ReleaseAccessCheck {
                     if ($AllowManualStore) { Add-CheckResult 'store-preflight' 'WARN' 'Store channel unavailable/token refused; -AllowManualStore uses manual fallback' }
                     else { Add-CheckResult 'store-preflight' 'BLOCK' 'Store channel unavailable (msstore unconfigured, expired, or token refused); re-auth msstore or pass -AllowManualStore' }
                 } else {
-                    $refusal = if ($pfJson -and $pfJson.refusal) { [string]$pfJson.refusal } else { "exit $($pfRes.Code)" }
+                    $refusal = if ($pfJson -and $pfJson.refusal) {
+                        [string]$pfJson.refusal
+                    } else {
+                        $lastLine = @($pfRes.Text -split "`r?`n" | Where-Object { $_.Trim() }) | Select-Object -Last 1
+                        $safeDiag = if ($lastLine) { Format-SanitizedReleaseText $lastLine } else { '' }
+                        if ($safeDiag) { "exit $($pfRes.Code): $safeDiag" } else { "exit $($pfRes.Code)" }
+                    }
                     $subId = if ($pfJson -and $pfJson.submissionId) { [string]$pfJson.submissionId } else { '' }
                     if ($refusal -eq 'pending-submission' -or $refusal -eq 'mixed-edit') {
                         $knownIds = @()
-                        if (Test-Path -LiteralPath $verdictsDir -PathType Container) {
+                        if (Test-ReleaseAccessPath -Path $verdictsDir -Type Container) {
                             $verdictFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
                                 @(Get-FileDoFiles -Path $verdictsDir -Name '*.store-submission.jsonl' -Depth 1)
                             } else {
                                 @(Get-ChildItem -LiteralPath $verdictsDir -Filter '*.store-submission.jsonl' -File -ErrorAction SilentlyContinue)
                             }
                             foreach ($vf in $verdictFiles) {
-                                foreach ($line in (Get-Content -LiteralPath $vf.FullName -Encoding utf8)) {
+                                foreach ($line in ((Read-ReleaseAccessText $vf.FullName) -split "`r?`n")) {
                                     if (-not $line.Trim()) { continue }
                                     try {
                                         $r = $line | ConvertFrom-Json

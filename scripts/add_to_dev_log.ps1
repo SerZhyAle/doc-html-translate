@@ -55,10 +55,11 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -eq 0 -and $repoRoot) { Set-Location ($repoRoot.Trim()) }
 
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 $logFile = "dev/CHANGELOG.md"
-if (-not (Test-Path $logFile)) {
-    "# DEV CHANGELOG`n`n| Timestamp | Path | Target | Description |`n|---|---|---|---|" |
-        Out-File -FilePath $logFile -Encoding utf8
+if (-not (Test-FileDoPath -Path $logFile)) {
+    $header = "# DEV CHANGELOG`n`n| Timestamp | Path | Target | Description |`n|---|---|---|---|"
+    Write-FileDoText -Path $logFile -Content ($header + [Environment]::NewLine) -Replace
 }
 
 # ── Path column: explicit override, else staged, else unstaged ───────
@@ -81,7 +82,8 @@ $row  = "| $ts | $(Format-Cell $Path) | $(Format-Cell $Target) | $(Format-Cell $
 # The table is read top-down and its first body row is the latest change, so an
 # appended row lands at the *oldest* end and reads as history. Splice it in right
 # after the "|---|---|---|---|" rule instead.
-$lines = @(Get-Content -Path $logFile -Encoding utf8)
+$text = Read-FileDoText -Path $logFile
+$lines = @(($text -replace '(\r\n|\n|\r)\z', '') -split '\r\n|\n|\r')
 $rule  = ($lines | Select-String -SimpleMatch -Pattern "|---|---|---|---|" | Select-Object -First 1)
 if ($null -eq $rule) {
     throw "$logFile has no '|---|---|---|---|' table rule - refusing to guess where the row goes."
@@ -91,7 +93,7 @@ $out = @()
 if ($at -gt 0) { $out += $lines[0..($at - 1)] }
 $out += $row
 if ($at -lt $lines.Count) { $out += $lines[$at..($lines.Count - 1)] }
-$out | Set-Content -Path $logFile -Encoding utf8
+Write-FileDoText -Path $logFile -Content (($out -join [Environment]::NewLine) + [Environment]::NewLine) -Replace
 
 Write-Host "Inserted changelog row ($ts)" -ForegroundColor Green
 Write-Host "  Target: $Target" -ForegroundColor DarkGray

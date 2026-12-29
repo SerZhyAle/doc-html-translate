@@ -123,7 +123,7 @@ func TestCheckCatchesBadManifests(t *testing.T) {
 		{"cold start outside the list", `"coldStart": "oneshot"`, `"coldStart": "sometimes"`, "coldStart"},
 		{"verb with capitals", `"name": "version"`, `"name": "Version"`, "verb"},
 		{"argument kind outside the list", `"kind": "bool"`, `"kind": "boolean"`, "kind"},
-		{"bad cliVersion", `"cliVersion": "1.0"`, `"cliVersion": "one"`, "cliVersion"},
+		{"bad cliVersion", `"cliVersion": "1.1"`, `"cliVersion": "one"`, "cliVersion"},
 		{"two positional values",
 			`{ "name": "src", "kind": "string", "required": false, "default": "en", "description": "Source language code." }`,
 			`{ "name": "src", "kind": "string", "required": false, "positional": true, "default": "en", "description": "Source language code." }`,
@@ -224,7 +224,7 @@ func TestCommandsReadableBeginsWithTheFrozenUsage(t *testing.T) {
 	for _, want := range []string{
 		"Verb commands (separate syntax from the legacy single-dash flags above):",
 		"Verbs use double dashes (for example: convert book.epub --multipage --force), not -multipage.",
-		"Commands of doc-html-translate (command set 1.0):",
+		"Commands of doc-html-translate (command set 1.1):",
 		"  commands  ",
 		"aliases: -h -help --help",
 		"aliases: -version --version",
@@ -283,7 +283,7 @@ func TestVersionLineIsFrozen(t *testing.T) {
 
 	var j capture
 	Front([]string{"version", "--json"}, j.env())
-	if got, want := j.out.String(), `{"product":"doc-html-translate","version":"`+testVersion+`","cliVersion":"1.0"}`+"\n"; got != want {
+	if got, want := j.out.String(), `{"product":"doc-html-translate","version":"`+testVersion+`","cliVersion":"1.1"}`+"\n"; got != want {
 		t.Errorf("version --json = %q, want %q", got, want)
 	}
 }
@@ -468,7 +468,7 @@ func TestResultFileIsWrittenWholeOrNotAtAll(t *testing.T) {
 	var v capture
 	Front([]string{"version", "--result", vpath}, v.env())
 	got, err = os.ReadFile(vpath)
-	if err != nil || !bytes.Equal(got, VersionJSON(testVersion, "1.0")) {
+	if err != nil || !bytes.Equal(got, VersionJSON(testVersion, "1.1")) {
 		t.Fatalf("version --result wrote %q (err %v)", got, err)
 	}
 	if v.out.String() != VersionLine(testVersion) {

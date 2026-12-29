@@ -52,9 +52,9 @@
 
   <figure class="shot" id="shot-windows">
     <div class="frame">
-      <img class="on-dark" src="settings-windows-dark.png" width="1016" height="529" alt="The Windows page: the right-click entries option and the default-app option with its help button.">
-      <img class="on-light" src="settings-windows-light.png" width="1016" height="529" alt="">
-      <a class="pin" style="--x:2.56%;--y:4.54%" href="#integration" aria-label="4, Windows">4</a>
+      <img class="on-dark" src="settings-windows-dark.png" width="1016" height="525" alt="The Windows page: the right-click entries option, the default-app option with its help button and the Defender exclusion buttons.">
+      <img class="on-light" src="settings-windows-light.png" width="1016" height="525" alt="">
+      <a class="pin" style="--x:2.56%;--y:4.57%" href="#integration" aria-label="4, Windows">4</a>
     </div>
     <figcaption>Demo content. Select a number to read about that part of the window.</figcaption>
   </figure>
@@ -140,7 +140,7 @@
     </details>
 
     <details class="el" id="integration">
-      <summary><span class="mk">4</span><span><span class="name"><svg class="gl" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="vertical-align:-.25em;margin-inline-end:.35em"><path fill="currentColor" d="M6 2c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6H6zm7 7V3.5L18.5 9H13zM6.8 19.6V14.7H12.8V16.3H8.4V19.6zM12.8 12.8 16.5 15.5 12.8 18.2z"/></svg>Windows</span><span class="one">Optional links between the app and Windows; both are off until you switch them on.</span></span></summary>
+      <summary><span class="mk">4</span><span><span class="name"><svg class="gl" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" style="vertical-align:-.25em;margin-inline-end:.35em"><path fill="currentColor" d="M6 2c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6H6zm7 7V3.5L18.5 9H13zM6.8 19.6V14.7H12.8V16.3H8.4V19.6zM12.8 12.8 16.5 15.5 12.8 18.2z"/></svg>Windows</span><span class="one">Optional links between the app and Windows, and the app's Microsoft Defender exclusions; nothing is changed until you ask for it.</span></span></summary>
       <div class="full">
         <ul>
           <li><b>Windows Explorer integration</b> - Optional. Adds selected file operations to the Windows right-click menu and "Open with". Your default apps stay as they are.</li>
@@ -151,11 +151,12 @@
           <li><b>Include in &quot;Open with&quot; for images</b> - Lists this app under Windows "Open with" for supported images without changing your image viewer.</li>
           <li><b>Make this app the default handler for EPUB, PDF, ..</b> - Optional and off by default. Makes double-clicking a document open it with this app (per-user file associations).</li>
           <li><b>Open Default apps</b> - Opens the Windows page where the final say on default apps belongs to you.</li>
+          <li><b>Windows Defender / Add exclusions / Remove exclusions</b> - Adds or removes Microsoft Defender exclusions for this program's own files and processes. A question first lists exactly what will be excluded, then Windows asks for administrator permission. An excluded process reduces protection for the files it opens.</li>
           <li><b>Guide section</b> - Opens the part of the online manual about this in your browser.</li>
         </ul>
         <dl class="facts">
           <dt>Why</dt><dd>They save a step: right-click a book or picture to convert it, choose recognition languages or output folder when needed, or double-click documents to open them here.</dd>
-          <dt>Next</dt><dd>Windows may keep opening a file type with an app you chose earlier; this page then says so, and only you can change it. This page is not shown in the Microsoft Store edition, whose package manifest declares Open with for documents and images and which registers nothing in Windows itself.</dd>
+          <dt>Next</dt><dd>Windows may keep opening a file type with an app you chose earlier; this page then says so, and only you can change it. In the Microsoft Store edition this page holds only the Defender exclusions: its package manifest declares Open with for documents and images, and it registers nothing in Windows itself.</dd>
           <dt>Undo</dt><dd>Switch the same entry or operation off again; the app removes only what it added and leaves unrelated choices untouched.</dd>
         </dl>
       </div>
@@ -212,7 +213,7 @@
   </ul>
 
   <footer class="help-foot">
-    <span>Captured against DOC-HTML-UI 26.1226.1522, 2026-12-26.</span>
+    <span>Captured against DOC-HTML-UI 26.1229.1512, 2026-12-29.</span>
     <a href="index.html">Help index</a>
     <a href="mailto:sza@ukr.net">Ask a question or report a problem</a>
   </footer>

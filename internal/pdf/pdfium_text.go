@@ -57,7 +57,7 @@ func extractPDFiumPagesRange(ctx context.Context, pdfPath string, firstPage, las
 		return nil, 0, err
 	}
 
-	doc, err := pdfium.OpenFile(ctx, pdfPath)
+	doc, err := pdfium.OpenTextFile(ctx, pdfPath)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -94,7 +94,7 @@ func extractPDFiumPagesRange(ctx context.Context, pdfPath string, firstPage, las
 			return nil, pageCount, err
 		}
 
-		structured, err := doc.PageTextStructured(pageIdx)
+		structured, err := doc.PageChars(pageIdx)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, pageCount, ctx.Err()

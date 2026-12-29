@@ -21,10 +21,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/lib/verdict.ps1"
+. "$PSScriptRoot/lib/filedo-cli.ps1"
 $check = 'sibling-install-record'
 $registryPath = 'HKCU:\Software\SZA\Programs\SerZhyAle.DocHtmlTranslate'
 
 try {
+    # native-guard: a registry key, not a file; the handle and its typed values are read below
     $key = Get-Item -LiteralPath $registryPath
 } catch [System.Management.Automation.ItemNotFoundException] {
     if ($Absent) { Exit-Verdict $check 0 'record absent' }
@@ -37,7 +39,7 @@ if ($Absent) {
     Exit-Verdict $check 1 'record remains'
 }
 
-if (-not [IO.Path]::IsPathFullyQualified($Exe) -or -not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
+if (-not [IO.Path]::IsPathFullyQualified($Exe) -or -not (Test-FileDoPath -Path $Exe -PathType Leaf)) {
     $key.Close()
     Exit-Verdict $check 2 'expected executable must be an existing absolute path'
 }

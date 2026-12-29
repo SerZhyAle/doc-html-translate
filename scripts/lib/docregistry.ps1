@@ -12,6 +12,8 @@
 # spans any depth (including none), `?` is one character, `[..]` a character class. An explicit path
 # keeps its place in the record's order; a glob expands sorted. That order is the sitemap's order.
 
+if (-not (Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue) -and [IO.File]::Exists("$PSScriptRoot/filedo-cli.ps1")) { . "$PSScriptRoot/filedo-cli.ps1" } # native-guard: loads the library itself
+
 $script:DocRegistryShape = 1
 $script:DocRegistryPath = 'dev/DOCUMENT_REGISTRY.jsonl'
 $script:DocRegistryExclusionsPath = 'configs/doc-registry-exclusions.jsonl'
@@ -20,6 +22,29 @@ $script:DocRegistryExclusionsPath = 'configs/doc-registry-exclusions.jsonl'
 # registry of their own beside them, and the tracked registry names nothing in them.
 $script:DocRegistryLocalPath = 'dev/DOCUMENT_REGISTRY_LOCAL.jsonl'
 $script:DocRegistryLocalTrees = @('PLAN', 'dev/private', 'dev/releases', 'extension/store', 'publishing/store')
+
+# Each path mapped to whether it exists, in one FileDO call for the whole batch.
+function Test-DocPaths([string[]]$Path, [string]$PathType = 'Any') {
+    if (Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue) { return Test-FileDoPaths -Path $Path -PathType $PathType }
+    $map = @{}
+    foreach ($p in $Path) { $map[$p] = Test-Path -LiteralPath $p -PathType $PathType } # native-guard: fallback when the library is absent
+    return $map
+}
+
+function Test-DocPath([string]$Path, [string]$PathType = 'Any') { return [bool](Test-DocPaths @($Path) $PathType)[$Path] }
+
+# The whole text of one UTF-8 file.
+function Read-DocText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { return Read-FileDoText -Path $Path }
+    return [System.IO.File]::ReadAllText($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)) # native-guard: fallback when the library is absent
+}
+
+# The same text as lines, the way Get-Content splits it.
+function Read-DocLines([string]$Path) {
+    $lines = @((Read-DocText $Path) -split "\r\n|\n|\r")
+    if ($lines.Count -gt 0 -and $lines[-1] -eq '') { $lines = @($lines | Select-Object -SkipLast 1) }
+    return $lines
+}
 
 function ConvertTo-GlobRegex([string]$Glob) {
     $sb = [System.Text.StringBuilder]::new('^')
@@ -57,9 +82,11 @@ function Get-RepoFiles([string]$Root) {
         if ($LASTEXITCODE -ne 0) { return $null }
     } finally { $ErrorActionPreference = $prev }
     $files = [System.Collections.Generic.List[string]]::new()
-    foreach ($f in @($out)) {
-        if (-not $f) { continue }
-        if (Test-Path -LiteralPath (Join-Path $Root $f) -PathType Leaf) { $files.Add($f.Replace('\', '/')) }
+    $listed = @($out | Where-Object { $_ })
+    $full = @(foreach ($f in $listed) { [IO.Path]::GetFullPath([IO.Path]::Combine($Root, $f)) })
+    $present = Test-DocPaths $full 'Leaf'
+    for ($i = 0; $i -lt $listed.Count; $i++) {
+        if ($present[$full[$i]]) { $files.Add($listed[$i].Replace('\', '/')) }
     }
     return , $files
 }
@@ -95,7 +122,7 @@ function Read-JsonLines([string]$Path) {
     $entries = [System.Collections.Generic.List[object]]::new()
     $errors = [System.Collections.Generic.List[string]]::new()
     $n = 0
-    foreach ($line in (Get-Content -LiteralPath $Path -Encoding utf8)) {
+    foreach ($line in (Read-DocLines $Path)) {
         $n++
         if (-not $line.Trim()) { continue }
         try { $entries.Add([pscustomobject]@{ Line = $n; Record = ($line | ConvertFrom-Json) }) }
@@ -110,8 +137,8 @@ function Get-FieldNames($Record) { return @($Record.PSObject.Properties.Name) }
 # sitemap by its absolute address. Returns $null when site/robots.txt has no Sitemap line.
 function Get-SiteBase([string]$Root) {
     $robots = Join-Path $Root 'site/robots.txt'
-    if (-not (Test-Path -LiteralPath $robots)) { return $null }
-    foreach ($line in (Get-Content -LiteralPath $robots -Encoding utf8)) {
+    if (-not (Test-DocPath $robots)) { return $null }
+    foreach ($line in (Read-DocLines $robots)) {
         if ($line -match '^\s*Sitemap:\s*(\S+)/sitemap\.xml\s*$') { return $Matches[1] }
     }
     return $null
@@ -120,7 +147,7 @@ function Get-SiteBase([string]$Root) {
 # A page declares its own address: <link rel="canonical"> is this site's equivalent of a permalink
 # (static HTML, no front matter). The hreflang links are the page's own language cluster.
 function Get-PageAddresses([string]$FullPath) {
-    $html = [System.IO.File]::ReadAllText($FullPath)
+    $html = [System.IO.File]::ReadAllText($FullPath) # native-guard: every announced page, twice a run, inside a 5 s gate; the library has no batched read (filedo:FILEDO-1603)
     $canonical = $null
     $m = [regex]::Match($html, '<link\s+rel="canonical"\s+href="([^"]+)"', 'IgnoreCase')
     if ($m.Success) { $canonical = $m.Groups[1].Value }
@@ -212,10 +239,12 @@ function Get-SitemapText([string]$Root, $Records, $Files) {
 }
 
 function Read-TextNormalized([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path)) { return $null }
-    return ([System.IO.File]::ReadAllText($Path)).Replace("`r`n", "`n")
+    if (-not (Test-DocPath $Path)) { return $null }
+    return (Read-DocText $Path).Replace("`r`n", "`n")
 }
 
 function Write-TextLF([string]$Path, [string]$Text) {
-    [System.IO.File]::WriteAllText($Path, $Text.Replace("`r`n", "`n"), [System.Text.UTF8Encoding]::new($false))
+    $lf = $Text.Replace("`r`n", "`n")
+    if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) { Write-FileDoText -Path $Path -Content $lf -Replace }
+    else { [System.IO.File]::WriteAllText($Path, $lf, [System.Text.UTF8Encoding]::new($false)) } # native-guard: fallback when the library is absent
 }

@@ -64,7 +64,7 @@ $OutDir  = Join-Path $PSScriptRoot "out"; . (Join-Path $script:RepoRoot "scripts
 # The one machine-readable record of this product's Store identity. A value the caller passes wins
 # (reinstall.ps1 passes a test -IdentityName); the rest come from the file. No file, no build.
 function Read-StoreIdentity([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path)) {
+    if (-not (Test-FileDoPath -Path $Path)) {
         throw "Store identity file not found: $Path (it holds IdentityName, Publisher, PublisherDisplayName)"
     }
     $id = Read-FileDoText -Path $Path | ConvertFrom-Json
@@ -84,7 +84,7 @@ function Get-SdkTool([string]$Name) {
     $candidates = New-Object System.Collections.Generic.List[string]
     foreach ($d in @(Get-FileDoDirs -Path $kitsBin -Depth 1)) {
         $p = Join-Path (Join-Path $d.FullName "x64") $Name
-        if (Test-Path -LiteralPath $p -PathType Leaf) { [void]$candidates.Add($p) }
+        if (Test-FileDoPath -Path $p -PathType Leaf) { [void]$candidates.Add($p) }
     }
     $hit = $candidates | Sort-Object | Select-Object -Last 1
     if (-not $hit) { throw "$Name not found. Install the Windows SDK: winget install Microsoft.WindowsSDK.10.0.26100" }
@@ -267,10 +267,12 @@ if ($SelfSign) {
     $SignTool = Get-SdkTool "signtool.exe"
     Write-Host "Self-signing (subject must equal Publisher='$Publisher')..." -ForegroundColor Cyan
     # Reuse a prior test cert with the same subject so repeated builds don't pile up certs.
+    # native-guard: needs the certificate object with its private key for Export-Certificate
     $cert = Get-ChildItem "Cert:\CurrentUser\My" |
         Where-Object { $_.Subject -eq $Publisher -and $_.FriendlyName -eq "doc-html-translate MSIX test" } |
         Sort-Object NotAfter | Select-Object -Last 1
     if (-not $cert) {
+        # native-guard: FileDO creates no certificates
         $cert = New-SelfSignedCertificate -Type Custom -Subject $Publisher `
             -KeyUsage DigitalSignature -FriendlyName "doc-html-translate MSIX test" `
             -CertStoreLocation "Cert:\CurrentUser\My" `
@@ -279,6 +281,7 @@ if ($SelfSign) {
     & $SignTool sign /fd SHA256 /sha1 $cert.Thumbprint $MsixOut
     if ($LASTEXITCODE -ne 0) { throw "signtool failed" }
     $cerPath = Join-Path $OutDir "doc-html-translate-test.cer"
+    # native-guard: FileDO exports no certificates
     Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
     Write-Host ""
     Write-Host "Signed. To install on THIS machine:" -ForegroundColor Green

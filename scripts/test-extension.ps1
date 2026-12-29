@@ -4,7 +4,7 @@
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:TestExtFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:TestExtFileDoHelper) { . $script:TestExtFileDoHelper }
+if (Test-Path -LiteralPath $script:TestExtFileDoHelper) { . $script:TestExtFileDoHelper } # native-guard: loads the library itself
 
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-FileDoDirectory -Path "temp/logs"
@@ -17,21 +17,35 @@ if (-not $(if (Get-Command Get-FileDoCommandPath -ErrorAction SilentlyContinue) 
     Write-Host "node not found on PATH - the extension edition cannot be tested here."
     Exit-Verdict 'test-extension' 2 'node absent'
 }
-if (-not (Test-Path -LiteralPath "extension/node_modules")) {
+$hasModules = if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { Test-FileDoPath -Path 'extension/node_modules' } else {
+    Test-Path -LiteralPath 'extension/node_modules' # native-guard: fallback when the library is absent
+}
+if (-not $hasModules) {
     Write-Host "extension/node_modules is missing (the DOM tests need linkedom). Run: cd extension; npm ci"
     Exit-Verdict 'test-extension' 2 'dev dependencies not installed'
 }
 $nodeVersion = (& node --version).Trim()
 Write-Subject 'test-extension' "extension edition (JS), node $nodeVersion, extension/test/*.test.mjs, $(Get-TreeLabel)"
 
-Push-Location extension
-try {
-    # The spec reporter is forced: piped output would otherwise switch node to TAP, and the summary
-    # lines read below are the spec reporter's.
-    $lines = @(& node --test --test-reporter=spec "test/*.test.mjs" *>&1 | Tee-Object -FilePath $log | ForEach-Object { "$_" })
-    $code = $LASTEXITCODE
-} finally {
-    Pop-Location
+# The spec reporter is forced: piped output would otherwise switch node to TAP, and the summary
+# lines read below are the spec reporter's.
+if (Get-Command Invoke-FileDoRun -ErrorAction SilentlyContinue) {
+    $res = Invoke-FileDoRun -Program 'node' -Arguments @('--test', '--test-reporter=spec', 'test/*.test.mjs') -WorkingDirectory 'extension' -LogPath $log
+    $code = $res.ExitCode
+    $logPath = if ($res.LogPath) { $res.LogPath } else { $log }
+    $logText = if (Test-FileDoPath -Path $logPath) { Read-FileDoText -Path $logPath } else { '' }
+    $lines = if ($logText.Length -eq 0) { @() } else { @($logText -split "`r?`n") }
+} else {
+    Push-Location extension
+    try {
+        # node writes UTF-8; a console-less host would decode it with the OEM page and lose the skip marks.
+        [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+        # native-guard: fallback when lib/filedo-cli.ps1 is absent
+        $lines = @(& node --test --test-reporter=spec "test/*.test.mjs" *>&1 | Tee-Object -FilePath $log | ForEach-Object { "$_" })
+        $code = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
 }
 
 # Print the failures and the summary, not 150 green ticks.

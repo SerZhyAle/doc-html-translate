@@ -52,6 +52,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+if (Test-Path -LiteralPath "$PSScriptRoot/lib/filedo-cli.ps1") { . "$PSScriptRoot/lib/filedo-cli.ps1" } # native-guard: loads the library itself
+function Read-ParityText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { return Read-FileDoText -Path $Path }
+    return Get-Content -LiteralPath $Path -Raw -Encoding utf8 # native-guard: fallback when the library is absent
+}
 
 $hasFiles = $PSBoundParameters.ContainsKey('Files')
 if ($hasFiles -and $Range) {
@@ -74,7 +79,7 @@ Set-Location $repoRoot
 # ── the port map ─────────────────────────────────────────────
 $mapPath = 'configs/parity-map.json'
 try {
-    $mapDoc = Get-Content -LiteralPath $mapPath -Raw | ConvertFrom-Json
+    $mapDoc = Read-ParityText $mapPath | ConvertFrom-Json
 } catch {
     Write-Host "parity-check: cannot read ${mapPath}: $($_.Exception.Message)"
     Exit-Verdict 'parity-check' 2 'port map unreadable'

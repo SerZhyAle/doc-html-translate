@@ -44,6 +44,15 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/docregistry.ps1"
+$script:PostureFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
+if (Test-Path -LiteralPath $script:PostureFileDoHelper) { . $script:PostureFileDoHelper } # native-guard: loads the library itself
+$script:HasFileDo = [bool](Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue)
+function Test-PosturePaths([string[]]$Paths) {
+    if ($script:HasFileDo) { return Test-FileDoPaths -Path $Paths -PathType Leaf }
+    $map = @{}
+    foreach ($p in $Paths) { $map[$p] = Test-Path -LiteralPath $p -PathType Leaf } # native-guard: fallback when the library is absent
+    return $map
+}
 
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) {
@@ -54,8 +63,12 @@ $root = $root.Trim()
 Set-Location $root
 $invPath = 'docs/security-posture.json'
 Write-Subject 'security-posture' "$invPath against $(Get-TreeLabel)"
-if (-not (Test-Path -LiteralPath $invPath)) { Exit-Verdict 'security-posture' 2 'no inventory' }
-try { $inv = Get-Content -LiteralPath $invPath -Raw -Encoding utf8 | ConvertFrom-Json }
+if (-not (Test-PosturePaths @($invPath))[$invPath]) { Exit-Verdict 'security-posture' 2 'no inventory' }
+try {
+    $invText = if ($script:HasFileDo) { Read-FileDoText -Path $invPath }
+        else { Get-Content -LiteralPath $invPath -Raw -Encoding utf8 } # native-guard: fallback when the library is absent
+    $inv = $invText | ConvertFrom-Json
+}
 catch { Write-Host "security-posture: ${invPath}: $($_.Exception.Message)"; Exit-Verdict 'security-posture' 1 'inventory is not valid JSON' }
 $files = Get-RepoFiles $root
 if ($null -eq $files) { Exit-Verdict 'security-posture' 2 'git ls-files failed' }
@@ -69,7 +82,7 @@ $fileCache = @{}
 function Get-FileText([string]$Path) {
     if (-not $fileCache.ContainsKey($Path)) {
         $full = Join-Path $root $Path
-        $fileCache[$Path] = if (Test-Path -LiteralPath $full -PathType Leaf) { [System.IO.File]::ReadAllText($full) } else { $null }
+        $fileCache[$Path] = if (Test-Path -LiteralPath $full -PathType Leaf) { [System.IO.File]::ReadAllText($full) } else { $null } # native-guard: one read per cited file; no batched read in the library (filedo:FILEDO-1603)
     }
     return $fileCache[$Path]
 }
@@ -248,12 +261,15 @@ function Get-RenderState($R) {
     return @{ Path = $path; Current = $current; Expected = $expected; Whole = $false; Text = $text; Start = $bodyStart; Length = $e.Index }
 }
 
+# Optional local targets, looked up in one call for both passes below.
+$optionalPresent = Test-PosturePaths @(@($inv.renders) | ForEach-Object { [string]$_.target } | Where-Object { Test-IsOptionalLocalPath $_ })
+
 # ── render mode ──────────────────────────────────────────────
 if ($Render) {
     # One pass per target file, so several blocks of one file land in one write.
     foreach ($group in (@($inv.renders) | Group-Object { [string]$_.target })) {
         $path = $group.Name
-        if ((Test-IsOptionalLocalPath $path) -and -not (Test-Path -LiteralPath (Join-Path $root $path) -PathType Leaf)) {
+        if ((Test-IsOptionalLocalPath $path) -and -not $optionalPresent[$path]) {
             continue
         }
         foreach ($r in $group.Group) {
@@ -462,7 +478,7 @@ foreach ($r in @($inv.renders)) {
     foreach ($id in @($r.rows)) {
         if (-not $rowsById.ContainsKey([string]$id)) { Add-Finding "$invPath renders $($r.target)#$($r.block): unknown row '$id'" } else { [void]$rendered.Add([string]$id) }
     }
-    if ((Test-IsOptionalLocalPath ([string]$r.target)) -and -not (Test-Path -LiteralPath (Join-Path $root ([string]$r.target)) -PathType Leaf)) {
+    if ((Test-IsOptionalLocalPath ([string]$r.target)) -and -not $optionalPresent[[string]$r.target]) {
         continue
     }
     $st = Get-RenderState $r

@@ -200,6 +200,44 @@ func (d *Document) PageText(pageIndex int) (string, error) {
 // PageTextStructured returns the page dimensions, per-character boxes, and text
 // rects with font metrics for the 0-based page.
 func (d *Document) PageTextStructured(pageIndex int) (*StructuredPageText, error) {
+	return d.structuredText(pageIndex, requests.GetPageTextStructuredModeBoth)
+}
+
+// parseTextPage loads the page and parses its text, reads nothing out of it, and returns the page
+// size and the number of characters found.
+func (d *Document) parseTextPage(pageIndex int) (*StructuredPageText, int, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.checkReadyLocked(); err != nil {
+		return nil, 0, err
+	}
+	szResp, err := d.inst.FPDF_GetPageSizeByIndex(&requests.FPDF_GetPageSizeByIndex{Document: d.doc, Index: pageIndex})
+	if err != nil {
+		return nil, 0, d.wrapErr("page size", err)
+	}
+	pageResp, err := d.inst.FPDF_LoadPage(&requests.FPDF_LoadPage{Document: d.doc, Index: pageIndex})
+	if err != nil {
+		return nil, 0, d.wrapErr("load page", err)
+	}
+	pageRef := pageResp.Page
+	defer func() {
+		_, _ = d.inst.FPDF_ClosePage(&requests.FPDF_ClosePage{Page: pageRef})
+	}()
+	textResp, err := d.inst.FPDFText_LoadPage(&requests.FPDFText_LoadPage{Page: requests.Page{ByReference: &pageRef}})
+	if err != nil {
+		return nil, 0, d.wrapErr("load page text", err)
+	}
+	defer func() {
+		_, _ = d.inst.FPDFText_ClosePage(&requests.FPDFText_ClosePage{TextPage: textResp.TextPage})
+	}()
+	countResp, err := d.inst.FPDFText_CountChars(&requests.FPDFText_CountChars{TextPage: textResp.TextPage})
+	if err != nil {
+		return nil, 0, d.wrapErr("count characters", err)
+	}
+	return &StructuredPageText{PageIndex: pageIndex, PageWidth: szResp.Width, PageHeight: szResp.Height}, countResp.Count, nil
+}
+
+func (d *Document) structuredText(pageIndex int, mode requests.GetPageTextStructuredMode) (*StructuredPageText, error) {
 	if pageIndex < 0 {
 		return nil, fmt.Errorf("pdfium: invalid page index %d", pageIndex)
 	}
@@ -231,7 +269,7 @@ func (d *Document) PageTextStructured(pageIndex int) (*StructuredPageText, error
 
 	resp, err := d.inst.GetPageTextStructured(&requests.GetPageTextStructured{
 		Page:                   requests.Page{ByReference: &pageRef},
-		Mode:                   requests.GetPageTextStructuredModeBoth,
+		Mode:                   mode,
 		CollectFontInformation: true,
 	})
 	if err != nil {

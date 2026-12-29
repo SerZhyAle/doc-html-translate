@@ -42,6 +42,7 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $ext = Join-Path $repo "extension"
 . (Join-Path $PSScriptRoot "lib/release-ledger.ps1")
+. (Join-Path $PSScriptRoot "lib/filedo-cli.ps1")
 
 function Invoke-Native {
     param([string]$What, [scriptblock]$Cmd)
@@ -60,7 +61,7 @@ try {
     Invoke-Native "stamp" { node build.mjs stamp }
 
     Write-Host "== [3/4] vendor ==" -ForegroundColor Cyan
-    if ($Vendor -or -not (Test-Path (Join-Path $ext "vendor/pdf.mjs"))) {
+    if ($Vendor -or -not (Test-FileDoPath -Path (Join-Path $ext "vendor/pdf.mjs"))) {
         Invoke-Native "vendor" { node build.mjs vendor }
     }
     else {
@@ -76,7 +77,7 @@ finally {
     Pop-Location
 }
 
-$version = (Get-Content (Join-Path $ext "manifest.json") -Raw | ConvertFrom-Json).version
+$version = (Read-FileDoText -Path (Join-Path $ext "manifest.json") | ConvertFrom-Json).version
 Write-Host ""
 Write-Host "Extension version stamped: $version" -ForegroundColor Green
 if ($Zip) {

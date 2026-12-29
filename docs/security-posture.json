@@ -190,7 +190,7 @@
         "uk": "**Повна довіра, у пакеті Microsoft Store** - пакет оголошує `runFullTrust`: застосунок працює як звичайна настільна програма Windows із правами вашого користувача, як і інші версії; що він із ними робить - список нижче."
       },
       "storeLabel": "runFullTrust",
-      "storeJustification": "doc-html-translate is a full-trust Win32 desktop app (Go), not a UWP app, so runFullTrust is required to run as a normal desktop process and to use the Win32 capabilities its features depend on:\n- Reading the documents the user opens and writing the converted HTML next to them or to a folder the user chooses.\n- Launching the bundled command-line converter and the user's web browser to display the result.\n- Calling Tesseract (for OCR), FileDO (carried filedo.exe: .fd-sec files, Recycle Bin), optional user-installed Calibre (MOBI/AZW3 fallback) and 7-Zip (CBR/CB7 fallback), and a local Ollama server when those optional features are used.\nThese capabilities are available only to full-trust desktop apps. The app runs locally, makes no network connections except optional user-initiated ones (Google Cloud Translation API, a local Ollama model, or downloading an extra OCR language from GitHub), and collects no user data. Open source: https://github.com/SerZhyAle/doc-html-translate"
+      "storeJustification": "doc-html-translate is a full-trust Win32 desktop app (Go), not a UWP app, so runFullTrust is required to run as a normal desktop process and to use the Win32 capabilities its features depend on:\n- Reading the documents the user opens and writing the converted HTML next to them or to a folder the user chooses.\n- Launching the bundled command-line converter and the user's web browser to display the result.\n- Only on the user's request in Settings, after a confirmation and a UAC prompt: adding or removing Microsoft Defender exclusions for the app's own files.\n- Calling Tesseract (for OCR), FileDO (carried filedo.exe: .fd-sec files, Recycle Bin), optional user-installed Calibre (MOBI/AZW3 fallback) and 7-Zip (CBR/CB7 fallback), and a local Ollama server when those optional features are used.\nNo network use except optional user-started ones (Google Translation, local Ollama, OCR language download). No user data collected. Source: https://github.com/SerZhyAle/doc-html-translate"
     },
     {
       "id": "app-read-documents",
@@ -246,9 +246,9 @@
       "shownAtRequest": false,
       "shownWhere": "no prompt: a missing helper is named in the run's own message",
       "public": {
-        "en": "**Helper programs on your computer** - PDF text and JPEG 2000 images, DRM-free MOBI/AZW3, and CBZ/CBT/CBR/CB7 comics are read built in (PDFium and OpenJPEG WebAssembly, pure-Go parsers). Tesseract (for OCR), and optional Calibre or 7-Zip fallbacks where you have installed them, run locally. The 64-bit setup, winget and Store packages also carry filedo.exe (FileDO, by the same author), which opens secret files and moves a deleted result to the Recycle Bin; otherwise an installed FileDO is used. The app never installs anything.",
-        "ru": "**Вспомогательные программы на вашем компьютере** - текст PDF и картинки JPEG 2000, MOBI/AZW3 без DRM и комиксы CBZ/CBT/CBR/CB7 читаются встроенно (PDFium и OpenJPEG WebAssembly, чистые Go-парсеры). Tesseract (для OCR) и необязательные запасные Calibre или 7-Zip, если вы их установили, запускаются локально. 64-битный установщик, пакеты winget и Store несут также filedo.exe (FileDO того же автора): он открывает секретные файлы и перемещает удаляемый результат в Корзину; иначе используется установленный FileDO. Приложение ничего не устанавливает.",
-        "uk": "**Допоміжні програми на вашому комп'ютері** - текст PDF і картинки JPEG 2000, MOBI/AZW3 без DRM і комікси CBZ/CBT/CBR/CB7 читаються вбудовано (PDFium і OpenJPEG WebAssembly, чисті Go-парсери). Tesseract (для OCR) та необов'язкові запасні Calibre або 7-Zip, якщо ви їх встановили, запускаються локально. 64-бітний інсталятор, пакети winget і Store несуть також filedo.exe (FileDO того ж автора): він відкриває секретні файли та переміщує видалений результат до Кошика; інакше використовується встановлений FileDO. Застосунок нічого не встановлює."
+        "en": "**Helper programs on your computer** - PDF text and JPEG 2000 images, DRM-free MOBI/AZW3, and CBZ/CBT/CBR/CB7 comics are read built in (PDFium and OpenJPEG WebAssembly, pure-Go parsers). Tesseract (for OCR), and optional Calibre or 7-Zip fallbacks where you have installed them, run locally. The 64-bit setup, winget and Store packages also carry filedo.exe (FileDO, by the same author), which opens secret files and moves a deleted result to the Recycle Bin; otherwise an installed FileDO is used. The app never installs anything. Windows PowerShell reads the Microsoft Defender exclusions when you open Settings > Windows; only when you press Add or Remove exclusions and confirm does it change them for the app's own files, with administrator permission.",
+        "ru": "**Вспомогательные программы на вашем компьютере** - текст PDF и картинки JPEG 2000, MOBI/AZW3 без DRM и комиксы CBZ/CBT/CBR/CB7 читаются встроенно (PDFium и OpenJPEG WebAssembly, чистые Go-парсеры). Tesseract (для OCR) и необязательные запасные Calibre или 7-Zip, если вы их установили, запускаются локально. 64-битный установщик, пакеты winget и Store несут также filedo.exe (FileDO того же автора): он открывает секретные файлы и перемещает удаляемый результат в Корзину; иначе используется установленный FileDO. Приложение ничего не устанавливает. Windows PowerShell читает исключения Microsoft Defender, когда вы открываете «Настройки > Windows»; меняет их для файлов самой программы только когда вы нажимаете добавление или удаление исключений и подтверждаете, с правами администратора.",
+        "uk": "**Допоміжні програми на вашому комп'ютері** - текст PDF і картинки JPEG 2000, MOBI/AZW3 без DRM і комікси CBZ/CBT/CBR/CB7 читаються вбудовано (PDFium і OpenJPEG WebAssembly, чисті Go-парсери). Tesseract (для OCR) та необов'язкові запасні Calibre або 7-Zip, якщо ви їх встановили, запускаються локально. 64-бітний інсталятор, пакети winget і Store несуть також filedo.exe (FileDO того ж автора): він відкриває секретні файли та переміщує видалений результат до Кошика; інакше використовується встановлений FileDO. Застосунок нічого не встановлює. Windows PowerShell читає винятки Microsoft Defender, коли ви відкриваєте «Налаштування > Windows»; змінює їх для файлів самої програми лише коли ви натискаєте додавання чи видалення винятків і підтверджуєте, з правами адміністратора."
       }
     },
     {
@@ -329,20 +329,22 @@
       "consumers": [
         "the GUI settings, update-check cache and the optional Google API key protected at rest with per-user Windows DPAPI",
         "the recent run logs and the report archives",
-        "downloaded OCR language data"
+        "downloaded OCR language data",
+        "the compiled PDF engine (pdf-engine-cache): machine code the app runs, each file checked against a SHA-256 beside it, at most four files, neither read nor written by an elevated process"
       ],
       "evidence": [
         { "file": "internal/report/store.go", "contains": "LOCALAPPDATA" },
         { "file": "internal/ocr/tessdata.go", "contains": "os.UserCacheDir()" },
+        { "file": "internal/pdfium/cache.go", "contains": "engineCacheDirName = \"pdf-engine-cache\"" },
         { "file": "internal/translator/translator.go", "contains": "LOCALAPPDATA" },
         { "file": "internal/translator/key_windows.go", "contains": "CryptProtectData" }
       ],
       "shownAtRequest": false,
       "shownWhere": "no prompt: the GUI names the key's path when it saves it",
       "public": {
-        "en": "**Your per-user app folder** (`%LOCALAPPDATA%\\doc-html-translate`) - your settings, cached update-check result, the optional Google API key stored with per-user Windows DPAPI protection, the recent run logs, and downloaded OCR languages (older leftover `pdftotext-*` folders from pre-PDFium versions are cleaned up automatically).",
-        "ru": "**Папка приложения вашей учётной записи** (`%LOCALAPPDATA%\\doc-html-translate`) - ваши настройки, сохранённый результат проверки обновлений, необязательный ключ Google API, защищённый DPAPI текущего пользователя Windows, журналы последних запусков и скачанные языки OCR (старые папки `pdftotext-*` от прежних версий удаляются автоматически).",
-        "uk": "**Тека застосунку вашого облікового запису** (`%LOCALAPPDATA%\\doc-html-translate`) - ваші налаштування, збережений результат перевірки оновлень, необов'язковий ключ Google API, захищений DPAPI поточного користувача Windows, журнали останніх запусків і завантажені мови OCR (старі теки `pdftotext-*` від попередніх версій видаляються автоматично)."
+        "en": "**Your per-user app folder** (`%LOCALAPPDATA%\\doc-html-translate`) - your settings, cached update-check result, the optional Google API key stored with per-user Windows DPAPI protection, the recent run logs, downloaded OCR languages, and on 64-bit Windows the prepared PDF engine (`pdf-engine-cache`: machine code built on this computer from the engine inside the app, at most four files, not used when the app runs as administrator) (older leftover `pdftotext-*` folders from pre-PDFium versions are cleaned up automatically).",
+        "ru": "**Папка приложения вашей учётной записи** (`%LOCALAPPDATA%\\doc-html-translate`) - ваши настройки, сохранённый результат проверки обновлений, необязательный ключ Google API, защищённый DPAPI текущего пользователя Windows, журналы последних запусков, скачанные языки OCR и на 64-битной Windows подготовленный PDF-движок (`pdf-engine-cache`: машинный код, собранный на этом компьютере из движка внутри приложения, не больше четырёх файлов; при запуске от имени администратора не используется) (старые папки `pdftotext-*` от прежних версий удаляются автоматически).",
+        "uk": "**Тека застосунку вашого облікового запису** (`%LOCALAPPDATA%\\doc-html-translate`) - ваші налаштування, збережений результат перевірки оновлень, необов'язковий ключ Google API, захищений DPAPI поточного користувача Windows, журнали останніх запусків, завантажені мови OCR і на 64-бітній Windows підготовлений PDF-рушій (`pdf-engine-cache`: машинний код, зібраний на цьому комп'ютері з рушія всередині застосунку, не більше чотирьох файлів; під час запуску від імені адміністратора не використовується) (старі теки `pdftotext-*` від попередніх версій видаляються автоматично)."
       }
     }
   ],
@@ -690,9 +692,10 @@
   },
 
   "nativeCode": {
-    "claim": "The desktop app loads no native codec or plugin library. JPEG XL pictures are decoded by libjxl compiled to WebAssembly and run by wazero inside the process, built without the module's native path, and the only libraries the app's own code names are Windows system DLLs. A format the app does not read itself goes to a separate helper program (row app-run-helpers), never into the process.",
+    "claim": "The desktop app loads no native codec or plugin library. JPEG XL pictures are decoded by libjxl compiled to WebAssembly and run by wazero inside the process, built without the module's native path, and the only libraries the app's own code names are Windows system DLLs. PDFium runs the same way, and on 64-bit builds its compiled machine code is kept in the per-user app folder between runs (row app-user-folder), never by an elevated process. A format the app does not read itself goes to a separate helper program (row app-run-helpers), never into the process.",
     "evidence": [
       { "file": "internal/jxl/nodynamic_guard.go", "contains": "//go:build !nodynamic" },
+      { "file": "internal/pdfium/cache.go", "contains": "processElevated()" },
       { "file": "internal/jxl/jxl_test.go", "contains": "func TestNoNativeDecoder(" },
       { "file": "scripts/lib/gobuildtags.ps1", "contains": "$GoBuildTags = @('nodynamic')" },
       { "file": ".github/workflows/release.yml", "contains": "GOFLAGS: -tags=nodynamic" }

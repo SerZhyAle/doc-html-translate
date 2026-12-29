@@ -44,6 +44,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $script:PromoFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
+# native-guard: this probe loads the optional FileDO library itself.
 if (Test-Path -LiteralPath $script:PromoFileDoHelper) { . $script:PromoFileDoHelper }
 . "$PSScriptRoot/lib/verdict.ps1"
 
@@ -83,6 +84,7 @@ function Invoke-GhApi([string[]]$ApiArgs) {
 }
 
 function Get-WebText([string]$Url, [hashtable]$Headers = @{}) {
+    # native-guard: keep optional headers (including Cookie) off argv and decode the response in memory.
     try { return (Invoke-WebRequest -Uri $Url -Headers $Headers -UseBasicParsing -TimeoutSec 30).Content }
     catch [System.Net.Http.HttpRequestException], [System.OperationCanceledException] {
         $script:LastError = $_.Exception.Message
@@ -131,9 +133,14 @@ function Format-Cell($Value) {
 function Write-Checkpoint([string]$Content) {
     if ($Print) { Write-Host $Content; return 'printed, nothing written' }
     if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $OutDir }
-    else { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null }
+    else { New-Item -ItemType Directory -Force -Path $OutDir | Out-Null } # native-guard: standalone fallback when the library is absent.
     $path = Join-Path $OutDir "$Date.md"
-    Set-Content -LiteralPath $path -Value $Content -Encoding utf8NoBOM -NoNewline
+    if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+        Write-FileDoText -Path $path -Content $Content -Replace
+    } else {
+        # native-guard: standalone fallback when the library is absent.
+        Set-Content -LiteralPath $path -Value $Content -Encoding utf8NoBOM -NoNewline
+    }
     return "wrote $path"
 }
 

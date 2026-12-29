@@ -20,7 +20,7 @@ if (-not $scriptPath) {
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $pwsh = if (Get-Command Get-FileDoProcessPath -ErrorAction SilentlyContinue) { Get-FileDoProcessPath -ProcessId $PID } else { (Get-Process -Id $PID).Path }
-if (-not $pwsh -or -not (Test-Path -LiteralPath $pwsh)) { $pwsh = 'pwsh' }
+if (-not $pwsh -or -not (Test-ReleaseLedgerPath -Path $pwsh)) { $pwsh = 'pwsh' }
 
 Push-Location $repoRoot
 try {

@@ -45,7 +45,7 @@ $Cache = Join-Path $RepoRoot 'temp/filedo'
 # Uses the machine's FileDO when there is one; a bootstrap without any FileDO runs the native fallbacks.
 . (Join-Path $PSScriptRoot 'lib/filedo-cli.ps1')
 
-if (-not (Test-Path -LiteralPath $Dest -PathType Container)) { throw "stage-filedo: no payload folder: $Dest" }
+if (-not (Test-FileDoPath -Path $Dest -PathType Container)) { throw "stage-filedo: no payload folder: $Dest" }
 $onWindows = ($env:OS -eq 'Windows_NT') -or ($null -ne $IsWindows -and $IsWindows)
 if ($SkipProbe -and $onWindows) {
     throw 'stage-filedo: -SkipProbe is only allowed on non-Windows cross-compile hosts'
@@ -57,6 +57,7 @@ if (-not $onWindows -and -not $SkipProbe) {
 if (-not $Archive) {
     $headers = @{ 'User-Agent' = 'doc-html-translate-build'; Accept = 'application/vnd.github+json' }
     if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
+    # native-guard: the request carries GITHUB_TOKEN, which must never reach a command line
     $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/SerZhyAle/FileDO/releases/latest' -Headers $headers
     $name = "FileDO-$($release.tag_name.TrimStart('v'))-windows-x64.zip"
     $asset = $release.assets | Where-Object name -CEQ $name
@@ -64,9 +65,9 @@ if (-not $Archive) {
     if (-not $asset -or -not $sum) { throw "stage-filedo: release $($release.tag_name) has no $name with its .sha256" }
     New-FileDoDirectory -Path $Cache
     $Archive = Join-Path $Cache $name
-    Invoke-WebRequest -Uri $sum.browser_download_url -OutFile "$Archive.sha256"
-    if (-not (Test-Path -LiteralPath $Archive)) {
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $Archive
+    $null = Save-FileDoUrl -Uri $sum.browser_download_url -Destination "$Archive.sha256" -Replace -Timeout '600s'
+    if (-not (Test-FileDoPath -Path $Archive)) {
+        $null = Save-FileDoUrl -Uri $asset.browser_download_url -Destination $Archive -Timeout '600s'
     }
 }
 
@@ -97,19 +98,14 @@ try {
     }
 
     foreach ($notice in 'LICENSE', 'THIRD-PARTY-NOTICES.txt') {
-        if ((Get-Item -LiteralPath (Join-Path $work $notice)).Length -le 0) {
+        $noticeInfo = Get-FileDoFileInfo -Path (Join-Path $work $notice)
+        if (-not $noticeInfo -or $noticeInfo.SizeBytes -le 0) {
             throw "stage-filedo: $notice extracted from FileDO $version is empty"
         }
     }
     $exe = Join-Path $work 'filedo.exe'
-    $fs = [IO.File]::OpenRead($exe)
-    try {
-        $magic = New-Object byte[] 2
-        $read = $fs.Read($magic, 0, 2)
-    } finally {
-        $fs.Dispose()
-    }
-    if ($read -ne 2 -or $magic[0] -ne 0x4D -or $magic[1] -ne 0x5A) {
+    $magic = Read-FileDoBytes -Path $exe -Length 2
+    if ($magic.Length -ne 2 -or $magic[0] -ne 0x4D -or $magic[1] -ne 0x5A) {
         throw "stage-filedo: extracted filedo.exe from FileDO $version is not a Windows PE executable"
     }
 
@@ -163,6 +159,7 @@ try {
         if (-not $container) { throw "stage-filedo: FileDO $version wrote no .fd-sec" }
         Invoke-Probe 'unsecure' @('--no-history', $container.FullName, 'unsecure', 'to', $opened, 'p:', '-y')
         Invoke-Probe 'delete' @('delete', $plain, '--yes', '--json', 'nohist', '--dry-run')
+        # native-guard: oracle for the staged FileDO, which must not be judged by FileDO
         if (-not (Test-Path -LiteralPath $plain)) { throw "stage-filedo: FileDO $version deleted a file on a dry run" }
     } else {
         Write-Host "stage-filedo: skipping Windows-only probes on non-Windows host (-SkipProbe)"

@@ -181,7 +181,9 @@ func newMux() *http.ServeMux {
 	mux.HandleFunc("/api/register", postAction(handleRegister))
 	mux.HandleFunc("/api/unregister", postAction(handleUnregister))
 	mux.HandleFunc("/api/open-default-apps", postAction(handleOpenDefaultApps))
+	mux.HandleFunc("/api/defender-status", getOnly(handleDefenderStatus))
 	mux.HandleFunc("/api/defender-exclude", postAction(handleDefenderExclude))
+	mux.HandleFunc("/api/defender-remove", postAction(handleDefenderRemove))
 	mux.HandleFunc("/api/report", postAction(handleReport))
 	mux.HandleFunc("/api/logs-clear", postAction(handleLogsClear))
 	mux.HandleFunc("/api/settings", getOrPostJSON(handleSettings))
@@ -901,14 +903,17 @@ func handleRegister(w http.ResponseWriter, _ *http.Request) {
 }
 
 var (
-	findGUI               = defaultFindGUI
-	registerHandlerFor    = windowsreg.RegisterHandlerFor
-	readHandlerStatus     = windowsreg.HandlerStatus
-	applyShellConfig      = windowsreg.ApplyShellConfig
-	readShellStatus       = windowsreg.ReadShellStatus
-	checkPackaged         = isPackaged
-	checkCLIAvail         = cliAvailable
-	addDefenderExclusions = windowsreg.AddDefenderExclusions
+	findGUI            = defaultFindGUI
+	registerHandlerFor = windowsreg.RegisterHandlerFor
+	readHandlerStatus  = windowsreg.HandlerStatus
+	applyShellConfig   = windowsreg.ApplyShellConfig
+	readShellStatus    = windowsreg.ReadShellStatus
+	checkPackaged      = isPackaged
+	checkCLIAvail      = cliAvailable
+	defenderTargets    = func() windowsreg.DefenderTargets { return windowsreg.DiscoverDefenderTargets() }
+	defenderQuery      = windowsreg.QueryDefenderStatus
+	defenderAdd        = windowsreg.ApplyDefenderExclusions
+	defenderRemove     = windowsreg.RemoveDefenderExclusions
 )
 
 func defaultFindGUI() string {
@@ -1025,60 +1030,49 @@ func handleOpenDefaultApps(w http.ResponseWriter, _ *http.Request) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-func collectDefenderPaths() []string {
-	var paths []string
-	addWithCarried := func(exe string) {
-		exe = strings.TrimSpace(exe)
-		if exe == "" {
-			return
-		}
-		if !filepath.IsAbs(exe) {
-			if found, err := exec.LookPath(exe); err == nil {
-				exe = found
-			}
-		}
-		if !filepath.IsAbs(exe) {
-			return
-		}
-		paths = append(paths, exe)
-		carried := filepath.Join(filepath.Dir(exe), "filedo.exe")
-		if info, err := os.Stat(carried); err == nil && !info.IsDir() {
-			paths = append(paths, carried)
-		}
-	}
-	addWithCarried(findGUI())
-	if checkCLIAvail() {
-		addWithCarried(resolveCLI())
-	}
-	return paths
+func handleDefenderStatus(w http.ResponseWriter, r *http.Request) {
+	serveDefender(w, r, nil)
 }
 
-// handleDefenderExclude adds this program's executables to Windows Defender path exclusions
-// via an explicit UAC elevation prompt. Refused on packaged Microsoft Store builds.
-func handleDefenderExclude(w http.ResponseWriter, _ *http.Request) {
-	if checkPackaged() {
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"ok":    false,
-			"error": "packaged edition does not modify Windows Defender exclusions",
-		})
-		return
+func handleDefenderExclude(w http.ResponseWriter, r *http.Request) {
+	serveDefender(w, r, defenderAdd)
+}
+
+func handleDefenderRemove(w http.ResponseWriter, r *http.Request) {
+	serveDefender(w, r, defenderRemove)
+}
+
+// Only the server chooses targets. A changed installation invalidates the dialog
+// even when the new executable would itself be eligible for exclusion.
+func serveDefender(w http.ResponseWriter, r *http.Request, change func(windowsreg.DefenderTargets, bool) (windowsreg.DefenderStatus, error)) {
+	targets := defenderTargets()
+	data, _ := json.Marshal(targets)
+	digest := sha256.Sum256(data)
+	preview := hex.EncodeToString(digest[:])
+	var status windowsreg.DefenderStatus
+	var err error
+	switch {
+	case change == nil:
+		status, err = defenderQuery(targets)
+	case r.Header.Get("X-Defender-Preview") != preview:
+		err = errors.New("review the current Defender targets before confirming")
+	default:
+		status, err = change(targets, true)
 	}
-	paths := collectDefenderPaths()
-	excluded, err := addDefenderExclusions(paths)
 	cancelled := errors.Is(err, windowsreg.ErrDefenderCancelled)
-	if !cancelled {
-		logFailure("defender exclude", err)
-	}
-	resp := map[string]any{"ok": err == nil}
-	if len(excluded) > 0 {
-		resp["paths"] = excluded
-	}
-	if cancelled {
-		resp["cancelled"] = true
+	inactive := errors.Is(err, windowsreg.ErrDefenderNotActive) || errors.Is(err, windowsreg.ErrDefenderUnsupported)
+	resp := map[string]any{
+		"ok": err == nil, "state": status.State, "paths": targets.Paths, "processes": targets.Processes,
+		"cancelled": cancelled, "notActive": inactive, "error": "", "preview": preview,
 	}
 	if err != nil {
 		resp["error"] = err.Error()
+		if !cancelled && !inactive {
+			logFailure("defender", err)
+		}
 	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(resp)
 }
 

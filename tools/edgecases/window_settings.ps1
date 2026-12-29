@@ -1,6 +1,6 @@
 param([string]$Variant)
 $fileDoLib = Join-Path $PSScriptRoot '..\..\scripts\lib\filedo-cli.ps1'
-if (Test-Path -LiteralPath $fileDoLib -PathType Leaf) { . $fileDoLib }
+if (Test-Path -LiteralPath $fileDoLib -PathType Leaf) { . $fileDoLib } # native-guard: loads the library itself
 $sp = Join-Path $env:LOCALAPPDATA 'doc-html-translate\ui-settings.json'
 $spDir = Split-Path $sp
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {

@@ -68,8 +68,8 @@ $ldflags = "-s -w -X main.Version=$version"
 
 $env:GOARCH = "amd64"
 $env:GOOS   = "windows"
-go build -trimpath -ldflags "$ldflags" -o $absOutput ./cmd/doc-html-translate *>&1 | Tee-Object -FilePath "temp/logs/build.log"
-if ($LASTEXITCODE -ne 0) {
+$buildRes = Invoke-FileDoRun -Program 'go' -Arguments @('build', '-trimpath', '-ldflags', $ldflags, '-o', $absOutput, './cmd/doc-html-translate') -LogPath 'temp/logs/build.log' -Echo
+if ($buildRes.ExitCode -ne 0) {
     throw "build failed. See temp/logs/build.log"
 }
 

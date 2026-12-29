@@ -30,16 +30,21 @@ param([switch]$All, [ValidateRange(5, 60)][int]$TestLimitSeconds = 60)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/gobuildtags.ps1"
-if (Test-Path -LiteralPath "$PSScriptRoot/lib/filedo-cli.ps1") { . "$PSScriptRoot/lib/filedo-cli.ps1" }
+if (Test-Path -LiteralPath "$PSScriptRoot/lib/filedo-cli.ps1") { . "$PSScriptRoot/lib/filedo-cli.ps1" } # native-guard: loads the library itself
 
 $root = Split-Path -Parent $PSScriptRoot
 $statePath = Join-Path $root 'temp/compile-check.state.json'
 $script:SourceHashes = @{}
 
+function Test-RepoPath([string]$Path, [string]$PathType = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { return (Test-FileDoPath -Path $Path -PathType $PathType) }
+    return Test-Path -LiteralPath $Path -PathType $PathType # native-guard: fallback when the library is absent
+}
+
 function Get-SourceFiles([string[]]$Dirs, [string]$Pattern) {
     foreach ($d in $Dirs) {
         $dir = Join-Path $root $d
-        if (-not (Test-Path -LiteralPath $dir)) { continue }
+        if (-not (Test-RepoPath $dir)) { continue }
         $files = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
             # One hash call per tree; FileDO answers the same set and hashes as the native walk.
             if (Test-FileDoCliOperation 'hash') {
@@ -86,7 +91,7 @@ function Get-ChosenTests([string[]]$Changed) {
     foreach ($group in ($Changed | Where-Object { $_ -like '*.go' -and $_ -notmatch '(^|/)testdata/' } | Sort-Object |
                 Group-Object { $_ -replace '/[^/]+$' })) {
         $folder = Join-Path $root $group.Name
-        if (-not (Test-Path -LiteralPath $folder)) { continue }
+        if (-not (Test-RepoPath $folder)) { continue }
         $leaves = @($group.Group | ForEach-Object { Split-Path $_ -Leaf })
         $stems = @($leaves | Where-Object { $_ -notlike '*_test.go' } | ForEach-Object { Get-TestStem $_ })
         $testFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
@@ -140,12 +145,15 @@ try {
 
     $goFiles = @(Get-SourceFiles @('cmd', 'internal', 'tests', 'tools') '\.go$')
     foreach ($m in 'go.mod', 'go.sum') {
-        if (Test-Path -LiteralPath (Join-Path $root $m)) { $goFiles += Get-Item -LiteralPath (Join-Path $root $m) }
+        if (Test-RepoPath (Join-Path $root $m)) {
+            $metaItem = if (Get-Command Get-FileDoFileInfo -ErrorAction SilentlyContinue) { Get-FileDoFileInfo -Path (Join-Path $root $m) } else { Get-Item -LiteralPath (Join-Path $root $m) }
+            if ($metaItem) { $goFiles += $metaItem }
+        }
     }
     $jsFiles = @(Get-SourceFiles @('extension') '\.(js|mjs)$')
 
     $state = @{}
-    if (Test-Path -LiteralPath $statePath) {
+    if (Test-RepoPath $statePath) {
         try { $state = $(if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $statePath } else { Get-Content -LiteralPath $statePath -Raw }) | ConvertFrom-Json -AsHashtable } catch { $state = @{} }
     }
 

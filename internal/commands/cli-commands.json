@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "product": "doc-html-translate",
   "exe": "doc-html-translate.exe",
-  "cliVersion": "1.0",
+  "cliVersion": "1.1",
   "commands": [
     {
       "name": "commands",
@@ -68,7 +68,7 @@
       ],
       "examples": [
         { "shell": "cmd", "line": "doc-html-translate.exe version", "expect": "exit 0; one line: doc-html-translate <version>, byte-identical to -version (OCR-INVOCATION F)" },
-        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe version --json | ConvertFrom-Json).cliVersion", "expect": "1.0" }
+        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe version --json | ConvertFrom-Json).cliVersion", "expect": "1.1" }
       ],
       "notes": "Both executables answer this verb. Without --json the line is exactly the one -version prints, because OCR-INVOCATION F says nothing else goes to standard output; cliVersion is in --json, in the manifest and in commands --json.",
       "since": "1.0"
@@ -634,6 +634,108 @@
       ],
       "notes": "Gives back the handler saved when the product became the default, or removes the value when none was saved, and touches only the types that point at the product. The right-click entry and Open with stay; nothing here removes them. Under a Store package the verb is refused (exit 11, reason packaged). Served by doc-html-translate.exe only.",
       "since": "1.0"
+    },
+    {
+      "name": "antivirus status",
+      "aliases": [],
+      "summary": "Say whether the program's own files are excluded from Microsoft Defender Antivirus.",
+      "synopsis": "doc-html-translate antivirus status [--json] [--result <path>]",
+      "args": [
+        { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the data as one JSON object." },
+        { "name": "result", "kind": "path", "required": false, "description": "Where to write the data as one JSON file, written whole." }
+      ],
+      "returns": [
+        { "name": "state", "kind": "string", "description": "excluded, partial, not-excluded, or unknown when the caller is not elevated" },
+        { "name": "paths", "kind": "array", "description": "the program's own files asked about as path exclusions" },
+        { "name": "processes", "kind": "array", "description": "the program's own files asked about as process exclusions" }
+      ],
+      "risk": "safe",
+      "coldStart": "oneshot",
+      "wait": "done",
+      "timeoutMs": 30000,
+      "interactive": false,
+      "idempotent": true,
+      "forward": "never",
+      "exitCodes": [
+        { "code": 0, "meaning": "answered, including the state unknown of a caller that is not elevated" },
+        { "code": 1, "meaning": "Defender could not be asked, or the result file could not be written" },
+        { "code": 10, "meaning": "unknown option, a value of the wrong kind, or a command line over the size bound" },
+        { "code": 11, "meaning": "Microsoft Defender Antivirus is not active (reason target-missing)" }
+      ],
+      "examples": [
+        { "shell": "powershell", "line": "(& .\\doc-html-translate.exe antivirus status --json | ConvertFrom-Json).state", "expect": "excluded, partial, not-excluded or unknown" }
+      ],
+      "notes": "Both executables answer this verb. It never raises an elevation prompt; Defender's exclusion list can be read only by an elevated caller.",
+      "since": "1.1"
+    },
+    {
+      "name": "antivirus add",
+      "aliases": [],
+      "summary": "Exclude the program's own files from Microsoft Defender Antivirus (run as administrator).",
+      "synopsis": "doc-html-translate antivirus add --yes [--json] [--result <path>]",
+      "args": [
+        { "name": "yes", "kind": "bool", "required": true, "description": "Confirm the change of Defender's exclusions." },
+        { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the data as one JSON object." },
+        { "name": "result", "kind": "path", "required": false, "description": "Where to write the data as one JSON file, written whole." }
+      ],
+      "returns": [
+        { "name": "state", "kind": "string", "description": "excluded" },
+        { "name": "paths", "kind": "array", "description": "path exclusions added and read back" },
+        { "name": "processes", "kind": "array", "description": "process exclusions added and read back" }
+      ],
+      "risk": "writes-user-data",
+      "coldStart": "oneshot",
+      "wait": "done",
+      "timeoutMs": 60000,
+      "interactive": false,
+      "idempotent": true,
+      "forward": "never",
+      "exitCodes": [
+        { "code": 0, "meaning": "excluded and read back" },
+        { "code": 1, "meaning": "Defender did not keep the change, could not be asked, or the result file could not be written" },
+        { "code": 10, "meaning": "--yes is absent or false, unknown option, or a command line over the size bound" },
+        { "code": 11, "meaning": "Microsoft Defender Antivirus is not active (reason target-missing)" },
+        { "code": 12, "meaning": "the caller is not elevated: run as administrator (reason needs-person)" }
+      ],
+      "examples": [
+        { "shell": "powershell", "line": "& .\\doc-html-translate.exe antivirus add --yes --json | ConvertFrom-Json", "expect": "exit 0 with state excluded from an elevated shell; exit 12 otherwise" }
+      ],
+      "notes": "Both executables answer this verb. The program chooses its own files; no path can be given. It never raises an elevation prompt.",
+      "since": "1.1"
+    },
+    {
+      "name": "antivirus remove",
+      "aliases": [],
+      "summary": "Remove the program's own Microsoft Defender Antivirus exclusions (run as administrator).",
+      "synopsis": "doc-html-translate antivirus remove [--json] [--result <path>]",
+      "args": [
+        { "name": "json", "kind": "bool", "required": false, "default": false, "description": "Print the data as one JSON object." },
+        { "name": "result", "kind": "path", "required": false, "description": "Where to write the data as one JSON file, written whole." }
+      ],
+      "returns": [
+        { "name": "state", "kind": "string", "description": "not-excluded" },
+        { "name": "paths", "kind": "array", "description": "path exclusions removed and read back" },
+        { "name": "processes", "kind": "array", "description": "process exclusions removed and read back" }
+      ],
+      "risk": "writes-user-data",
+      "coldStart": "oneshot",
+      "wait": "done",
+      "timeoutMs": 60000,
+      "interactive": false,
+      "idempotent": true,
+      "forward": "never",
+      "exitCodes": [
+        { "code": 0, "meaning": "removed and read back, or there was nothing to remove" },
+        { "code": 1, "meaning": "Defender did not keep the change, could not be asked, or the result file could not be written" },
+        { "code": 10, "meaning": "unknown option, a value of the wrong kind, or a command line over the size bound" },
+        { "code": 11, "meaning": "Microsoft Defender Antivirus is not active (reason target-missing)" },
+        { "code": 12, "meaning": "the caller is not elevated: run as administrator (reason needs-person)" }
+      ],
+      "examples": [
+        { "shell": "cmd", "line": "doc-html-translate.exe antivirus remove", "expect": "exit 0 from an elevated prompt; exit 12 otherwise" }
+      ],
+      "notes": "Both executables answer this verb. It never raises an elevation prompt.",
+      "since": "1.1"
     }
   ]
 }

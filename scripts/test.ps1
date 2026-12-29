@@ -38,7 +38,12 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/gobuildtags.ps1"
 $script:TestFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:TestFileDoHelper) { . $script:TestFileDoHelper }
+if (Test-Path -LiteralPath $script:TestFileDoHelper) { . $script:TestFileDoHelper } # native-guard: loads the library itself
+
+function Test-GatePath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { return Test-FileDoPath -Path $Path -PathType $Type }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent
+}
 
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-FileDoDirectory -Path "temp/logs"
@@ -69,14 +74,17 @@ if (-not $env:SZA_CONTRACTS_ROOT) {
     if ($env:SZA_CONTRACTS_CATALOG) { $env:SZA_CONTRACTS_ROOT = $env:SZA_CONTRACTS_CATALOG }
     else {
         foreach ($rulesFile in @('CLAUDE.md', 'AGENTS.md')) {
-            if (Test-Path -LiteralPath $rulesFile) {
-                $m = [regex]::Match((Get-Content -LiteralPath $rulesFile -Raw -Encoding utf8), 'The shared contracts catalog is at `([^`]+)`')
+            if (Test-GatePath $rulesFile) {
+                $rulesText = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $rulesFile } else {
+                    Get-Content -LiteralPath $rulesFile -Raw -Encoding utf8 # native-guard: fallback when the library is absent
+                }
+                $m = [regex]::Match($rulesText, 'The shared contracts catalog is at `([^`]+)`')
                 if ($m.Success) { $env:SZA_CONTRACTS_ROOT = $m.Groups[1].Value; break }
             }
         }
     }
 }
-if ($env:SZA_CONTRACTS_ROOT -and (Test-Path -LiteralPath $env:SZA_CONTRACTS_ROOT -PathType Container)) {
+if ($env:SZA_CONTRACTS_ROOT -and (Test-GatePath $env:SZA_CONTRACTS_ROOT 'Container')) {
     $catalogNote = 'catalog probes run'
 } else {
     $env:SZA_CONTRACTS_ROOT = $null
@@ -85,8 +93,8 @@ Write-Subject 'test' "Go edition, windows/amd64, CGO off, GOFLAGS $env:GOFLAGS, 
 
 $logPath = Join-Path (Get-Location) "temp/logs/test.log"
 $jsonPath = Join-Path (Get-Location) "temp/logs/test.json"
-$log = [System.IO.StreamWriter]::new($logPath, $false)
-$raw = [System.IO.StreamWriter]::new($jsonPath, $false)
+$log = [System.IO.StreamWriter]::new($logPath, $false) # native-guard: held open, written as go test streams
+$raw = [System.IO.StreamWriter]::new($jsonPath, $false) # native-guard: held open, written as go test streams
 
 $buffers = @{}        # "pkg test" -> the test's own output lines
 $failedTests = [System.Collections.Generic.List[string]]::new()
@@ -112,7 +120,7 @@ function Get-SkipReason([string]$key) {
 # Two passes (D2HTML-0278). Converting the local corpus takes minutes and loads every core with text recognition, so
 # it runs last and alone: a failed small check ends the run early, and no timing-sensitive check runs beside it.
 $corpusTest = 'TestConvertTestDoc'
-$hasCorpus = Test-Path -LiteralPath 'tests' -PathType Container
+$hasCorpus = Test-GatePath 'tests' 'Container'
 $passes = [System.Collections.Generic.List[string[]]]::new()
 $passes.Add([string[]]@('./...', '-skip', "^$corpusTest`$"))
 if ($hasCorpus -and -not $ReuseCorpus) { $passes.Add([string[]]@('./tests', '-run', "^$corpusTest`$")) }
@@ -201,7 +209,12 @@ $stateObj = [ordered]@{
     corpusSeconds = $corpusSeconds
     time          = (Get-Date).ToString('o')
 }
-$stateObj | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath "temp/logs/test-state.json" -Encoding utf8
+$stateJson = $stateObj | ConvertTo-Json -Depth 3
+if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+    Write-FileDoText -Path 'temp/logs/test-state.json' -Content ($stateJson + [Environment]::NewLine) -Replace
+} else {
+    Set-Content -LiteralPath 'temp/logs/test-state.json' -Value $stateJson -Encoding utf8 # native-guard: fallback when the library is absent
+}
 
 Write-Host ""
 if ($envSkips.Count -gt 0) {

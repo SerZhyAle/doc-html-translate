@@ -1201,13 +1201,14 @@ hr { border: none; border-top: 1px solid var(--border); margin: calc(12px * var(
         <div class="btn-row opt-extra"><button type="button" class="uk-btn" id="btnDefaultApps" style="display:none" onclick="openDefaultApps()"><svg class="glyph mirror" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z"/></svg><span data-i18n="btnOpenDefaultApps">Open Default apps</span></button></div>
     </div>
 </div>
-<div class="uk-row field" id="defenderSection" style="margin-top:12px">
-    <span class="uk-row-caption" data-i18n="lblDefenderExclude">Windows Defender:</span>
-    <div class="uk-row-editor">
-        <button type="button" class="uk-btn" id="btnDefenderExclude" onclick="addDefenderExclusion()"><span data-i18n="btnDefenderExclude">Add program to Windows Defender exclusions</span></button>
-    </div>
-    <div class="uk-row-desc hint" id="defenderStatus" role="status" data-i18n="hintDefenderExclude">Optional. Adds this program's executables to Windows Defender exclusions to avoid false warnings or slowdowns. Windows will ask for administrator permission.</div>
 </div>
+<div class="uk-row field" id="defenderSection" style="margin-top:var(--gap)">
+    <span class="uk-row-caption" data-i18n="lblDefenderExclude">Windows Defender:</span>
+    <div class="uk-row-editor btn-row">
+        <button type="button" class="uk-btn" id="btnDefenderExclude" disabled onclick="changeDefender(true)"><span data-i18n="btnDefenderExclude">Add exclusions</span></button>
+        <button type="button" class="uk-btn" id="btnDefenderRemove" disabled onclick="changeDefender(false)"><span data-i18n="btnDefenderRemove">Remove exclusions</span></button>
+    </div>
+    <div class="uk-row-desc hint" id="defenderStatus" role="status" data-i18n="defenderChecking">Checking exclusions..</div>
 </div>
 </section>
 
@@ -2234,9 +2235,7 @@ api('/api/initial').then(r=>r.json()).then(d=>{
 const startupEnvReqId = ++aboutLogsReqId;
 api('/api/env').then(r=>r.json()).then(d=>{
     integrationHidden = !!d.packaged;
-    // The packaged build registers nothing in Windows itself, so the whole page and its rail row go
-    // (a page of controls that cannot act is a half-hidden control, APP-BEHAVIOUR rule 11).
-    if (d.packaged) { el('tab-windows').style.display = 'none'; if (currentPage === 'windows') showPage('convert'); }
+    el('integrationSection').style.display = integrationHidden ? 'none' : '';
     if (!d.cli) document.getElementById('cliWarn').style.display = '';
     if (d.settingsPath) settingsFilePath = d.settingsPath;
     aboutFacts.packaged = !!d.packaged;
@@ -2250,6 +2249,7 @@ api('/api/env').then(r=>r.json()).then(d=>{
     if (d.lang) { systemLang = d.lang; resolveLang(); }
     envReady = true;
     if (!integrationHidden) loadAssocStatus();
+    loadDefenderStatus();
     maybeShowAssocPrompt();
 }).catch(()=>{ if (startupEnvReqId === aboutLogsReqId) aboutFacts.logs = null; renderAbout(); envReady = true; maybeShowAssocPrompt(); });
 
@@ -2603,26 +2603,76 @@ async function openDefaultApps() {
     }
 }
 
-async function addDefenderExclusion() {
-    const btn = el('btnDefenderExclude');
-    if (!btn || btn.disabled) return;
-    btn.disabled = true;
-    btn.setAttribute('aria-busy', 'true');
-    setStatus('defenderStatus', 'defenderAdding', null, '');
+let defenderBusy = false, defenderPreview = null;
+
+function setDefenderBusy(busy) {
+    defenderBusy = busy;
+    for (const id of ['btnDefenderExclude', 'btnDefenderRemove']) {
+        const button = el(id);
+        button.disabled = busy || !defenderPreview;
+        if (busy) button.setAttribute('aria-busy', 'true');
+        else button.removeAttribute('aria-busy');
+    }
+}
+
+async function loadDefenderStatus(verified) {
+    if (defenderBusy && !verified) return;
+    setDefenderBusy(true);
+    defenderPreview = null;
+    setStatus('defenderStatus', 'defenderChecking');
     try {
-        const d = await (await api('/api/defender-exclude', {method:'POST'})).json();
-        if (d.ok) {
-            setStatus('defenderStatus', 'defenderAdded', null, 'ok');
-        } else if (d.cancelled) {
-            setStatus('defenderStatus', 'defenderCancelled', null, '');
+        const d = await (await api('/api/defender-status')).json();
+        if (!d.ok) {
+            setStatus('defenderStatus', d.notActive ? 'defenderInactive' : 'defenderFail', null, 'fail');
+            return;
+        }
+        const states = {excluded: 'defenderAdded', partial: 'defenderPartial',
+            'not-excluded': 'defenderRemoved', unknown: 'defenderUnknown'};
+        if (!d.preview || !Array.isArray(d.paths) || !Array.isArray(d.processes) ||
+            !(d.paths.length || d.processes.length) || !Object.hasOwn(states, d.state)) {
+            setStatus('defenderStatus', 'defenderFail', null, 'fail');
+            return;
+        }
+        defenderPreview = d;
+        // A non-elevated read cannot see the result just verified by the elevated helper.
+        const useVerified = verified && d.preview === verified.preview && d.state === 'unknown';
+        const state = useVerified ? verified.state : d.state;
+        setStatus('defenderStatus', states[state], null, verified && state === verified.state ? 'ok' : '');
+    } catch (e) {
+        setStatus('defenderStatus', 'defenderFail', null, 'fail');
+    } finally {
+        setDefenderBusy(false);
+    }
+}
+
+async function changeDefender(add) {
+    const d = defenderPreview;
+    if (defenderBusy || !d) return;
+    setDefenderBusy(true);
+    try {
+        const label = add ? 'btnDefenderExclude' : 'btnDefenderRemove';
+        const message = [t(label) + '?', t('defenderConfirm'), '', t('defenderPaths'), ...d.paths,
+            '', t('defenderProcesses'), ...d.processes].join('\n');
+        if (!await confirmDialog(message, label, 'primary', true)) return;
+
+        setStatus('defenderStatus', 'defenderAdding');
+        const result = await (await api(add ? '/api/defender-exclude' : '/api/defender-remove', {
+            method: 'POST', headers: {'X-Defender-Preview': d.preview},
+        })).json();
+        if (result.cancelled) {
+            setStatus('defenderStatus', 'defenderCancelled');
+        } else if (result.notActive) {
+            defenderPreview = null;
+            setStatus('defenderStatus', 'defenderInactive', null, 'fail');
+        } else if (result.ok && result.state === (add ? 'excluded' : 'not-excluded')) {
+            await loadDefenderStatus(result);
         } else {
             setStatus('defenderStatus', 'defenderFail', null, 'fail');
         }
-    } catch(e) {
-        serviceGone(e);
+    } catch (e) {
+        setStatus('defenderStatus', 'defenderFail', null, 'fail');
     } finally {
-        btn.disabled = false;
-        btn.removeAttribute('aria-busy');
+        setDefenderBusy(false);
     }
 }
 
@@ -5565,7 +5615,7 @@ const PAGES = ['convert', 'ollama', 'ocr', 'windows', 'interface', 'advanced', '
 let currentPage = 'convert', savedPage = null;
 const pageSeen = new Set();
 const pageScrolls = {};
-function pageAvailable(id) { return PAGES.includes(id) && !(id === 'windows' && integrationHidden); }
+function pageAvailable(id) { return PAGES.includes(id); }
 
 // Each page's viewport is remembered as a stable anchor - the last element with an id whose top stands
 // above the viewport - plus the pixels past it, so language, size and layout changes that move the pixel
@@ -5610,6 +5660,7 @@ function showPage(id, opts) {
     restorePageScroll(id);
     reserveStacks();
     if (id === 'ocr' && resData === null) loadResources();
+    if (id === 'windows') loadDefenderStatus();
     if (id === 'about') { loadResources(); refreshAboutLogs(); }
     closeDrawer(false);
     if (opts.focus) el('tab-' + id).focus();

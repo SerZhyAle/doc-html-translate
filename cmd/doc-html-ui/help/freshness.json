@@ -1,9 +1,9 @@
 {
   "about": "The digests of everything a help page or image is made from. The gate recomputes them; a difference means the set was not regenerated after an input changed (CONTEXT-HELP rule 18).",
-  "digest": "a830b0df5f3347307a0baf51c757ecfc498b991bbc762d801ff5b74efb6bc91c",
+  "digest": "83299787c5cfc86abb59dcd13f0a94214dcea70b7c46c5a9800155bc406120c8",
   "inputs": {
-    "ui.html (markup and style)": "8bb1e71414d79cda361635a8a68bb1974040c50b9fb56781bad59de34ba71f54",
-    "i18n.js": "af2cbf924228a23b56e584ebb8381e323c902a39b619a12e57fbb0262582b0b8",
+    "ui.html (markup and style)": "c3aa7c3d1303dba8bbf145bfab5a39c2f4e7aad57deec6c39564c8531ef0867f",
+    "i18n.js": "b2876967cd3a067b75255d08dfbe3f27b68be992aa6dcbc6e86b859d529c957d",
     "help-map.json": "1d1d4afd9ae9f66f2715d3d44be72eaa6e03b08c3edf54c8c50ea46c7a68d7be",
     "sza-kit.css": "928a87116d52188c22d516c434f2b462d986698287d36c42f7859bca5dfcd710",
     "help.css": "abfa86b712e060f3a0b96330e90d702203c42b269b650628082b6e057c11a002",
@@ -13,7 +13,7 @@
     "copy/index.json": "12c9897c300e385ba1e5addda669c4b76d712a356a17013d8288d96898a0e7c8",
     "copy/run-failed.json": "3d0f89a3193f70a1b7d8842dc25fbad8cfbe60513f799ce62fda0aec664c56b9",
     "copy/secret-file-password.json": "d4536ed6d4843b27d978849a258f7de6bfd262cf1c77ccd6bed9812d26f02f33",
-    "copy/settings.json": "46a5855b05bde9619afd72913408f70ec598ecf5568f7377c4f280c77645dd7f",
+    "copy/settings.json": "4bcc71f7964f641ee1caa49d6ebe7a2f3d5d690064a492808f2e41d27c0430b2",
     "identity/help-head.svg": "fbf6851c2cb011930c213bc86dc826947cd53aef4540be350506bf97d7494e47",
     "glyphs/action.add.svg": "98cece8c14e972a3a5b6b440d667a1caff32da7f75c0bee2a896a1d8da5ac011",
     "glyphs/action.adjust.svg": "f2169a3d15afb48406b20712fb465ea76eb8a8d2162d3c158834a7e8a0b7b8b9",

@@ -58,6 +58,7 @@ type Command struct {
 	// DefaultFor names the executable whose bare call - a path and flags, no verb word - is this verb (ticket E0145).
 	// APP-COMMANDS 0.1 has no member for it; a 0.1 reader ignores it (rule 18).
 	DefaultFor string          `json:"defaultFor,omitempty"`
+	OneOf      [][]string      `json:"oneOf,omitempty"`
 	ExitCodes  []ExitCode      `json:"exitCodes"`
 	Examples   []Example       `json:"examples"`
 	Notes      string          `json:"notes,omitempty"`
@@ -178,8 +179,8 @@ var (
 	riskClasses = map[string]bool{"safe": true, "reads-user-data": true, "writes-user-data": true, "leaves-machine": true}
 	coldStarts  = map[string]bool{"start": true, "oneshot": true, "refuse": true}
 	waits       = map[string]bool{"done": true, "accepted": true}
-	argKinds    = map[string]bool{"string": true, "path": true, "int": true, "bool": true, "enum": true, "guid": true}
-	returnKinds = map[string]bool{"string": true, "path": true, "int": true, "bool": true, "enum": true, "guid": true, "object": true, "array": true}
+	argKinds    = map[string]bool{"string": true, "path": true, "int": true, "number": true, "bool": true, "enum": true, "guid": true}
+	returnKinds = map[string]bool{"string": true, "path": true, "int": true, "number": true, "bool": true, "enum": true, "guid": true, "object": true, "array": true}
 	shells      = map[string]bool{"cmd": true, "powershell": true}
 	forwards    = map[string]bool{"": true, "never": true, "always": true}
 )
@@ -324,7 +325,7 @@ func Check(data []byte) []string {
 			}
 			seenArg[a.Name] = true
 			if !argKinds[a.Kind] {
-				add("%s: option %q has kind %q, not one of string, path, int, bool, enum, guid", at, a.Name, a.Kind)
+				add("%s: option %q has kind %q, not one of string, path, int, number, bool, enum, guid", at, a.Name, a.Kind)
 			}
 			if a.Kind == "enum" && len(a.Values) == 0 {
 				add("%s: enum option %q lists no values", at, a.Name)

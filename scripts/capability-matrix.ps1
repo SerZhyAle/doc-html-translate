@@ -41,14 +41,17 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:MatrixFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
-if (Test-Path -LiteralPath $script:MatrixFileDoHelper) { . $script:MatrixFileDoHelper }
-function Resolve-MatrixPath([string]$Path) {
-    if (Get-Command Resolve-FileDoPath -ErrorAction SilentlyContinue) {
-        $r = Resolve-FileDoPath -Path $Path
-        if ($null -eq $r) { throw "Path not found: $Path" }
-        return $r
-    }
-    return (Resolve-Path -LiteralPath $Path).Path
+if (Test-Path -LiteralPath $script:MatrixFileDoHelper) { . $script:MatrixFileDoHelper } # native-guard: loads the library itself
+$script:HasFileDo = [bool](Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue)
+function Read-MatrixText([string]$Path) {
+    if ($script:HasFileDo) { return Read-FileDoText -Path $Path }
+    return [IO.File]::ReadAllText((Join-Path (Get-Location).Path $Path), [Text.Encoding]::UTF8) # native-guard: fallback when the library is absent
+}
+function Test-MatrixPaths([string[]]$Paths) {
+    if ($script:HasFileDo) { return Test-FileDoPaths -Path $Paths }
+    $map = @{}
+    foreach ($p in $Paths) { $map[$p] = Test-Path -LiteralPath $p } # native-guard: fallback when the library is absent
+    return $map
 }
 
 $SourcePath = 'docs/capabilities.json'
@@ -69,7 +72,11 @@ $root = $root.Trim()
 Set-Location $root
 Write-Subject 'capability-matrix' "$SourcePath against the app's own facts, and the three pages against it ($(Get-TreeLabel))"
 
-if (-not (Test-Path -LiteralPath $SourcePath)) {
+$readmePath = 'README.md'
+$posturePath = 'docs/security-posture.json'
+$jxlPath = 'internal/jxl'
+$present = Test-MatrixPaths @($SourcePath, $readmePath, $posturePath, $jxlPath)
+if (-not $present[$SourcePath]) {
     Write-Host "capability-matrix: $SourcePath is missing."
     Exit-Verdict 'capability-matrix' 2 "no $SourcePath"
 }
@@ -78,7 +85,7 @@ $errors = [System.Collections.Generic.List[string]]::new()
 function Add-Finding([string]$Message) { $script:errors.Add($Message) }
 
 # ── the source ────────────────────────────────────────────────
-try { $data = [IO.File]::ReadAllText((Resolve-MatrixPath $SourcePath), [Text.Encoding]::UTF8) | ConvertFrom-Json }
+try { $data = Read-MatrixText $SourcePath | ConvertFrom-Json }
 catch {
     Write-Host "capability-matrix: $SourcePath is not valid JSON: $($_.Exception.Message)" -ForegroundColor Red
     Exit-Verdict 'capability-matrix' 1 'source is not JSON'
@@ -116,9 +123,8 @@ foreach ($row in $formats) {
 # ── the source against the app ────────────────────────────────
 # A capability question is answered from the matrix, so the matrix must not claim a dependency the
 # app's own surfaces deny - and every dependency it names must be stated there too.
-$readmePath = 'README.md'
-if (Test-Path -LiteralPath $readmePath) {
-    $readme = [IO.File]::ReadAllText((Resolve-MatrixPath $readmePath), [Text.Encoding]::UTF8)
+if ($present[$readmePath]) {
+    $readme = Read-MatrixText $readmePath
     $need = [ordered]@{
         'Calibre optional for MOBI/AZW3' = 'MOBI/AZW3:.*\[Calibre\]'
         '7-Zip optional for CBR/CB7'     = 'CBR/CB7 comics:.*\[7-Zip\]'
@@ -133,9 +139,8 @@ if (Test-Path -LiteralPath $readmePath) {
     Add-Finding "$readmePath is missing - the matrix facts cannot be held against the app"
 }
 
-$posturePath = 'docs/security-posture.json'
-if (Test-Path -LiteralPath $posturePath) {
-    $postureText = [IO.File]::ReadAllText((Resolve-MatrixPath $posturePath), [Text.Encoding]::UTF8)
+if ($present[$posturePath]) {
+    $postureText = Read-MatrixText $posturePath
     foreach ($surface in @('translation.googleapis.com', 'localhost:11434')) {
         if (-not $postureText.Contains($surface)) { Add-Finding "${SourcePath}: the translation row names $surface, which docs/security-posture.json does not declare" }
     }
@@ -143,7 +148,7 @@ if (Test-Path -LiteralPath $posturePath) {
     Add-Finding "$posturePath is missing - the translation row's network claims cannot be held"
 }
 
-if (-not (Test-Path -LiteralPath 'internal/jxl')) {
+if (-not $present[$jxlPath]) {
     Add-Finding "${SourcePath}: the JPEG XL row says the decoder is bundled with the app, but internal/jxl does not exist"
 }
 
@@ -362,15 +367,17 @@ foreach ($l in $Pages.Keys) { $renders[$l] = (Build-Page $l) -replace "`r`n", "`
 if ($Render) {
     foreach ($l in $Pages.Keys) {
         $p = "$SiteDir/$($Pages[$l])"
-        [IO.File]::WriteAllText((Join-Path $root $p), $renders[$l], [Text.UTF8Encoding]::new($false))
+        if ($script:HasFileDo) { Write-FileDoText -Path (Join-Path $root $p) -Content $renders[$l] -Replace }
+        else { [IO.File]::WriteAllText((Join-Path $root $p), $renders[$l], [Text.UTF8Encoding]::new($false)) } # native-guard: fallback when the library is absent
         Write-Host "capability-matrix: rendered $p." -ForegroundColor Cyan
     }
 }
 
+$pagePresent = Test-MatrixPaths @($Pages.Keys | ForEach-Object { "$SiteDir/$($Pages[$_])" })
 foreach ($l in $Pages.Keys) {
     $p = "$SiteDir/$($Pages[$l])"
-    if (-not (Test-Path -LiteralPath $p)) { Add-Finding "$p does not exist - run scripts/capability-matrix.ps1 -Render"; continue }
-    $current = [IO.File]::ReadAllText((Resolve-MatrixPath $p), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
+    if (-not $pagePresent[$p]) { Add-Finding "$p does not exist - run scripts/capability-matrix.ps1 -Render"; continue }
+    $current = (Read-MatrixText $p).Replace("`r`n", "`n")
     if ($current -ne $renders[$l]) { Add-Finding "$p differs from the render of $SourcePath (run scripts/capability-matrix.ps1 -Render; never edit the page by hand)" }
 }
 

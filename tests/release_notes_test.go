@@ -306,3 +306,80 @@ func TestReleaseNotesExtensionPrep(t *testing.T) {
 	w("docs/release-notes.json", notesWithExt("26.1100.100"))
 	run("untagged extension.version older than tagged extension release fails", 1, "release-notes: FAIL", "older than tagged extension release")
 }
+
+func TestReleaseNotesTaggedHead(t *testing.T) {
+	t.Parallel()
+	pwsh := findPwsh(t)
+	dir, git := scratchRepo(t, "release-notes.ps1", "lib/verdict.ps1")
+	w := func(rel, content string) { writeFile(t, filepath.Join(dir, filepath.FromSlash(rel)), content) }
+	run := func(what string, code int, prefix, fragment string, args ...string) {
+		t.Helper()
+		expectRun(t, pwsh, dir, "release-notes.ps1", what, code, prefix, fragment, args...)
+	}
+
+	oldest := scratchNotesRecord("26.0101.0900", "2026-01-01", "Oldest.", "Самое старое.", "Найстаріше.")
+	prev := scratchNotesRecord("26.0201.1000", "2026-02-01", "Prev.", "Предыдущее.", "Попереднє.")
+	newest := scratchNotesRecord("26.0301.1100", "2026-03-01", "Newest.", "Новейшее.", "Найновіше.")
+	source := func(extVer string, recs ...string) string {
+		return fmt.Sprintf(`{"schema":1,"link":{"en":"Downloads","ru":"Файлы","uk":"Файли"},"whatsNew":{"en":"New in {version}","ru":"Новое в {version}","uk":"Нове в {version}"},"extension":{"version":%q},"releases":[%s]}`, extVer, strings.Join(recs, ","))
+	}
+	landing := "<main>\n    <!-- release-notes:begin whatsnew -->\n    <!-- release-notes:end whatsnew -->\n<a>Chrome Web Store<span data-rf=\"extension\"></span></a>\n</main>\n"
+
+	// Commit baseline release 26.0201.1000 / ext 26.1021.41 and render site pages.
+	w("docs/release-notes.json", source("26.1021.41", prev, oldest))
+	w("site/release-notes.html", scratchNotesPage)
+	w("site/landing.html", landing)
+	w(".sza-canon.json", `{"site":{"root":"site","pages":["release-notes.html","landing.html"]}}`)
+	git("add", "-A")
+	git("commit", "-q", "-m", "baseline")
+	git("tag", "v26.0101.0900")
+	git("tag", "v26.0201.1000")
+	git("tag", "ext-cws-v26.1021.41")
+	git("tag", "ext-edge-v26.1021.41")
+	run("render baseline", 0, "release-notes: PASS", "", "-Render")
+	baselinePage := readScratch(t, dir, "site/release-notes.html")
+	baselineLanding := readScratch(t, dir, "site/landing.html")
+	git("add", "-A")
+	git("commit", "-q", "-m", "render baseline")
+
+	// Prepare release commit (adds 26.0301.1100 and ext 26.1226.1521 while site/ stays on baseline).
+	w("docs/release-notes.json", source("26.1226.1521", newest, prev, oldest))
+	git("add", "-A")
+	git("commit", "-q", "-m", "release commit before tag")
+	// Push tags pointing at the release commit itself (annotated app tag + lightweight ext tags).
+	git("tag", "-a", "v26.0301.1100", "-m", "Release v26.0301.1100")
+	git("tag", "ext-cws-v26.1226.1521")
+	git("tag", "ext-edge-v26.1226.1521")
+
+	run("default check on tagged HEAD still fails until rendered", 1, "release-notes: FAIL", "is not the render")
+	run("-Render with -AllowTaggedHead is refused", 2, "release-notes: COULD NOT VERIFY", "conflicting flags", "-Render", "-AllowTaggedHead")
+	run("-AllowTaggedHead passes on tagged HEAD against prior release", 0, "release-notes: PASS", "allowed as the release commit before post-tag render", "-AllowTaggedHead")
+
+	// A real stale or hand-edited page still fails even with -AllowTaggedHead on tagged HEAD.
+	w("site/landing.html", strings.Replace(baselineLanding, "v26.1021.41", "v26.900.1", 1))
+	run("stale extension version fails even with -AllowTaggedHead", 1, "release-notes: FAIL", "its release facts are not the render", "-AllowTaggedHead")
+	w("site/landing.html", baselineLanding)
+	w("site/release-notes.html", strings.Replace(baselinePage, "<li>Prev.</li>", "<li>Edited.</li>", 1))
+	run("hand-edited notes fail even with -AllowTaggedHead", 1, "release-notes: FAIL", "is not the render", "-AllowTaggedHead")
+	w("site/release-notes.html", baselinePage)
+
+	// An unrecorded tag on HEAD still fails even with -AllowTaggedHead.
+	git("tag", "v26.0401.1200")
+	run("unrecorded tag on HEAD fails even with -AllowTaggedHead", 1, "release-notes: FAIL", "tag v26.0401.1200 has no record", "-AllowTaggedHead")
+	git("tag", "-d", "v26.0401.1200")
+
+	// Once HEAD moves past the tagged release commit, unrendered pages fail even with -AllowTaggedHead.
+	w("README.md", "post-tag commit\n")
+	git("add", "README.md")
+	git("commit", "-q", "-m", "post-tag unrendered commit")
+	run("unrendered page after tag commit fails even with -AllowTaggedHead", 1, "release-notes: FAIL", "is not the render", "-AllowTaggedHead")
+
+	// Rendering the newest published release passes cleanly.
+	run("-Render updates pages to newest tagged release", 0, "release-notes: PASS", "", "-Render")
+	renderedPage := readScratch(t, dir, "site/release-notes.html")
+	renderedLanding := readScratch(t, dir, "site/landing.html")
+	if !strings.Contains(renderedPage, "26.0301.1100") || !strings.Contains(renderedLanding, "v26.1226.1521") {
+		t.Fatalf("expected rendered newest app and extension versions after -Render")
+	}
+	run("rendered post-tag commit passes with -AllowTaggedHead", 0, "release-notes: PASS", "", "-AllowTaggedHead")
+}

@@ -40,7 +40,7 @@ $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/docregistry.ps1"
 . "$PSScriptRoot/lib/release-ledger.ps1"
 $script:DocRegLocalFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:DocRegLocalFileDoHelper) { . $script:DocRegLocalFileDoHelper }
+if (Test-Path -LiteralPath $script:DocRegLocalFileDoHelper) { . $script:DocRegLocalFileDoHelper } # native-guard: loads the library itself
 
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) {
@@ -51,12 +51,13 @@ $root = $root.Trim()
 Set-Location $root
 Write-Subject 'doc-registry-local' "$DocRegistryLocalPath against $($DocRegistryLocalTrees -join ', ') on disk"
 
-$trees = @($DocRegistryLocalTrees | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+$isTree = Test-DocPaths $DocRegistryLocalTrees 'Container'
+$trees = @($DocRegistryLocalTrees | Where-Object { $isTree[$_] })
 if ($trees.Count -eq 0) {
     Write-Host "doc-registry-local: none of $($DocRegistryLocalTrees -join ', ') exists here - the local corpus is the owner's machine only."
     Exit-Verdict 'doc-registry-local' 2 'no local corpus'
 }
-if (-not (Test-Path -LiteralPath $DocRegistryLocalPath)) {
+if (-not (Test-DocPath $DocRegistryLocalPath)) {
     Write-Host "doc-registry-local: $DocRegistryLocalPath is missing, and the local corpus holds documents it should index."
     Exit-Verdict 'doc-registry-local' 2 'no local registry'
 }
@@ -174,10 +175,10 @@ if (-not $SkipLinks) {
 # generated document drift check (DOC-INTERNAL-QUALITY item W): dev/releases/RELEASES.md
 $renderNote = 'no RELEASES.md'
 $releasesRender = 'dev/releases/RELEASES.md'
-if (Test-Path -LiteralPath $releasesRender -PathType Leaf) {
+if (Test-DocPath $releasesRender 'Leaf') {
     $rlScript = Find-ReleaseLedgerScript
     $rlLib = if ($rlScript) { Join-Path (Split-Path -Parent $rlScript) '_lib.ps1' } else { $null }
-    if (-not $rlLib -or -not (Test-Path -LiteralPath $rlLib -PathType Leaf)) {
+    if (-not $rlLib -or -not (Test-DocPath $rlLib 'Leaf')) {
         Write-Host "doc-registry-local: sza release-ledger _lib.ps1 not found - cannot check $releasesRender drift."
         Exit-Verdict 'doc-registry-local' 2 'release-ledger renderer absent'
     }

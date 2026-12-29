@@ -1063,94 +1063,93 @@ func TestHandleRegisterWritesOnlyHandlerAssociations(t *testing.T) {
 	}
 }
 
-func TestHandleDefenderExclude(t *testing.T) {
-	origFindGUI := findGUI
-	origResolveCLI := resolveCLI
-	origPackaged := checkPackaged
-	origCLIAvail := checkCLIAvail
-	origAdd := addDefenderExclusions
-	defer func() {
-		findGUI = origFindGUI
-		resolveCLI = origResolveCLI
-		checkPackaged = origPackaged
-		checkCLIAvail = origCLIAvail
-		addDefenderExclusions = origAdd
-	}()
-
-	tmp := t.TempDir()
-	guiExe := filepath.Join(tmp, "doc-html-ui.exe")
-	cliExe := filepath.Join(tmp, "doc-html-translate.exe")
-	findGUI = func() string { return guiExe }
-	resolveCLI = func() string { return cliExe }
-	checkPackaged = func() bool { return false }
-	checkCLIAvail = func() bool { return true }
-
-	type excludeResp struct {
-		OK        bool     `json:"ok"`
-		Cancelled bool     `json:"cancelled"`
-		Paths     []string `json:"paths"`
-		Error     string   `json:"error"`
+func TestHandleDefenderRoutes(t *testing.T) {
+	oldTargets, oldQuery, oldAdd, oldRemove, oldPackaged := defenderTargets, defenderQuery, defenderAdd, defenderRemove, checkPackaged
+	t.Cleanup(func() {
+		defenderTargets, defenderQuery, defenderAdd, defenderRemove, checkPackaged = oldTargets, oldQuery, oldAdd, oldRemove, oldPackaged
+	})
+	targets := windowsreg.DefenderTargets{Paths: []string{"program.exe"}, Processes: []string{"helper.exe"}}
+	defenderTargets = func() windowsreg.DefenderTargets { return targets }
+	var failure error
+	var calls []string
+	reply := func(action, state string, got windowsreg.DefenderTargets) (windowsreg.DefenderStatus, error) {
+		if !slices.Equal(got.Paths, targets.Paths) || !slices.Equal(got.Processes, targets.Processes) {
+			t.Fatalf("unexpected targets: %+v", got)
+		}
+		calls = append(calls, action)
+		return windowsreg.DefenderStatus{State: state}, failure
 	}
-
-	// 1. Success passes both executables and returns them.
-	var gotPaths []string
-	addDefenderExclusions = func(paths []string) ([]string, error) {
-		gotPaths = append([]string(nil), paths...)
-		return paths, nil
+	defenderQuery = func(got windowsreg.DefenderTargets) (windowsreg.DefenderStatus, error) {
+		return reply("status", windowsreg.DefenderStatePartial, got)
 	}
-	rec := httptest.NewRecorder()
-	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
-	var resp excludeResp
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
+	forAction := func(action, state string) func(windowsreg.DefenderTargets, bool) (windowsreg.DefenderStatus, error) {
+		return func(got windowsreg.DefenderTargets, prompt bool) (windowsreg.DefenderStatus, error) {
+			if !prompt {
+				t.Fatal("confirmed interactive action must allow UAC")
+			}
+			return reply(action, state, got)
+		}
 	}
-	if !resp.OK || resp.Cancelled || resp.Error != "" || len(gotPaths) != 2 || gotPaths[0] != guiExe || gotPaths[1] != cliExe {
-		t.Fatalf("success response unexpected: resp=%+v gotPaths=%#v", resp, gotPaths)
+	defenderAdd = forAction("exclude", windowsreg.DefenderStateExcluded)
+	defenderRemove = forAction("remove", windowsreg.DefenderStateNotExcluded)
+	mux := newMux()
+	type response struct {
+		OK, Cancelled, NotActive bool
+		State, Error, Preview    string
+		Paths, Processes         []string
 	}
-
-	// 2. UAC cancellation reports cancelled=true and ok=false.
-	addDefenderExclusions = func([]string) ([]string, error) {
-		return nil, windowsreg.ErrDefenderCancelled
+	request := func(method, action, preview string, code int) response {
+		t.Helper()
+		req := httptest.NewRequest(method, "/api/defender-"+action, nil)
+		req.Header.Set("X-Defender-Preview", preview)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != code {
+			t.Fatalf("%s %s: %d %s", method, action, rec.Code, rec.Body.String())
+		}
+		var d response
+		if code == http.StatusOK {
+			if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return d
 	}
-	rec = httptest.NewRecorder()
-	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
-	resp = excludeResp{}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if resp.OK || !resp.Cancelled || resp.Error == "" {
-		t.Fatalf("cancel response unexpected: %+v", resp)
-	}
-
-	// 3. Execution error reports ok=false, cancelled=false.
-	addDefenderExclusions = func([]string) ([]string, error) {
-		return nil, errors.New("defender disabled")
-	}
-	rec = httptest.NewRecorder()
-	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
-	resp = excludeResp{}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if resp.OK || resp.Cancelled || resp.Error == "" {
-		t.Fatalf("error response unexpected: %+v", resp)
-	}
-
-	// 4. Packaged edition refuses without calling addDefenderExclusions.
-	calls := 0
-	addDefenderExclusions = func([]string) ([]string, error) {
-		calls++
-		return nil, nil
-	}
-	checkPackaged = func() bool { return true }
-	rec = httptest.NewRecorder()
-	handleDefenderExclude(rec, httptest.NewRequest(http.MethodPost, "/api/defender-exclude", nil))
-	resp = excludeResp{}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatal(err)
-	}
-	if resp.OK || resp.Error == "" || calls != 0 {
-		t.Fatalf("packaged refusal unexpected: resp=%+v calls=%d", resp, calls)
+	request("POST", "status", "", 405)
+	request("GET", "exclude", "", 405)
+	request("GET", "remove", "", 405)
+	for _, packaged := range []bool{false, true} {
+		checkPackaged = func() bool { return packaged }
+		calls = nil
+		d := request("GET", "status", "", 200)
+		if !d.OK || d.State != "partial" || d.Preview == "" || !slices.Equal(d.Paths, targets.Paths) || !slices.Equal(d.Processes, targets.Processes) {
+			t.Fatalf("preview: %+v", d)
+		}
+		for action, want := range map[string]string{"exclude": "excluded", "remove": "not-excluded"} {
+			got := request("POST", action, d.Preview, 200)
+			if !got.OK || got.State != want || got.Error != "" || calls[len(calls)-1] != action {
+				t.Fatalf("%s: %+v, calls %v", action, got, calls)
+			}
+		}
+		if len(calls) != 3 || calls[0] != "status" {
+			t.Fatalf("unexpected calls: %v", calls)
+		}
+		for _, failure = range []error{windowsreg.ErrDefenderCancelled, windowsreg.ErrDefenderNotActive, windowsreg.ErrDefenderVerifyFailed} {
+			got := request("POST", "remove", d.Preview, 200)
+			if got.OK || got.Error == "" || got.Cancelled != errors.Is(failure, windowsreg.ErrDefenderCancelled) || got.NotActive != errors.Is(failure, windowsreg.ErrDefenderNotActive) {
+				t.Fatalf("%v: %+v", failure, got)
+			}
+		}
+		failure = windowsreg.ErrDefenderNotActive
+		if got := request("GET", "status", "", 200); got.OK || !got.NotActive {
+			t.Fatalf("inactive: %+v", got)
+		}
+		failure = nil
+		calls = nil
+		targets.Processes = append(targets.Processes, "new.exe")
+		if request("POST", "exclude", d.Preview, 200).OK || request("POST", "remove", "", 200).OK || len(calls) != 0 {
+			t.Fatal("missing or stale confirmation reached a mutation")
+		}
 	}
 }
 

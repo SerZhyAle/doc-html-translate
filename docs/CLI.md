@@ -2,7 +2,7 @@
 
 # doc-html-translate command line
 
-Command set 1.0 of `doc-html-translate.exe`. Scripts and agents drive the product by its command line. This page is rendered from the manifest [`cli-commands.json`](cli-commands.json), and `doc-html-translate.exe commands --json` prints the same manifest as data (APP-COMMANDS rules 18 and 20).
+Command set 1.1 of `doc-html-translate.exe`. Scripts and agents drive the product by its command line. This page is rendered from the manifest [`cli-commands.json`](cli-commands.json), and `doc-html-translate.exe commands --json` prints the same manifest as data (APP-COMMANDS rules 18 and 20).
 
 The grammar is APP-COMMANDS rules 1 and 3: a verb of one or two lower-case words, then options written `--name`, `--name=value` or `--name value`; `--` ends the options; verbs and options are compared without regard to case, values never. An unknown verb, an unknown option, a missing value or a value of the wrong kind exits 10 and runs nothing. A command line is at most 64 KiB and one argument at most 32 KiB; more is refused, never cut.
 
@@ -28,6 +28,9 @@ The conversion call `doc-html-translate.exe [flags] <path>` keeps its own flags 
 | [`integration add`](#integration-add) | `-register-openwith` | Add the right-click "Convert to HTML" entry and the "Open with" entry for every supported file type, without becoming the default handler. | `writes-user-data` | `oneshot` |
 | [`default-handler set`](#default-handler-set) | `-register` | Make the product the default handler for the supported file types, and add the right-click entry. | `writes-user-data` | `oneshot` |
 | [`default-handler release`](#default-handler-release) | `-unregister` | Release the default-handler association, leaving the right-click entry and "Open with". | `writes-user-data` | `oneshot` |
+| [`antivirus status`](#antivirus-status) | - | Say whether the program's own files are excluded from Microsoft Defender Antivirus. | `safe` | `oneshot` |
+| [`antivirus add`](#antivirus-add) | - | Exclude the program's own files from Microsoft Defender Antivirus (run as administrator). | `writes-user-data` | `oneshot` |
+| [`antivirus remove`](#antivirus-remove) | - | Remove the program's own Microsoft Defender Antivirus exclusions (run as administrator). | `writes-user-data` | `oneshot` |
 
 ## `commands`
 
@@ -119,7 +122,7 @@ Expected: exit 0; one line: doc-html-translate <version>, byte-identical to -ver
 (& .\doc-html-translate.exe version --json | ConvertFrom-Json).cliVersion
 ```
 
-Expected: 1.0
+Expected: 1.1
 
 Both executables answer this verb. Without --json the line is exactly the one -version prints, because OCR-INVOCATION F says nothing else goes to standard output; cliVersion is in --json, in the manifest and in commands --json.
 
@@ -913,3 +916,141 @@ Expected: exit 0 (an uninstaller calls this spelling)
 Expected: the types Windows still opens with the product because the person chose it in Windows itself
 
 Gives back the handler saved when the product became the default, or removes the value when none was saved, and touches only the types that point at the product. The right-click entry and Open with stay; nothing here removes them. Under a Store package the verb is refused (exit 11, reason packaged). Served by doc-html-translate.exe only.
+
+## `antivirus status`
+
+Say whether the program's own files are excluded from Microsoft Defender Antivirus.
+
+```text
+doc-html-translate antivirus status [--json] [--result <path>]
+```
+
+- **Risk:** `safe` - **cold start:** `oneshot` - **wait:** `done` - **time bound:** 30000 ms - **idempotent:** yes - **since:** 1.1
+- **Forward:** `never` (the process that receives the command does the work itself)
+
+Options:
+
+| Option | Kind | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--json` | bool | no | `false` | Print the data as one JSON object. |
+| `--result` | path | no | - | Where to write the data as one JSON file, written whole. |
+
+Data:
+
+| Key | Kind | Description |
+| --- | --- | --- |
+| `state` | string | excluded, partial, not-excluded, or unknown when the caller is not elevated |
+| `paths` | array | the program's own files asked about as path exclusions |
+| `processes` | array | the program's own files asked about as process exclusions |
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | answered, including the state unknown of a caller that is not elevated |
+| 1 | Defender could not be asked, or the result file could not be written |
+| 10 | unknown option, a value of the wrong kind, or a command line over the size bound |
+| 11 | Microsoft Defender Antivirus is not active (reason target-missing) |
+
+Examples:
+
+```powershell
+(& .\doc-html-translate.exe antivirus status --json | ConvertFrom-Json).state
+```
+
+Expected: excluded, partial, not-excluded or unknown
+
+Both executables answer this verb. It never raises an elevation prompt; Defender's exclusion list can be read only by an elevated caller.
+
+## `antivirus add`
+
+Exclude the program's own files from Microsoft Defender Antivirus (run as administrator).
+
+```text
+doc-html-translate antivirus add --yes [--json] [--result <path>]
+```
+
+- **Risk:** `writes-user-data` - **cold start:** `oneshot` - **wait:** `done` - **time bound:** 60000 ms - **idempotent:** yes - **since:** 1.1
+- **Forward:** `never` (the process that receives the command does the work itself)
+
+Options:
+
+| Option | Kind | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--yes` | bool | yes | - | Confirm the change of Defender's exclusions. |
+| `--json` | bool | no | `false` | Print the data as one JSON object. |
+| `--result` | path | no | - | Where to write the data as one JSON file, written whole. |
+
+Data:
+
+| Key | Kind | Description |
+| --- | --- | --- |
+| `state` | string | excluded |
+| `paths` | array | path exclusions added and read back |
+| `processes` | array | process exclusions added and read back |
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | excluded and read back |
+| 1 | Defender did not keep the change, could not be asked, or the result file could not be written |
+| 10 | --yes is absent or false, unknown option, or a command line over the size bound |
+| 11 | Microsoft Defender Antivirus is not active (reason target-missing) |
+| 12 | the caller is not elevated: run as administrator (reason needs-person) |
+
+Examples:
+
+```powershell
+& .\doc-html-translate.exe antivirus add --yes --json | ConvertFrom-Json
+```
+
+Expected: exit 0 with state excluded from an elevated shell; exit 12 otherwise
+
+Both executables answer this verb. The program chooses its own files; no path can be given. It never raises an elevation prompt.
+
+## `antivirus remove`
+
+Remove the program's own Microsoft Defender Antivirus exclusions (run as administrator).
+
+```text
+doc-html-translate antivirus remove [--json] [--result <path>]
+```
+
+- **Risk:** `writes-user-data` - **cold start:** `oneshot` - **wait:** `done` - **time bound:** 60000 ms - **idempotent:** yes - **since:** 1.1
+- **Forward:** `never` (the process that receives the command does the work itself)
+
+Options:
+
+| Option | Kind | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--json` | bool | no | `false` | Print the data as one JSON object. |
+| `--result` | path | no | - | Where to write the data as one JSON file, written whole. |
+
+Data:
+
+| Key | Kind | Description |
+| --- | --- | --- |
+| `state` | string | not-excluded |
+| `paths` | array | path exclusions removed and read back |
+| `processes` | array | process exclusions removed and read back |
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | removed and read back, or there was nothing to remove |
+| 1 | Defender did not keep the change, could not be asked, or the result file could not be written |
+| 10 | unknown option, a value of the wrong kind, or a command line over the size bound |
+| 11 | Microsoft Defender Antivirus is not active (reason target-missing) |
+| 12 | the caller is not elevated: run as administrator (reason needs-person) |
+
+Examples:
+
+```cmd
+doc-html-translate.exe antivirus remove
+```
+
+Expected: exit 0 from an elevated prompt; exit 12 otherwise
+
+Both executables answer this verb. It never raises an elevation prompt.

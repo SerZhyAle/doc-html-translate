@@ -36,21 +36,21 @@ if ([string]::IsNullOrWhiteSpace($ExePath)) {
         (Join-Path $repoRoot 'bin\doc-html-translate.exe')
     )
     foreach ($c in $candidates) {
-        if (Test-Path -LiteralPath $c) {
+        if (Test-FileDoPath -Path $c) {
             $ExePath = $c
             break
         }
     }
 }
 
-if ([string]::IsNullOrWhiteSpace($ExePath) -or -not (Test-Path -LiteralPath $ExePath)) {
+if ([string]::IsNullOrWhiteSpace($ExePath) -or -not (Test-FileDoPath -Path $ExePath)) {
     throw "doc-html-translate.exe not found. Run with -Build or pass -ExePath <path>."
 }
 
 $runnerSrc = Join-Path $repoRoot 'tools\loadtest\run-load-test.ps1'
 $readmeSrc = Join-Path $repoRoot 'tools\loadtest\README.md'
 foreach ($req in @($runnerSrc, $readmeSrc)) {
-    if (-not (Test-Path -LiteralPath $req)) {
+    if (-not (Test-FileDoPath -Path $req)) {
         throw "Required file missing: $req"
     }
 }
@@ -68,5 +68,5 @@ Copy-FileDoItem -Source $readmeSrc -Destination (Join-Path $stageDir 'README.md'
 New-FileDoZip -Source $stageDir -Destination $OutZip
 Remove-FileDoItem -Path $stageDir -Permanent
 
-$zipSizeMb = [Math]::Round((Get-Item -LiteralPath $OutZip).Length / 1MB, 2)
+$zipSizeMb = [Math]::Round((Get-FileDoFileInfo -Path $OutZip).SizeBytes / 1MB, 2)
 Write-Host "Packaged load test ZIP: $OutZip ($zipSizeMb MB)"

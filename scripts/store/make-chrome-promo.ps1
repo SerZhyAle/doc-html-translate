@@ -64,6 +64,7 @@ $bitmap.Render($visual)
 $rgb = [Windows.Media.Imaging.FormatConvertedBitmap]::new($bitmap, [Windows.Media.PixelFormats]::Bgr24, $null, 0)
 $encoder = [Windows.Media.Imaging.PngBitmapEncoder]::new()
 $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($rgb))
+# native-guard: the WPF PNG encoder writes the 24-bit promo image to a binary stream.
 $stream = [IO.File]::Open([IO.Path]::GetFullPath($Output), [IO.FileMode]::Create, [IO.FileAccess]::Write)
 try { $encoder.Save($stream) } finally { $stream.Dispose() }
 Write-Host "Chrome promo tile written: $Output (${width}x${height})"

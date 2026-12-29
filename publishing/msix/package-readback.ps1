@@ -10,7 +10,7 @@
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $script:PackageReadbackFileDo = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'scripts/lib/filedo-cli.ps1'
-if (Test-Path -LiteralPath $script:PackageReadbackFileDo) { . $script:PackageReadbackFileDo }
+if (Test-Path -LiteralPath $script:PackageReadbackFileDo) { . $script:PackageReadbackFileDo } # native-guard: loads the library itself
 
 function Assert-MsixReadback {
     param(
@@ -31,7 +31,7 @@ function Assert-MsixReadback {
             $tmpManifest = Join-Path ([System.IO.Path]::GetTempPath()) ("msix-readback-" + [guid]::NewGuid().ToString('N').Substring(0, 8) + ".xml")
             try {
                 Expand-FileDoArchiveEntry -Archive $Path -Entry 'AppxManifest.xml' -Destination $tmpManifest -Replace
-                [xml]$manifest = [System.IO.File]::ReadAllText($tmpManifest)
+                [xml]$manifest = if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { Read-FileDoText -Path $tmpManifest } else { [System.IO.File]::ReadAllText($tmpManifest) }
                 $identity = $manifest.Package.Identity
                 if ($identity.Name -cne $IdentityName) {
                     $problems.Add("Identity Name is '$($identity.Name)', expected '$IdentityName'")

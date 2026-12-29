@@ -2247,8 +2247,9 @@ These are by design. Do not "sync" them without a decision - document changes he
   documents/comics and standalone images (opening `doc-html-ui.exe` so the person chooses parameters before
   converting) - so it is opt-in by OS design. The unpackaged `RegisterContextMenu` / `ApplyShellConfig` /
   `-register` / `-unregister` flows are a no-op there because MSIX **virtualizes HKCU** writes, so the GUI
-  hides the Windows integration page and the first-run prompt when packaged
-  ([`isPackaged`](../cmd/doc-html-ui/main.go)). A native `IExplorerCommand` context-menu handler (a COM
+  hides the Windows integration section (`#integrationSection`) and the first-run prompt when packaged
+  ([`isPackaged`](../cmd/doc-html-ui/main.go)), while keeping the Windows page open for Microsoft Defender
+  exclusions. A native `IExplorerCommand` context-menu handler (a COM
   component in the package) would add a dedicated "Convert to HTML" verb under MSIX too; it is deferred,
   not "missing". Do not try to write the HKCU verb from the packaged app.
 - **Reading a local file is a permission in the browser and nothing at all on the desktop.** The desktop
@@ -2362,3 +2363,8 @@ in both page filters.
 
 - **Desktop (CLI / GUI / MSIX):** implements `OCR-INVOCATION` 1.3 Part 2 ("A viewer for the result"): execution-class flags `-open-with <browser|viewer>` and `-viewer-path <path>` (`internal/config/flags.go`, excluded from `outputpath.Options` so results are never rebuilt and bare command lines keep opening the browser), `internal/resultviewer` (user path -> `HKCU\Software\Classes\Applications\FastMediaSorter_LITE.exe\shell\open\command` absolute-only discovery, `commands --json` and `page status --json` probes, single-attempt `page open --in <folder>`, and one-sentence localized fallback to the system browser on any error), wired into `internal/pipeline/pipeline.go` and `cmd/doc-html-ui/` (Advanced page `#openWith` + `#viewerPath`, `/api/viewer-status`, `/api/browse-viewer`, `/api/open-output`).
 - **Browser extension (`extension/`): intentionally declined.** A sandboxed browser tab has no local output folder on disk and cannot launch desktop executables without `nativeMessaging`. Recorded here as a desktop-only capability, not a gap.
+
+### Windows Defender exclusions (`D2HTML-0484`, 2026-12-28)
+
+- **Desktop (CLI / GUI / MSIX):** implements `APP-COMMANDS` 0.18 section 22 (item AR) and `SECURITY_AND_PRIVACY` section 3: `internal/windowsreg` discovers the program's own present executables (`doc-html-translate.exe`, `doc-html-ui.exe`, and carried `filedo.exe`) with a forbidden-path guard, checks active Microsoft Defender, applies or idempotently removes path and process exclusions via readable `-Command` PowerShell, and verifies every change by reading `Get-MpPreference` back; both executables serve `antivirus status`, `antivirus add --yes`, and `antivirus remove` directly (`forward: never`, no UAC prompt); and GUI Settings > Windows exposes status, Add, and Remove with a target-listing confirmation dialog before elevation in both unpackaged and Microsoft Store (MSIX) builds (`D2HTML-0485`, `D2HTML-0486`, `D2HTML-0487`).
+- **Browser extension (`extension/`): intentionally declined.** The browser extension is OS-independent JavaScript running inside a browser sandbox with no local Windows executables and no Microsoft Defender exclusions. Recorded here as a desktop-only capability, not a gap.

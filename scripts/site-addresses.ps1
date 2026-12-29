@@ -46,6 +46,15 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 . "$PSScriptRoot/lib/docregistry.ps1"
+$script:AddressesFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
+if (Test-Path -LiteralPath $script:AddressesFileDoHelper) { . $script:AddressesFileDoHelper } # native-guard: loads the library itself
+$script:HasFileDo = [bool](Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue)
+function Test-AddressPaths([string[]]$Paths) {
+    if ($script:HasFileDo) { return Test-FileDoPaths -Path $Paths -PathType Leaf }
+    $map = @{}
+    foreach ($p in $Paths) { $map[$p] = Test-Path -LiteralPath $p -PathType Leaf } # native-guard: fallback when the library is absent
+    return $map
+}
 
 $ListPath = 'configs/site-held-addresses.jsonl'
 $Surfaces = @('program', 'extension', 'readme', 'store-listing', 'manifest', 'script', 'test', 'developer-doc')
@@ -61,7 +70,8 @@ $root = $root.Trim()
 Set-Location $root
 Write-Subject 'site-addresses' "$ListPath against $(Get-TreeLabel)"
 
-if (-not (Test-Path -LiteralPath $ListPath)) {
+if (-not $(if ($script:HasFileDo) { Test-FileDoPath -Path $ListPath }
+        else { Test-Path -LiteralPath $ListPath })) { # native-guard: fallback when the library is absent
     Write-Host "site-addresses: $ListPath is missing."
     Exit-Verdict 'site-addresses' 2 'no list'
 }
@@ -142,7 +152,7 @@ function Resolve-HeldAddress([string]$Address) {
     }
     if ($fragment) {
         if ($path -notmatch '\.html$') { return "names the section '$fragment' of a file that is not a page" }
-        $text = [System.IO.File]::ReadAllText((Join-Path $root $repoPath))
+        $text = [System.IO.File]::ReadAllText((Join-Path $root $repoPath)) # native-guard: one read per held address; no batched read in the library (filedo:FILEDO-1603)
         $esc = [regex]::Escape($fragment)
         if ($text -notmatch "(?i)\b(?:id|name)\s*=\s*[""']$esc[""']") { return "names the section '$fragment', which $repoPath no longer has - a section anchor an outside surface links is never renamed" }
     }
@@ -151,16 +161,18 @@ function Resolve-HeldAddress([string]$Address) {
 
 # ── list -> tree ──────────────────────────────────────────────
 $resolved = 0
+# Optional local holders git does not list, looked up in one call.
+$optionalPresent = Test-AddressPaths @($held.Values | Where-Object { -not $fileSet.Contains($_.holder) -and $_.surface -eq 'store-listing' -and $_.holder -like 'extension/store/*' } | ForEach-Object { $_.holder })
 foreach ($h in $held.Values) {
     if (-not $fileSet.Contains($h.holder)) {
         if ($h.surface -eq 'store-listing' -and $h.holder -like 'extension/store/*') {
-            if (-not (Test-Path -LiteralPath (Join-Path $root $h.holder) -PathType Leaf)) { continue }
+            if (-not $optionalPresent[$h.holder]) { continue }
         } else {
             Add-Finding "$($h.holder): listed as a holder but the file does not exist"; continue
         }
     }
     if (Test-Ignored $h.holder) { Add-Finding "$($h.holder): is both listed as a holder and ignored" }
-    $text = [System.IO.File]::ReadAllText((Join-Path $root $h.holder))
+    $text = [System.IO.File]::ReadAllText((Join-Path $root $h.holder)) # native-guard: one read per holder; no batched read in the library (filedo:FILEDO-1603)
     foreach ($a in @($h.addresses)) {
         if (-not $text.Contains($a)) { Add-Finding "$($h.holder): is listed with $a but no longer holds it - remove the entry" }
         $problem = Resolve-HeldAddress $a
@@ -177,7 +189,7 @@ foreach ($f in $files) {
     if ($f -match $BinaryExt) { continue }
     if (Test-Ignored $f) { continue }
     $text = $null
-    try { $text = [System.IO.File]::ReadAllText((Join-Path $root $f)) } catch { continue }
+    try { $text = [System.IO.File]::ReadAllText((Join-Path $root $f)) } catch { continue } # native-guard: one read per repository file (hundreds); no batched read in the library (filedo:FILEDO-1603)
     if ($text.Contains([char]0)) { continue }
     $scanned++
     $found = [System.Collections.Generic.List[string]]::new()

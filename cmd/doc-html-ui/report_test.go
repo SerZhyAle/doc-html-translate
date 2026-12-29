@@ -223,6 +223,25 @@ func TestLogFailureWritesToTheLogStore(t *testing.T) {
 	}
 }
 
+// DIAGNOSTIC-REPORT rule 3: the GUI log is redacted when it is written, not only when it is packed.
+func TestLogFailureRedactsBeforeTheDisk(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	logFailure("test action", errors.New(`token=Zk93mQ password="hunter two 9x" read C:\Users\jdoe\list.m3u`))
+	entries, err := os.ReadDir(report.LogsDir())
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("log store = %v, %v; want one GUI log", entries, err)
+	}
+	data, _ := os.ReadFile(filepath.Join(report.LogsDir(), entries[0].Name()))
+	for _, secret := range []string{"Zk93mQ", "two 9x", "jdoe"} {
+		if strings.Contains(string(data), secret) {
+			t.Errorf("%q reached the GUI log: %q", secret, data)
+		}
+	}
+	if !strings.HasSuffix(string(data), "\n") {
+		t.Errorf("GUI log line lost its end: %q", data)
+	}
+}
+
 // APP-BEHAVIOUR 0.13 rule 4, condition 4: an action a standing consent licenses is logged as taken
 // under that setting, in the same store.
 func TestLogConsentActionNamesItsSetting(t *testing.T) {

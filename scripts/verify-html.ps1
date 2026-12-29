@@ -53,18 +53,20 @@ $ErrorActionPreference = "Stop"
 # "verify-html: PASS|FAIL|COULD NOT VERIFY (..)".
 
 # ── locate a headless browser (Edge first, Chrome fallback) ──
-$browser = @(
+$candidates = @(
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
     "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
+)
+$present = Test-FileDoPaths -Path $candidates
+$browser = $candidates | Where-Object { $present[$_] } | Select-Object -First 1
 if (-not $browser) {
     Write-Host "No headless browser found (Edge or Chrome)."
     Exit-Verdict 'verify-html' 2 'no headless browser'
 }
 
-if (-not (Test-Path $Path)) {
+if (-not (Test-FileDoPath -Path $Path)) {
     Write-Host "Path not found: $Path"
     Exit-Verdict 'verify-html' 2 'path not found'
 }
@@ -77,7 +79,7 @@ if (-not (Test-Path $Path)) {
 # and its directory stay the same file. Chains are followed a few times and then given up on, so a
 # cycle cannot hang the check.
 function Get-RedirectTarget([string]$file) {
-    $raw = Get-Content -LiteralPath $file -Raw
+    $raw = Read-FileDoText -Path $file
     # A real page is never this small; the guard keeps the regex off every converted chapter.
     if (-not $raw -or $raw.Length -gt 2048) { return $null }
     $target = $null
@@ -91,7 +93,7 @@ function Get-RedirectTarget([string]$file) {
     if (-not $target -or $target -match '^(https?:|data:)') { return $null }
     $target = [uri]::UnescapeDataString(($target -split '[?#]', 2)[0])
     $abs = Join-Path (Split-Path -Parent $file) $target
-    if (Test-Path -LiteralPath $abs -PathType Leaf) { return (Resolve-VerifyPath $abs) }
+    if (Test-FileDoPath -Path $abs -PathType Leaf) { return (Resolve-VerifyPath $abs) }
     return $null
 }
 
@@ -109,14 +111,14 @@ function Resolve-EntryPage([string]$file) {
 # A folder whose index.html is only a redirect is not where the book is: enumerate the directory it
 # points into instead, so page_*.html of a multi-page EPUB is checked too.
 $rootIndex = Join-Path $Path "index.html"
-if ((Test-Path -LiteralPath $Path -PathType Container) -and (Test-Path -LiteralPath $rootIndex -PathType Leaf)) {
+if ((Test-FileDoPath -Path $Path -PathType Container) -and (Test-FileDoPath -Path $rootIndex -PathType Leaf)) {
     $entry = Resolve-EntryPage ((Resolve-VerifyPath $rootIndex))
     $entryDir = Split-Path -Parent $entry
     if ($entryDir -ne (Resolve-VerifyPath $Path)) { $Path = $entryDir }
 }
 
-$item = Get-Item -LiteralPath $Path
-if ($item.PSIsContainer) {
+$item = Get-FileDoFileInfo -Path $Path
+if ($item.Type -eq 'folder') {
     # Filter in PowerShell (-like), NOT the provider -Filter, so wildcard classes
     # like page_00[1-3].html actually work (the FileSystem -Filter ignores them).
     $all = @(Get-FileDoFiles -Path $item.FullName -Name '*.html' -Depth 1)
@@ -128,7 +130,7 @@ if ($item.PSIsContainer) {
     }
 } else {
     # A single file gets the same treatment: -Path <book>/index.html on an EPUB is the redirect.
-    $files = @(Get-Item -LiteralPath (Resolve-EntryPage $item.FullName))
+    $files = @(Get-FileDoFileInfo -Path (Resolve-EntryPage $item.FullName))
 }
 if (-not $files) {
     Write-Host "No .html files to check under $Path."
@@ -152,7 +154,7 @@ foreach ($f in $files) {
     # 1. dump the post-load DOM (fall back to the raw file if the dump comes back empty)
     $dom = & $browser --headless=new --disable-gpu --no-first-run --hide-scrollbars `
         --user-data-dir="$profileDir" --virtual-time-budget=4000 --dump-dom $url 2>$null | Out-String
-    if (-not $dom -or $dom.Length -lt 100) { $dom = Get-Content -LiteralPath $f.FullName -Raw }
+    if (-not $dom -or $dom.Length -lt 100) { $dom = Read-FileDoText -Path $f.FullName }
 
     $pageFail = @()
 
@@ -162,7 +164,7 @@ foreach ($f in $files) {
     # --dump-dom serialises &#39;) does not truncate the captured path.
     $imgSrcs = [regex]::Matches($dom, '<img\b[^>]*?\bsrc\s*=\s*(["''])(.*?)\1') | ForEach-Object { $_.Groups[2].Value }
     $total = $imgSrcs.Count
-    $broken = 0
+    $local = [System.Collections.Generic.List[string]]::new()
     foreach ($src in $imgSrcs) {
         # HTML-decode FIRST: 'Aphrodite&#39;s' would otherwise keep a stray '#'
         # that a naive fragment-split ([?#]) chops the path on.
@@ -172,8 +174,11 @@ foreach ($f in $files) {
         $s = ($s -split '[?#]', 2)[0]                           # drop a real query/fragment suffix
         $decoded = [uri]::UnescapeDataString($s)
         $abs = if ([System.IO.Path]::IsPathRooted($decoded)) { $decoded } else { Join-Path $dir $decoded }
-        if (-not (Test-Path -LiteralPath $abs)) { $broken++ }
+        $local.Add($abs)
     }
+    # One batched existence query per page instead of one per image.
+    $onDisk = Test-FileDoPaths -Path $local.ToArray()
+    $broken = @($local | Where-Object { -not $onDisk[$_] }).Count
     $render = $total - $broken
     if ($broken -gt 0) { $pageFail += "broken=$broken" }
 
@@ -188,11 +193,11 @@ foreach ($f in $files) {
     }
 
     # 5. screenshot blank check
-    $shot = Join-Path $tmp ($f.BaseName + ".png")
+    $shot = Join-Path $tmp ([System.IO.Path]::GetFileNameWithoutExtension($f.Name) + ".png")
     & $browser --headless=new --disable-gpu --no-first-run --hide-scrollbars `
         --user-data-dir="$profileDir" --window-size=1200,900 "--screenshot=$shot" $url 2>$null | Out-Null
     $blank = $true
-    if (Test-Path $shot) {
+    if (Test-FileDoPath -Path $shot) {
         try {
             $img = [System.Drawing.Image]::FromFile($shot)
             if ($img.Width -ge 200 -and $img.Height -ge 200) { $blank = $false }

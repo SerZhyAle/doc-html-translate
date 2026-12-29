@@ -35,15 +35,17 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/lib/filedo-cli.ps1"
 $taskName = 'SZA doc-html-translate idle slow check'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $scriptPath = Join-Path $repoRoot 'scripts\idle-slow-check.ps1'
 
-if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+if (-not (Test-FileDoPath -Path $scriptPath -PathType Leaf)) {
     throw "Missing $scriptPath"
 }
 
 if ($Status) {
+    # native-guard: task show reports state and run times differently, which would change this printout (filedo:FILEDO-1726)
     $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if (-not $existing) {
         Write-Host "task '$taskName': not registered" -ForegroundColor Yellow
@@ -62,7 +64,7 @@ if ($Status) {
 }
 
 if ($Unregister) {
-    $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    $existing = Get-FileDoTask -Name $taskName
     if (-not $existing) {
         Write-Host "task '$taskName': already absent" -ForegroundColor Yellow
         exit 0
@@ -71,7 +73,7 @@ if ($Unregister) {
         Write-Host "DryRun: would unregister '$taskName'" -ForegroundColor Cyan
         exit 0
     }
-    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+    [void](Remove-FileDoTask -Name $taskName)
     Write-Host "task '$taskName': unregistered" -ForegroundColor Green
     exit 0
 }
@@ -89,6 +91,7 @@ if ($DryRun) {
     exit 0
 }
 
+# native-guard: task register cannot set the idle conditions, time limit, priority or principal (filedo:FILEDO-1726)
 $action = New-ScheduledTaskAction -Execute $conhost -Argument $taskArgs -WorkingDirectory $repoRoot
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
 $settings = New-ScheduledTaskSettingsSet `

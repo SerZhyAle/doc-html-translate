@@ -53,7 +53,16 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:ContractGateFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:ContractGateFileDoHelper) { . $script:ContractGateFileDoHelper }
+if (Test-Path -LiteralPath $script:ContractGateFileDoHelper) { . $script:ContractGateFileDoHelper } # native-guard: loads the library itself
+$script:HasFileDo = [bool](Get-Command Read-FileDoText -ErrorAction SilentlyContinue)
+function Test-GatePath([string]$Path) {
+    if ($script:HasFileDo) { return Test-FileDoPath -Path $Path }
+    return Test-Path -LiteralPath $Path # native-guard: fallback when the library is absent
+}
+function Read-GateText([string]$Path) {
+    if ($script:HasFileDo) { return Read-FileDoText -Path $Path }
+    return Get-Content -LiteralPath $Path -Raw -Encoding utf8 # native-guard: fallback when the library is absent
+}
 
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) {
@@ -68,8 +77,8 @@ $source = ''
 if (-not $Catalog -and $env:SZA_CONTRACTS_CATALOG) { $Catalog = $env:SZA_CONTRACTS_CATALOG; $source = 'SZA_CONTRACTS_CATALOG' }
 if (-not $Catalog) {
     foreach ($rulesFile in @('CLAUDE.md', 'AGENTS.md')) {
-        if (Test-Path -LiteralPath $rulesFile) {
-            $m = [regex]::Match((Get-Content -LiteralPath $rulesFile -Raw -Encoding utf8), 'The shared contracts catalog is at `([^`]+)`')
+        if (Test-GatePath $rulesFile) {
+            $m = [regex]::Match((Read-GateText $rulesFile), 'The shared contracts catalog is at `([^`]+)`')
             if ($m.Success) { $Catalog = $m.Groups[1].Value; $source = $rulesFile; break }
         }
     }
@@ -77,7 +86,7 @@ if (-not $Catalog) {
 if ($Catalog -and -not $source) { $source = '-Catalog' }
 $registryPath = if ($Catalog) { Join-Path $Catalog '_meta/REGISTRY.md' } else { $null }
 Write-Subject 'contract-gate' "dev/contracts/*.md against the catalog registry ($(if ($Catalog) { "from $source" } else { 'no catalog named' })), $(Get-TreeLabel)"
-if (-not $registryPath -or -not (Test-Path -LiteralPath $registryPath)) {
+if (-not $registryPath -or -not (Test-GatePath $registryPath)) {
     Write-Host "contract-gate: the catalog's registry is not reachable here, so nothing binding this release to its contracts was checked."
     Write-Host "contract-gate: verdict = UNVERIFIED"
     Exit-Verdict 'contract-gate' 2 'catalog not reachable'
@@ -103,6 +112,7 @@ $section = 0
 $contracts = @{}
 $adoption = [System.Collections.Generic.List[object]]::new()
 $exceptions = [System.Collections.Generic.List[object]]::new()
+# native-guard: the registry is over the 1 MiB default of filedo read-text, and Read-FileDoText passes no --max-bytes
 foreach ($line in (Get-Content -LiteralPath $registryPath -Encoding utf8)) {
     if ($line -match '^## (\d+)\.') { $section = [int]$Matches[1]; continue }
     if ($line -notmatch '^\|\s*`') { continue }
@@ -148,7 +158,7 @@ $contractFiles = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) 
     @(Get-ChildItem -LiteralPath 'dev/contracts' -Filter '*.md' -File | Where-Object Name -NE 'README.md' | Sort-Object Name)
 }
 foreach ($f in $contractFiles) {
-    $text = Get-Content -LiteralPath $f.FullName -Raw -Encoding utf8
+    $text = Read-GateText $f.FullName
     $ids = @([regex]::Matches($text, '(?m)^- \*\*Id:\*\*\s*(.+)$') | ForEach-Object { Get-Ids $_.Groups[1].Value } | ForEach-Object { $_ })
     $ver = [regex]::Match($text, '(?m)^- \*\*Version:\*\*\s*(.+)$')
     $role = [regex]::Match($text, '(?m)^- \*\*Role:\*\*\s*(.+)$')

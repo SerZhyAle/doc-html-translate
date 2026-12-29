@@ -41,7 +41,7 @@ $ErrorActionPreference = "Stop"
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) { Write-Host "doc-query: not inside a git checkout"; exit 2 }
 Set-Location $root.Trim()
-if (-not (Test-Path -LiteralPath $DocRegistryPath)) { Write-Host "doc-query: $DocRegistryPath is missing"; exit 2 }
+if (-not (Test-DocPath $DocRegistryPath)) { Write-Host "doc-query: $DocRegistryPath is missing"; exit 2 }
 
 $read = Read-JsonLines $DocRegistryPath
 if ($read.Errors.Count -gt 0) { $read.Errors | ForEach-Object { Write-Host "doc-query: $_" }; exit 2 }

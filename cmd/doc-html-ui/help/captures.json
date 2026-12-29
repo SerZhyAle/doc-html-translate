@@ -1,7 +1,7 @@
 {
   "about": "Written by tools/helpgen/generate.mjs. Per locale and page: the captures, their size and the pin place of every element in percent of the image, taken from the real window (CONTEXT-HELP rule 14).",
-  "version": "26.1226.1522",
-  "date": "2026-12-26",
+  "version": "26.1229.1512",
+  "date": "2026-12-29",
   "captures": {
     "en/converter": {
       "ready": {
@@ -134,11 +134,11 @@
       },
       "windows": {
         "w": 1016,
-        "h": 529,
+        "h": 525,
         "pins": {
           "integration": {
             "x": 2.56,
-            "y": 4.54
+            "y": 4.57
           }
         },
         "image": {
@@ -394,11 +394,11 @@
       },
       "windows": {
         "w": 1016,
-        "h": 597,
+        "h": 576,
         "pins": {
           "integration": {
             "x": 2.56,
-            "y": 4.02
+            "y": 4.17
           }
         },
         "image": {
@@ -654,11 +654,11 @@
       },
       "windows": {
         "w": 1016,
-        "h": 546,
+        "h": 525,
         "pins": {
           "integration": {
             "x": 2.56,
-            "y": 4.4
+            "y": 4.57
           }
         },
         "image": {

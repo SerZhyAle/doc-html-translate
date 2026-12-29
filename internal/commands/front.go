@@ -99,11 +99,11 @@ func Front(args []string, env Env) (handled bool, exit int) {
 	if err != nil {
 		return false, 0 // an unreadable copy must not stop a conversion; the tests keep it readable
 	}
-	cmd, used := m.MatchVerb(args)
+	cmd, rest, _, matchErr := m.resolveLine(args, "")
+	if matchErr != nil {
+		return true, fr.refuse(matchErr)
+	}
 	if cmd == nil {
-		if m.hasVerbPrefix(args[0]) {
-			return true, fr.refuse(usage(ReasonUnknownVerb, msgUnknownCommand, args[0]))
-		}
 		if env.Launcher != nil {
 			return fr.launcherDefaultOpen(args)
 		}
@@ -119,7 +119,7 @@ func Front(args []string, env Env) (handled bool, exit int) {
 	if launcherOnly[cmd.Name] && env.Launcher == nil && !queued {
 		return true, fr.refuse(usage(ReasonUnknownVerb, msgNotServedByLauncher, cmd.Name))
 	}
-	inv, uerr := Parse(cmd, args[used:])
+	inv, uerr := Parse(cmd, rest)
 	if uerr != nil {
 		return true, fr.refuse(uerr)
 	}
@@ -148,12 +148,18 @@ func Front(args []string, env Env) (handled bool, exit int) {
 		return true, fr.defaultHandlerSet(inv)
 	case "default-handler release":
 		return true, fr.defaultHandlerRelease(inv)
+	case "antivirus status":
+		return true, fr.antivirusStatus(inv)
+	case "antivirus add":
+		return true, fr.antivirusAdd(inv)
+	case "antivirus remove":
+		return true, fr.antivirusRemove(inv)
 	case "status":
 		return true, fr.launcherStatus(cmd, inv)
 	case "show":
 		return true, fr.launcherShow(cmd, inv)
 	case "quit":
-		return true, fr.launcherQuit(cmd, inv, args[used:])
+		return true, fr.launcherQuit(cmd, inv, rest)
 	case "open":
 		return true, fr.launcherOpen(cmd, inv)
 	}

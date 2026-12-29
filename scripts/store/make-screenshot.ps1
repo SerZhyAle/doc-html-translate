@@ -40,10 +40,10 @@ if (-not $Cli) {
     foreach ($c in @(
         (Join-Path $RepoRoot "publishing\msix\staging\doc-html-translate.exe"),
         (Join-Path $RepoRoot "build\doc-html-translate.exe"))) {
-        if (Test-Path $c) { $Cli = $c; break }
+        if (Test-FileDoPath -Path $c) { $Cli = $c; break }
     }
 }
-if (-not $Cli -or -not (Test-Path $Cli)) {
+if (-not $Cli -or -not (Test-FileDoPath -Path $Cli)) {
     throw "doc-html-translate.exe not found. Build it first (e.g. .\publishing\msix\build-msix.ps1) or pass -Cli."
 }
 
@@ -51,7 +51,7 @@ if (-not $Cli -or -not (Test-Path $Cli)) {
 $Edge = @(
     "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
     "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
+) | Where-Object { Test-FileDoPath -Path $_ } | Select-Object -First 1
 if (-not $Edge) { throw "msedge.exe not found (needed for headless capture)." }
 
 # ── localized neutral public-domain samples (long enough to fill the viewport) ──
@@ -565,7 +565,7 @@ function ConvertTo-FileUrl([string]$p) { return ([System.Uri]::new($p)).Absolute
 # translation offer - the product's entire free workflow - so a wrong frame must fail the run
 # rather than reach a store listing.
 function Assert-ChromeDirection([string]$htmlPath, [string]$lang, [bool]$expectRtl, [string]$chromeClass) {
-    $html = Get-Content -LiteralPath $htmlPath -Raw -Encoding utf8
+    $html = Read-FileDoText -Path $htmlPath
     if ($html -match '<html[^>]*\sdir="rtl"') {
         throw "SCREENSHOT-RTL: the document root is mirrored in $htmlPath - only the chrome may mirror"
     }
@@ -584,7 +584,6 @@ Add-Type -AssemblyName System.Drawing
 # A throwaway --user-data-dir forces a fresh, isolated browser process so the
 # headless screenshot is never handed off to an already-running Edge instance.
 $EdgeProfile = Join-Path $WorkDir "edge-profile"
-$Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 foreach ($lang in $Language) {
     $locale = $StoreLocale[$lang]
@@ -594,7 +593,7 @@ foreach ($lang in $Language) {
     $langDir = Join-Path $WorkDir $lang
     New-FileDoDirectory -Path $langDir
     $srcMd = Join-Path $langDir ($sample.File + ".md")
-    [System.IO.File]::WriteAllText($srcMd, $sample.Text, $Utf8NoBom)
+    Write-FileDoText -Path $srcMd -Content $sample.Text -Replace
 
     Write-Host "Converting sample ($lang)..." -ForegroundColor Cyan
     & $Cli -notranslate -noopen -force -multipage -ui-lang $lang "$srcMd"
@@ -616,7 +615,7 @@ foreach ($lang in $Language) {
             --user-data-dir="$EdgeProfile" --force-device-scale-factor=1 `
             --window-size=1366,768 "--screenshot=$outPath" (ConvertTo-FileUrl $pagePath) 2>$null | Out-Null
         [void](Wait-FileDoPath -Path $outPath -Condition exists -Timeout '5s')
-        if (-not (Test-Path $outPath)) { throw "Edge did not produce $($s.out)" }
+        if (-not (Test-FileDoPath -Path $outPath)) { throw "Edge did not produce $($s.out)" }
         $img = [System.Drawing.Image]::FromFile($outPath)
         Write-Host ("  {0,-34} {1}x{2}" -f $s.out, $img.Width, $img.Height) -ForegroundColor Green
         $img.Dispose()

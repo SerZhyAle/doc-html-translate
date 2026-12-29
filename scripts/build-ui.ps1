@@ -38,7 +38,7 @@ New-FileDoDirectory -Path @((Split-Path -Parent $Output), "temp/logs", "assets")
 
 # ── Step 1: Icon ─────────────────────────────────────────
 $iconSource = "assets/doc-html-translate.ico"
-if (-not (Test-Path $iconSource)) {
+if (-not (Test-FileDoPath -Path $iconSource)) {
     ./scripts/generate-icon.ps1 -Output $iconSource
 }
 # cmd/doc-html-ui/favicon.ico (the app-window icon) is drawn by the same generator and
@@ -71,8 +71,8 @@ $ldflags   = "-s -w -H windowsgui -X main.Version=$version"
 
 $env:GOARCH = "amd64"
 $env:GOOS   = "windows"
-go build -trimpath -ldflags "$ldflags" -o $absOutput ./cmd/doc-html-ui *>&1 | Tee-Object -FilePath "temp/logs/build-ui.log"
-if ($LASTEXITCODE -ne 0) {
+$buildRes = Invoke-FileDoRun -Program 'go' -Arguments @('build', '-trimpath', '-ldflags', $ldflags, '-o', $absOutput, './cmd/doc-html-ui') -LogPath 'temp/logs/build-ui.log' -Echo
+if ($buildRes.ExitCode -ne 0) {
     throw "build failed. See temp/logs/build-ui.log"
 }
 

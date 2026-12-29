@@ -15,8 +15,8 @@ $script:EngTessdataSha256 = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a521
 
 # Test-EngTessdata reports whether a file is exactly the pinned build: size first (cheap), then SHA-256.
 function Test-EngTessdata([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
-    if ((Get-Item -LiteralPath $Path).Length -ne $script:EngTessdataSize) { return $false }
+    if (-not (Test-FileDoPath -Path $Path -PathType Leaf)) { return $false }
+    if ((Get-FileDoFileInfo -Path $Path).SizeBytes -ne $script:EngTessdataSize) { return $false }
     return (Get-FileDoSha256 -Path $Path) -eq $script:EngTessdataSha256
 }
 
@@ -39,13 +39,13 @@ function Install-EngTessdata {
     $tessDir = Join-Path $DestDir "tessdata"
     New-FileDoDirectory -Path $tessDir
     $dest = Join-Path $tessDir "eng.traineddata"
-    if (Test-Path -LiteralPath $dest) {
+    if (Test-FileDoPath -Path $dest) {
         if (Test-EngTessdata $dest) { return }
         Write-Host "eng.traineddata in $tessDir does not match the pinned digest; replacing it" -ForegroundColor Yellow
         Remove-FileDoItem -Path $dest -Permanent
     }
 
-    if (Test-Path -LiteralPath $Vendored) {
+    if (Test-FileDoPath -Path $Vendored) {
         if (-not (Test-EngTessdata $Vendored)) {
             throw "vendored $Vendored does not match the pinned tessdata_fast 4.0.0 digest ($script:EngTessdataSha256); re-run 'npm run vendor' in extension/ or delete the file"
         }
@@ -56,21 +56,21 @@ function Install-EngTessdata {
 
     New-FileDoDirectory -Path $CacheDir
     $cached = Join-Path $CacheDir "eng.traineddata"
-    if ((Test-Path -LiteralPath $cached) -and -not (Test-EngTessdata $cached)) {
+    if ((Test-FileDoPath -Path $cached) -and -not (Test-EngTessdata $cached)) {
         Write-Host "cached $cached does not match the pinned digest; fetching it again" -ForegroundColor Yellow
         Remove-FileDoItem -Path $cached -Permanent
     }
-    if (-not (Test-Path -LiteralPath $cached)) {
+    if (-not (Test-FileDoPath -Path $cached)) {
         $tmp = "$cached.download.tmp"
         Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
         try {
-            Invoke-WebRequest -Uri $Url -OutFile $tmp -UseBasicParsing -TimeoutSec $TimeoutSec
+            $null = Save-FileDoUrl -Uri $Url -Destination $tmp -Replace -Timeout "${TimeoutSec}s"
         } catch {
             Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
             throw "could not download eng.traineddata from ${Url}: $_"
         }
         if (-not (Test-EngTessdata $tmp)) {
-            $got = if (Test-Path -LiteralPath $tmp) { Get-FileDoSha256 -Path $tmp } else { "nothing" }
+            $got = if (Test-FileDoPath -Path $tmp) { Get-FileDoSha256 -Path $tmp } else { "nothing" }
             Remove-FileDoItem -Path $tmp -Permanent -IgnoreErrors
             throw "eng.traineddata from $Url does not match the pinned digest: got $got, pinned $script:EngTessdataSha256"
         }

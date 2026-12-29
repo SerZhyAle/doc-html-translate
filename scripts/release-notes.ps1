@@ -45,26 +45,46 @@
   Rewrite the marked block of release-notes.html and the release facts of the site pages from
   docs/release-notes.json first, then run the check.
 
+.PARAMETER AllowTaggedHead
+  CI push tolerance for the release commit itself before the post-tag render commit lands: when the
+  newest app record's tag `v<version>` (or the newest dual-tagged extension version's
+  `ext-cws-v<version>` / `ext-edge-v<version>` tag) points directly at HEAD and a prior published
+  release exists, validate the site pages against that prior published release instead of failing.
+  Refused together with -Render. Any stale or hand-edited page, any untagged older record, or any
+  commit after the tag still fails.
+
 .EXAMPLE
   ./scripts/release-notes.ps1            # the check, as scripts/check.ps1 runs it
 .EXAMPLE
   ./scripts/release-notes.ps1 -Render    # after adding a record to docs/release-notes.json
 #>
 param(
-    [switch]$Render
+    [switch]$Render,
+    [switch]$AllowTaggedHead
 )
 
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
+if ($Render -and $AllowTaggedHead) {
+    Write-Host "release-notes: -Render and -AllowTaggedHead cannot be combined." -ForegroundColor Red
+    Exit-Verdict 'release-notes' 2 'conflicting flags'
+}
 $script:ReleaseNotesFileDoHelper = Join-Path $PSScriptRoot 'lib/filedo-cli.ps1'
-if (Test-Path -LiteralPath $script:ReleaseNotesFileDoHelper) { . $script:ReleaseNotesFileDoHelper }
-function Resolve-ReleaseNotesPath([string]$Path) {
-    if (Get-Command Resolve-FileDoPath -ErrorAction SilentlyContinue) {
-        $r = Resolve-FileDoPath -Path $Path
-        if ($null -eq $r) { throw "Path not found: $Path" }
-        return $r
-    }
-    return (Resolve-Path -LiteralPath $Path).Path
+if (Test-Path -LiteralPath $script:ReleaseNotesFileDoHelper) { . $script:ReleaseNotesFileDoHelper } # native-guard: loads the library itself
+$script:HasFileDo = [bool](Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue)
+function Read-ReleaseNotesText([string]$Path) {
+    if ($script:HasFileDo) { return Read-FileDoText -Path $Path }
+    return [IO.File]::ReadAllText([IO.Path]::Combine((Get-Location).Path, $Path), [Text.Encoding]::UTF8) # native-guard: fallback when the library is absent
+}
+function Test-ReleaseNotesPaths([string[]]$Paths) {
+    if ($script:HasFileDo) { return Test-FileDoPaths -Path $Paths }
+    $map = @{}
+    foreach ($p in $Paths) { $map[$p] = Test-Path -LiteralPath $p } # native-guard: fallback when the library is absent
+    return $map
+}
+function Write-ReleaseNotesText([string]$Path, [string]$Content) {
+    if ($script:HasFileDo) { Write-FileDoText -Path $Path -Content $Content -Replace }
+    else { [IO.File]::WriteAllText([IO.Path]::Combine((Get-Location).Path, $Path), $Content, [Text.UTF8Encoding]::new($false)) } # native-guard: fallback when the library is absent
 }
 
 $SourcePath = 'docs/release-notes.json'
@@ -84,8 +104,9 @@ $root = $root.Trim()
 Set-Location $root
 Write-Subject 'release-notes' "$SourcePath and $PagePath against the release tags of $(Get-TreeLabel)"
 
+$present = Test-ReleaseNotesPaths @($SourcePath, $PagePath)
 foreach ($f in @($SourcePath, $PagePath)) {
-    if (-not (Test-Path -LiteralPath $f)) {
+    if (-not $present[$f]) {
         Write-Host "release-notes: $f is missing."
         Exit-Verdict 'release-notes' 2 "no $f"
     }
@@ -95,7 +116,7 @@ $errors = [System.Collections.Generic.List[string]]::new()
 function Add-Finding([string]$Message) { $script:errors.Add($Message) }
 
 # ── the source ────────────────────────────────────────────────
-try { $data = [IO.File]::ReadAllText((Resolve-ReleaseNotesPath $SourcePath), [Text.Encoding]::UTF8) | ConvertFrom-Json }
+try { $data = Read-ReleaseNotesText $SourcePath | ConvertFrom-Json }
 catch {
     Write-Host "release-notes: $SourcePath is not valid JSON: $($_.Exception.Message)" -ForegroundColor Red
     Exit-Verdict 'release-notes' 1 'source is not JSON'
@@ -162,6 +183,24 @@ $publishedRecords = @($records | Where-Object { "v$($_.version)" -in $tags })
 if (-not $publishedRecords.Count) {
     Add-Finding "${SourcePath}: no tagged release record exists to render"
 }
+$headCommit = ''
+function Get-GitTagCommit([string]$TagName) {
+    $out = & git rev-parse --verify --quiet "refs/tags/${TagName}^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $out) { return '' }
+    return ([string]($out | Select-Object -First 1)).Trim()
+}
+if ($AllowTaggedHead) {
+    $hOut = & git rev-parse --verify HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and $hOut) { $headCommit = ([string]($hOut | Select-Object -First 1)).Trim() }
+}
+if ($AllowTaggedHead -and $headCommit -and $publishedRecords.Count -gt 1 -and ([string]$publishedRecords[0].version -eq [string]$records[0].version)) {
+    $newestVer = [string]$records[0].version
+    $newestTagCommit = Get-GitTagCommit "v$newestVer"
+    if ($newestTagCommit -and $newestTagCommit -eq $headCommit) {
+        Write-Host "  $newestVer is tagged on HEAD and is the newest record: allowed as the release commit before post-tag render (checking against v$($publishedRecords[1].version))." -ForegroundColor Yellow
+        $publishedRecords = @($publishedRecords | Select-Object -Skip 1)
+    }
+}
 
 # ── the render ────────────────────────────────────────────────
 function ConvertTo-HtmlText([string]$s) { return $s.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;') }
@@ -208,7 +247,7 @@ function Get-WhatsNewRender {
 
 # Git may check out HTML with CRLF on Windows. Compare the generated block in its
 # canonical LF form, so line endings cannot hide either marker or a real content edit.
-$pageText = [IO.File]::ReadAllText((Resolve-ReleaseNotesPath $PagePath), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
+$pageText = (Read-ReleaseNotesText $PagePath).Replace("`r`n", "`n")
 $begins = [regex]::Matches($pageText, "(?m)^[ \t]*<!-- release-notes:begin $Block\b[^\n]*-->[ \t]*\n")
 $ends = [regex]::Matches($pageText, "(?m)^[ \t]*<!-- release-notes:end $Block -->[ \t]*\n")
 if ($begins.Count -ne 1 -or $ends.Count -ne 1 -or $ends[0].Index -lt $begins[0].Index) {
@@ -221,7 +260,7 @@ if ($begins.Count -ne 1 -or $ends.Count -ne 1 -or $ends[0].Index -lt $begins[0].
     if ($current -ne $expected) {
         if ($Render) {
             $new = $pageText.Substring(0, $start) + $expected + $pageText.Substring($stop)
-            [IO.File]::WriteAllText((Resolve-ReleaseNotesPath $PagePath), $new, [Text.UTF8Encoding]::new($false))
+            Write-ReleaseNotesText $PagePath $new
             Write-Host "release-notes: rewrote the $Block block of $PagePath from $SourcePath." -ForegroundColor Cyan
         } else {
             Add-Finding "${PagePath}: the '$Block' block is not the render of $SourcePath (run scripts/release-notes.ps1 -Render; never edit the block by hand)"
@@ -244,9 +283,9 @@ function Get-ReleaseFacts([string]$Text, [string]$V, [string]$Ext) {
 }
 $sitePages = @()
 $stampPath = Join-Path $root '.sza-canon.json'
-if (Test-Path -LiteralPath $stampPath) {
+if ((Test-ReleaseNotesPaths @($stampPath))[$stampPath]) {
     try {
-        $stamp = [IO.File]::ReadAllText($stampPath) | ConvertFrom-Json
+        $stamp = Read-ReleaseNotesText $stampPath | ConvertFrom-Json
         $siteRootPrefix = if ($stamp.site.root -and $stamp.site.root -ne '.') { "$($stamp.site.root.TrimEnd('/'))/" } else { '' }
         $sitePages = @($stamp.site.pages | Where-Object { $_ } | ForEach-Object { "$siteRootPrefix$_" })
     } catch { }
@@ -289,6 +328,7 @@ $anyExtVersions = @($cwsExtVersions) + @($edgeExtVersions)
 $latestPublishedExt = Get-MaxExtVersion $bothExtVersions
 $latestAnyExtTag = Get-MaxExtVersion $anyExtVersions
 $extensionVersion = [string]$data.extension.version
+$priorPublishedExt = Get-MaxExtVersion @($bothExtVersions | Where-Object { $_ -ne $extensionVersion })
 if ($extensionVersion -and $extensionVersion -notmatch $extVersionRx) {
     Add-Finding "${SourcePath}: extension.version '$extensionVersion' is not the stores' integer shape YY.MDD.Hmm"
 }
@@ -309,14 +349,22 @@ if ($extensionVersion -and $extensionVersion -match $extVersionRx) {
                 Add-Finding "${SourcePath}: extension.version '$extensionVersion' is missing extension release tag(s): $($missingExtTags -join ', ') (never publish an untagged extension version)"
                 $publishedExtension = ''
             }
+        } elseif ($AllowTaggedHead -and $headCommit -and $priorPublishedExt -and $extensionVersion -eq $latestPublishedExt) {
+            $cwsCommit = Get-GitTagCommit "ext-cws-v$extensionVersion"
+            $edgeCommit = Get-GitTagCommit "ext-edge-v$extensionVersion"
+            if (($cwsCommit -and $cwsCommit -eq $headCommit) -or ($edgeCommit -and $edgeCommit -eq $headCommit)) {
+                Write-Host "  extension $extensionVersion is tagged on HEAD: allowed as the release commit before post-tag render (keeping v$priorPublishedExt)." -ForegroundColor Yellow
+                $publishedExtension = $priorPublishedExt
+            }
         }
     }
 }
 if ($publishedRecords.Count -and [string]$publishedRecords[0].version -match $versionRx) {
     $v = [string]$publishedRecords[0].version
+    $pagePresent = Test-ReleaseNotesPaths $sitePages
     foreach ($f in $sitePages) {
-        if (-not (Test-Path -LiteralPath $f)) { continue }
-        $text = [IO.File]::ReadAllText((Resolve-ReleaseNotesPath $f), [Text.Encoding]::UTF8)
+        if (-not $pagePresent[$f]) { continue }
+        $text = Read-ReleaseNotesText $f
         if (-not $publishedExtension -and $text.Contains('data-rf="extension"')) { Add-Finding "${f}: it shows the extension's version, and $SourcePath has no tagged extension release" }
         $expected = Get-ReleaseFacts $text $v $publishedExtension
         if ($text -match 'release-notes:begin whatsnew\b') {
@@ -330,7 +378,7 @@ if ($publishedRecords.Count -and [string]$publishedRecords[0].version -match $ve
             continue
         }
         if ($Render) {
-            [IO.File]::WriteAllText((Resolve-ReleaseNotesPath $f), $expected, [Text.UTF8Encoding]::new($false))
+            Write-ReleaseNotesText $f $expected
             Write-Host "release-notes: rendered the release facts of $f (v$v)." -ForegroundColor Cyan
             $factPages++
         } else {

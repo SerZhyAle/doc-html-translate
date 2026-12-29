@@ -45,7 +45,7 @@ $sharedListingDir = Join-Path $Work '_shared_listing'
 [void][IO.Directory]::CreateDirectory($sharedListingDir)
 $utf8NoBomGlobal = [System.Text.UTF8Encoding]::new($false)
 foreach ($lang in @('en', 'ru', 'uk', 'de', 'it', 'es', 'fr', 'pt', 'ar', 'hi', 'bn', 'ur', 'zh')) {
-    [IO.File]::WriteAllText((Join-Path $sharedListingDir "$lang.txt"), "@@ReleaseNotes`nNew release 26.1216.1800`n", $utf8NoBomGlobal)
+    [IO.File]::WriteAllText((Join-Path $sharedListingDir "$lang.txt"), "@@ReleaseNotes`nNew release 26.1216.1800`n", $utf8NoBomGlobal) # native-guard: test oracle and sandbox fixture
 }
 
 function New-TestSandbox {
@@ -67,6 +67,7 @@ function New-TestSandbox {
     }
 
     $utf8NoBom = $utf8NoBomGlobal
+    # native-guard: test oracle and sandbox fixture
     [IO.File]::WriteAllText((Join-Path $dir 'configs/check-placement.jsonl'),
         '{"check":"scripts/lint.ps1","class":"gate","runner":"scripts/check.ps1","decided":"2026-12-16","ticket":"t","basis":"judged","reason":"r","tier":"fast","seconds":1,"timed":"t"}' + "`n",
         $utf8NoBom)
@@ -79,32 +80,32 @@ function New-TestSandbox {
         plan = @('scripts/lint.ps1')
         children = @(@{ name = 'lint'; code = $evCode; verdict = 'lint: PASS'; notApplicable = $false })
     } | ConvertTo-Json -Depth 5
-    [IO.File]::WriteAllText((Join-Path $dir 'temp/logs/gate-evidence.json'), $ev, $utf8NoBom)
+    [IO.File]::WriteAllText((Join-Path $dir 'temp/logs/gate-evidence.json'), $ev, $utf8NoBom) # native-guard: test oracle and sandbox fixture
 
     $rn = if ($NoReleaseNote) {
         @{ schema = 1; releases = @(@{ version = '26.1212.0218'; date = '2026-12-12'; notes = @{ en = @('Old') } }) }
     } else {
         @{ schema = 1; releases = @(@{ version = $Version; date = '2026-12-16'; notes = @{ en = @('One-command publish'); ru = @('Один шаг'); uk = @('Один крок') } }) }
     }
-    [IO.File]::WriteAllText((Join-Path $dir 'docs/release-notes.json'), ($rn | ConvertTo-Json -Depth 6), $utf8NoBom)
-    [IO.File]::WriteAllText((Join-Path $dir 'extension/PUBLISHING.md'), "Current ``EDGE_API_KEY`` rotation: created ``2026-12-13``, expires ``$EdgeExpiry`` (72 days).`n", $utf8NoBom)
-    [IO.File]::WriteAllText((Join-Path $dir 'publishing/msix/identity.json'), '{"IdentityName":"SZA.Doc-HTML-Translate","StoreId":"9PMHSWQPR6V1"}' + "`n", $utf8NoBom)
+    [IO.File]::WriteAllText((Join-Path $dir 'docs/release-notes.json'), ($rn | ConvertTo-Json -Depth 6), $utf8NoBom) # native-guard: test oracle and sandbox fixture
+    [IO.File]::WriteAllText((Join-Path $dir 'extension/PUBLISHING.md'), "Current ``EDGE_API_KEY`` rotation: created ``2026-12-13``, expires ``$EdgeExpiry`` (72 days).`n", $utf8NoBom) # native-guard: test oracle and sandbox fixture
+    [IO.File]::WriteAllText((Join-Path $dir 'publishing/msix/identity.json'), '{"IdentityName":"SZA.Doc-HTML-Translate","StoreId":"9PMHSWQPR6V1"}' + "`n", $utf8NoBom) # native-guard: test oracle and sandbox fixture
 
     if ($WithLocalDecks) {
         $ld = Join-Path $dir 'publishing/store/listing'
         [void][IO.Directory]::CreateDirectory($ld)
         foreach ($lang in @('en', 'ru', 'uk', 'de', 'it', 'es', 'fr', 'pt', 'ar', 'hi', 'bn', 'ur', 'zh')) {
-            [IO.File]::WriteAllText((Join-Path $ld "$lang.txt"), "@@ReleaseNotes`nNew release $Version`n", $utf8NoBom)
+            [IO.File]::WriteAllText((Join-Path $ld "$lang.txt"), "@@ReleaseNotes`nNew release $Version`n", $utf8NoBom) # native-guard: test oracle and sandbox fixture
         }
     }
 
     if ($WithRealWinget) {
-        foreach ($wf in (Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'publishing/winget') -Filter '*.yaml' -File)) {
-            Copy-Item -LiteralPath $wf.FullName -Destination (Join-Path $dir "publishing/winget/$($wf.Name)") -Force
+        foreach ($wf in (Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'publishing/winget') -Filter '*.yaml' -File)) { # native-guard: test oracle and sandbox fixture
+            Copy-Item -LiteralPath $wf.FullName -Destination (Join-Path $dir "publishing/winget/$($wf.Name)") -Force # native-guard: test oracle and sandbox fixture
         }
     } else {
         for ($i = 1; $i -le 15; $i++) {
-            [IO.File]::WriteAllText((Join-Path $dir "publishing/winget/m$i.yaml"), "PackageVersion: `"26.1212.0218`"`r`n", $utf8NoBom)
+            [IO.File]::WriteAllText((Join-Path $dir "publishing/winget/m$i.yaml"), "PackageVersion: `"26.1212.0218`"`r`n", $utf8NoBom) # native-guard: test oracle and sandbox fixture
         }
     }
 
@@ -216,12 +217,12 @@ function New-ToolOverrides([hashtable]$S) {
                 Count-StubCall $S 'gh-download'
                 $dest = $ToolArgs[([array]::IndexOf($ToolArgs, '-D')) + 1]
                 [void][IO.Directory]::CreateDirectory($dest)
-                [IO.File]::WriteAllText((Join-Path $dest "doc-html-translate-$ver-windows-x64.exe"), 'cli-exe')
-                [IO.File]::WriteAllText((Join-Path $dest "doc-html-ui-$ver-windows-x64.exe"), 'ui-exe')
+                [IO.File]::WriteAllText((Join-Path $dest "doc-html-translate-$ver-windows-x64.exe"), 'cli-exe') # native-guard: test oracle and sandbox fixture
+                [IO.File]::WriteAllText((Join-Path $dest "doc-html-ui-$ver-windows-x64.exe"), 'ui-exe') # native-guard: test oracle and sandbox fixture
                 $zipPath = Join-Path $dest "doc-html-translate-$ver-windows-x64.zip"
-                [IO.File]::WriteAllText($zipPath, 'zip-payload')
+                [IO.File]::WriteAllText($zipPath, 'zip-payload') # native-guard: test oracle and sandbox fixture
                 $sha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToUpperInvariant()
-                [IO.File]::WriteAllText((Join-Path $dest "doc-html-translate-$ver-windows-x64.zip.sha256"), "$sha  doc-html-translate-$ver-windows-x64.zip`n")
+                [IO.File]::WriteAllText((Join-Path $dest "doc-html-translate-$ver-windows-x64.zip.sha256"), "$sha  doc-html-translate-$ver-windows-x64.zip`n") # native-guard: test oracle and sandbox fixture
                 return @{ Code = 0; Text = 'downloaded' }
             }
             if ($ToolArgs[0] -eq 'release' -and $ToolArgs[1] -eq 'upload') { Count-StubCall $S 'gh-upload'; $S.InstallerAttached = $true; return @{ Code = 0; Text = 'uploaded' } }
@@ -230,7 +231,7 @@ function New-ToolOverrides([hashtable]$S) {
             if ($ToolArgs[0] -eq 'pr' -and $ToolArgs[1] -eq 'edit') {
                 Count-StubCall $S 'gh-pr-edit'
                 $bfIdx = [array]::IndexOf($ToolArgs, '--body-file')
-                if ($bfIdx -ge 0) { $S.PrBodyEdited = [IO.File]::ReadAllText($ToolArgs[$bfIdx + 1], [Text.Encoding]::UTF8) }
+                if ($bfIdx -ge 0) { $S.PrBodyEdited = [IO.File]::ReadAllText($ToolArgs[$bfIdx + 1], [Text.Encoding]::UTF8) } # native-guard: test oracle and sandbox fixture
                 return @{ Code = 0; Text = 'edited' }
             }
             if ($ToolArgs[0] -eq 'pr' -and $ToolArgs[1] -eq 'view') { return @{ Code = 0; Text = (@{ body = $S.PrBodyEdited; url = "https://github.com/microsoft/winget-pkgs/pull/$($S.WingetPrNumber)" } | ConvertTo-Json) } }
@@ -265,7 +266,7 @@ function New-ToolOverrides([hashtable]$S) {
         BuildInstallerScript = {
             Count-StubCall $S 'build-installer'
             if ($S.FailStep -eq 'installer') { return @{ Code = 1; Text = 'ISCC failed intentionally' } }
-            [IO.File]::WriteAllText((Join-Path $S.SandboxDir "dist/doc-html-translate-setup-$ver.exe"), 'setup-bytes')
+            [IO.File]::WriteAllText((Join-Path $S.SandboxDir "dist/doc-html-translate-setup-$ver.exe"), 'setup-bytes') # native-guard: test oracle and sandbox fixture
             return @{ Code = 0; Text = 'Installer built' }
         }.GetNewClosure()
         StoreSubmitScript = {
@@ -275,7 +276,7 @@ function New-ToolOverrides([hashtable]$S) {
             }
             $msixV = ConvertTo-MsixVersionStamp $ver
             $vf = Join-Path $S.SandboxDir "dev/release-verdicts/$msixV.store-submission.jsonl"
-            [IO.File]::AppendAllText($vf, "{`"mode`":`"committed`",`"submissionId`":`"999888777666`"}`n")
+            [IO.File]::AppendAllText($vf, "{`"mode`":`"committed`",`"submissionId`":`"999888777666`"}`n") # native-guard: test oracle and sandbox fixture
             return @{ Code = 0; Text = 'store-submission: COMMITTED' }
         }.GetNewClosure()
         ReleaseLedgerScript = {
@@ -298,7 +299,7 @@ Run-Case "1. Dry-run healthy access exits 0 and mutates nothing" {
     $res = Invoke-ReleasePublishChain -RepoRoot $sb -Version $st.Version -DryRun -Now $st.Now -ToolOverrides $ov
     Assert-True ($res.ExitCode -eq 0 -and $res.Mode -eq 'dry-run') "expected dry-run exit 0, got $($res.ExitCode)"
     Assert-True ((Get-StubCount $st 'git-tag') -eq 0 -and (Get-StubCount $st 'git-push') -eq 0) "dry-run must not tag or push"
-    Assert-True (-not (Test-Path -LiteralPath $res.StatePath)) "dry-run must not write state file"
+    Assert-True (-not (Test-Path -LiteralPath $res.StatePath)) "dry-run must not write state file" # native-guard: test oracle and sandbox fixture
 }
 
 Run-Case "2. Bare invocation without -Publish defaults to dry-run" {
@@ -383,10 +384,10 @@ Run-Case "9. Full -Publish happy path executes all 8 steps, stamps CRLF winget m
     Assert-True ($res.ExitCode -eq 0 -and $res.Ok) "expected full publish exit 0, got $($res.ExitCode): $($res.Reason)"
     Assert-True (($res.ExecutedSteps -join ',') -eq 'tag-push,github-wait,verify-assets,installer,store-submit,winget-submit,release-record') "unexpected step sequence: $($res.ExecutedSteps -join ',')"
 
-    $yamlFiles = @(Get-ChildItem -LiteralPath (Join-Path $sb 'publishing/winget') -Filter '*.yaml' -File)
+    $yamlFiles = @(Get-ChildItem -LiteralPath (Join-Path $sb 'publishing/winget') -Filter '*.yaml' -File) # native-guard: test oracle and sandbox fixture
     Assert-True ($yamlFiles.Count -eq 15) "expected 15 winget yaml files"
     foreach ($yf in $yamlFiles) {
-        $bytes = [IO.File]::ReadAllBytes($yf.FullName)
+        $bytes = [IO.File]::ReadAllBytes($yf.FullName) # native-guard: test oracle and sandbox fixture
         Assert-True (-not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) "$($yf.Name) must have no UTF-8 BOM"
         $txt = [Text.Encoding]::UTF8.GetString($bytes)
         Assert-True ($txt -match 'PackageVersion:\s*"26\.1216\.1800"') "$($yf.Name) missing updated PackageVersion"
@@ -481,7 +482,7 @@ Run-Case "15. Already committed Store verdict skips submit-submission.ps1 even o
     $sb = New-TestSandbox
     $st = New-StubState $sb
     $msixV = ConvertTo-MsixVersionStamp $st.Version
-    [IO.File]::WriteAllText((Join-Path $sb "dev/release-verdicts/$msixV.store-submission.jsonl"), "{`"mode`":`"committed`",`"submissionId`":`"999888777666`"}`n")
+    [IO.File]::WriteAllText((Join-Path $sb "dev/release-verdicts/$msixV.store-submission.jsonl"), "{`"mode`":`"committed`",`"submissionId`":`"999888777666`"}`n") # native-guard: test oracle and sandbox fixture
     $ov = New-ToolOverrides $st
     $res = Invoke-ReleasePublishChain -RepoRoot $sb -Version $st.Version -Publish -Now $st.Now -ToolOverrides $ov
     Assert-True ($res.ExitCode -eq 0) "expected exit 0, got $($res.ExitCode): $($res.Reason)"
@@ -494,12 +495,12 @@ Run-Case "16. CLI entrypoint smoke test (check-release-access.ps1 and publish-re
     $cliLib = Join-Path $cliScripts 'lib'
     [void][IO.Directory]::CreateDirectory($cliLib)
     foreach ($f in @('check-release-access.ps1', 'publish-release.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $RepoRoot "scripts/$f") -Destination (Join-Path $cliScripts $f) -Force
+        Copy-Item -LiteralPath (Join-Path $RepoRoot "scripts/$f") -Destination (Join-Path $cliScripts $f) -Force # native-guard: test oracle and sandbox fixture
     }
     foreach ($f in @('verdict.ps1', 'gate-inputs.ps1', 'release-access.ps1', 'release-chain.ps1')) {
-        Copy-Item -LiteralPath (Join-Path $RepoRoot "scripts/lib/$f") -Destination (Join-Path $cliLib $f) -Force
+        Copy-Item -LiteralPath (Join-Path $RepoRoot "scripts/lib/$f") -Destination (Join-Path $cliLib $f) -Force # native-guard: test oracle and sandbox fixture
     }
-    [IO.File]::WriteAllText((Join-Path $cliScripts 'contract-gate.ps1'), "Write-Host 'contract-gate: PASS'`nexit 0`n")
+    [IO.File]::WriteAllText((Join-Path $cliScripts 'contract-gate.ps1'), "Write-Host 'contract-gate: PASS'`nexit 0`n") # native-guard: test oracle and sandbox fixture
 
     $oldPlugin = $env:CLAUDE_PLUGIN_ROOT
     try {
@@ -540,8 +541,62 @@ Run-Case "16. CLI entrypoint smoke test (check-release-access.ps1 and publish-re
     }
 }
 
-if ($ownsWork -and (Test-Path -LiteralPath $Work)) {
-    Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue
+Run-Case "17. Real .ps1 Store-Preflight stub receives named args via pwsh -File and surfaces non-JSON refusal" {
+    $sb = New-TestSandbox
+    $st = New-StubState $sb
+    $expectedId = Join-Path $sb 'publishing/msix/identity.json'
+    $pfPs1 = Join-Path $sb 'stub-store-preflight.ps1'
+    @'
+[CmdletBinding()]
+param(
+    [string]$StoreId,
+    [Parameter(Mandatory)][string]$ProductName,
+    [string]$PackageVersion,
+    [string]$Package,
+    [string]$IdentityFile,
+    [string[]]$ChannelSubmissionIds = @(),
+    [string]$CredentialExpiry,
+    [string]$ListingPath,
+    [switch]$Json
+)
+if ($StoreId) { Write-Output "BAD_STORE_ID=$StoreId"; exit 1 }
+if ($ProductName -cne 'Doc-HTML-Translate') { Write-Output "BAD_PRODUCT=$ProductName"; exit 1 }
+if ($PackageVersion -cne '26.1216.1800.0') { Write-Output "BAD_VERSION=$PackageVersion"; exit 1 }
+if ($IdentityFile -cne $env:TEST_EXPECT_IDFILE) { Write-Output "BAD_IDFILE=$IdentityFile"; exit 1 }
+if (-not $Json.IsPresent) { Write-Output "MISSING_JSON_SWITCH"; exit 1 }
+if ($CredentialExpiry -cne '2027-01-15') { Write-Output "BAD_EXPIRY=$CredentialExpiry"; exit 1 }
+if ($env:TEST_PF_FAIL_NONJSON -eq '1') {
+    Write-Output 'Store preflight raw diagnostic Bearer secretTok123'
+    exit 1
+}
+Write-Output '{"checkedAt":"2026-12-16T18:00:00Z","mode":"ready","submission":"published","pricing":"Free"}'
+exit 0
+'@ | Set-Content -LiteralPath $pfPs1 -Encoding utf8 # native-guard: test oracle and sandbox fixture
+
+    $oldExpect = $env:TEST_EXPECT_IDFILE
+    $oldFail = $env:TEST_PF_FAIL_NONJSON
+    try {
+        $env:TEST_EXPECT_IDFILE = $expectedId
+        $env:TEST_PF_FAIL_NONJSON = '0'
+        $ov = New-ToolOverrides $st
+        $ov['PreflightScript'] = $pfPs1
+        $accOk = Invoke-ReleaseAccessCheck -RepoRoot $sb -Version $st.Version -Channels 'msstore' -StoreCredentialExpiry '2027-01-15' -Now $st.Now -ToolOverrides $ov
+        $pfChk = $accOk.Checks | Where-Object { $_.Name -eq 'store-preflight' } | Select-Object -First 1
+        Assert-True ($accOk.ExitCode -eq 0 -and $pfChk -and $pfChk.Status -eq 'PASS') "expected PASS with real .ps1 stub, got exit=$($accOk.ExitCode) msg='$($pfChk.Message)'"
+
+        $env:TEST_PF_FAIL_NONJSON = '1'
+        $accFail = Invoke-ReleaseAccessCheck -RepoRoot $sb -Version $st.Version -Channels 'msstore' -StoreCredentialExpiry '2027-01-15' -Now $st.Now -ToolOverrides $ov
+        $pfFailChk = $accFail.Checks | Where-Object { $_.Name -eq 'store-preflight' } | Select-Object -First 1
+        Assert-True ($accFail.ExitCode -eq 1 -and $pfFailChk.Status -eq 'BLOCK') "expected BLOCK on non-JSON exit 1"
+        Assert-True ($pfFailChk.Message -match 'Store preflight raw diagnostic' -and $pfFailChk.Message -match 'Bearer <redacted>' -and $pfFailChk.Message -notmatch 'secretTok123') "expected sanitized diagnostic in blocker, got '$($pfFailChk.Message)'"
+    } finally {
+        if ($null -eq $oldExpect) { Remove-Item Env:TEST_EXPECT_IDFILE -ErrorAction SilentlyContinue } else { $env:TEST_EXPECT_IDFILE = $oldExpect }
+        if ($null -eq $oldFail) { Remove-Item Env:TEST_PF_FAIL_NONJSON -ErrorAction SilentlyContinue } else { $env:TEST_PF_FAIL_NONJSON = $oldFail }
+    }
+}
+
+if ($ownsWork -and (Test-Path -LiteralPath $Work)) { # native-guard: test oracle and sandbox fixture
+    Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue # native-guard: test oracle and sandbox fixture
 }
 } finally {
     if ($null -eq $oldFileDoDisable) { Remove-Item Env:FILEDO_CLI_DISABLE -ErrorAction SilentlyContinue }

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -74,6 +75,10 @@ const (
 	msgQuitDone            = `doc-html-ui closed`
 	msgOpenDone            = `queued in doc-html-ui: %d`
 	msgPipeFailed          = `the launcher could not complete the command`
+	// Added by ticket D2HTML-0486 (the antivirus group).
+	msgDefenderNeedsAdmin = `run this command as administrator: changing Microsoft Defender exclusions needs administrator rights`
+	msgDefenderNotActive  = `Microsoft Defender Antivirus is not active on this computer`
+	msgDefenderNotKept    = `Microsoft Defender did not keep the change to its exclusions`
 )
 
 // CheckBounds refuses a command line over the bounds of rule 3. The request size is the arguments as UTF-8 joined by
@@ -94,6 +99,10 @@ func CheckBounds(args []string) *UsageError {
 	}
 	return nil
 }
+
+var guidShape = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+var numberShape = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
 
 var verbShape = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*$`)
 
@@ -130,6 +139,49 @@ func (m *Manifest) hasVerbPrefix(word string) bool {
 		}
 	}
 	return false
+}
+
+// resolveLine leaves frozen spellings and file associations to the executable
+// when exe is empty. A named executable can resolve its entire manifest.
+func (m *Manifest) resolveLine(args []string, exe string) (*Command, []string, bool, *UsageError) {
+	if cmd, used := m.MatchVerb(args); cmd != nil {
+		return cmd, args[used:], false, nil
+	}
+	if len(args) > 0 && m.hasVerbPrefix(args[0]) {
+		return nil, nil, false, usage(ReasonUnknownVerb, msgUnknownCommand, args[0])
+	}
+	var fallback *Command
+	for i := range m.Commands {
+		c := &m.Commands[i]
+		if exe != "" && strings.EqualFold(c.DefaultFor, exe) {
+			fallback = c
+		}
+		for _, alias := range c.Aliases {
+			if (alias.Legacy && exe == "") || (alias.Exe != "" && !strings.EqualFold(alias.Exe, exe)) {
+				continue
+			}
+			if len(args) == 0 {
+				if alias.Spelling == "" {
+					return c, alias.Implies, alias.Legacy, nil
+				}
+				continue
+			}
+			if strings.EqualFold(args[0], alias.Spelling) && alias.Spelling != "" {
+				rest := append([]string(nil), alias.Implies...)
+				return c, append(rest, args[1:]...), alias.Legacy, nil
+			}
+			prefix, key, found := strings.Cut(alias.Spelling, "{")
+			if !found || !strings.HasSuffix(key, "}") || len(args[0]) <= len(prefix) || !strings.EqualFold(args[0][:len(prefix)], prefix) {
+				continue
+			}
+			if name := alias.Maps[strings.TrimSuffix(key, "}")]; name != "" {
+				mapped := []string{"--" + name + "=" + args[0][len(prefix):]}
+				mapped = append(mapped, alias.Implies...)
+				return c, append(mapped, args[1:]...), alias.Legacy, nil
+			}
+		}
+	}
+	return fallback, args, false, nil
 }
 
 // Invocation is a command line that passed the grammar: the verb and its options, by the canonical (manifest) name of
@@ -210,6 +262,17 @@ func Parse(c *Command, rest []string) (*Invocation, *UsageError) {
 			return nil, usage(ReasonBadArgument, msgMissing, label, c.Name)
 		}
 	}
+	for _, group := range c.OneOf {
+		selected := 0
+		for _, name := range group {
+			if len(inv.Options[name]) > 0 {
+				selected++
+			}
+		}
+		if selected != 1 {
+			return nil, usage(ReasonBadArgument, msgUnexpected, strings.Join(group, ", "), c.Name)
+		}
+	}
 	return inv, nil
 }
 
@@ -281,7 +344,11 @@ func checkKind(a *Arg, v string) *UsageError {
 	}
 	bad := func() *UsageError { return usage(ReasonBadArgument, msgUnexpected, v, label) }
 	switch a.Kind {
-	case "path", "string", "guid":
+	case "guid":
+		if !guidShape.MatchString(v) {
+			return bad()
+		}
+	case "path", "string":
 		if v == "" {
 			return bad()
 		}
@@ -293,6 +360,14 @@ func checkKind(a *Arg, v string) *UsageError {
 			if (r < '0' || r > '9') && (i != 0 || (r != '-' && r != '+') || len(v) <= 1) {
 				return bad()
 			}
+		}
+	case "number":
+		// The JSON number grammar on every locale, and a finite value (APP-COMMANDS 0.16 item AP.2).
+		if !numberShape.MatchString(v) {
+			return bad()
+		}
+		if _, err := strconv.ParseFloat(v, 64); err != nil {
+			return bad()
 		}
 	case "enum":
 		for _, ok := range a.Values {

@@ -89,54 +89,137 @@ test('stale shellRemoved text is replaced with shellAdded when checkbox flips on
     assert.equal(elements.shellStatus.className, 'opt-expl ok');
 });
 
-function makeDefenderHarness(apiImpl) {
-    const attrs = {};
-    const btn = {
-        id: 'btnDefenderExclude',
-        disabled: false,
-        setAttribute(k, v) { attrs[k] = v; },
-        removeAttribute(k) { delete attrs[k]; },
-        attrs,
-    };
-    const status = makeStatusNode('defenderStatus', 'hintDefenderExclude', 'uk-row-desc hint');
-    const elements = {btnDefenderExclude: btn, defenderStatus: status};
+const preview = {ok: true, state: 'partial', preview: 'snapshot',
+    paths: ['C:/App & Co/ui.exe', 'C:/App & Co/cli.exe'], processes: ['C:/App & Co/helper.exe']};
+
+function makeDefenderHarness(result, consent = true, statusReply = preview, refreshed = {...preview, state: 'unknown'}) {
+    function button() {
+        return {
+            disabled: true, attrs: {},
+            setAttribute(k, v) { this.attrs[k] = v; },
+            removeAttribute(k) { delete this.attrs[k]; },
+        };
+    }
+    const status = makeStatusNode('defenderStatus', '', 'uk-row-desc hint');
+    const elements = {btnDefenderExclude: button(), btnDefenderRemove: button(), defenderStatus: status};
+    const calls = [], dialogs = [];
     const sandbox = {
-        document: {
-            getElementById(id) { return elements[id] || null; },
+        document: {getElementById: id => elements[id]},
+        el: id => elements[id],
+        t: key => key,
+        async confirmDialog(...args) {
+            dialogs.push(args);
+            assert.equal(calls.length, 1);
+            assert.equal(elements.btnDefenderRemove.disabled, true);
+            return consent;
         },
-        el(id) { return elements[id] || null; },
-        t(key) { return key; },
-        api: apiImpl,
-        serviceGone() {},
+        async api(url, opts) {
+            calls.push([url, opts]);
+            if (url === '/api/defender-status') return {json: async () => calls.length === 1 ? statusReply : refreshed};
+            if (result instanceof Error) throw result;
+            return {json: async () => result};
+        },
     };
     const statusSrc = section('const liveStatus = {};', '// ── guide links');
-    const defenderSrc = section('async function addDefenderExclusion() {', '// One-time first-run question:');
+    const defenderSrc = section('let defenderBusy =', '// One-time first-run question:');
     vm.runInNewContext(`${statusSrc}\n${defenderSrc}`, sandbox);
-    return {btn, status, sandbox};
+    function checkButtons(disabled) {
+        for (const button of [elements.btnDefenderExclude, elements.btnDefenderRemove]) {
+            assert.equal(button.disabled, disabled);
+            assert.equal(button.attrs['aria-busy'], undefined);
+        }
+    }
+    return {sandbox, status, calls, dialogs, checkButtons};
 }
 
-test('addDefenderExclusion handles success, cancel, and failure and restores button state', async () => {
-    // 1. Success
-    let h = makeDefenderHarness(async () => ({json: async () => ({ok: true})}));
-    await h.sandbox.addDefenderExclusion();
-    assert.equal(h.status.textContent, 'defenderAdded');
-    assert.equal(h.status.className, 'uk-row-desc hint ok');
-    assert.equal(h.btn.disabled, false);
-    assert.equal(h.btn.attrs['aria-busy'], undefined);
+test('Store keeps the Windows tab and only hides integration', () => {
+    const markup = section('id="page-windows"', '</section>');
+    const integration = markup.slice(0, markup.lastIndexOf('<div', markup.indexOf('id="defenderSection"')));
+    const tags = integration.slice(integration.indexOf('<div id="integrationSection"')).match(/<\/?div\b/g);
+    assert.equal(tags.reduce((n, tag) => n + (tag === '<div' ? 1 : -1), 0), 0);
+    assert.match(markup, /id="btnDefenderExclude"[^>]+changeDefender\(true\)/);
+    assert.match(markup, /id="btnDefenderRemove"[^>]+changeDefender\(false\)/);
+    const env = section('integrationHidden = !!d.packaged;', 'if (!d.cli)');
+    const sandbox = {d: {}, integrationHidden: false, el: id => {
+        assert.equal(id, 'integrationSection');
+        return row;
+    }};
+    const row = {style: {}};
+    vm.runInNewContext(section('const PAGES = [', '// Each page'), sandbox);
+    for (const packaged of [true, false]) {
+        sandbox.d.packaged = packaged;
+        vm.runInNewContext(env, sandbox);
+        assert.equal(row.style.display, packaged ? 'none' : '');
+        assert.equal(sandbox.pageAvailable('windows'), true);
+    }
+    assert.match(page, /if \(!integrationHidden\) loadAssocStatus\(\);/);
+    assert.match(page, /if \(integrationHidden \|\| !aboutFacts.cli/);
+    assert.match(page, /if \(id === 'windows'\) loadDefenderStatus\(\);/);
+});
 
-    // 2. UAC cancelled
-    h = makeDefenderHarness(async () => ({json: async () => ({ok: false, cancelled: true})}));
-    await h.sandbox.addDefenderExclusion();
-    assert.equal(h.status.textContent, 'defenderCancelled');
-    assert.equal(h.status.className, 'uk-row-desc hint');
-    assert.equal(h.btn.disabled, false);
+test('Defender reads all four states and refuses an unavailable preview', async () => {
+    for (const [state, key] of Object.entries({partial: 'defenderPartial', unknown: 'defenderUnknown',
+        excluded: 'defenderAdded', 'not-excluded': 'defenderRemoved'})) {
+        const h = makeDefenderHarness(null, false, {...preview, state});
+        await h.sandbox.loadDefenderStatus();
+        assert.equal(h.status.textContent, key);
+        h.checkButtons(false);
+    }
+    for (const reply of [{notActive: true}, {ok: false}, {...preview, paths: [], processes: []}]) {
+        const h = makeDefenderHarness(null, true, reply);
+        await h.sandbox.loadDefenderStatus();
+        await h.sandbox.changeDefender(true);
+        assert.equal(h.status.textContent, reply.notActive ? 'defenderInactive' : 'defenderFail');
+        assert.equal(h.calls.length, 1);
+        h.checkButtons(true);
+    }
+});
 
-    // 3. Failure
-    h = makeDefenderHarness(async () => ({json: async () => ({ok: false, error: 'denied'})}));
-    await h.sandbox.addDefenderExclusion();
-    assert.equal(h.status.textContent, 'defenderFail');
-    assert.equal(h.status.className, 'uk-row-desc hint fail');
-    assert.equal(h.btn.disabled, false);
+for (const add of [true, false]) {
+    const action = add ? 'exclude' : 'remove';
+    test('Defender ' + action + ' shows both target lists and requires consent', async () => {
+        for (const consent of [false, true]) {
+            const h = makeDefenderHarness({...preview, state: add ? 'excluded' : 'not-excluded'}, consent);
+            await h.sandbox.loadDefenderStatus();
+            await Promise.all([h.sandbox.changeDefender(add), h.sandbox.changeDefender(!add), h.sandbox.loadDefenderStatus()]);
+            assert.equal(h.dialogs.length, 1);
+            const [message, label, kind, safe] = h.dialogs[0];
+            assert.equal(label, add ? 'btnDefenderExclude' : 'btnDefenderRemove');
+            assert.equal(safe, true);
+            assert.equal(kind, 'primary');
+            assert.equal(message, [label + '?', 'defenderConfirm', '', 'defenderPaths', ...preview.paths,
+                '', 'defenderProcesses', ...preview.processes].join('\n'));
+            assert.equal(h.calls[0][0], '/api/defender-status');
+            assert.equal(h.calls.length, consent ? 3 : 1);
+            if (consent) assert.equal(h.calls[2][0], '/api/defender-status');
+            if (consent) {
+                assert.equal(h.calls[1][0], '/api/defender-' + action);
+                assert.equal(h.calls[1][1].method, 'POST');
+                assert.equal(h.calls[1][1].headers['X-Defender-Preview'], preview.preview);
+            }
+            assert.equal(h.status.textContent, consent ? (add ? 'defenderAdded' : 'defenderRemoved') : 'defenderPartial');
+            h.checkButtons(false);
+        }
+    });
+}
+
+test('Defender refresh reports a changed installation instead of reusing the verified status', async () => {
+    const h = makeDefenderHarness({...preview, state: 'excluded'}, true, preview, {...preview, preview: 'changed'});
+    await h.sandbox.loadDefenderStatus();
+    await h.sandbox.changeDefender(true);
+    assert.equal(h.status.textContent, 'defenderPartial');
+    h.checkButtons(false);
+});
+
+test('Defender handles UAC cancellation, inactive service, verification and transport failures', async () => {
+    for (const [reply, expected] of [[{cancelled: true}, 'defenderCancelled'], [{notActive: true}, 'defenderInactive'],
+        [{error: 'denied'}, 'defenderFail'], [{ok: true, state: 'partial'}, 'defenderFail'], [new Error('offline'), 'defenderFail']]) {
+        const h = makeDefenderHarness(reply);
+        await h.sandbox.loadDefenderStatus();
+        await h.sandbox.changeDefender(false);
+        assert.equal(h.status.textContent, expected);
+        h.checkButtons(!!reply.notActive);
+    }
 });
 
 test('stale shellAdded text is replaced with shellRemoved when checkbox flips off', () => {

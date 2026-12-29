@@ -113,7 +113,6 @@ function Resolve-FullPath([string]$p) {
 if (-not $ListingDir) { $ListingDir = Join-Path $RepoRoot "publishing/store/listing" }
 $ListingDir = Resolve-FullPath $ListingDir
 if (-not $Csv) { $Csv = Join-Path $RepoRoot "publishing/store/listingData.csv" }
-if (-not (Test-Path $Csv)) { throw "listing export not found: $Csv" }
 $resolvedCsv = Resolve-FileDoPath -Path $Csv; if (-not $resolvedCsv) { throw "listing export not found: $Csv" }; $Csv = $resolvedCsv
 if ($Out) { $Out = Resolve-FullPath $Out }
 elseif ($FillNothing) { $Out = Resolve-FullPath (Join-Path $RepoRoot "temp/store-roundtrip.csv") }
@@ -135,7 +134,7 @@ function Read-ListingSource([string]$path) {
     $fields = [ordered]@{}
     $name = $null
     $buf = New-Object System.Collections.ArrayList
-    foreach ($line in [System.IO.File]::ReadAllLines($path)) {
+    foreach ($line in ((Read-FileDoText -Path $path) -split '\r\n|\r|\n')) {
         if ($line -match '^@@(\w+)\s*$') {
             if ($name) { $fields[$name] = ($buf -join "`n").Trim() }
             $name = $Matches[1]; $buf.Clear()
@@ -163,11 +162,11 @@ $deckOf = @{}
 foreach ($code in $Locale.Keys) {
     $p = Join-Path $ListingDir "$code.txt"
     $deckOf[$Locale[$code]] = "$deckShown/$code.txt"
-    if (Test-Path $p) { $source[$Locale[$code]] = Read-ListingSource $p }
+    if (Test-FileDoPath -Path $p) { $source[$Locale[$code]] = Read-ListingSource $p }
 }
 
 # -- read the export and its dialect --
-$bytes = [System.IO.File]::ReadAllBytes($Csv)
+$bytes = Read-FileDoBytes -Path $Csv
 $hasBom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
 $skip = if ($hasBom) { 3 } else { 0 }
 # Strict: an export that is not valid UTF-8 would be rewritten with replacement characters.
@@ -292,7 +291,7 @@ if (-not $FillNothing) {
 $shotKinds = @("reading-view", "table-of-contents", "gui")
 $shots = 0
 if ($Screenshots -and -not $FillNothing) {
-    $dir = if ($ImportFolder -and (Test-Path $ImportFolder)) { $ImportFolder } else { (Join-Path $RepoRoot "tools/store") }
+    $dir = if ($ImportFolder -and (Test-FileDoPath -Path $ImportFolder)) { $ImportFolder } else { (Join-Path $RepoRoot "tools/store") }
     for ($r = 1; $r -lt $rows.Count; $r++) {
         $row = $rows[$r]
         if ($row[$fieldCol] -notmatch '^DesktopScreenshot(\d+)$') { continue }
@@ -302,7 +301,7 @@ if ($Screenshots -and -not $FillNothing) {
             $c = [array]::IndexOf($header, $tag)
             if ($c -lt 0 -or $c -ge $row.Count -or $row[$c] -ne "") { continue }
             $name = "{0}-{1}.png" -f $shotKinds[$n - 1], $tag
-            if (-not (Test-Path (Join-Path $dir $name))) { continue }
+            if (-not (Test-FileDoPath -Path (Join-Path $dir $name))) { continue }
             $row[$c] = $name
             $shots++
         }
@@ -320,10 +319,11 @@ foreach ($v in @(Test-CsvOutput $outBytes $dialect)) { [void]$refusals.Add("outp
 if ($refusals.Count) { Stop-Refused $refusals.ToArray() }
 
 New-FileDoDirectory -Path (Split-Path -Parent $Out)
+# native-guard: only a binary write preserves the validated bytes including the optional UTF-8 BOM.
 [System.IO.File]::WriteAllBytes($Out, $outBytes)
 
 if ($FillNothing) {
-    $same = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Csv)) -ceq [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($Out))
+    $same = [Convert]::ToBase64String((Read-FileDoBytes -Path $Csv)) -ceq [Convert]::ToBase64String((Read-FileDoBytes -Path $Out))
     Write-Host ("round trip: {0}" -f $(if ($same) { "byte-identical" } else { "DIFFERS - do not trust a patching run" })) `
         -ForegroundColor $(if ($same) { "Green" } else { "Red" })
     if (-not $same) { exit 1 }

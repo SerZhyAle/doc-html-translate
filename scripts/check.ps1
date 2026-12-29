@@ -73,9 +73,32 @@ param(
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:GateInputsHelper = Join-Path $PSScriptRoot "lib/gate-inputs.ps1"
-if (Test-Path -LiteralPath $script:GateInputsHelper) { . $script:GateInputsHelper }
+if (Test-Path -LiteralPath $script:GateInputsHelper) { . $script:GateInputsHelper } # native-guard: loads the helpers, before the library is there
 $script:FileDoCliHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:FileDoCliHelper) { . $script:FileDoCliHelper }
+if (Test-Path -LiteralPath $script:FileDoCliHelper) { . $script:FileDoCliHelper } # native-guard: loads the library itself
+
+# File steps through FileDO, with a native answer for a scratch copy of this script that carries no library.
+function Test-GatePath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { return Test-FileDoPath -Path $Path -PathType $Type }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent
+}
+
+function Read-GateText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { return Read-FileDoText -Path $Path }
+    return Get-Content -LiteralPath $Path -Raw -Encoding utf8 # native-guard: fallback when the library is absent
+}
+
+# Writes lines as Set-Content / Add-Content -Encoding utf8 do: no BOM, a newline after each line.
+function Write-GateText([string]$Path, [string[]]$Lines, [switch]$Append) {
+    if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) {
+        $text = -join @($Lines | ForEach-Object { $_ + [Environment]::NewLine })
+        Write-FileDoText -Path $Path -Content $text -Replace:(-not $Append) -Append:$Append
+    } elseif ($Append) {
+        Add-Content -LiteralPath $Path -Value $Lines -Encoding utf8 # native-guard: fallback when the library is absent
+    } else {
+        Set-Content -LiteralPath $Path -Value $Lines -Encoding utf8 # native-guard: fallback when the library is absent
+    }
+}
 
 if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) {
     New-FileDoDirectory -Path "temp/logs"
@@ -119,8 +142,8 @@ if ($Fast) {
     # The tier is read from the placement records, so the fast set has one home and the placement
     # test holds every fast record to its measured seconds.
     $tiers = @{}
-    if (Test-Path -LiteralPath 'configs/check-placement.jsonl') {
-        foreach ($l in Get-Content -LiteralPath 'configs/check-placement.jsonl' -Encoding utf8) {
+    if (Test-GatePath 'configs/check-placement.jsonl') {
+        foreach ($l in (Read-GateText 'configs/check-placement.jsonl') -split "`r?`n") {
             if (-not $l.Trim()) { continue }
             $r = $l | ConvertFrom-Json
             if ($r.class -eq 'gate' -and $r.runner -eq 'scripts/check.ps1') { $tiers[$r.check] = $r.tier }
@@ -152,7 +175,7 @@ if (-not (Get-Command Get-WorkingTreeHash -ErrorAction SilentlyContinue)) {
             if ($LASTEXITCODE -ne 0 -or -not $indexPath) { return $null }
             $scratch = Join-Path ([System.IO.Path]::GetTempPath()) ("check-index-" + [System.IO.Path]::GetRandomFileName())
             try {
-                if (Test-Path -LiteralPath $indexPath.Trim()) { Copy-Item -LiteralPath $indexPath.Trim() -Destination $scratch }
+                if (Test-Path -LiteralPath $indexPath.Trim()) { Copy-Item -LiteralPath $indexPath.Trim() -Destination $scratch } # native-guard: stand-in for a copy of the script without scripts/lib
                 $env:GIT_INDEX_FILE = $scratch
                 & git add -A 2>$null | Out-Null
                 if ($LASTEXITCODE -ne 0) { return $null }
@@ -161,7 +184,7 @@ if (-not (Get-Command Get-WorkingTreeHash -ErrorAction SilentlyContinue)) {
                 return $tree.Trim()
             } finally {
                 Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
-                Remove-Item -LiteralPath $scratch -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath $scratch -ErrorAction SilentlyContinue # native-guard: stand-in for a copy of the script without scripts/lib
             }
         } finally {
             $ErrorActionPreference = $prevEap
@@ -194,9 +217,9 @@ $prevByName = @{}
 $rerunUsable = $false
 if ($Rerun) {
     $evPath = "temp/logs/gate-evidence.json"
-    if (Test-Path -LiteralPath $evPath) {
+    if (Test-GatePath $evPath) {
         try {
-            $prevEv = Get-Content -LiteralPath $evPath -Raw -Encoding utf8 | ConvertFrom-Json
+            $prevEv = Read-GateText $evPath | ConvertFrom-Json
             if ($prevEv -and $prevEv.tree -and $prevEv.children) {
                 $rerunUsable = $true
                 foreach ($pc in @($prevEv.children)) {
@@ -304,7 +327,7 @@ for ($i = 0; $i -lt $Plan.Count; $i++) {
     $ranAtNow = (Get-Date).ToString('o')
     if ($runs) {
         $lines = @($runs[$i].Lines)
-        Set-Content -LiteralPath $logFile -Value $lines -Encoding utf8
+        Write-GateText $logFile $lines
         foreach ($line in $lines) { Write-Host $line }
         $code = $runs[$i].Code
         $seconds = $runs[$i].Seconds
@@ -318,8 +341,18 @@ for ($i = 0; $i -lt $Plan.Count; $i++) {
             $childArgs += '-ReuseCorpus'
             Write-Host "  (reusing corpus pass; inputs unchanged since $($prevChild.corpusRanAt))" -ForegroundColor DarkCyan
         }
-        $lines = @(& $pwsh -NoProfile -File $child @childArgs *>&1 | Tee-Object -FilePath $logFile | ForEach-Object { Write-Host $_; "$_" })
-        $code = $LASTEXITCODE
+        if (Get-Command Invoke-FileDoRun -ErrorAction SilentlyContinue) {
+            $runArgs = @('-NoProfile', '-File', $child) + $childArgs
+            $res = Invoke-FileDoRun -Program $pwsh -Arguments $runArgs -LogPath $logFile -Echo
+            $code = $res.ExitCode
+            $logPath = if ($res.LogPath) { $res.LogPath } else { $logFile }
+            $logText = if (Test-GatePath $logPath) { Read-GateText $logPath } else { '' }
+            $lines = if ($logText.Length -eq 0) { @() } else { @($logText -split "`r?`n") }
+        } else {
+            # native-guard: fallback when lib/filedo-cli.ps1 is absent
+            $lines = @(& $pwsh -NoProfile -File $child @childArgs *>&1 | Tee-Object -FilePath $logFile | ForEach-Object { Write-Host $_; "$_" })
+            $code = $LASTEXITCODE
+        }
         $seconds = $sw.Elapsed.TotalSeconds
     }
     $ranCount++
@@ -350,9 +383,9 @@ for ($i = 0; $i -lt $Plan.Count; $i++) {
             $corpusRanTree = [string]$prevChild.corpusRanTree
             $savedSec += $corpusSec
             $anyCombined = $true
-        } elseif (Test-Path -LiteralPath 'temp/logs/test-state.json') {
+        } elseif (Test-GatePath 'temp/logs/test-state.json') {
             try {
-                $ts = Get-Content -LiteralPath 'temp/logs/test-state.json' -Raw -Encoding utf8 | ConvertFrom-Json
+                $ts = Read-GateText 'temp/logs/test-state.json' | ConvertFrom-Json
                 $corpusPassed = [bool]$ts.corpusPassed
                 $corpusSec = if ($null -ne $ts.corpusSeconds) { [double]$ts.corpusSeconds } else { 0.0 }
                 if ($corpusPassed) {
@@ -479,7 +512,7 @@ if (-not $Fast) {
         fullPlan     = ($Plan.Count -eq $defaultPlan.Count) -and -not @($defaultPlan | Where-Object { $_ -notin $Plan })
         children     = $childRecords
     }
-    $evidence | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "temp/logs/gate-evidence.json" -Encoding utf8
+    Write-GateText 'temp/logs/gate-evidence.json' ($evidence | ConvertTo-Json -Depth 6)
 
     # Append a durable timing record so every full and rerun pass of a release is measured on disk (D2HTML-0279).
     $modeLabel = if ($isSubset) { 'subset' } elseif ($Rerun) { 'rerun' } else { 'full' }
@@ -500,7 +533,7 @@ if (-not $Fast) {
         failed      = @($failed | ForEach-Object Name)
         children    = $childTimes
     }
-    Add-Content -LiteralPath "temp/logs/gate-history.jsonl" -Value ($histRow | ConvertTo-Json -Compress -Depth 4) -Encoding utf8
+    Write-GateText 'temp/logs/gate-history.jsonl' ($histRow | ConvertTo-Json -Compress -Depth 4) -Append
 }
 
 $timingNote = if ($anyCombined) {

@@ -73,7 +73,7 @@ function Write-Export([string]$path, [hashtable]$o = @{}) {
     $text = Format-Csv $rows $rec ([bool]$o.Trailing)
     if ($o.Mutate) { $text = & $o.Mutate $text }
     $body = $Utf8.GetBytes($text)
-    [System.IO.File]::WriteAllBytes($path, $(if ($bom) { [byte[]](@(0xEF, 0xBB, 0xBF) + $body) } else { $body }))
+    [System.IO.File]::WriteAllBytes($path, $(if ($bom) { [byte[]](@(0xEF, 0xBB, 0xBF) + $body) } else { $body })) # native-guard: test oracle and byte-exact fixture
 }
 
 # Thirteen small decks. Search terms are 7 cells of 3 words, exactly the 21-word cap. $o overrides 'code|Field'.
@@ -89,7 +89,7 @@ function Write-Decks([string]$dir, [hashtable]$o = @{}) {
         foreach ($k in @($f.Keys)) { if ($o.ContainsKey("$code|$k")) { $f[$k] = $o["$code|$k"] } }
         $text = "# deck $code`n"
         foreach ($k in $f.Keys) { $text += "`n@@$k`n$($f[$k])`n" }
-        [System.IO.File]::WriteAllText((Join-Path $dir "$code.txt"), $text, $Utf8)
+        [System.IO.File]::WriteAllText((Join-Path $dir "$code.txt"), $text, $Utf8) # native-guard: test oracle and byte-exact fixture
     }
 }
 
@@ -111,22 +111,22 @@ function Invoke-Fill([hashtable]$Export = @{}, [hashtable]$Decks = @{}, [hashtab
     Write-Export $csv $Export
     Write-Decks (Join-Path $d 'listing') $Decks
     if ($DropDeck) { Remove-FileDoItem -Path (Join-Path $d "listing/$DropDeck.txt") -Permanent }
-    if ($PreOut) { [System.IO.File]::WriteAllBytes($out, $Utf8.GetBytes('SENTINEL')) }
+    if ($PreOut) { [System.IO.File]::WriteAllBytes($out, $Utf8.GetBytes('SENTINEL')) } # native-guard: test oracle and byte-exact fixture
     $p = @{ Csv = $csv; ListingDir = (Join-Path $d 'listing'); ImportFolder = '' }
     if (-not $InPlace) { $p.Out = $out }
     foreach ($k in $Extra.Keys) { $p[$k] = $Extra[$k] }
-    $before = [System.IO.File]::ReadAllBytes($csv)
+    $before = [System.IO.File]::ReadAllBytes($csv) # native-guard: test oracle and byte-exact fixture
     $r = Invoke-Builder $p
     return [pscustomobject]@{ Dir = $d; Csv = $csv; Out = $out; Before = $before; Code = $r.Code; Log = $r.Log }
 }
 
 function Get-FileText([string]$path) {
-    $b = [System.IO.File]::ReadAllBytes($path)
+    $b = [System.IO.File]::ReadAllBytes($path) # native-guard: test oracle and byte-exact fixture
     $skip = if ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) { 3 } else { 0 }
     return $Utf8.GetString($b, $skip, $b.Length - $skip)
 }
 function Test-FileBom([string]$path) {
-    $b = [System.IO.File]::ReadAllBytes($path)
+    $b = [System.IO.File]::ReadAllBytes($path) # native-guard: test oracle and byte-exact fixture
     return ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)
 }
 function Test-SameBytes([byte[]]$a, [byte[]]$b) { return [Convert]::ToBase64String($a) -ceq [Convert]::ToBase64String($b) }
@@ -146,8 +146,8 @@ function Assert-Refused($r, [string[]]$reasons, [switch]$InPlace) {
     Assert-That ($r.Code -eq 1) "expected exit 1, got $($r.Code): $($r.Log)"
     foreach ($x in $reasons) { Assert-That ($r.Log -match $x) "log lacks /$x/: $($r.Log)" }
     Assert-That ($r.Log -match 'refused: nothing written') 'log lacks "refused: nothing written"'
-    if ($InPlace) { Assert-That (Test-SameBytes $r.Before ([System.IO.File]::ReadAllBytes($r.Csv))) 'the export was changed by a refused run' }
-    elseif (Test-Path $r.Out) { Assert-That ((Get-FileText $r.Out) -ceq 'SENTINEL') 'a refused run wrote the output' }
+    if ($InPlace) { Assert-That (Test-SameBytes $r.Before ([System.IO.File]::ReadAllBytes($r.Csv))) 'the export was changed by a refused run' } # native-guard: test oracle and byte-exact fixture
+    elseif (Test-Path $r.Out) { Assert-That ((Get-FileText $r.Out) -ceq 'SENTINEL') 'a refused run wrote the output' } # native-guard: test oracle and byte-exact fixture
 }
 
 # -- positive: the dialect is kept --
@@ -212,7 +212,7 @@ Case '-Refresh replaces and lists every cell with the length it replaced' {
 Case '-FillNothing is a byte-identical round trip' {
     $r = Invoke-Fill -Extra @{ FillNothing = $true }
     Assert-That ($r.Code -eq 0 -and $r.Log -match 'byte-identical') "exit $($r.Code): $($r.Log)"
-    Assert-That (Test-SameBytes $r.Before ([System.IO.File]::ReadAllBytes($r.Out))) 'bytes differ'
+    Assert-That (Test-SameBytes $r.Before ([System.IO.File]::ReadAllBytes($r.Out))) 'bytes differ' # native-guard: test oracle and byte-exact fixture
 }
 Case '-FillNothing needs no deck' {
     $r = Invoke-Fill -DropDeck 'fr' -Extra @{ FillNothing = $true }
@@ -222,7 +222,7 @@ Case '-FillNothing never touches the import folder' {
     $imp = Join-Path $Work 'imp-fillnothing'
     $r = Invoke-Fill -Extra @{ FillNothing = $true; ImportFolder = $imp }
     Assert-That ($r.Code -eq 0) "exit $($r.Code): $($r.Log)"
-    Assert-That (-not (Test-Path $imp)) 'the import folder was created'
+    Assert-That (-not (Test-Path $imp)) 'the import folder was created' # native-guard: test oracle and byte-exact fixture
 }
 
 # -- negative: rule 7, a language and its column --
@@ -304,10 +304,10 @@ Case '-FillNothing over its own input is refused' {
     $d = Join-Path $Work "c$($script:total)"
     New-FileDoDirectory -Path $d
     Write-Export (Join-Path $d 'export.csv')
-    $before = [System.IO.File]::ReadAllBytes((Join-Path $d 'export.csv'))
+    $before = [System.IO.File]::ReadAllBytes((Join-Path $d 'export.csv')) # native-guard: test oracle and byte-exact fixture
     $r = Invoke-Builder @{ Csv = (Join-Path $d 'export.csv'); Out = (Join-Path $d 'export.csv'); FillNothing = $true; ImportFolder = '' }
     Assert-That ($r.Code -eq 1 -and $r.Log -match 'compares the file with itself') "exit $($r.Code): $($r.Log)"
-    Assert-That (Test-SameBytes $before ([System.IO.File]::ReadAllBytes((Join-Path $d 'export.csv')))) 'the export was changed'
+    Assert-That (Test-SameBytes $before ([System.IO.File]::ReadAllBytes((Join-Path $d 'export.csv')))) 'the export was changed' # native-guard: test oracle and byte-exact fixture
 }
 
 # -- the checks themselves, on crafted bytes (rung 2: the writer's refusals) --
@@ -355,13 +355,13 @@ Case 'the committed fixture round-trips byte for byte' {
     $r = Invoke-Builder @{ Csv = $sample; Out = (Join-Path $Work 'rt-sample.csv'); FillNothing = $true; ImportFolder = '' }
     Assert-That ($r.Code -eq 0 -and $r.Log -match 'round trip: byte-identical') "exit $($r.Code): $($r.Log)"
 }
-if (Test-Path -LiteralPath $export) {
+if (Test-Path -LiteralPath $export) { # native-guard: test oracle and byte-exact fixture
     Case 'the local export round-trips byte for byte' {
         $r = Invoke-Builder @{ Csv = $export; Out = (Join-Path $Work 'rt-export.csv'); FillNothing = $true; ImportFolder = '' }
         Assert-That ($r.Code -eq 0 -and $r.Log -match 'round trip: byte-identical') "exit $($r.Code): $($r.Log)"
     }
 }
-if (Test-Path -LiteralPath (Join-Path $realDecks 'en.txt')) {
+if (Test-Path -LiteralPath (Join-Path $realDecks 'en.txt')) { # native-guard: test oracle and byte-exact fixture
     Case 'the real decks fill the fixture inside every cap' {
         $r = Invoke-Builder @{ Csv = $sample; Out = (Join-Path $Work 'filled-sample.csv'); ListingDir = $realDecks; ImportFolder = '' }
         Assert-That ($r.Code -eq 0 -and $r.Log -match 'filled 312 empty cells') "exit $($r.Code): $($r.Log)"

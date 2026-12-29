@@ -10,12 +10,21 @@
 #>
 
 $script:ChainAccessLib = Join-Path $PSScriptRoot 'release-access.ps1'
+# native-guard: loads helper library before the FileDO wrapper is loaded
 if ((Test-Path -LiteralPath $script:ChainAccessLib) -and -not (Get-Command Invoke-ReleaseAccessCheck -ErrorAction SilentlyContinue)) {
     . $script:ChainAccessLib
 }
 $script:ChainFileDoLib = Join-Path $PSScriptRoot 'filedo-cli.ps1'
+# native-guard: loads the FileDO wrapper library itself
 if ((Test-Path -LiteralPath $script:ChainFileDoLib) -and -not (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue)) {
     . $script:ChainFileDoLib
+}
+
+function Test-ChainPath([string]$Path, [string]$Type = 'Any') {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) {
+        try { return Test-FileDoPath -Path $Path -PathType $Type } catch { }
+    }
+    return Test-Path -LiteralPath $Path -PathType $Type # native-guard: fallback when the library is absent or filedo exists failed
 }
 
 function Read-ChainText {
@@ -42,7 +51,7 @@ function Get-ReleaseChainStatePath {
 
 function Read-ReleaseChainState {
     param([Parameter(Mandatory)][string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    if (-not (Test-ChainPath -Path $Path -Type Leaf)) { return $null }
     $raw = Read-ChainText -Path $Path
     $obj = $raw | ConvertFrom-Json
     $ht = @{
@@ -77,7 +86,7 @@ function Write-ReleaseChainState {
         [Parameter(Mandatory)][hashtable]$State
     )
     $dir = Split-Path -Parent $Path
-    if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+    if (-not (Test-ChainPath -Path $dir -Type Container)) {
         if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $dir }
         else { [void][IO.Directory]::CreateDirectory($dir) }
     }
@@ -92,7 +101,7 @@ function Find-LatestUnfinishedReleaseState {
         [string]$StateDir
     )
     $dir = if ($StateDir) { $StateDir } else { Join-Path $RepoRoot 'temp/release-chain' }
-    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
+    if (-not (Test-ChainPath -Path $dir -Type Container)) { return $null }
     $useFileDoList = (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) -and
         (Get-Command Test-FileDoCliOperation -ErrorAction SilentlyContinue) -and
         (Get-Command Test-FileDoCliOption -ErrorAction SilentlyContinue) -and
@@ -125,7 +134,7 @@ function Resolve-TargetReleaseVersion {
         if ($unfinished) { return $unfinished }
     }
     $rnPath = Join-Path $RepoRoot 'docs/release-notes.json'
-    if (Test-Path -LiteralPath $rnPath -PathType Leaf) {
+    if (Test-ChainPath -Path $rnPath -Type Leaf) {
         try {
             $rn = Read-ChainText -Path $rnPath | ConvertFrom-Json
             if ($rn.releases -and $rn.releases.Count -gt 0) {
@@ -166,13 +175,13 @@ function Update-WingetManifests {
 
     $prevVersion = ''
     $verFile = Join-Path $wingetDir 'SerZhyAle.DocHtmlTranslate.yaml'
-    if (Test-Path -LiteralPath $verFile -PathType Leaf) {
+    if (Test-ChainPath -Path $verFile -Type Leaf) {
         $verContent = Read-ChainText -Path $verFile -Encoding $utf8NoBom
         $vm = [regex]::Match($verContent, '(?m)^PackageVersion:\s*"?([^"\r\n]+)"?\s*$')
         if ($vm.Success) { $prevVersion = $vm.Groups[1].Value.Trim() }
     }
 
-    if (Test-Path -LiteralPath $StagingDir) {
+    if (Test-ChainPath -Path $StagingDir) {
         if (Get-Command Remove-FileDoItem -ErrorAction SilentlyContinue) { Remove-FileDoItem -Path $StagingDir -Permanent -IgnoreErrors }
         else { Remove-Item -LiteralPath $StagingDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
@@ -226,7 +235,7 @@ function New-WingetPrBody {
 
     $bullets = @()
     $rnPath = Join-Path $RepoRoot 'docs/release-notes.json'
-    if (Test-Path -LiteralPath $rnPath -PathType Leaf) {
+    if (Test-ChainPath -Path $rnPath -Type Leaf) {
         try {
             $rn = Read-ChainText -Path $rnPath | ConvertFrom-Json
             $rec = @($rn.releases | Where-Object { $_.version -eq $Version } | Select-Object -First 1)
@@ -372,7 +381,7 @@ function Test-StoreVerdictCommitted {
     )
     $msixVer = ConvertTo-MsixVersionStamp $Version
     $vFile = Join-Path $VerdictsDir "$msixVer.store-submission.jsonl"
-    if (-not (Test-Path -LiteralPath $vFile -PathType Leaf)) { return $false }
+    if (-not (Test-ChainPath -Path $vFile -Type Leaf)) { return $false }
     foreach ($line in ((Read-ChainText -Path $vFile) -split '\r?\n')) {
         if (-not $line.Trim()) { continue }
         try {
@@ -545,7 +554,7 @@ function Invoke-ReleasePublishChain {
     Write-ReleaseChainState -Path $statePath -State $existingState
 
     $workDir = Join-Path $RepoRoot "temp/release-$Version"
-    if (-not (Test-Path -LiteralPath $workDir -PathType Container)) {
+    if (-not (Test-ChainPath -Path $workDir -Type Container)) {
         if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $workDir }
         else { [void][IO.Directory]::CreateDirectory($workDir) }
     }
@@ -687,7 +696,7 @@ function Invoke-ReleasePublishChain {
 
                 $zipPath = Join-Path $workDir $zipName
                 $zipShaPath = Join-Path $workDir "$zipName.sha256"
-                if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf) -or -not (Test-Path -LiteralPath $zipShaPath -PathType Leaf)) {
+                if (-not (Test-ChainPath -Path $zipPath -Type Leaf) -or -not (Test-ChainPath -Path $zipShaPath -Type Leaf)) {
                     return (Fail-ChainStep $step 1 "downloaded zip or .sha256 missing in $workDir")
                 }
                 $actualZipSha = if (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue) { Get-FileDoSha256 -Path $zipPath -Upper } else { (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToUpperInvariant() }
@@ -722,7 +731,7 @@ function Invoke-ReleasePublishChain {
                     if ($instRes.Code -ne 0) { return (Fail-ChainStep $step $instRes.Code "build-installer.ps1 failed: $($instRes.Text)") }
 
                     $setupExe = Join-Path $RepoRoot "dist/$setupName"
-                    if (-not (Test-Path -LiteralPath $setupExe -PathType Leaf)) {
+                    if (-not (Test-ChainPath -Path $setupExe -Type Leaf)) {
                         return (Fail-ChainStep $step 1 "installer executable missing after build: $setupExe")
                     }
                     $setupSha = if (Get-Command Get-FileDoSha256 -ErrorAction SilentlyContinue) { Get-FileDoSha256 -Path $setupExe -Upper } else { (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash.ToUpperInvariant() }
@@ -784,7 +793,7 @@ function Invoke-ReleasePublishChain {
                 } else { '' }
                 if (-not $zipSha) {
                     $zipLocal = Join-Path $workDir $zipName
-                    if (-not (Test-Path -LiteralPath $zipLocal -PathType Leaf)) {
+                    if (-not (Test-ChainPath -Path $zipLocal -Type Leaf)) {
                         $dlZ = Invoke-AccessTool -ToolKey 'Gh' -DefaultExe 'gh' -Arguments @('release', 'download', $tag, '-p', $zipName, '-D', $workDir, '--clobber') -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
                         if ($dlZ.Code -ne 0) { return (Fail-ChainStep $step $dlZ.Code "could not download $zipName for SHA256: $($dlZ.Text)") }
                     }

@@ -43,6 +43,8 @@ jobs:
       - name: Rendered pages and held addresses match their sources
         shell: pwsh
         run: |
+          $rnArgs = @()
+          if ($env:GITHUB_EVENT_NAME -eq 'push') { $rnArgs = @('-AllowTaggedHead') }
           $checks = @(
             'scripts/capability-matrix.ps1',
             'scripts/release-notes.ps1',
@@ -50,7 +52,11 @@ jobs:
             'scripts/site-addresses.ps1'
           )
           foreach ($c in $checks) {
-            pwsh -NoProfile -File $c
+            if ($c -eq 'scripts/release-notes.ps1' -and $rnArgs.Count -gt 0) {
+              pwsh -NoProfile -File $c @rnArgs
+            } else {
+              pwsh -NoProfile -File $c
+            }
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 

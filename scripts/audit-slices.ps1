@@ -89,8 +89,23 @@ param(
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/lib/verdict.ps1"
 $script:AuditSlicesFileDoHelper = Join-Path $PSScriptRoot "lib/filedo-cli.ps1"
-if (Test-Path -LiteralPath $script:AuditSlicesFileDoHelper) { . $script:AuditSlicesFileDoHelper }
+if (Test-Path -LiteralPath $script:AuditSlicesFileDoHelper) { . $script:AuditSlicesFileDoHelper } # native-guard: loads the library itself
 $check = 'audit-slices'
+
+function Test-RepoPath([string]$Path) {
+    if (Get-Command Test-FileDoPath -ErrorAction SilentlyContinue) { return (Test-FileDoPath -Path $Path) }
+    return Test-Path -LiteralPath $Path # native-guard: fallback when the library is absent
+}
+function Read-RepoText([string]$Path) {
+    if (Get-Command Read-FileDoText -ErrorAction SilentlyContinue) { return (Read-FileDoText -Path $Path) }
+    return Get-Content -LiteralPath $Path -Raw -Encoding utf8 # native-guard: fallback when the library is absent
+}
+# The lines Get-Content would give.
+function Read-RepoLines([string]$Path) {
+    $text = [string](Read-RepoText $Path)
+    if (-not $text) { return @() }
+    return @(($text -replace '(\r\n|\n|\r)\z') -split '\r\n|\n|\r')
+}
 
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) {
@@ -114,11 +129,14 @@ function Get-Dir([string]$Path) {
 function Get-Leaf([string]$Path) { return $Path.Substring($Path.LastIndexOf('/') + 1) }
 function Write-Lf([string]$Path, [string]$Text) {
     $dir = Split-Path -Parent $Path
-    if ($dir -and -not (Test-Path $dir)) {
+    if ($dir) {
         if (Get-Command New-FileDoDirectory -ErrorAction SilentlyContinue) { New-FileDoDirectory -Path $dir }
         else { New-Item -ItemType Directory -Force $dir | Out-Null }
     }
-    [System.IO.File]::WriteAllText((Join-Path $root $Path), $Text.Replace("`r`n", "`n"), [System.Text.UTF8Encoding]::new($false))
+    $full = Join-Path $root $Path
+    $lf = $Text.Replace("`r`n", "`n")
+    if (Get-Command Write-FileDoText -ErrorAction SilentlyContinue) { Write-FileDoText -Path $full -Content $lf -Replace }
+    else { [System.IO.File]::WriteAllText($full, $lf, [System.Text.UTF8Encoding]::new($false)) } # native-guard: fallback when the library is absent
 }
 
 # --- scope -------------------------------------------------------------------------------------
@@ -156,10 +174,16 @@ function Get-TreeFiles {
     $list = @(& git -c core.quotepath=off ls-files --cached --others --exclude-standard)
     if ($LASTEXITCODE -ne 0) { Exit-Verdict $check 2 'git ls-files failed' }
     $seen = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    $names = @($list | Where-Object { $_ -and $seen.Add($_) })
+    # One existence call for the whole tree.
+    $present = if (Get-Command Test-FileDoPaths -ErrorAction SilentlyContinue) {
+        Test-FileDoPaths -Path @($names | ForEach-Object { Join-Path $root $_ }) -PathType Leaf
+    }
     $out = [System.Collections.Generic.List[string]]::new()
-    foreach ($f in $list) {
-        if (-not $f -or -not $seen.Add($f)) { continue }
-        if (-not (Test-Path -LiteralPath (Join-Path $root $f) -PathType Leaf)) { continue }   # deleted in the working tree
+    foreach ($f in $names) {
+        $full = Join-Path $root $f
+        $isFile = if ($present) { $present[$full] } else { Test-Path -LiteralPath $full -PathType Leaf } # native-guard: fallback when the library is absent
+        if (-not $isFile) { continue }   # deleted in the working tree
         $out.Add($f)
     }
     return , (Sort-Ordinal $out.ToArray())
@@ -199,7 +223,7 @@ $signals = @(
 $signalRx = @($signals | ForEach-Object { , @([regex]::new($_[0], 'Compiled'), $_[1]) })
 
 function Get-FileFacts([string]$Path) {
-    $text = [System.IO.File]::ReadAllText((Join-Path $root $Path)).Replace("`r`n", "`n")
+    $text = [System.IO.File]::ReadAllText((Join-Path $root $Path)).Replace("`r`n", "`n") # native-guard: one read per scoped file (hundreds); a FileDO process per file is too slow and the library has no batched read
     $lines = [System.Collections.Generic.List[string]]::new()
     if ($text.Length -gt 0) {
         $lines.AddRange([string[]]$text.Split("`n"))
@@ -234,9 +258,9 @@ function Get-ChangedMap([string]$BaseRef) {
 
 function Read-ParityPairs {
     $p = Join-Path $root 'configs/parity-map.json'
-    if (-not (Test-Path $p)) { return @{} }
+    if (-not (Test-RepoPath $p)) { return @{} }
     $map = @{}
-    $json = Get-Content -Raw $p | ConvertFrom-Json
+    $json = Read-RepoText $p | ConvertFrom-Json
     foreach ($pair in $json.pairs) {
         $go = @($pair.go)[0]
         $pkg = if ($go.EndsWith('/')) { $go.TrimEnd('/') } else { Get-Dir $go }
@@ -449,10 +473,10 @@ $areaDirs = @{
 # One entry per id: the tree files its evidence cites, or the folders when the file is gone.
 function Read-RegisterIds([string[]]$Tree) {
     $path = Join-Path $root $Register
-    if (-not (Test-Path $path)) { return @() }
+    if (-not (Test-RepoPath $path)) { return @() }
     $entries = [System.Collections.Generic.List[object]]::new()
     $dups = @{}
-    foreach ($line in (Get-Content $path)) {
+    foreach ($line in (Read-RepoLines $path)) {
         if ($line -notmatch '^- ([A-Z])(\d+) - (.*)$') { continue }
         $id = "$($Matches[1])$($Matches[2])"; $area = $Matches[1]; $rest = $Matches[3]
         if ($rest -match '^duplicate of ([A-Z]\d+)') { $dups[$id] = $Matches[1] }
@@ -601,16 +625,16 @@ function Get-IndexRow($s) {
 
 function Write-Plan($Slices, $Placed, [bool]$Append) {
     $tplPath = Join-Path $root "$Ticket/PHASE_TEMPLATE.md"
-    if (-not (Test-Path $tplPath)) {
+    if (-not (Test-RepoPath $tplPath)) {
         Write-Host "${check}: no $Ticket/PHASE_TEMPLATE.md - the phases were not scaffolded."
         return
     }
-    $tpl = [System.IO.File]::ReadAllText($tplPath).Replace("`r`n", "`n")
+    $tpl = (Read-RepoText $tplPath).Replace("`r`n", "`n")
     foreach ($s in $Slices) { Write-Lf "$Ticket/$(Get-PhaseFile $s)" (Get-PhaseText $tpl $s $Placed) }
     $idx = "$Ticket/INDEX.md"
     $rows = ($Slices | ForEach-Object { Get-IndexRow $_ }) -join "`n"
     if ($Append) {
-        $text = [System.IO.File]::ReadAllText((Join-Path $root $idx)).Replace("`r`n", "`n")
+        $text = (Read-RepoText (Join-Path $root $idx)).Replace("`r`n", "`n")
         $lines = [System.Collections.Generic.List[string]]($text -split "`n")
         $last = -1
         for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^\| \d+ \| S\d+ ') { $last = $i } }
@@ -656,9 +680,9 @@ Legend: `u{2B1C} Not started `u{00B7} `u{1F6A7} In Progress `u{00B7} `u{2705} Do
 function Invoke-Summary {
     $mPath = Join-Path $root "$Ticket/slices.json"
     $iPath = Join-Path $root "$Ticket/INDEX.md"
-    if (-not (Test-Path $mPath)) { Exit-Verdict $check 2 "no $Ticket/slices.json - run with -Write first" }
-    if (-not (Test-Path $iPath)) { Exit-Verdict $check 2 "no $Ticket/INDEX.md" }
-    $m = Get-Content -Raw $mPath | ConvertFrom-Json
+    if (-not (Test-RepoPath $mPath)) { Exit-Verdict $check 2 "no $Ticket/slices.json - run with -Write first" }
+    if (-not (Test-RepoPath $iPath)) { Exit-Verdict $check 2 "no $Ticket/INDEX.md" }
+    $m = Read-RepoText $mPath | ConvertFrom-Json
     Write-Subject $check "$Ticket ($(@($m.slices).Count) slices, base $($m.base), $(Get-TreeLabel))"
     $open = [System.Collections.Generic.List[string]]::new()
 
@@ -680,7 +704,7 @@ function Invoke-Summary {
 
     # slice state, from INDEX.md
     $state = @{}
-    foreach ($line in (Get-Content $iPath -Encoding utf8)) {
+    foreach ($line in (Read-RepoLines $iPath)) {
         if ($line -match '^\|\s*\d+\s*\|\s*(S\d+)\b') {
             $sid = $Matches[1]
             $state[$sid] = if ($line.Contains("`u{2705}")) { 'done' } elseif ($line.Contains("`u{23ED}")) { 'skipped' } else { 'open' }
@@ -702,9 +726,9 @@ function Invoke-Summary {
     $regressed = [System.Collections.Generic.List[string]]::new()
     # 'still open' is a register-only finding (no ticket) that was never fixed: checked, not a regression.
     $stillOpen = [System.Collections.Generic.List[string]]::new()
-    if (Test-Path $fPath) {
+    if (Test-RepoPath $fPath) {
         $section = ''
-        foreach ($line in (Get-Content $fPath -Encoding utf8)) {
+        foreach ($line in (Read-RepoLines $fPath)) {
             if ($line -match '^## (.*)') { $section = $Matches[1]; continue }
             if ($section -like 'Re-check*' -and $line -match '^- ([A-Z]\d+) - (still fixed|still open|regressed|one edition only|superseded) - ') {
                 [void]$rechecked.Add($Matches[1])
@@ -768,8 +792,8 @@ $scope = Get-ScopeFiles $tree ([bool]$IncludeClassB)
 $mPath = "$Ticket/slices.json"
 
 if ($Tail) {
-    if (-not (Test-Path (Join-Path $root $mPath))) { Exit-Verdict $check 2 "no $mPath to extend" }
-    $old = Get-Content -Raw (Join-Path $root $mPath) | ConvertFrom-Json
+    if (-not (Test-RepoPath (Join-Path $root $mPath))) { Exit-Verdict $check 2 "no $mPath to extend" }
+    $old = Read-RepoText (Join-Path $root $mPath) | ConvertFrom-Json
     $MaxLines = [int]$old.maxLines; $MaxFiles = [int]$old.maxFiles; $Base = [string]$old.base; $IncludeClassB = [bool]$old.includeClassB
     $changed = Get-ChangedMap $Base
     $scope = Get-ScopeFiles $tree ([bool]$IncludeClassB)
@@ -782,10 +806,10 @@ if ($Tail) {
     foreach ($s in $tailSlices) { $s.Pinned = $false }
     $placement = Get-Placement $tailSlices (Read-RegisterIds $tree) $new
     Write-SliceTable $tailSlices
-    $json = Get-Content -Raw (Join-Path $root $mPath) | ConvertFrom-Json -AsHashtable
+    $json = Read-RepoText (Join-Path $root $mPath) | ConvertFrom-Json -AsHashtable
     $json.slices = @($json.slices) + @($tailSlices | ForEach-Object { ConvertTo-SliceRecord $_ $placement.Placed })
     Write-Lf $mPath ((($json | ConvertTo-Json -Depth 8).Replace("`r`n", "`n")) + "`n")
-    if (Test-Path (Join-Path $root "$Ticket/INDEX.md")) { Write-Plan $tailSlices $placement.Placed $true }
+    if (Test-RepoPath (Join-Path $root "$Ticket/INDEX.md")) { Write-Plan $tailSlices $placement.Placed $true }
     Exit-Verdict $check 0 "$($tailSlices.Count) tail slice(s) appended for $($new.Count) file(s)"
 }
 
@@ -807,7 +831,7 @@ if ($bad.Count) { Exit-Verdict $check 1 "slice(s) over the limits: $(($bad | For
 if ($Write) {
     Write-Lf $mPath (Get-ManifestText $slices $placement $generated)
     Write-Host "wrote $mPath"
-    if (-not (Test-Path (Join-Path $root "$Ticket/INDEX.md"))) { Write-Plan $slices $placement.Placed $false; Write-Host "scaffolded $Ticket/INDEX.md and $($slices.Count) phase files" }
+    if (-not (Test-RepoPath (Join-Path $root "$Ticket/INDEX.md"))) { Write-Plan $slices $placement.Placed $false; Write-Host "scaffolded $Ticket/INDEX.md and $($slices.Count) phase files" }
     else { Write-Host "$Ticket/INDEX.md exists - left as it is (it is the authority on phase state)" }
 }
 Exit-Verdict $check 0 "$($slices.Count) slices over $(@($scope).Count) files"
