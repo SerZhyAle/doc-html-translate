@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
 
 PackageIdentifier: SerZhyAle.DocHtmlTranslate
-PackageVersion: "26.1226.1521"
+PackageVersion: "26.1229.1507"
 InstallerType: zip
 NestedInstallerType: portable
 NestedInstallerFiles:
@@ -11,8 +11,8 @@ NestedInstallerFiles:
   PortableCommandAlias: doc-html-ui
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/SerZhyAle/doc-html-translate/releases/download/v26.1226.1521/doc-html-translate-26.1226.1521-windows-x64.zip
-  InstallerSha256: 082F205DC93DC592A974D4E91366D07953E71D089B428FFB74DA9B98A1DBB51A
+  InstallerUrl: https://github.com/SerZhyAle/doc-html-translate/releases/download/v26.1229.1507/doc-html-translate-26.1229.1507-windows-x64.zip
+  InstallerSha256: A7880B0D534D185449E60FF368EC9BFDB4DD726C35DB06936B3B8336AABDB9B9
 ManifestType: installer
 ManifestVersion: 1.12.0
-ReleaseDate: 2026-12-26
+ReleaseDate: 2026-12-29

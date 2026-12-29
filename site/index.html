@@ -31,7 +31,7 @@
         "operatingSystem": "Windows 10, Windows 11",
         "applicationCategory": "UtilitiesApplication",
         "downloadUrl": "https://github.com/SerZhyAle/doc-html-translate/releases/latest",
-        "softwareVersion": "26.1226.1521",
+        "softwareVersion": "26.1229.1507",
         "description": "Convert books, documents, comics, and images to local HTML for reading and browser page translation. Windows app and Chromium extension.",
         "license": "https://github.com/SerZhyAle/doc-html-translate/blob/main/LICENSE",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -111,7 +111,7 @@
       <p class="whatfor"><span data-l="en">The desktop app (window + command line) and the browser extension install independently. Every option is free.</span><span data-l="ru">Настольное приложение (окно + командная строка) и расширение для браузера устанавливаются независимо. Все варианты бесплатны.</span><span data-l="ua">Настільний застосунок (вікно + командний рядок) і розширення для браузера встановлюються незалежно. Усі варіанти безкоштовні.</span></p>
       <div class="channels">
         <a class="btn btn-ghost btn-sm" href="https://apps.microsoft.com/detail/9PMHSWQPR6V1" target="_blank" rel="noopener">Microsoft Store</a>
-        <a class="btn btn-ghost btn-sm" id="releaseLink" href="https://github.com/SerZhyAle/doc-html-translate/releases/latest" target="_blank" rel="noopener">GitHub Releases<span id="releaseTag"> v26.1226.1521</span></a>
+        <a class="btn btn-ghost btn-sm" id="releaseLink" href="https://github.com/SerZhyAle/doc-html-translate/releases/latest" target="_blank" rel="noopener">GitHub Releases<span id="releaseTag"> v26.1229.1507</span></a>
         <a class="btn btn-ghost btn-sm" href="release-notes.html"><span data-l="en">Release notes</span><span data-l="ru">Что нового</span><span data-l="ua">Що нового</span></a>
         <a class="btn btn-ghost btn-sm" href="https://github.com/SerZhyAle/doc-html-translate/releases/latest" target="_blank" rel="noopener"><span data-l="en">Setup installer (.exe)</span><span data-l="ru">Установщик setup.exe</span><span data-l="ua">Інсталятор setup.exe</span></a>
         <a class="btn btn-ghost btn-sm" href="https://chromewebstore.google.com/detail/nmcckamdocainafmmompkbmelkpbnmic" target="_blank" rel="noopener">Chrome Web Store<span data-rf="extension"> v26.1226.1521</span></a>
@@ -127,30 +127,21 @@
 
     <!-- release-notes:begin whatsnew (rendered from docs/release-notes.json by scripts/release-notes.ps1 -Render; edit the records there) -->
     <section class="section" id="whats-new">
-      <h2 class="section-title"><span class="h">#</span> <span data-l="en">What's new in 26.1226.1521</span><span data-l="ru">Что нового в 26.1226.1521</span><span data-l="ua">Що нового в 26.1226.1521</span></h2>
+      <h2 class="section-title"><span class="h">#</span> <span data-l="en">What's new in 26.1229.1507</span><span data-l="ru">Что нового в 26.1229.1507</span><span data-l="ua">Що нового в 26.1229.1507</span></h2>
       <ul data-l="en">
-        <li>Built-in PDF engine: PDF text and JPEG 2000 images are now read in-process with PDFium and OpenJPEG (WebAssembly). The app no longer bundles pdftotext or depends on external image tools for PDFs, and old pdftotext cache folders are cleaned up automatically on startup, install, and uninstall.</li>
-        <li>Built-in MOBI/AZW3 and comic readers: DRM-free MOBI and AZW3 books and CBR/CB7 comic archives now open out of the box without installing Calibre or 7-Zip (both remain available as optional fallbacks).</li>
-        <li>Carried FileDO: the 64-bit setup, winget, and Microsoft Store packages include a private copy of filedo.exe to open .fd-sec secret files and move deleted results to the Recycle Bin, without adding anything to PATH. Set DOCHT_FILEDO_EXE to pick a custom executable or DOCHT_FILEDO_DISABLE=1 to force in-process fallbacks.</li>
-        <li>Safer rebuilds and deletion: files you placed inside a result folder are preserved when rebuilding or deleting, with a clear warning before full removal. Truncated or unreadable comic/TIFF pages now report explicit notices instead of silently disappearing.</li>
-        <li>Microsoft Store command alias: doc-html-translate.exe is now exposed on PATH for scripts and companion apps, and desktop builds register their lookup record cleanly.</li>
-        <li>Browser extension (26.1226.1521): improved comic, TXT, and EPUB handling, local-file OCR guidance when file-URL access is off, detailed opt-in diagnostics logging, viewer and options fixes, and restored design tokens across both editions.</li>
+        <li>Faster PDFs: PDF books convert several times faster and use less memory.</li>
+        <li>Microsoft Defender exclusions: check, add or remove this program's exclusions in Settings &gt; Windows or from the command line (antivirus status, add, remove). Nothing changes without your confirmation and administrator permission.</li>
+        <li>Safer problem reports: passwords, keys, sign-in addresses and other accounts' names are hidden more reliably.</li>
       </ul>
       <ul data-l="ru">
-        <li>Встроенный движок PDF: текст PDF и картинки JPEG 2000 теперь читаются прямо в приложении с помощью PDFium и OpenJPEG (WebAssembly). Приложение больше не несёт встроенный pdftotext и не требует внешних утилит для PDF, а старые папки кэша pdftotext удаляются автоматически при запуске, установке и удалении.</li>
-        <li>Встроенные читатели MOBI/AZW3 и комиксов: книги MOBI и AZW3 без DRM и архивы комиксов CBR/CB7 теперь открываются сразу без установки Calibre и 7-Zip (обе программы остались необязательными запасными вариантами).</li>
-        <li>Встроенный FileDO: 64-битный установщик, пакеты winget и Microsoft Store включают приватную копию filedo.exe для открытия секретных файлов .fd-sec и удаления результатов в Корзину без добавления в PATH. Переменная DOCHT_FILEDO_EXE задаёт свой путь, а DOCHT_FILEDO_DISABLE=1 включает встроенные запасные пути.</li>
-        <li>Бережная пересборка и удаление: ваши собственные файлы в папке результата сохраняются при пересборке и удалении, а перед полным удалением показывается предупреждение. Повреждённые или нечитаемые страницы комиксов и TIFF теперь явно сообщают о проблеме вместо тихого пропуска.</li>
-        <li>Команда для Microsoft Store: doc-html-translate.exe теперь доступна в PATH для скриптов и совместимых программ, а настольные сборки корректно регистрируют запись поиска.</li>
-        <li>Расширение для браузера (26.1226.1521): улучшена обработка комиксов, TXT и EPUB, подсказка при выключенном доступе к локальным файлам для OCR, подробный необязательный журнал диагностики, исправления просмотрщика и настроек, а также восстановленные стили интерфейса в обеих редакциях.</li>
+        <li>Быстрые PDF: книги в PDF конвертируются в несколько раз быстрее и требуют меньше памяти.</li>
+        <li>Исключения Microsoft Defender: проверить, добавить или убрать исключения программы можно в «Настройки &gt; Windows» или из командной строки (antivirus status, add, remove). Без вашего подтверждения и прав администратора ничего не меняется.</li>
+        <li>Отчёты о проблемах безопаснее: пароли, ключи, адреса с логином и имена других учётных записей скрываются надёжнее.</li>
       </ul>
       <ul data-l="ua">
-        <li>Вбудований рушій PDF: текст PDF і картинки JPEG 2000 тепер читаються просто в застосунку за допомогою PDFium і OpenJPEG (WebAssembly). Застосунок більше не несе вбудований pdftotext і не потребує зовнішніх утиліт для PDF, а старі теки кешу pdftotext видаляються автоматично під час запуску, встановлення й видалення.</li>
-        <li>Вбудовані читачі MOBI/AZW3 і коміксів: книжки MOBI й AZW3 без DRM та архіви коміксів CBR/CB7 тепер відкриваються одразу без встановлення Calibre і 7-Zip (обидві програми лишилися необов'язковими запасними варіантами).</li>
-        <li>Вбудований FileDO: 64-бітний інсталятор, пакети winget і Microsoft Store містять приватну копію filedo.exe для відкриття секретних файлів .fd-sec і видалення результатів до Кошика без додавання до PATH. Змінна DOCHT_FILEDO_EXE задає власний шлях, а DOCHT_FILEDO_DISABLE=1 вмикає вбудовані запасні шляхи.</li>
-        <li>Дбайливе перезбирання й видалення: ваші власні файли в теці результату зберігаються під час перезбирання й видалення, а перед повним видаленням показується попередження. Пошкоджені або нечитабельні сторінки коміксів і TIFF тепер явно повідомляють про проблему замість тихого пропуску.</li>
-        <li>Команда для Microsoft Store: doc-html-translate.exe тепер доступна в PATH для скриптів і сумісних програм, а настільні збірки коректно реєструють запис пошуку.</li>
-        <li>Розширення для браузера (26.1226.1521): поліпшено обробку коміксів, TXT і EPUB, підказку за вимкненого доступу до локальних файлів для OCR, докладний необов'язковий журнал діагностики, виправлення переглядача й налаштувань, а також відновлені стилі інтерфейсу в обох редакціях.</li>
+        <li>Швидші PDF: книжки у PDF конвертуються в кілька разів швидше й потребують менше пам'яті.</li>
+        <li>Винятки Microsoft Defender: перевірити, додати або прибрати винятки програми можна в «Налаштування &gt; Windows» чи з командного рядка (antivirus status, add, remove). Без вашого підтвердження та прав адміністратора нічого не змінюється.</li>
+        <li>Безпечніші звіти про проблеми: паролі, ключі, адреси з логіном та імена інших облікових записів приховуються надійніше.</li>
       </ul>
     </section>
     <!-- release-notes:end whatsnew -->
