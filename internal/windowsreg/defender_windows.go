@@ -59,9 +59,11 @@ var ErrDefenderNeedsAdmin = errors.New("administrator rights are required to mod
 var ErrDefenderVerifyFailed = errors.New("the Microsoft Defender exclusion verification failed after update")
 
 const (
-	seeMaskNoCloseProcess    = 0x00000040
-	defenderWaitTimeoutMs    = 60_000
-	defenderWaitTimeout      = 60 * time.Second
+	seeMaskNoCloseProcess = 0x00000040
+	// The ceiling of APP-BEHAVIOUR 0.15: a helper behind the consent prompt owes no Cancel only when the wait
+	// for it ends within 10 s; a helper still running then is reported as a failure.
+	defenderWaitTimeoutMs    = 10_000
+	defenderWaitTimeout      = defenderWaitTimeoutMs * time.Millisecond
 	defenderExitNotActive    = 11
 	defenderExitVerifyFailed = 22
 )

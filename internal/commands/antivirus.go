@@ -3,8 +3,12 @@ package commands
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
+	"doc-html-translate/internal/report"
 	"doc-html-translate/internal/windowsreg"
 )
 
@@ -34,7 +38,7 @@ func (f *front) antivirusStatus(inv *Invocation) int {
 		return f.refuse(uerr)
 	}
 	st, err := avfx.status(avfx.targets())
-	return f.antivirusAnswer(inv, asJSON, st, err)
+	return logAntivirus(inv, f.antivirusAnswer(inv, asJSON, st, err))
 }
 
 func (f *front) antivirusAdd(inv *Invocation) int {
@@ -51,7 +55,7 @@ func (f *front) antivirusAdd(inv *Invocation) int {
 		return f.refuse(usage(ReasonBadArgument, msgMissing, "--yes", inv.Command.Name))
 	}
 	st, err := avfx.add(avfx.targets(), false)
-	return f.antivirusAnswer(inv, asJSON, st, err)
+	return logAntivirus(inv, f.antivirusAnswer(inv, asJSON, st, err))
 }
 
 func (f *front) antivirusRemove(inv *Invocation) int {
@@ -60,7 +64,27 @@ func (f *front) antivirusRemove(inv *Invocation) int {
 		return f.refuse(uerr)
 	}
 	st, err := avfx.remove(avfx.targets(), false)
-	return f.antivirusAnswer(inv, asJSON, st, err)
+	return logAntivirus(inv, f.antivirusAnswer(inv, asJSON, st, err))
+}
+
+// logAntivirus writes the line APP-COMMANDS rule 16 asks of an accepted command - verb, origin, process id, outcome,
+// no path and no argument - and returns exit unchanged. One file per day, so that repeated `antivirus status` calls
+// cannot push conversion logs out of the bounded store. Best effort: a store that cannot be written changes nothing.
+func logAntivirus(inv *Invocation, exit int) int {
+	now := time.Now()
+	if err := os.MkdirAll(report.LogsDir(), 0o755); err != nil {
+		return exit
+	}
+	name := filepath.Join(report.LogsDir(), "run-"+now.Format("20060102")+"-000000-commands.log")
+	file, err := os.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return exit
+	}
+	defer func() { _ = file.Close() }()
+	_, _ = fmt.Fprintf(file, "%s Command: %s (origin cli, pid %d) ended: exit code %d\n",
+		now.Format("15:04:05"), inv.Command.Name, os.Getpid(), exit)
+	_, _ = report.Trim()
+	return exit
 }
 
 // antivirusAnswer prints the state, or the one sentence and exit code of the refusal.

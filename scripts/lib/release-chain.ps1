@@ -298,6 +298,74 @@ function New-WingetPrBody {
     ) -join "`n"
 }
 
+function Submit-WingetForkBranchPr {
+    <#
+      Opens the winget PR without syncing the fork (D2HTML-0493). wingetcreate syncs the fork first, and GitHub refuses
+      that sync when upstream commits touch workflow files and the token lacks the 'workflow' scope. A branch on the
+      fork's own (old) head that only adds the manifests needs neither the sync nor the scope.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$RepoRoot,
+        [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$ManifestDir,
+        [hashtable]$ToolOverrides = @{}
+    )
+
+    $fork = 'SerZhyAle/winget-pkgs'
+    $branch = "SerZhyAle.DocHtmlTranslate-$Version"
+    $title = "New version: SerZhyAle.DocHtmlTranslate version $Version"
+
+    function Invoke-ForkGh([string[]]$GhArgs, $Body) {
+        $call = @{ ToolKey = 'Gh'; DefaultExe = 'gh'; Arguments = $GhArgs; WorkingDir = $RepoRoot; ToolOverrides = $ToolOverrides }
+        if ($null -ne $Body) {
+            $call['Arguments'] = $GhArgs + @('--input', '-')
+            $call['StdinText'] = ConvertTo-Json -InputObject $Body -Depth 6 -Compress
+        }
+        $res = Invoke-AccessTool @call
+        if ($res.Code -ne 0) { throw "gh $($GhArgs -join ' ') failed (exit $($res.Code)): $($res.Text)" }
+        return ([string]$res.Text).Trim()
+    }
+
+    try {
+        # A PR built on the fork head carries every commit the fork has and upstream does not
+        $ahead = Invoke-ForkGh @('api', 'repos/microsoft/winget-pkgs/compare/master...SerZhyAle:master', '--jq', '.ahead_by')
+        if ($ahead -ne '0') { throw "$fork master is not a plain ancestor of upstream (ahead_by='$ahead'); a PR built on it would carry those commits" }
+        $base = Invoke-ForkGh @('api', "repos/$fork/git/ref/heads/master", '--jq', '.object.sha')
+        $baseTree = Invoke-ForkGh @('api', "repos/$fork/git/commits/$base", '--jq', '.tree.sha')
+
+        $files = if (Get-Command Get-FileDoFiles -ErrorAction SilentlyContinue) {
+            @(Get-FileDoFiles -Path $ManifestDir -Name '*.yaml' -Depth 1 -Sort name)
+        } else {
+            @(Get-ChildItem -LiteralPath $ManifestDir -Filter '*.yaml' -File | Sort-Object Name)
+        }
+        if ($files.Count -ne 15) { throw "expected 15 manifests in $ManifestDir, found $($files.Count)" }
+        $tree = @(foreach ($f in $files) {
+                @{
+                    path    = "manifests/s/SerZhyAle/DocHtmlTranslate/$Version/$($f.Name)"
+                    mode    = '100644'
+                    type    = 'blob'
+                    content = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($f.FullName)) # native-guard: exact bytes (CRLF kept) for the GitHub API upload
+                }
+            })
+
+        $newTree = Invoke-ForkGh @('api', "repos/$fork/git/trees", '--method', 'POST', '--jq', '.sha') @{ base_tree = $baseTree; tree = $tree }
+        $commit = Invoke-ForkGh @('api', "repos/$fork/git/commits", '--method', 'POST', '--jq', '.sha') @{ message = $title; tree = $newTree; parents = @($base) }
+        try {
+            $null = Invoke-ForkGh @('api', "repos/$fork/git/refs", '--method', 'POST') @{ ref = "refs/heads/$branch"; sha = $commit }
+        } catch {
+            if ($_.Exception.Message -notmatch 'Reference already exists') { throw }
+            # Left by an earlier run of this step for the same version
+            $null = Invoke-ForkGh @('api', "repos/$fork/git/refs/heads/$branch", '--method', 'PATCH') @{ sha = $commit; force = $true }
+        }
+
+        # The caller replaces this body with the filled-in template
+        $out = Invoke-ForkGh @('pr', 'create', '--repo', 'microsoft/winget-pkgs', '--head', "SerZhyAle:$branch", '--base', 'master', '--title', $title, '--body', $title)
+        return @{ Code = 0; Text = $out }
+    } catch {
+        return @{ Code = 1; Text = "fork-branch route: $($_.Exception.Message)" }
+    }
+}
+
 function Invoke-ChainRepoScript {
     param(
         [Parameter(Mandatory)][object]$Target,
@@ -804,7 +872,7 @@ function Invoke-ReleasePublishChain {
                 $openPrs = @()
                 $prListRes = Invoke-AccessTool -ToolKey 'Gh' -DefaultExe 'gh' -Arguments @('pr', 'list', '--repo', 'microsoft/winget-pkgs', '--state', 'open', '--search', 'SerZhyAle.DocHtmlTranslate in:title', '--json', 'number,title,url,labels,author', '--limit', '20') -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
                 if ($prListRes.Code -eq 0 -and $prListRes.Text) {
-                    try { $openPrs = @($prListRes.Text | ConvertFrom-Json | Where-Object { $_.title -match '^SerZhyAle\.DocHtmlTranslate\b' }) } catch { }
+                    try { $openPrs = @($prListRes.Text | ConvertFrom-Json | Where-Object { $_.title -match '^(?:(?:New version|Update):\s*)?SerZhyAle\.DocHtmlTranslate\b' }) } catch { }
                 }
 
                 $sameVerPr = @($openPrs | Where-Object { $_.author.login -eq 'SerZhyAle' -and $_.title -match [regex]::Escape($Version) } | Select-Object -First 1)
@@ -837,6 +905,10 @@ function Invoke-ReleasePublishChain {
                         @('submit', $stagingManifestDir)
                     }
                     $subWgRes = Invoke-AccessTool -ToolKey 'WingetCreate' -DefaultExe 'wingetcreate' -Arguments $wgcArgs -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
+                    if ($subWgRes.Code -ne 0 -and $subWgRes.Text -match '(?i)forked repository could not be synced') {
+                        Write-Host 'wingetcreate could not sync the fork; opening the PR from a branch on the fork head instead' -ForegroundColor Yellow
+                        $subWgRes = Submit-WingetForkBranchPr -RepoRoot $RepoRoot -Version $Version -ManifestDir $stagingManifestDir -ToolOverrides $ToolOverrides
+                    }
                     if ($subWgRes.Code -ne 0) { return (Fail-ChainStep $step $subWgRes.Code "wingetcreate failed: $($subWgRes.Text)") }
 
                     $prMatch = [regex]::Match($subWgRes.Text, 'https://github\.com/microsoft/winget-pkgs/pull/(\d+)')

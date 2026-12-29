@@ -187,7 +187,7 @@ for (const add of [true, false]) {
             assert.equal(label, add ? 'btnDefenderExclude' : 'btnDefenderRemove');
             assert.equal(safe, true);
             assert.equal(kind, 'primary');
-            assert.equal(message, [label + '?', 'defenderConfirm', '', 'defenderPaths', ...preview.paths,
+            assert.equal(message, [label + '?', add ? 'defenderConfirm' : 'defenderRemoveConfirm', '', 'defenderPaths', ...preview.paths,
                 '', 'defenderProcesses', ...preview.processes].join('\n'));
             assert.equal(h.calls[0][0], '/api/defender-status');
             assert.equal(h.calls.length, consent ? 3 : 1);

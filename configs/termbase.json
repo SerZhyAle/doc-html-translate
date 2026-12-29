@@ -213,23 +213,23 @@
     },
     {
       "id": "family-type-filedo",
-      "concept": "Footer family-map Type label for FileDO (SITE-FAMILY-MAP 1.12).",
+      "concept": "Footer family-map Type label for FileDO (SITE-FAMILY-MAP 1.26).",
       "glossary": false,
       "scope": "footer",
       "forms": {
-        "en": { "use": "Windows storage CLI" },
-        "ru": { "use": "CLI для хранилищ Windows" },
-        "uk": { "use": "CLI для сховищ Windows" },
-        "de": { "use": "Speicher-CLI für Windows" },
-        "it": { "use": "CLI di archiviazione per Windows" },
-        "es": { "use": "CLI de almacenamiento para Windows" },
-        "fr": { "use": "CLI de stockage pour Windows" },
-        "pt": { "use": "CLI de armazenamento para Windows" },
-        "ar": { "use": "أداة تخزين بسطر الأوامر لنظام Windows" },
-        "hi": { "use": "Windows स्टोरेज CLI" },
-        "bn": { "use": "Windows স্টোরেজ CLI" },
-        "ur": { "use": "Windows اسٹوریج CLI" },
-        "zh": { "use": "Windows 存储命令行工具" }
+        "en": { "use": "Windows two-panel file manager and CLI" },
+        "ru": { "use": "Двухпанельный файловый менеджер и CLI для Windows" },
+        "uk": { "use": "Двопанельний файловий менеджер і CLI для Windows" },
+        "de": { "use": "Zweifenster-Dateimanager und CLI für Windows" },
+        "it": { "use": "File manager a due pannelli e CLI per Windows" },
+        "es": { "use": "Gestor de archivos de dos paneles y CLI para Windows" },
+        "fr": { "use": "Gestionnaire de fichiers à deux panneaux et CLI pour Windows" },
+        "pt": { "use": "Gestor de ficheiros de dois painéis e CLI para Windows" },
+        "ar": { "use": "مدير ملفات بلوحتين وأداة سطر أوامر لنظام Windows" },
+        "hi": { "use": "Windows दो-पैनल फ़ाइल प्रबंधक और CLI" },
+        "bn": { "use": "Windows দুই-প্যানেল ফাইল ম্যানেজার ও CLI" },
+        "ur": { "use": "Windows دو پینل فائل مینیجر اور CLI" },
+        "zh": { "use": "Windows 双面板文件管理器与命令行工具" }
       }
     },
     {
@@ -419,6 +419,27 @@
         "bn": { "use": "Windows অ্যাপ্লিকেশন ক্যাটালগ ও ইনস্টলার" },
         "ur": { "use": "Windows ایپلیکیشن کیٹلاگ اور انسٹالر" },
         "zh": { "use": "Windows 应用目录与安装程序" }
+      }
+    },
+    {
+      "id": "family-type-ip-manager",
+      "concept": "Footer family-map Type label for IP Manager (SITE-FAMILY-MAP 1.24).",
+      "glossary": false,
+      "scope": "footer",
+      "forms": {
+        "en": { "use": "Windows local network device manager" },
+        "ru": { "use": "Менеджер устройств локальной сети для Windows" },
+        "uk": { "use": "Менеджер пристроїв локальної мережі для Windows" },
+        "de": { "use": "Manager für Geräte im lokalen Netzwerk für Windows" },
+        "it": { "use": "Gestore di dispositivi di rete locale per Windows" },
+        "es": { "use": "Gestor de dispositivos de red local para Windows" },
+        "fr": { "use": "Gestionnaire d'appareils réseau local pour Windows" },
+        "pt": { "use": "Gestor de dispositivos de rede local para Windows" },
+        "ar": { "use": "مدير أجهزة الشبكة المحلية لنظام Windows" },
+        "hi": { "use": "Windows लोकल नेटवर्क डिवाइस प्रबंधक" },
+        "bn": { "use": "Windows লোকাল নেটওয়ার্ক ডিভাইস ম্যানেজার" },
+        "ur": { "use": "Windows لوکل نیٹ ورک ڈیوائس مینیجر" },
+        "zh": { "use": "Windows 局域网设备管理器" }
       }
     },
     {

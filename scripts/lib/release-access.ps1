@@ -746,7 +746,7 @@ function Invoke-ReleaseAccessCheck {
             $prRes = Invoke-AccessTool -ToolKey 'Gh' -DefaultExe 'gh' -Arguments @('pr', 'list', '--repo', 'microsoft/winget-pkgs', '--state', 'open', '--search', 'SerZhyAle.DocHtmlTranslate in:title', '--json', 'number,title,url,labels,author', '--limit', '20') -WorkingDir $RepoRoot -ToolOverrides $ToolOverrides
             if ($prRes.Code -eq 0 -and $prRes.Text) {
                 try {
-                    $parsedPrs = @($prRes.Text | ConvertFrom-Json | Where-Object { $_.title -match '^SerZhyAle\.DocHtmlTranslate\b' })
+                    $parsedPrs = @($prRes.Text | ConvertFrom-Json | Where-Object { $_.title -match '^(?:(?:New version|Update):\s*)?SerZhyAle\.DocHtmlTranslate\b' })
                     $openWingetPrs = $parsedPrs
                     $foreignPrs = @($parsedPrs | Where-Object { $_.author.login -ne 'SerZhyAle' })
                     if ($foreignPrs.Count -gt 0) {

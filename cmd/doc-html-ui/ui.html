@@ -2651,7 +2651,7 @@ async function changeDefender(add) {
     setDefenderBusy(true);
     try {
         const label = add ? 'btnDefenderExclude' : 'btnDefenderRemove';
-        const message = [t(label) + '?', t('defenderConfirm'), '', t('defenderPaths'), ...d.paths,
+        const message = [t(label) + '?', t(add ? 'defenderConfirm' : 'defenderRemoveConfirm'), '', t('defenderPaths'), ...d.paths,
             '', t('defenderProcesses'), ...d.processes].join('\n');
         if (!await confirmDialog(message, label, 'primary', true)) return;
 

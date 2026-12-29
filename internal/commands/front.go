@@ -82,7 +82,7 @@ func VersionJSON(version, cliVersion string) []byte {
 // conversion parser (or, with no arguments, to the first-run flow) exactly as before.
 //
 // It touches no window, setting, worker or log store (APP-COMMANDS rules 6 and 17): everything it needs is the
-// executable's own copy of the manifest. The aliases `-h`, `-help`, `--help`, `-version` and `--version` are frozen
+// executable's own copy of the manifest; the one write is the antivirus group's command log line (rule 16). The aliases `-h`, `-help`, `--help`, `-version` and `--version` are frozen
 // spellings served by the conversion parser, so they come back as not handled (assumption X5).
 func Front(args []string, env Env) (handled bool, exit int) {
 	fr := &front{env: env}

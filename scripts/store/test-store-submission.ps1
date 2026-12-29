@@ -36,10 +36,8 @@
     - -Commit commits behind the proof, records the status, and writes the submitted ledger event,
       and a commit refusal surfaces sanitized CLI diagnostics.
 
-  The stubs emulate the measured output defect of msstore 0.3.9.7: every payload is wrapped at 70
-  columns and every unicode escape carries a raw line break inside it, exactly the "н\u 043E"
-  shape the contract records, so a case only passes through the contract's raw-CR/LF repair
-  ("Reading the CLI's output" of WINDOWS-STORE 0.4).
+  The msstore stub answers like the real CLI inside a wide console buffer: a status line, then
+  unwrapped pretty-printed JSON, which the canon tool parses strictly, with no line rejoining.
 
   Isolation: the step's -MsixOut and -VerdictsDir parameters point every case at this scratch
   folder, so no stub write ever touches publishing/msix/out or dev/release-verdicts; the release-ledger files
@@ -122,7 +120,7 @@ Write-Output '{"checkedAt":"2026-11-17T00:00:00.0000000Z","mode":"ready","submis
 exit 0
 '@ | Set-Content -LiteralPath $pfStub -Encoding utf8 # native-guard: test oracle and stub fixture
 
-# -- the msstore stub: a call log, per-mode refusals, and the wrapped output defect --
+# -- the msstore stub: a call log, per-mode refusals, and unwrapped pretty-printed payloads --
 @'
 [CmdletBinding(PositionalBinding = $false)]
 param(
@@ -133,18 +131,11 @@ begin { $stdinBuf = New-Object System.Collections.ArrayList }
 process { if ($null -ne $StdinLine) { [void]$stdinBuf.Add("$StdinLine") } }
 end {
 $stdinPayload = ($stdinBuf -join "`n").Trim()
-# Emulates msstore 0.3.9.7's output defect: print a status line ahead of the payload, wrap the
-# payload at 70 columns and break every unicode escape with a raw line break, so only the
-# contract's de-wrap repair can parse it.
+# A status line ahead of the payload, as msstore prints it. The payload stays pretty-printed (never
+# -Compress): one line must fit the reader's console buffer width.
 function Emit-Payload([string]$Json) {
     Write-Output 'Found Pending Submission'
-    $broken = $Json -replace '\\u([0-9a-fA-F]{4})', ('\u' + "`n" + '$1')
-    $out = New-Object System.Text.StringBuilder
-    for ($i = 0; $i -lt $broken.Length; $i += 70) {
-        [void]$out.Append($broken.Substring($i, [Math]::Min(70, $broken.Length - $i)))
-        [void]$out.Append("`n")
-    }
-    Write-Output $out.ToString()
+    Write-Output $Json
 }
 $log = $env:SZA_SUB_TEST_MSSTORE_LOG
 $cfg = Get-Content -LiteralPath $env:SZA_SUB_TEST_MSSTORE_CFG -Raw | ConvertFrom-Json
@@ -200,13 +191,13 @@ switch ($verb) {
         $isCommitted = Test-Path -LiteralPath $env:SZA_SUB_TEST_COMMIT_FLAG
         if ($isCommitted) {
             $stName = if ($cfg.statusText) { [string]$cfg.statusText } else { 'CommitStarted' }
-            Emit-Payload ((@{ Id = $cfg.submissionId; Status = $stName; Pricing = @{ PriceId = 'Free' } }) | ConvertTo-Json -Depth 10 -Compress)
+            Emit-Payload ((@{ Id = $cfg.submissionId; Status = $stName; Pricing = @{ PriceId = 'Free' } }) | ConvertTo-Json -Depth 10)
             exit 0
         }
         if (Test-Path -LiteralPath $metaPath) {
             $draft = [System.IO.File]::ReadAllText($metaPath) | ConvertFrom-Json
             if ($mode -eq 'readbackbad') { $draft.Listings.de.BaseListing.ReleaseNotes = 'mutated ' + $draft.Listings.de.BaseListing.ReleaseNotes }
-            Emit-Payload ($draft | ConvertTo-Json -Depth 100 -Compress)
+            Emit-Payload ($draft | ConvertTo-Json -Depth 100)
             exit 0
         }
         $initState = if ($cfg.initialState) { [string]$cfg.initialState } else { 'published' }
@@ -216,10 +207,10 @@ switch ($verb) {
                 Id = '999999999999'
                 Status = 'Published'
                 Pricing = @{ PriceId = 'Free' }
-                ApplicationPackages = @(@{ Version = '26.1001.0000.0'; MandatoryUpdate = $false })
+                ApplicationPackages = @(@{ Version = '26.1001.0.0'; MandatoryUpdate = $false })
                 Listings = @{}
             }
-            Emit-Payload ($live | ConvertTo-Json -Depth 20 -Compress)
+            Emit-Payload ($live | ConvertTo-Json -Depth 20)
             exit 0
         }
         $langs = @('en-us','ru','uk','de','it','es','fr','pt-br','ar','hi','bn','ur','zh-hans') | Where-Object { $_ -ne $cfg.dropLanguage }
@@ -240,7 +231,7 @@ switch ($verb) {
         $draft = @{ Id = $cfg.submissionId; Status = 'PendingCommit'; Pricing = @{ PriceId = 'Free' }
             ApplicationPackages = @(@{ FileName = $pkgFileName; FileStatus = $fileStatus; Version = $cfg.draftVersion })
             Listings = $listings }
-        Emit-Payload ($draft | ConvertTo-Json -Depth 100 -Compress)
+        Emit-Payload ($draft | ConvertTo-Json -Depth 100)
         exit 0
     }
     'submission publish' {

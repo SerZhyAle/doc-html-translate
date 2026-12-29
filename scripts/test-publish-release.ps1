@@ -9,8 +9,9 @@
   msstore, gh, wingetcreate, or git push.
 
   Exit codes: 0 every case passed; 1 a case failed. Last line: "test-publish-release: PASS|FAIL (run=N failed=M)".
+  -Only <regex> runs just the cases whose name matches; a filter matching nothing is a FAIL.
 #>
-param([string]$Work)
+param([string]$Work, [string]$Only)
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -31,6 +32,7 @@ function Assert-True([bool]$Condition, [string]$Message) {
 
 function Run-Case {
     param([string]$Name, [scriptblock]$Body)
+    if ($Only -and $Name -notmatch $Only) { return }
     $script:Total++
     try {
         & $Body
@@ -132,10 +134,14 @@ function New-StubState {
         PreflightCode = 0
         PreflightJson = '{"checkedAt":"2026-12-16T18:00:00Z","mode":"ready","submission":"published","pricing":"Free"}'
         LiveSubmissionId = '111111111111'
-        OpenPrs = @(@{ number = 499999; title = 'SerZhyAle.DocHtmlTranslate version 26.1212.0218'; url = 'https://github.com/microsoft/winget-pkgs/pull/499999'; author = @{ login = 'SerZhyAle' }; labels = @() })
+        OpenPrs = @(@{ number = 499999; title = 'Update: SerZhyAle.DocHtmlTranslate to 26.1212.0218'; url = 'https://github.com/microsoft/winget-pkgs/pull/499999'; author = @{ login = 'SerZhyAle' }; labels = @() })
         WingetPrNumber = 505555
         FailStep = ''
         StoreExitCode = 0
+        ForkSyncRefused = $false
+        ForkAhead = '0'
+        ForkBranchExists = $false
+        ForkPosts = @{}
         Calls = [System.Collections.Generic.List[string]]::new()
         Counts = @{}
         PrBodyEdited = ''
@@ -184,9 +190,26 @@ function New-ToolOverrides([hashtable]$S) {
             return @{ Code = 0; Text = '' }
         }.GetNewClosure()
         Gh = {
-            param([string[]]$ToolArgs)
+            param([string[]]$ToolArgs, [string]$StdinText)
             $cmd = $ToolArgs -join ' '
             $S.Calls.Add("gh $cmd")
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/compare/') { return @{ Code = 0; Text = $S.ForkAhead } }
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/git/ref/heads/master$') { return @{ Code = 0; Text = 'basecommit' } }
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/git/commits/basecommit$') { return @{ Code = 0; Text = 'basetree' } }
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/git/trees$') { $S.ForkPosts['tree'] = $StdinText; return @{ Code = 0; Text = 'newtree' } }
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/git/commits$') { $S.ForkPosts['commit'] = $StdinText; return @{ Code = 0; Text = 'newcommit' } }
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/git/refs$') {
+                Count-StubCall $S 'gh-ref-create'
+                if ($S.ForkBranchExists) { return @{ Code = 1; Text = 'gh: Reference already exists (HTTP 422)' } }
+                return @{ Code = 0; Text = '{}' }
+            }
+            if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match '/git/refs/heads/') { Count-StubCall $S 'gh-ref-update'; return @{ Code = 0; Text = '{}' } }
+            if ($ToolArgs[0] -eq 'pr' -and $ToolArgs[1] -eq 'create') {
+                Count-StubCall $S 'gh-pr-create'
+                $url = "https://github.com/microsoft/winget-pkgs/pull/$($S.WingetPrNumber)"
+                $S.OpenPrs += @{ number = $S.WingetPrNumber; title = "New version: SerZhyAle.DocHtmlTranslate version $ver"; url = $url; author = @{ login = 'SerZhyAle' }; labels = @() }
+                return @{ Code = 0; Text = $url }
+            }
             if ($ToolArgs[0] -eq 'auth') { return @{ Code = $S.GhAuthCode; Text = $(if ($S.GhAuthCode -eq 0) { 'Logged in' } else { 'not logged in' }) } }
             if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match 'actions/permissions') { return @{ Code = 0; Text = $S.ActionsEnabled } }
             if ($ToolArgs[0] -eq 'api' -and $ToolArgs[1] -match 'PULL_REQUEST_TEMPLATE') {
@@ -249,6 +272,7 @@ function New-ToolOverrides([hashtable]$S) {
             param([string[]]$ToolArgs)
             Count-StubCall $S 'wingetcreate'
             if ($S.FailStep -eq 'winget-submit') { return @{ Code = 1; Text = 'wingetcreate submit failed intentionally' } }
+            if ($S.ForkSyncRefused) { return @{ Code = 1; Text = "Manifest validation succeeded: True`nSubmitting pull request for manifest...`nThe forked repository could not be synced with the upstream commits. Sync your fork manually and try again." } }
             $url = "https://github.com/microsoft/winget-pkgs/pull/$($S.WingetPrNumber)"
             $S.OpenPrs += @{ number = $S.WingetPrNumber; title = "SerZhyAle.DocHtmlTranslate version $ver"; url = $url; author = @{ login = 'SerZhyAle' }; labels = @() }
             return @{ Code = 0; Text = "Pull request created: $url" }
@@ -454,7 +478,7 @@ Run-Case "13. Failure at winget-submit permits modified winget YAMLs on rerun an
 
     # Simulate dirty publishing/winget YAML and an open PR already created for this version
     $st.Dirty = ' M publishing/winget/SerZhyAle.DocHtmlTranslate.yaml'
-    $st.OpenPrs += @{ number = 505555; title = "SerZhyAle.DocHtmlTranslate version $($st.Version)"; url = 'https://github.com/microsoft/winget-pkgs/pull/505555'; author = @{ login = 'SerZhyAle' }; labels = @() }
+    $st.OpenPrs += @{ number = 505555; title = "New version: SerZhyAle.DocHtmlTranslate version $($st.Version)"; url = 'https://github.com/microsoft/winget-pkgs/pull/505555'; author = @{ login = 'SerZhyAle' }; labels = @() }
     $st.FailStep = ''
     $st.Counts.Clear()
     $r2 = Invoke-ReleasePublishChain -RepoRoot $sb -Version $st.Version -Publish -Now $st.Now -ToolOverrides $ov
@@ -595,6 +619,42 @@ exit 0
     }
 }
 
+Run-Case "18. winget: refused fork sync opens the PR from a fork-head branch with all 15 manifests" {
+    $sb = New-TestSandbox -WithRealWinget
+    $st = New-StubState $sb
+    $st.ForkSyncRefused = $true
+    $res = Invoke-ReleasePublishChain -RepoRoot $sb -Version $st.Version -Publish -Now $st.Now -ToolOverrides (New-ToolOverrides $st)
+    Assert-True ($res.ExitCode -eq 0 -and $res.Ok) "expected fallback to finish the chain, got $($res.ExitCode): $($res.Reason)"
+    $tree = $st.ForkPosts['tree'] | ConvertFrom-Json
+    $entries = @($tree.tree)
+    Assert-True ($tree.base_tree -eq 'basetree' -and $entries.Count -eq 15) "expected 15 entries on the fork head tree, got $($entries.Count)"
+    Assert-True (@($entries | Where-Object { $_.path -notmatch '^manifests/s/SerZhyAle/DocHtmlTranslate/26\.1216\.1800/[^/]+\.yaml$' }).Count -eq 0) "unexpected path in the tree"
+    Assert-True (@($entries | Where-Object { $_.content -match '(?<!\r)\n' -or $_.content -notmatch '26\.1216\.1800' }).Count -eq 0) "manifest content must be the stamped CRLF text"
+    $commit = $st.ForkPosts['commit'] | ConvertFrom-Json
+    Assert-True ($commit.tree -eq 'newtree' -and $st.ForkPosts['commit'] -match '"parents":\["basecommit"\]') "commit must sit on the fork head, got: $($st.ForkPosts['commit'])"
+    Assert-True ((Get-StubCount $st 'gh-ref-create') -eq 1 -and (Get-StubCount $st 'gh-pr-create') -eq 1) "expected one branch and one PR"
+    Assert-True ($st.PrBodyEdited -match '26\.1216\.1800' -and $st.ClosedPrs -contains '499999') "fallback must continue into body and superseded PR handling"
+    Assert-True ((Read-ReleaseChainState $res.StatePath).artifacts['wingetPrNumber'] -eq '505555') "expected PR number in state"
+}
+
+Run-Case "19. winget: fork-head fallback reuses a leftover branch and refuses a diverged fork" {
+    $sb = New-TestSandbox -WithRealWinget
+    $st = New-StubState $sb
+    $st.ForkSyncRefused = $true
+    $st.ForkBranchExists = $true
+    $res = Invoke-ReleasePublishChain -RepoRoot $sb -Version $st.Version -Publish -Now $st.Now -ToolOverrides (New-ToolOverrides $st)
+    Assert-True ($res.ExitCode -eq 0) "expected leftover branch to be moved, got: $($res.Reason)"
+    Assert-True ((Get-StubCount $st 'gh-ref-update') -eq 1 -and (Get-StubCount $st 'gh-pr-create') -eq 1) "expected branch update and one PR"
+
+    $sb2 = New-TestSandbox -WithRealWinget
+    $st2 = New-StubState $sb2
+    $st2.ForkSyncRefused = $true
+    $st2.ForkAhead = '2'
+    $res2 = Invoke-ReleasePublishChain -RepoRoot $sb2 -Version $st2.Version -Publish -Now $st2.Now -ToolOverrides (New-ToolOverrides $st2)
+    Assert-True ($res2.ExitCode -eq 1 -and $res2.FailedStep -eq 'winget-submit' -and $res2.Reason -match 'fork-branch route') "expected refusal on a diverged fork, got: $($res2.Reason)"
+    Assert-True ((Get-StubCount $st2 'gh-pr-create') -eq 0 -and $st2.ForkPosts.Count -eq 0) "diverged fork must write nothing"
+}
+
 if ($ownsWork -and (Test-Path -LiteralPath $Work)) { # native-guard: test oracle and sandbox fixture
     Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue # native-guard: test oracle and sandbox fixture
 }
@@ -604,6 +664,10 @@ if ($ownsWork -and (Test-Path -LiteralPath $Work)) { # native-guard: test oracle
 }
 
 Write-Host ""
+if ($script:Total -eq 0) {
+    Write-Host "test-publish-release: FAIL (run=0, no case matches -Only '$Only')" -ForegroundColor Red
+    exit 1
+}
 if ($script:Failed -gt 0) {
     Write-Host "test-publish-release: FAIL (run=$($script:Total) failed=$($script:Failed))" -ForegroundColor Red
     exit 1

@@ -9,12 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	"doc-html-translate/internal/report"
 	"doc-html-translate/internal/windowsreg"
 )
 
 // stubAntivirus replaces Defender with a recorder that succeeds, or answers fail for all three calls.
 func stubAntivirus(t *testing.T, fail error) *[]string {
 	t.Helper()
+	t.Setenv("LOCALAPPDATA", t.TempDir())
 	saved := avfx
 	t.Cleanup(func() { avfx = saved })
 	var log []string
@@ -106,6 +108,38 @@ func TestAntivirusRefusals(t *testing.T) {
 			c, handled, code := runAntivirus(line...)
 			failed(t, c, handled, code, tc.code, tc.sentence)
 		}
+	}
+}
+
+func TestAntivirusCommandsAreLogged(t *testing.T) {
+	stubAntivirus(t, windowsreg.ErrDefenderNeedsAdmin)
+	runAntivirus("antivirus", "add") // refused before acceptance: no line
+	for _, line := range antivirusLines {
+		runAntivirus(line...)
+	}
+	files, err := filepath.Glob(filepath.Join(report.LogsDir(), "run-*-commands.log"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no command log: %v %v", files, err)
+	}
+	var text strings.Builder
+	for _, name := range files {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text.Write(b)
+	}
+	if n := strings.Count(text.String(), "\n"); n != len(antivirusLines) {
+		t.Errorf("%d lines, want %d: %q", n, len(antivirusLines), text.String())
+	}
+	for _, name := range []string{"antivirus status", "antivirus add", "antivirus remove"} {
+		want := "Command: " + name + " (origin cli, pid " + strconv.Itoa(os.Getpid()) + ") ended: exit code " + strconv.Itoa(ExitPermission)
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("missing %q in %q", want, text.String())
+		}
+	}
+	if strings.Contains(text.String(), `x.exe`) {
+		t.Errorf("a path was logged: %q", text.String())
 	}
 }
 

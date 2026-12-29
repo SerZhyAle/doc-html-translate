@@ -54,7 +54,7 @@ func sitePages() []string {
 
 // SITE-FAMILY-MAP 1.1 section 2, every row but this product's own.
 var familyURLs = []string{
-	"https://serzhyale.github.io/FastMediaSorter_mob_v2/",
+	"https://fastmediasorter.sza.od.ua/",
 	"https://serzhyale.github.io/FastMediaSorter_Lite/",
 	"https://serzhyale.github.io/FastMediaSorter_WEB/",
 	"https://serzhyale.github.io/CyrFlip/",
@@ -68,26 +68,28 @@ var familyURLs = []string{
 	"https://serzhyale.github.io/Filler_Android/",
 	"https://knc.sza.od.ua/",
 	"https://serzhyale.github.io/sza-windows-suite/",
+	"https://serzhyale.github.io/internal_IP_manager/",
 	"https://sza.od.ua",
 }
 
 // familyLabels is the Tool cell of each SITE-FAMILY-MAP row (1.10), as the footer grid writes it. The hub
 // row is absent: the map names it "SZA (hub)" and the grid's own short label is not part of the map.
 var familyLabels = map[string]string{
-	"https://serzhyale.github.io/FastMediaSorter_mob_v2/": "Fast Media Sorter &amp; Organizer",
-	"https://serzhyale.github.io/FastMediaSorter_Lite/":   "Fast Media Sorter &amp; Sharing for Windows",
-	"https://serzhyale.github.io/FastMediaSorter_WEB/":    "FastMediaSorter for Web",
-	"https://serzhyale.github.io/CyrFlip/":                "CyrFlip",
-	"https://serzhyale.github.io/FileDO/":                 "FileDO",
-	"https://serzhyale.github.io/StreamsPlayer/":          "STREAMS Player",
-	"https://serzhyale.github.io/StreamsPlayer_Android/":  "StreamsPlayer",
-	"https://serzhyale.github.io/OneClickRunner/":         "OneClickRunner",
-	"https://serzhyale.github.io/universal-agent-kit/":    "Universal Agent Kit",
-	"https://serzhyale.github.io/DeviceInfo_Android/":     "DeviceInfo",
-	"https://serzhyale.github.io/Tourist_Android/":        "Tourist",
-	"https://serzhyale.github.io/Filler_Android/":         "Filler",
-	"https://knc.sza.od.ua/":                              "KnC: Kryvavitsa and the Monster",
-	"https://serzhyale.github.io/sza-windows-suite/":      "SZA Windows Suite",
+	"https://fastmediasorter.sza.od.ua/":                 "Fast Media Sorter &amp; Organizer",
+	"https://serzhyale.github.io/FastMediaSorter_Lite/":  "Fast Media Sorter &amp; Sharing for Windows",
+	"https://serzhyale.github.io/FastMediaSorter_WEB/":   "FastMediaSorter for Web",
+	"https://serzhyale.github.io/CyrFlip/":               "CyrFlip",
+	"https://serzhyale.github.io/FileDO/":                "FileDO",
+	"https://serzhyale.github.io/StreamsPlayer/":         "STREAMS Player",
+	"https://serzhyale.github.io/StreamsPlayer_Android/": "StreamsPlayer",
+	"https://serzhyale.github.io/OneClickRunner/":        "OneClickRunner",
+	"https://serzhyale.github.io/universal-agent-kit/":   "Universal Agent Kit",
+	"https://serzhyale.github.io/DeviceInfo_Android/":    "DeviceInfo",
+	"https://serzhyale.github.io/Tourist_Android/":       "Tourist",
+	"https://serzhyale.github.io/Filler_Android/":        "Filler",
+	"https://knc.sza.od.ua/":                             "KnC: Kryvavitsa and the Monster",
+	"https://serzhyale.github.io/sza-windows-suite/":     "SZA Windows Suite",
+	"https://serzhyale.github.io/internal_IP_manager/":   "IP Manager",
 }
 
 func TestSiteKitIsReferenceCopy(t *testing.T) {
@@ -312,6 +314,20 @@ func TestSiteFooterCarriesTheFamilyMap(t *testing.T) {
 				t.Errorf("%s: SZA Windows Suite card lacks the SITE-FAMILY-MAP 1.23 English Type cell", p)
 			}
 		}
+		const ipManagerURL = "https://serzhyale.github.io/internal_IP_manager/"
+		if n := strings.Count(grid, `href="`+ipManagerURL+`"`); n != 1 {
+			t.Errorf("%s: IP Manager card appears %d times in the grid, want 1", p, n)
+		}
+		if _, landing := landingWindowsType[strings.TrimSuffix(p, "/index.html")]; !landing {
+			const ipManagerCard = `<a href="https://serzhyale.github.io/internal_IP_manager/" target="_blank" rel="noopener"><b>IP Manager</b><span>Windows local network device manager</span></a>`
+			if !strings.Contains(grid, ipManagerCard) {
+				t.Errorf("%s: IP Manager card lacks the SITE-FAMILY-MAP 1.24 English Type cell", p)
+			}
+			const fileDOCard = `<a href="https://serzhyale.github.io/FileDO/" target="_blank" rel="noopener"><b>FileDO</b><span>Windows two-panel file manager and CLI</span></a>`
+			if !strings.Contains(grid, fileDOCard) {
+				t.Errorf("%s: FileDO card lacks the SITE-FAMILY-MAP 1.26 English Type cell", p)
+			}
+		}
 		if strings.Contains(footer, `<a href="https://github.com/SerZhyAle">GitHub</a>`) {
 			t.Errorf("%s: the footer's link to the author's profile is labelled bare GitHub, the word the page uses for the repository (site audit F29)", p)
 		}
@@ -344,10 +360,10 @@ func TestSiteLandingFooterTypesAreInThePageLanguage(t *testing.T) {
 			footerTerms = append(footerTerms, e)
 		}
 	}
-	if len(footerTerms) < 15 {
-		t.Fatalf("configs/termbase.json has only %d footer family-map terms, want 15", len(footerTerms))
+	if len(footerTerms) < 16 {
+		t.Fatalf("configs/termbase.json has only %d footer family-map terms, want 16", len(footerTerms))
 	}
-	english := []string{"Android media sorter", "Windows media and file manager", "Windows layout fixer", "Windows storage CLI", "Windows stream player", "Android and Wear OS stream player", "Windows tray launcher", "AI-dev methodology", "Android and Wear OS device information", "Android and Wear OS hiking kit", "Android and Wear OS storage filler", "Browser media sorter", "Turn-based survival puzzle", "Windows application catalog and installer"}
+	english := []string{"Android media sorter", "Windows media and file manager", "Windows layout fixer", "Windows two-panel file manager and CLI", "Windows stream player", "Android and Wear OS stream player", "Windows tray launcher", "AI-dev methodology", "Android and Wear OS device information", "Android and Wear OS hiking kit", "Android and Wear OS storage filler", "Browser media sorter", "Turn-based survival puzzle", "Windows application catalog and installer", "Windows local network device manager"}
 	for _, c := range localeLandings {
 		grid := regexp.MustCompile(`(?s)<div class="tools-grid">.*?</div>`).FindString(readSiteFile(t, c+"/index.html"))
 		for _, cell := range english {
@@ -371,6 +387,9 @@ func TestSiteLandingFooterTypesAreInThePageLanguage(t *testing.T) {
 			}
 			if term.ID == "family-type-sza-windows-suite" && !strings.Contains(grid, `<b>SZA Windows Suite</b><span>`+want+`</span>`) {
 				t.Errorf("%s/index.html: SZA Windows Suite card lacks localized Type %q", c, want)
+			}
+			if term.ID == "family-type-ip-manager" && !strings.Contains(grid, `<b>IP Manager</b><span>`+want+`</span>`) {
+				t.Errorf("%s/index.html: IP Manager card lacks localized Type %q", c, want)
 			}
 			if !strings.Contains(grid, "<span>"+want+"</span>") {
 				t.Errorf("%s/index.html: footer grid lacks termbase Type %q (%s)", c, want, term.ID)
